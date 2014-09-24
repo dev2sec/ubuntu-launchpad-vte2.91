@@ -47,7 +47,6 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_get_text_include_trailing_spaces@Base 0
  vte_terminal_get_text_range@Base 0
  vte_terminal_get_type@Base 0
- vte_terminal_get_visible_bell@Base 0
  vte_terminal_get_window_title@Base 0
  vte_terminal_match_add_gregex@Base 0
  vte_terminal_match_check@Base 0
@@ -76,7 +75,6 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_color_background@Base 0
  vte_terminal_set_color_bold@Base 0
  vte_terminal_set_color_cursor@Base 0
- vte_terminal_set_color_dim@Base 0
  vte_terminal_set_color_foreground@Base 0
  vte_terminal_set_color_highlight@Base 0
  vte_terminal_set_color_highlight_foreground@Base 0
@@ -97,7 +95,6 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_scroll_on_output@Base 0
  vte_terminal_set_scrollback_lines@Base 0
  vte_terminal_set_size@Base 0
- vte_terminal_set_visible_bell@Base 0
  vte_terminal_spawn_sync@Base 0
  vte_terminal_unselect_all@Base 0
  vte_terminal_watch_child@Base 0

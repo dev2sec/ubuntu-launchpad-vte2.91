@@ -42,8 +42,6 @@
     <keyword type="function" name="vte_terminal_get_font_scale ()" link="VteTerminal.html#vte-terminal-get-font-scale" since="0.30"/>
     <keyword type="function" name="vte_terminal_set_audible_bell ()" link="VteTerminal.html#vte-terminal-set-audible-bell"/>
     <keyword type="function" name="vte_terminal_get_audible_bell ()" link="VteTerminal.html#vte-terminal-get-audible-bell"/>
-    <keyword type="function" name="vte_terminal_set_visible_bell ()" link="VteTerminal.html#vte-terminal-set-visible-bell"/>
-    <keyword type="function" name="vte_terminal_get_visible_bell ()" link="VteTerminal.html#vte-terminal-get-visible-bell"/>
     <keyword type="function" name="vte_terminal_set_allow_bold ()" link="VteTerminal.html#vte-terminal-set-allow-bold"/>
     <keyword type="function" name="vte_terminal_get_allow_bold ()" link="VteTerminal.html#vte-terminal-get-allow-bold"/>
     <keyword type="function" name="vte_terminal_set_scroll_on_output ()" link="VteTerminal.html#vte-terminal-set-scroll-on-output"/>
@@ -53,7 +51,6 @@
     <keyword type="function" name="vte_terminal_set_color_bold ()" link="VteTerminal.html#vte-terminal-set-color-bold"/>
     <keyword type="function" name="vte_terminal_set_color_foreground ()" link="VteTerminal.html#vte-terminal-set-color-foreground"/>
     <keyword type="function" name="vte_terminal_set_color_background ()" link="VteTerminal.html#vte-terminal-set-color-background"/>
-    <keyword type="function" name="vte_terminal_set_color_dim ()" link="VteTerminal.html#vte-terminal-set-color-dim"/>
     <keyword type="function" name="vte_terminal_set_color_cursor ()" link="VteTerminal.html#vte-terminal-set-color-cursor"/>
     <keyword type="function" name="vte_terminal_set_color_highlight ()" link="VteTerminal.html#vte-terminal-set-color-highlight"/>
     <keyword type="function" name="vte_terminal_set_color_highlight_foreground ()" link="VteTerminal.html#vte-terminal-set-color-highlight-foreground"/>
@@ -136,9 +133,8 @@
     <keyword type="property" name="The “scroll-on-keystroke” property" link="VteTerminal.html#VteTerminal--scroll-on-keystroke"/>
     <keyword type="property" name="The “scroll-on-output” property" link="VteTerminal.html#VteTerminal--scroll-on-output"/>
     <keyword type="property" name="The “scrollback-lines” property" link="VteTerminal.html#VteTerminal--scrollback-lines"/>
-    <keyword type="property" name="The “visible-bell” property" link="VteTerminal.html#VteTerminal--visible-bell"/>
     <keyword type="property" name="The “window-title” property" link="VteTerminal.html#VteTerminal--window-title"/>
-    <keyword type="signal" name="The “beep” signal" link="VteTerminal.html#VteTerminal-beep"/>
+    <keyword type="signal" name="The “bell” signal" link="VteTerminal.html#VteTerminal-bell"/>
     <keyword type="signal" name="The “char-size-changed” signal" link="VteTerminal.html#VteTerminal-char-size-changed"/>
     <keyword type="signal" name="The “child-exited” signal" link="VteTerminal.html#VteTerminal-child-exited"/>
     <keyword type="signal" name="The “commit” signal" link="VteTerminal.html#VteTerminal-commit"/>
