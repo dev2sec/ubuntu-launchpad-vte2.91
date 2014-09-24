@@ -176,22 +176,6 @@
 <span class="returnvalue">void</span>
 </td>
 <td class="function_name">
-<a class="link" href="VteTerminal.html#vte-terminal-set-visible-bell" title="vte_terminal_set_visible_bell ()">vte_terminal_set_visible_bell</a> <span class="c_punctuation">()</span>
-</td>
-</tr>
-<tr>
-<td class="function_type">
-<span class="returnvalue">gboolean</span>
-</td>
-<td class="function_name">
-<a class="link" href="VteTerminal.html#vte-terminal-get-visible-bell" title="vte_terminal_get_visible_bell ()">vte_terminal_get_visible_bell</a> <span class="c_punctuation">()</span>
-</td>
-</tr>
-<tr>
-<td class="function_type">
-<span class="returnvalue">void</span>
-</td>
-<td class="function_name">
 <a class="link" href="VteTerminal.html#vte-terminal-set-allow-bold" title="vte_terminal_set_allow_bold ()">vte_terminal_set_allow_bold</a> <span class="c_punctuation">()</span>
 </td>
 </tr>
@@ -257,14 +241,6 @@
 </td>
 <td class="function_name">
 <a class="link" href="VteTerminal.html#vte-terminal-set-color-background" title="vte_terminal_set_color_background ()">vte_terminal_set_color_background</a> <span class="c_punctuation">()</span>
-</td>
-</tr>
-<tr>
-<td class="function_type">
-<span class="returnvalue">void</span>
-</td>
-<td class="function_name">
-<a class="link" href="VteTerminal.html#vte-terminal-set-color-dim" title="vte_terminal_set_color_dim ()">vte_terminal_set_color_dim</a> <span class="c_punctuation">()</span>
 </td>
 </tr>
 <tr>
@@ -836,11 +812,6 @@
 <td class="property_flags">Read / Write</td>
 </tr>
 <tr>
-<td class="property_type"><span class="type">gboolean</span></td>
-<td class="property_name"><a class="link" href="VteTerminal.html#VteTerminal--visible-bell" title="The “visible-bell” property">visible-bell</a></td>
-<td class="property_flags">Read / Write</td>
-</tr>
-<tr>
 <td class="property_type">
 <span class="type">gchar</span> *</td>
 <td class="property_name"><a class="link" href="VteTerminal.html#VteTerminal--window-title" title="The “window-title” property">window-title</a></td>
@@ -860,7 +831,7 @@
 <tbody>
 <tr>
 <td class="signal_type"><span class="returnvalue">void</span></td>
-<td class="signal_name"><a class="link" href="VteTerminal.html#VteTerminal-beep" title="The “beep” signal">beep</a></td>
+<td class="signal_name"><a class="link" href="VteTerminal.html#VteTerminal-bell" title="The “bell” signal">bell</a></td>
 <td class="signal_flags">Run Last</td>
 </tr>
 <tr>
@@ -1535,66 +1506,6 @@ vte_terminal_get_audible_bell (<em class="parameter"><code><a class="link" href=
 </div>
 <hr>
 <div class="refsect2">
-<a name="vte-terminal-set-visible-bell"></a><h3>vte_terminal_set_visible_bell ()</h3>
-<pre class="programlisting"><span class="returnvalue">void</span>
-vte_terminal_set_visible_bell (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
-<p>Controls whether or not the terminal will present a visible bell to the
-user when the child outputs the "bl" sequence.  The terminal
-will clear itself to the default foreground color and then repaint itself.</p>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.18.5"></a><h4>Parameters</h4>
-<div class="informaltable"><table width="100%" border="0">
-<colgroup>
-<col width="150px" class="parameters_name">
-<col class="parameters_description">
-<col width="200px" class="parameters_annotations">
-</colgroup>
-<tbody>
-<tr>
-<td class="parameter_name"><p>terminal</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr>
-<tr>
-<td class="parameter_name"><p>is_visible</p></td>
-<td class="parameter_description"><p>whether the terminal should flash on bell</p></td>
-<td class="parameter_annotations"> </td>
-</tr>
-</tbody>
-</table></div>
-</div>
-</div>
-<hr>
-<div class="refsect2">
-<a name="vte-terminal-get-visible-bell"></a><h3>vte_terminal_get_visible_bell ()</h3>
-<pre class="programlisting"><span class="returnvalue">gboolean</span>
-vte_terminal_get_visible_bell (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
-<p>Checks whether or not the terminal will present a visible bell to the
-user when the child outputs the "bl" sequence.  The terminal
-will clear itself to the default foreground color and then repaint itself.</p>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.19.5"></a><h4>Parameters</h4>
-<div class="informaltable"><table width="100%" border="0">
-<colgroup>
-<col width="150px" class="parameters_name">
-<col class="parameters_description">
-<col width="200px" class="parameters_annotations">
-</colgroup>
-<tbody><tr>
-<td class="parameter_name"><p>terminal</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr></tbody>
-</table></div>
-</div>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.19.6"></a><h4>Returns</h4>
-<p> <code class="literal">TRUE</code> if visible bell is enabled, <code class="literal">FALSE</code> if not</p>
-<p></p>
-</div>
-</div>
-<hr>
-<div class="refsect2">
 <a name="vte-terminal-set-allow-bold"></a><h3>vte_terminal_set_allow_bold ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_allow_bold (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
@@ -1602,7 +1513,7 @@ vte_terminal_set_allow_bold (<em class="parameter"><code><a class="link" href="V
 either by using a bold font variant or by repainting text with a different
 offset.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.20.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.18.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1632,7 +1543,7 @@ vte_terminal_get_allow_bold ();</pre>
 <p>Checks whether or not the terminal will attempt to draw bold text by
 repainting text with a one-pixel offset.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.21.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.19.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1647,7 +1558,7 @@ repainting text with a one-pixel offset.</p>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.21.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.19.6"></a><h4>Returns</h4>
 <p> <code class="literal">TRUE</code> if bolding is enabled, <code class="literal">FALSE</code> if not</p>
 <p></p>
 </div>
@@ -1660,7 +1571,7 @@ vte_terminal_set_scroll_on_output (<em class="parameter"><code><a class="link" h
 <p>Controls whether or not the terminal will forcibly scroll to the bottom of
 the viewable history when the new data is received from the child.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.22.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.20.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1692,7 +1603,7 @@ vte_terminal_set_scroll_on_keystroke (<em class="parameter"><code><a class="link
 the viewable history when the user presses a key.  Modifier keys do not
 trigger this behavior.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.23.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.21.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1722,7 +1633,7 @@ vte_terminal_set_rewrap_on_resize (<em class="parameter"><code><a class="link" h
 <p>Controls whether or not the terminal will rewrap its contents, including
 the scrollback history, whenever the terminal's width changes.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.24.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.22.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1752,7 +1663,7 @@ the scrollback history, whenever the terminal's width changes.</p>
 vte_terminal_get_rewrap_on_resize ();</pre>
 <p>Checks whether or not the terminal will rewrap its contents upon resize.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.25.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.23.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1767,7 +1678,7 @@ vte_terminal_get_rewrap_on_resize ();</pre>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.25.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.23.6"></a><h4>Returns</h4>
 <p> <code class="literal">TRUE</code> if rewrapping is enabled, <code class="literal">FALSE</code> if not</p>
 <p></p>
 </div>
@@ -1782,7 +1693,7 @@ vte_terminal_set_color_bold (<em class="parameter"><code><a class="link" href="V
 If <em class="parameter"><code>bold</code></em>
  is <code class="literal">NULL</code> then the default color is used.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.26.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.24.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1811,7 +1722,7 @@ If <em class="parameter"><code>bold</code></em>
 vte_terminal_set_color_foreground (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
 <p>Sets the foreground color used to draw normal text.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.27.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.25.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1842,7 +1753,7 @@ vte_terminal_set_color_background (<em class="parameter"><code><a class="link" h
 color assigned.  Only has effect when no background image is set and when
 the terminal is not transparent.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.28.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.26.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1866,37 +1777,6 @@ the terminal is not transparent.</p>
 </div>
 <hr>
 <div class="refsect2">
-<a name="vte-terminal-set-color-dim"></a><h3>vte_terminal_set_color_dim ()</h3>
-<pre class="programlisting"><span class="returnvalue">void</span>
-vte_terminal_set_color_dim (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
-<p>Sets the color used to draw dim text in the default foreground color.
-If <em class="parameter"><code>dim</code></em>
- is <code class="literal">NULL</code> then the default color is used.</p>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.29.5"></a><h4>Parameters</h4>
-<div class="informaltable"><table width="100%" border="0">
-<colgroup>
-<col width="150px" class="parameters_name">
-<col class="parameters_description">
-<col width="200px" class="parameters_annotations">
-</colgroup>
-<tbody>
-<tr>
-<td class="parameter_name"><p>terminal</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr>
-<tr>
-<td class="parameter_name"><p>dim</p></td>
-<td class="parameter_description"><p> the new dim color or <code class="literal">NULL</code>. </p></td>
-<td class="parameter_annotations"><span class="annotation">[<acronym title="NULL is ok, both for passing and for returning."><span class="acronym">allow-none</span></acronym>]</span></td>
-</tr>
-</tbody>
-</table></div>
-</div>
-</div>
-<hr>
-<div class="refsect2">
 <a name="vte-terminal-set-color-cursor"></a><h3>vte_terminal_set_color_cursor ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_color_cursor (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
@@ -1904,7 +1784,7 @@ vte_terminal_set_color_cursor (<em class="parameter"><code><a class="link" href=
 under the cursor will be drawn with foreground and background colors
 reversed.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.30.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.27.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1936,7 +1816,7 @@ it is unset.  If neither highlight background nor highlight foreground are set,
 highlighted text (which is usually highlighted because it is selected) will
 be drawn with foreground and background colors reversed.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.31.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.28.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -1969,7 +1849,7 @@ it is unset.  If neither highlight background nor highlight foreground are set,
 highlighted text (which is usually highlighted because it is selected) will
 be drawn with foreground and background colors reversed.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.32.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.29.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2021,7 +1901,7 @@ the new background color is taken from <em class="parameter"><code>palette</code
 in <em class="parameter"><code>palette</code></em>
 .</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.33.6"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.30.6"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2066,7 +1946,7 @@ in <em class="parameter"><code>palette</code></em>
 vte_terminal_set_default_colors ();</pre>
 <p>Reset the terminal palette to reasonable compiled-in default color.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.34.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.31.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2088,7 +1968,7 @@ vte_terminal_set_default_colors ();</pre>
 vte_terminal_set_cursor_shape (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
 <p>Sets the shape of the cursor drawn.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.35.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.32.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2118,7 +1998,7 @@ vte_terminal_set_cursor_shape (<em class="parameter"><code><a class="link" href=
 vte_terminal_get_cursor_shape ();</pre>
 <p>Returns the currently set cursor shape.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.36.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.33.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2133,7 +2013,7 @@ vte_terminal_get_cursor_shape ();</pre>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.36.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.33.6"></a><h4>Returns</h4>
 <p> cursor shape.</p>
 <p></p>
 </div>
@@ -2146,7 +2026,7 @@ vte_terminal_get_cursor_shape ();</pre>
 vte_terminal_get_cursor_blink_mode ();</pre>
 <p>Returns the currently set cursor blink mode.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.37.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.34.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2161,7 +2041,7 @@ vte_terminal_get_cursor_blink_mode ();</pre>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.37.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.34.6"></a><h4>Returns</h4>
 <p> cursor blink mode.</p>
 <p></p>
 </div>
@@ -2175,7 +2055,7 @@ vte_terminal_set_cursor_blink_mode (<em class="parameter"><code><a class="link" 
 <p>Sets whether or not the cursor will blink. Using <a class="link" href="VteTerminal.html#VTE-CURSOR-BLINK-SYSTEM:CAPS"><code class="literal">VTE_CURSOR_BLINK_SYSTEM</code></a>
 will use the <span class="type">“gtk-cursor-blink”</span> setting.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.38.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.35.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2212,7 +2092,7 @@ scrollback.</p>
 For terminal types which have an alternate screen buffer, no scrollback is
 allowed on the alternate screen buffer.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.39.7"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.36.7"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2245,7 +2125,7 @@ will immediately attempt to load the desired font, retrieve its
 metrics, and attempt to resize itself to keep the same number of rows
 and columns.  The font scale is applied to the specified font.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.40.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.37.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2277,7 +2157,7 @@ used to draw text in the terminal.  The actual font takes the font scale
 into account, this is not reflected in the return value, the unscaled
 font is returned.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.41.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.38.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2292,7 +2172,7 @@ font is returned.</p>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.41.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.38.6"></a><h4>Returns</h4>
 <p> a <span class="type">PangoFontDescription</span> describing the font the
 terminal uses to render text at the default font scale of 1.0. </p>
 <p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
@@ -2307,7 +2187,7 @@ vte_terminal_get_has_selection ();</pre>
 is different from determining if the terminal is the owner of any
 <span class="type">GtkClipboard</span> items.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.42.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.39.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2322,7 +2202,7 @@ is different from determining if the terminal is the owner of any
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.42.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.39.6"></a><h4>Returns</h4>
 <p> <code class="literal">TRUE</code> if part of the text in the terminal is selected.</p>
 <p></p>
 </div>
@@ -2336,7 +2216,7 @@ vte_terminal_set_backspace_binding (<em class="parameter"><code><a class="link" 
 string or control sequence the terminal sends to its child when the user
 presses the backspace key.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.43.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.40.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2367,7 +2247,7 @@ vte_terminal_set_delete_binding (<em class="parameter"><code><a class="link" hre
 string or control sequence the terminal sends to its child when the user
 presses the delete key.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.44.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.41.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2399,7 +2279,7 @@ is enabled, the mouse cursor will be hidden when the user presses a key and
 shown when the user moves the mouse.  This setting can be read using
 <a class="link" href="VteTerminal.html#vte-terminal-get-mouse-autohide" title="vte_terminal_get_mouse_autohide ()"><code class="function">vte_terminal_get_mouse_autohide()</code></a>.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.45.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.42.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2431,7 +2311,7 @@ autohiding is enabled, the mouse cursor will be hidden when the user presses
 a key and shown when the user moves the mouse.  This setting can be changed
 using <a class="link" href="VteTerminal.html#vte-terminal-set-mouse-autohide" title="vte_terminal_set_mouse_autohide ()"><code class="function">vte_terminal_set_mouse_autohide()</code></a>.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.46.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.43.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2446,7 +2326,7 @@ using <a class="link" href="VteTerminal.html#vte-terminal-set-mouse-autohide" ti
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.46.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.43.6"></a><h4>Returns</h4>
 <p> <code class="literal">TRUE</code> if autohiding is enabled, <code class="literal">FALSE</code> if not</p>
 <p></p>
 </div>
@@ -2462,7 +2342,7 @@ unprocessed input data, resetting character attributes, cursor state,
 national character set state, status line, terminal modes (insert/delete),
 selection state, and encoding.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.47.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.44.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2505,7 +2385,7 @@ is added to <em class="parameter"><code>attributes</code></em>
  for each byte added to the returned string detailing
 the character's position, colors, and other characteristics.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.48.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.45.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2537,7 +2417,7 @@ the character's position, colors, and other characteristics.</p>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.48.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.45.6"></a><h4>Returns</h4>
 <p> a newly allocated text string, or <code class="literal">NULL</code>. </p>
 <p><span class="annotation">[<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>]</span></p>
 </div>
@@ -2561,7 +2441,7 @@ the character's position, colors, and other characteristics. This function
 differs from <a class="link" href="VteTerminal.html#vte-terminal-get-text" title="vte_terminal_get_text ()"><code class="function">vte_terminal_get_text()</code></a> in that trailing spaces at the end of
 lines are included.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.49.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.46.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2593,7 +2473,7 @@ lines are included.</p>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.49.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.46.6"></a><h4>Returns</h4>
 <p> a newly allocated text string, or <code class="literal">NULL</code>. </p>
 <p><span class="annotation">[<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>]</span></p>
 </div>
@@ -2621,7 +2501,7 @@ the character's position, colors, and other characteristics.  The
 entire scrollback buffer is scanned, so it is possible to read the entire
 contents of the buffer using this function.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.50.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.47.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2673,7 +2553,7 @@ contents of the buffer using this function.</p>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.50.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.47.6"></a><h4>Returns</h4>
 <p> a newly allocated text string, or <code class="literal">NULL</code>. </p>
 <p><span class="annotation">[<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>]</span></p>
 </div>
@@ -2687,7 +2567,7 @@ vte_terminal_get_cursor_position (<em class="parameter"><code><a class="link" hr
 <p>Reads the location of the insertion cursor and returns it.  The row
 coordinate is absolute.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.51.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.48.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2725,7 +2605,7 @@ vte_terminal_match_add_gregex (<em class="parameter"><code><a class="link" href=
 user moves the mouse cursor over a section of displayed text which matches
 this expression, the text will be highlighted.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.52.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.49.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2752,7 +2632,7 @@ this expression, the text will be highlighted.</p>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.52.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.49.6"></a><h4>Returns</h4>
 <p> an integer associated with this expression</p>
 <p></p>
 </div>
@@ -2768,7 +2648,7 @@ vte_terminal_match_remove (<em class="parameter"><code><a class="link" href="Vte
 the list of expressions which the terminal will highlight when the user
 moves the mouse cursor over matching text.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.53.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.50.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2798,7 +2678,7 @@ vte_terminal_match_remove_all ();</pre>
 <p>Clears the list of regular expressions the terminal uses to highlight text
 when the user moves the mouse cursor.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.54.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.51.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2831,7 +2711,7 @@ associated with the matched regular expression will be stored in <em class="para
 <a href="VteTerminal.html#vte-terminal-match-add"><code class="function">vte_terminal_match_add()</code></a>, then expressions are checked in the order in
 which they were added.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.55.6"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.52.6"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2863,7 +2743,7 @@ which they were added.</p>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.55.7"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.52.7"></a><h4>Returns</h4>
 <p> a newly allocated string which matches one of the previously
 set regular expressions. </p>
 <p><span class="annotation">[<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>]</span></p>
@@ -2885,7 +2765,7 @@ associated with the matched regular expression will be stored in <em class="para
 <a href="VteTerminal.html#vte-terminal-match-add"><code class="function">vte_terminal_match_add()</code></a>, then expressions are checked in the order in
 which they were added.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.56.6"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.53.6"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2912,7 +2792,7 @@ which they were added.</p>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.56.7"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.53.7"></a><h4>Returns</h4>
 <p> a newly allocated string which matches one of the previously
 set regular expressions. </p>
 <p><span class="annotation">[<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>]</span></p>
@@ -2929,7 +2809,7 @@ specified by <em class="parameter"><code>tag</code></em>
 .  The terminal keeps a reference to <em class="parameter"><code>cursor</code></em>
 .</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.57.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.54.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -2968,7 +2848,7 @@ vte_terminal_match_set_cursor_type (<em class="parameter"><code><a class="link" 
 specified by <em class="parameter"><code>tag</code></em>
 .</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.58.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.55.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3006,7 +2886,7 @@ vte_terminal_match_set_cursor_name (<em class="parameter"><code><a class="link" 
 specified by <em class="parameter"><code>tag</code></em>
 .</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.59.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.56.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3045,7 +2925,7 @@ the width of ambiguous-width characters is fixed.</p>
 <p>This setting only takes effect the next time the terminal is reset, either
 via escape sequence or with <a class="link" href="VteTerminal.html#vte-terminal-reset" title="vte_terminal_reset ()"><code class="function">vte_terminal_reset()</code></a>.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.60.6"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.57.6"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3076,7 +2956,7 @@ vte_terminal_get_cjk_ambiguous_width ();</pre>
 <p>Returns whether ambiguous-width characters are narrow or wide when using
 the UTF-8 encoding (<a class="link" href="VteTerminal.html#vte-terminal-set-encoding" title="vte_terminal_set_encoding ()"><code class="function">vte_terminal_set_encoding()</code></a>).</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.61.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.58.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3091,7 +2971,7 @@ the UTF-8 encoding (<a class="link" href="VteTerminal.html#vte-terminal-set-enco
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.61.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.58.6"></a><h4>Returns</h4>
 <p> 1 if ambiguous-width characters are narrow, or 2 if they are wide</p>
 <p></p>
 </div>
@@ -3108,7 +2988,7 @@ be encoded with.  For certain terminal types, applications executing in the
 terminal can change the encoding. If <em class="parameter"><code>codeset</code></em>
  is <code class="literal">NULL</code>, it uses "UTF-8".</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.62.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.59.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3135,7 +3015,7 @@ terminal can change the encoding. If <em class="parameter"><code>codeset</code><
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.62.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.59.6"></a><h4>Returns</h4>
 <p> <code class="literal">TRUE</code> if the encoding could be changed to the specified one,
 or <code class="literal">FALSE</code> with <em class="parameter"><code>error</code></em>
 set to <code class="literal">G_CONVERT_ERROR_NO_CONVERSION</code>.</p>
@@ -3150,7 +3030,7 @@ vte_terminal_get_encoding ();</pre>
 <p>Determines the name of the encoding in which the terminal expects data to be
 encoded.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.63.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.60.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3165,7 +3045,7 @@ encoded.</p>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.63.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.60.6"></a><h4>Returns</h4>
 <p> the current encoding for the terminal. </p>
 <p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
 </div>
@@ -3193,7 +3073,7 @@ processing) during the write operation, which may take a long time
 depending on scrollback history and <em class="parameter"><code>stream</code></em>
  availability for writing.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.64.7"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.61.7"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3230,7 +3110,7 @@ depending on scrollback history and <em class="parameter"><code>stream</code></e
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.64.8"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.61.8"></a><h4>Returns</h4>
 <p> <code class="literal">TRUE</code> on success, <code class="literal">FALSE</code> if there was an error</p>
 <p></p>
 </div>
@@ -3243,7 +3123,7 @@ vte_terminal_search_find_next ();</pre>
 <p>Searches the next string matching the search regex set with
 <a class="link" href="VteTerminal.html#vte-terminal-search-set-gregex" title="vte_terminal_search_set_gregex ()"><code class="function">vte_terminal_search_set_gregex()</code></a>.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.65.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.62.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3258,7 +3138,7 @@ vte_terminal_search_find_next ();</pre>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.65.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.62.6"></a><h4>Returns</h4>
 <p> <code class="literal">TRUE</code> if a match was found</p>
 <p></p>
 </div>
@@ -3272,7 +3152,7 @@ vte_terminal_search_find_previous ();</pre>
 <p>Searches the previous string matching the search regex set with
 <a class="link" href="VteTerminal.html#vte-terminal-search-set-gregex" title="vte_terminal_search_set_gregex ()"><code class="function">vte_terminal_search_set_gregex()</code></a>.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.66.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.63.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3287,7 +3167,7 @@ vte_terminal_search_find_previous ();</pre>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.66.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.63.6"></a><h4>Returns</h4>
 <p> <code class="literal">TRUE</code> if a match was found</p>
 <p></p>
 </div>
@@ -3299,7 +3179,7 @@ vte_terminal_search_find_previous ();</pre>
 <pre class="programlisting"><span class="returnvalue">GRegex</span> *
 vte_terminal_search_get_gregex ();</pre>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.67.4"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.64.4"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3314,7 +3194,7 @@ vte_terminal_search_get_gregex ();</pre>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.67.5"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.64.5"></a><h4>Returns</h4>
 <p> the search <span class="type">GRegex</span> regex set in <em class="parameter"><code>terminal</code></em>
 , or <code class="literal">NULL</code>. </p>
 <p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
@@ -3327,7 +3207,7 @@ vte_terminal_search_get_gregex ();</pre>
 <pre class="programlisting"><span class="returnvalue">gboolean</span>
 vte_terminal_search_get_wrap_around ();</pre>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.68.4"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.65.4"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3342,7 +3222,7 @@ vte_terminal_search_get_wrap_around ();</pre>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.68.5"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.65.5"></a><h4>Returns</h4>
 <p> whether searching will wrap around</p>
 <p></p>
 </div>
@@ -3356,7 +3236,7 @@ vte_terminal_search_set_gregex (<em class="parameter"><code><a class="link" href
                                 <em class="parameter"><code><span class="type">GRegex</span> *regex</code></em>);</pre>
 <p>Sets the <span class="type">GRegex</span> regex to search for. Unsets the search regex when passed <code class="literal">NULL</code>.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.69.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.66.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3392,7 +3272,7 @@ vte_terminal_search_set_wrap_around (<em class="parameter"><code><a class="link"
 <p>Sets whether search should wrap around to the beginning of the
 terminal content when reaching its end.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.70.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.67.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3423,7 +3303,7 @@ vte_get_user_shell (<em class="parameter"><code><span class="type">void</span></
 <p>Gets the user's shell, or <code class="literal">NULL</code>. In the latter case, the
 system default (usually "/bin/sh") should be used.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.71.5"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.68.5"></a><h4>Returns</h4>
 <p> a newly allocated string with the
 user's shell, or <code class="literal">NULL</code>. </p>
 <p><span class="annotation">[<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>][<acronym title="Override the parsed C type with given type."><span class="acronym">type</span></acronym> filename]</span></p>
@@ -3461,7 +3341,7 @@ descriptors except stdin/stdout/stderr will be closed before calling <code class
 in the child.</p>
 <p>See <a href="vte-Vte-PTY.html#vte-pty-new"><code class="function">vte_pty_new()</code></a>, <code class="function">g_spawn_async()</code> and <a class="link" href="VteTerminal.html#vte-terminal-watch-child" title="vte_terminal_watch_child ()"><code class="function">vte_terminal_watch_child()</code></a> for more information.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.72.8"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.69.8"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3531,7 +3411,7 @@ variables to be added to the environment before starting the process, or <code c
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.72.9"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.69.9"></a><h4>Returns</h4>
 <p> <code class="literal">TRUE</code> on success, or <code class="literal">FALSE</code> on error with <em class="parameter"><code>error</code></em>
 filled in</p>
 <p></p>
@@ -3546,7 +3426,7 @@ vte_terminal_get_pty ();</pre>
 <p>Returns the <a class="link" href="vte-Vte-PTY.html#VtePty"><span class="type">VtePty</span></a> of <em class="parameter"><code>terminal</code></em>
 .</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.73.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.70.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3561,7 +3441,7 @@ vte_terminal_get_pty ();</pre>
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.73.6"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.70.6"></a><h4>Returns</h4>
 <p> a <a class="link" href="vte-Vte-PTY.html#VtePty"><span class="type">VtePty</span></a>, or <code class="literal">NULL</code>. </p>
 <p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
 </div>
@@ -3577,7 +3457,7 @@ vte_terminal_set_pty (<em class="parameter"><code><a class="link" href="VteTermi
 .
 Use <code class="literal">NULL</code> to unset the PTY.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.74.5"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.71.5"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3611,7 +3491,7 @@ vte_terminal_pty_new_sync (<em class="parameter"><code><a class="link" href="Vte
 from <a href="VteTerminal.html#VteTerminal--emulation"><span class="type">“emulation”</span></a>.</p>
 <p>See <a href="vte-Vte-PTY.html#vte-pty-new"><code class="function">vte_pty_new()</code></a> for more information.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.75.6"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.72.6"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3643,7 +3523,7 @@ from <a href="VteTerminal.html#VteTerminal--emulation"><span class="type">“emu
 </table></div>
 </div>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.75.7"></a><h4>Returns</h4>
+<a name="id-1.2.2.1.10.72.7"></a><h4>Returns</h4>
 <p> a new <a class="link" href="vte-Vte-PTY.html#VtePty"><span class="type">VtePty</span></a>. </p>
 <p><span class="annotation">[<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>]</span></p>
 </div>
@@ -3668,7 +3548,7 @@ been called for <em class="parameter"><code>child_pid</code></em>
 <p>Note: when using the <code class="function">g_spawn_async()</code> family of functions,
 the <code class="literal">G_SPAWN_DO_NOT_REAP_CHILD</code> flag MUST have been passed.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.76.8"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.73.8"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3707,7 +3587,7 @@ filled are those covered by the <code class="literal">GDK_HINT_RESIZE_INC</code>
 <p><em class="parameter"><code>terminal</code></em>
  must be realized (see <code class="function">gtk_widget_get_realized()</code>).</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.77.7"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.74.7"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3752,7 +3632,7 @@ vte_terminal_set_geometry_hints_for_window
 <p><em class="parameter"><code>terminal</code></em>
  must be realized (see <code class="function">gtk_widget_get_realized()</code>).</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.10.78.6"></a><h4>Parameters</h4>
+<a name="id-1.2.2.1.10.75.6"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="150px" class="parameters_name">
@@ -3780,6 +3660,84 @@ vte_terminal_set_geometry_hints_for_window
 <pre class="programlisting"><span class="returnvalue">glong</span>
 vte_terminal_get_char_height ();</pre>
 <div class="refsect3">
+<a name="id-1.2.2.1.10.76.4"></a><h4>Parameters</h4>
+<div class="informaltable"><table width="100%" border="0">
+<colgroup>
+<col width="150px" class="parameters_name">
+<col class="parameters_description">
+<col width="200px" class="parameters_annotations">
+</colgroup>
+<tbody><tr>
+<td class="parameter_name"><p>terminal</p></td>
+<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
+<td class="parameter_annotations"> </td>
+</tr></tbody>
+</table></div>
+</div>
+<div class="refsect3">
+<a name="id-1.2.2.1.10.76.5"></a><h4>Returns</h4>
+<p> the height of a character cell</p>
+<p></p>
+</div>
+</div>
+<hr>
+<div class="refsect2">
+<a name="vte-terminal-get-char-width"></a><h3>vte_terminal_get_char_width ()</h3>
+<pre class="programlisting"><span class="returnvalue">glong</span>
+vte_terminal_get_char_width ();</pre>
+<div class="refsect3">
+<a name="id-1.2.2.1.10.77.4"></a><h4>Parameters</h4>
+<div class="informaltable"><table width="100%" border="0">
+<colgroup>
+<col width="150px" class="parameters_name">
+<col class="parameters_description">
+<col width="200px" class="parameters_annotations">
+</colgroup>
+<tbody><tr>
+<td class="parameter_name"><p>terminal</p></td>
+<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
+<td class="parameter_annotations"> </td>
+</tr></tbody>
+</table></div>
+</div>
+<div class="refsect3">
+<a name="id-1.2.2.1.10.77.5"></a><h4>Returns</h4>
+<p> the width of a character cell</p>
+<p></p>
+</div>
+</div>
+<hr>
+<div class="refsect2">
+<a name="vte-terminal-get-column-count"></a><h3>vte_terminal_get_column_count ()</h3>
+<pre class="programlisting"><span class="returnvalue">glong</span>
+vte_terminal_get_column_count ();</pre>
+<div class="refsect3">
+<a name="id-1.2.2.1.10.78.4"></a><h4>Parameters</h4>
+<div class="informaltable"><table width="100%" border="0">
+<colgroup>
+<col width="150px" class="parameters_name">
+<col class="parameters_description">
+<col width="200px" class="parameters_annotations">
+</colgroup>
+<tbody><tr>
+<td class="parameter_name"><p>terminal</p></td>
+<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
+<td class="parameter_annotations"> </td>
+</tr></tbody>
+</table></div>
+</div>
+<div class="refsect3">
+<a name="id-1.2.2.1.10.78.5"></a><h4>Returns</h4>
+<p> the number of columns</p>
+<p></p>
+</div>
+</div>
+<hr>
+<div class="refsect2">
+<a name="vte-terminal-get-icon-title"></a><h3>vte_terminal_get_icon_title ()</h3>
+<pre class="programlisting">const <span class="returnvalue">char</span> *
+vte_terminal_get_icon_title ();</pre>
+<div class="refsect3">
 <a name="id-1.2.2.1.10.79.4"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
@@ -3796,15 +3754,15 @@ vte_terminal_get_char_height ();</pre>
 </div>
 <div class="refsect3">
 <a name="id-1.2.2.1.10.79.5"></a><h4>Returns</h4>
-<p> the height of a character cell</p>
-<p></p>
+<p> the icon title. </p>
+<p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
 </div>
 </div>
 <hr>
 <div class="refsect2">
-<a name="vte-terminal-get-char-width"></a><h3>vte_terminal_get_char_width ()</h3>
+<a name="vte-terminal-get-row-count"></a><h3>vte_terminal_get_row_count ()</h3>
 <pre class="programlisting"><span class="returnvalue">glong</span>
-vte_terminal_get_char_width ();</pre>
+vte_terminal_get_row_count ();</pre>
 <div class="refsect3">
 <a name="id-1.2.2.1.10.80.4"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
@@ -3822,15 +3780,15 @@ vte_terminal_get_char_width ();</pre>
 </div>
 <div class="refsect3">
 <a name="id-1.2.2.1.10.80.5"></a><h4>Returns</h4>
-<p> the width of a character cell</p>
+<p> the number of rows</p>
 <p></p>
 </div>
 </div>
 <hr>
 <div class="refsect2">
-<a name="vte-terminal-get-column-count"></a><h3>vte_terminal_get_column_count ()</h3>
-<pre class="programlisting"><span class="returnvalue">glong</span>
-vte_terminal_get_column_count ();</pre>
+<a name="vte-terminal-get-window-title"></a><h3>vte_terminal_get_window_title ()</h3>
+<pre class="programlisting">const <span class="returnvalue">char</span> *
+vte_terminal_get_window_title ();</pre>
 <div class="refsect3">
 <a name="id-1.2.2.1.10.81.4"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
@@ -3848,15 +3806,16 @@ vte_terminal_get_column_count ();</pre>
 </div>
 <div class="refsect3">
 <a name="id-1.2.2.1.10.81.5"></a><h4>Returns</h4>
-<p> the number of columns</p>
-<p></p>
+<p> the window title. </p>
+<p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
 </div>
 </div>
 <hr>
 <div class="refsect2">
-<a name="vte-terminal-get-icon-title"></a><h3>vte_terminal_get_icon_title ()</h3>
+<a name="vte-terminal-get-current-directory-uri"></a><h3>vte_terminal_get_current_directory_uri ()</h3>
 <pre class="programlisting">const <span class="returnvalue">char</span> *
-vte_terminal_get_icon_title ();</pre>
+vte_terminal_get_current_directory_uri
+                               ();</pre>
 <div class="refsect3">
 <a name="id-1.2.2.1.10.82.4"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
@@ -3874,15 +3833,17 @@ vte_terminal_get_icon_title ();</pre>
 </div>
 <div class="refsect3">
 <a name="id-1.2.2.1.10.82.5"></a><h4>Returns</h4>
-<p> the icon title. </p>
+<p> the URI of the current directory of the
+process running in the terminal, or <code class="literal">NULL</code>. </p>
 <p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
 </div>
+<p class="since">Since 0.34</p>
 </div>
 <hr>
 <div class="refsect2">
-<a name="vte-terminal-get-row-count"></a><h3>vte_terminal_get_row_count ()</h3>
-<pre class="programlisting"><span class="returnvalue">glong</span>
-vte_terminal_get_row_count ();</pre>
+<a name="vte-terminal-get-current-file-uri"></a><h3>vte_terminal_get_current_file_uri ()</h3>
+<pre class="programlisting">const <span class="returnvalue">char</span> *
+vte_terminal_get_current_file_uri ();</pre>
 <div class="refsect3">
 <a name="id-1.2.2.1.10.83.4"></a><h4>Parameters</h4>
 <div class="informaltable"><table width="100%" border="0">
@@ -3900,87 +3861,6 @@ vte_terminal_get_row_count ();</pre>
 </div>
 <div class="refsect3">
 <a name="id-1.2.2.1.10.83.5"></a><h4>Returns</h4>
-<p> the number of rows</p>
-<p></p>
-</div>
-</div>
-<hr>
-<div class="refsect2">
-<a name="vte-terminal-get-window-title"></a><h3>vte_terminal_get_window_title ()</h3>
-<pre class="programlisting">const <span class="returnvalue">char</span> *
-vte_terminal_get_window_title ();</pre>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.84.4"></a><h4>Parameters</h4>
-<div class="informaltable"><table width="100%" border="0">
-<colgroup>
-<col width="150px" class="parameters_name">
-<col class="parameters_description">
-<col width="200px" class="parameters_annotations">
-</colgroup>
-<tbody><tr>
-<td class="parameter_name"><p>terminal</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr></tbody>
-</table></div>
-</div>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.84.5"></a><h4>Returns</h4>
-<p> the window title. </p>
-<p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
-</div>
-</div>
-<hr>
-<div class="refsect2">
-<a name="vte-terminal-get-current-directory-uri"></a><h3>vte_terminal_get_current_directory_uri ()</h3>
-<pre class="programlisting">const <span class="returnvalue">char</span> *
-vte_terminal_get_current_directory_uri
-                               ();</pre>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.85.4"></a><h4>Parameters</h4>
-<div class="informaltable"><table width="100%" border="0">
-<colgroup>
-<col width="150px" class="parameters_name">
-<col class="parameters_description">
-<col width="200px" class="parameters_annotations">
-</colgroup>
-<tbody><tr>
-<td class="parameter_name"><p>terminal</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr></tbody>
-</table></div>
-</div>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.85.5"></a><h4>Returns</h4>
-<p> the URI of the current directory of the
-process running in the terminal, or <code class="literal">NULL</code>. </p>
-<p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
-</div>
-<p class="since">Since 0.34</p>
-</div>
-<hr>
-<div class="refsect2">
-<a name="vte-terminal-get-current-file-uri"></a><h3>vte_terminal_get_current_file_uri ()</h3>
-<pre class="programlisting">const <span class="returnvalue">char</span> *
-vte_terminal_get_current_file_uri ();</pre>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.86.4"></a><h4>Parameters</h4>
-<div class="informaltable"><table width="100%" border="0">
-<colgroup>
-<col width="150px" class="parameters_name">
-<col class="parameters_description">
-<col width="200px" class="parameters_annotations">
-</colgroup>
-<tbody><tr>
-<td class="parameter_name"><p>terminal</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr></tbody>
-</table></div>
-</div>
-<div class="refsect3">
-<a name="id-1.2.2.1.10.86.5"></a><h4>Returns</h4>
 <p> the URI of the current file the
 process running in the terminal is operating on, or <code class="literal">NULL</code> if
 not set. </p>
@@ -4365,17 +4245,6 @@ allowed on the alternate screen buffer.</p>
 </div>
 <hr>
 <div class="refsect2">
-<a name="VteTerminal--visible-bell"></a><h3>The <code class="literal">“visible-bell”</code> property</h3>
-<pre class="programlisting">  “visible-bell”             <span class="type">gboolean</span></pre>
-<p>Controls whether the terminal will present a visible bell to the
-user when the child outputs the "bl" sequence.  The terminal
-will clear itself to the default foreground color and then repaint itself.</p>
-<p>Flags: Read / Write</p>
-<p>Default value: FALSE</p>
-<p class="since">Since 0.20</p>
-</div>
-<hr>
-<div class="refsect2">
 <a name="VteTerminal--window-title"></a><h3>The <code class="literal">“window-title”</code> property</h3>
 <pre class="programlisting">  “window-title”             <span class="type">gchar</span> *</pre>
 <p>The terminal's title.</p>
@@ -4387,11 +4256,11 @@ will clear itself to the default foreground color and then repaint itself.</p>
 <div class="refsect1">
 <a name="VteTerminal.signal-details"></a><h2>Signal Details</h2>
 <div class="refsect2">
-<a name="VteTerminal-beep"></a><h3>The <code class="literal">“beep”</code> signal</h3>
+<a name="VteTerminal-bell"></a><h3>The <code class="literal">“bell”</code> signal</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 user_function (<a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *vteterminal,
                <span class="type">gpointer</span>     user_data)</pre>
-<p>This signal is emitted when the a child sends a beep request to the
+<p>This signal is emitted when the a child sends a bell request to the
 terminal.</p>
 <div class="refsect3">
 <a name="id-1.2.2.1.13.2.5"></a><h4>Parameters</h4>

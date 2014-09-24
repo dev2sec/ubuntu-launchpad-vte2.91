@@ -173,7 +173,6 @@ enum {
         PROP_SCROLL_ON_KEYSTROKE,
         PROP_SCROLL_ON_OUTPUT,
         PROP_WINDOW_TITLE,
-        PROP_VISIBLE_BELL,
 };
 
 /* these static variables are guarded by the GDK mutex */
@@ -288,10 +287,6 @@ G_DEFINE_TYPE_WITH_CODE(VteTerminal, vte_terminal, GTK_TYPE_WIDGET,
                         g_type_add_class_private (g_define_type_id, sizeof (VteTerminalClassPrivate));
                         G_IMPLEMENT_INTERFACE(GTK_TYPE_SCROLLABLE, NULL))
 #endif
-
-/* Indexes in the "palette" color array for the dim colors.
- * Only the first %VTE_LEGACY_COLOR_SET_SIZE colors have dim versions.  */
-static const guchar corresponding_dim_index[] = {16,88,28,100,18,90,30,102};
 
 static void
 vte_g_array_fill(GArray *array, gconstpointer item, guint final_size)
@@ -2389,23 +2384,6 @@ _vte_terminal_set_color_bold(VteTerminal *terminal,
 }
 
 /*
- * _vte_terminal_set_color_dim:
- * @terminal: a #VteTerminal
- * @dim: the new dim color
- *
- * Sets the color used to draw dim text in the default foreground color.
- */
-static void
-_vte_terminal_set_color_dim(VteTerminal *terminal,
-                            const PangoColor *dim)
-{
-	_vte_debug_print(VTE_DEBUG_MISC,
-			"Set dim color to (%04x,%04x,%04x).\n",
-			dim->red, dim->green, dim->blue);
-	_vte_terminal_set_color_internal(terminal, VTE_DIM_FG, VTE_COLOR_SOURCE_API, dim);
-}
-
-/*
  * _vte_terminal_set_color_foreground:
  * @terminal: a #VteTerminal
  * @foreground: the new foreground color
@@ -2642,12 +2620,6 @@ _vte_terminal_set_colors(VteTerminal *terminal,
 							   1.8,
 							   &color);
 				break;
-			case VTE_DIM_FG:
-				vte_terminal_generate_bold(_vte_terminal_get_color(terminal, VTE_DEFAULT_FG),
-							   _vte_terminal_get_color(terminal, VTE_DEFAULT_BG),
-							   0.5,
-							   &color);
-				break;
 			case VTE_HIGHLIGHT_BG:
 				unset = TRUE;
 				break;
@@ -2712,37 +2684,6 @@ vte_terminal_set_color_bold(VteTerminal *terminal,
 	}
 
 	_vte_terminal_set_color_bold(terminal, &color);
-}
-
-/**
- * vte_terminal_set_color_dim:
- * @terminal: a #VteTerminal
- * @dim: (allow-none): the new dim color or %NULL
- *
- * Sets the color used to draw dim text in the default foreground color.
- * If @dim is %NULL then the default color is used.
- */
-void
-vte_terminal_set_color_dim(VteTerminal *terminal,
-                                const GdkRGBA *dim)
-{
-	PangoColor color;
-
-        g_return_if_fail(VTE_IS_TERMINAL(terminal));
-
-	if (dim == NULL)
-	{
-		vte_terminal_generate_bold(_vte_terminal_get_color(terminal, VTE_DEFAULT_FG),
-					   _vte_terminal_get_color(terminal, VTE_DEFAULT_BG),
-					   0.5,
-					   &color);
-	}
-	else
-	{
-		_pango_color_from_rgba(&color, dim);
-	}
-
-	_vte_terminal_set_color_dim(terminal, &color);
 }
 
 /**
@@ -4680,24 +4621,10 @@ _vte_terminal_audible_beep(VteTerminal *terminal)
 }
 
 void
-_vte_terminal_visible_beep(VteTerminal *terminal)
-{
-	GtkWidget *widget = &terminal->widget;
-
-	if (gtk_widget_get_realized (widget)) {
-		/* Force the repaint, max delay of UPDATE_REPEAT_TIMEOUT */
-		_vte_invalidate_all (terminal);
-	}
-}
-
-void
 _vte_terminal_beep(VteTerminal *terminal)
 {
 	if (terminal->pvt->audible_bell) {
 		_vte_terminal_audible_beep (terminal);
-	}
-	if (terminal->pvt->visible_bell) {
-		_vte_terminal_visible_beep (terminal);
 	}
 }
 
@@ -5904,10 +5831,22 @@ vte_terminal_copy_cb(GtkClipboard *clipboard, GtkSelectionData *data,
 static void
 vte_terminal_get_rgb_from_index(const VteTerminal *terminal, guint index, PangoColor *color)
 {
+        gboolean dim = FALSE;
+        if (!(index & VTE_RGB_COLOR) && (index & VTE_DIM_COLOR)) {
+                index &= ~VTE_DIM_COLOR;
+                dim = TRUE;
+        }
+
 	if (index >= VTE_LEGACY_COLORS_OFFSET && index < VTE_LEGACY_COLORS_OFFSET + VTE_LEGACY_FULL_COLOR_SET_SIZE)
 		index -= VTE_LEGACY_COLORS_OFFSET;
 	if (index < VTE_PALETTE_SIZE) {
 		memcpy(color, _vte_terminal_get_color(terminal, index), sizeof(PangoColor));
+                if (dim) {
+                        /* magic formula taken from xterm */
+                        color->red = color->red * 2 / 3;
+                        color->green = color->green * 2 / 3;
+                        color->blue = color->blue * 2 / 3;
+                }
 	} else if (index & VTE_RGB_COLOR) {
 		color->red = ((index >> 16) & 0xFF) * 257;
 		color->green = ((index >> 8) & 0xFF) * 257;
@@ -8729,13 +8668,12 @@ vte_terminal_determine_colors_internal(VteTerminal *terminal,
 		}
 	}
 
-	/* Handle half similarly */
-	if (cell->attr.half) {
-		if (fore == VTE_DEFAULT_FG)
-			fore = VTE_DIM_FG;
-		else if (fore >= VTE_LEGACY_COLORS_OFFSET && fore < VTE_LEGACY_COLORS_OFFSET + VTE_LEGACY_COLOR_SET_SIZE)
-			fore = corresponding_dim_index[fore - VTE_LEGACY_COLORS_OFFSET];
-	}
+        /* Handle dim colors.  Only apply to palette colors, dimming direct RGB wouldn't make sense.
+         * Apply to the foreground color only, but do this before handling reverse/highlight so that
+         * those can be used to dim the background instead. */
+        if (cell->attr.dim && !(fore & VTE_RGB_COLOR)) {
+	        fore |= VTE_DIM_COLOR;
+        }
 
 	/* Reverse cell? */
 	if (cell->attr.reverse) {
@@ -10647,9 +10585,6 @@ vte_terminal_get_property (GObject *object,
                 case PROP_WINDOW_TITLE:
                         g_value_set_string (value, vte_terminal_get_window_title (terminal));
                         break;
-                case PROP_VISIBLE_BELL:
-                        g_value_set_boolean (value, vte_terminal_get_visible_bell (terminal));
-                        break;
 
 		default:
 			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
@@ -10732,9 +10667,6 @@ vte_terminal_set_property (GObject *object,
                         break;
                 case PROP_SCROLL_ON_OUTPUT:
                         vte_terminal_set_scroll_on_output (terminal, g_value_get_boolean (value));
-                        break;
-                case PROP_VISIBLE_BELL:
-                        vte_terminal_set_visible_bell (terminal, g_value_get_boolean (value));
                         break;
 
                 /* Not writable */
@@ -10850,7 +10782,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	klass->copy_clipboard = vte_terminal_real_copy_clipboard;
 	klass->paste_clipboard = vte_terminal_real_paste_clipboard;
 
-        klass->beep = NULL;
+        klass->bell = NULL;
 
         /* GtkScrollable interface properties */
         g_object_class_override_property (gobject_class, PROP_HADJUSTMENT, "hadjustment");
@@ -11331,16 +11263,16 @@ vte_terminal_class_init(VteTerminalClass *klass)
 			     G_TYPE_NONE, 0);
 
         /**
-         * VteTerminal::beep:
+         * VteTerminal::bell:
          * @vteterminal: the object which received the signal
          *
-         * This signal is emitted when the a child sends a beep request to the
+         * This signal is emitted when the a child sends a bell request to the
          * terminal.
          */
-        g_signal_new(I_("beep"),
+        g_signal_new(I_("bell"),
 			     G_OBJECT_CLASS_TYPE(klass),
 			     G_SIGNAL_RUN_LAST,
-			     G_STRUCT_OFFSET(VteTerminalClass, beep),
+			     G_STRUCT_OFFSET(VteTerminalClass, bell),
 			     NULL,
 			     NULL,
                              g_cclosure_marshal_VOID__VOID,
@@ -11677,22 +11609,6 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                       NULL,
                                       G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
-        /**
-         * VteTerminal:visible-bell:
-         *
-         * Controls whether the terminal will present a visible bell to the
-         * user when the child outputs the "bl" sequence.  The terminal
-         * will clear itself to the default foreground color and then repaint itself.
-         * 
-         * Since: 0.20
-         */
-        g_object_class_install_property
-                (gobject_class,
-                 PROP_VISIBLE_BELL,
-                 g_param_spec_boolean ("visible-bell", NULL, NULL,
-                                       FALSE,
-                                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
-
 	/* Disable GtkWidget's keybindings except for Shift-F10 and MenuKey
          * which pop up the context menu.
          */
@@ -11711,6 +11627,8 @@ vte_terminal_class_init(VteTerminalClass *klass)
         gtk_css_provider_load_from_data (GTK_CSS_PROVIDER (klass->priv->style_provider),
                                          "VteTerminal {\n"
                                            "padding: 1px 1px 1px 1px;\n"
+                                           "background-color: @theme_base_color;\n"
+                                           "color: @theme_fg_color;\n"
                                          "}\n",
                                          -1, NULL);
 
@@ -11758,51 +11676,6 @@ vte_terminal_get_audible_bell(VteTerminal *terminal)
 {
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
 	return terminal->pvt->audible_bell;
-}
-
-/**
- * vte_terminal_set_visible_bell:
- * @terminal: a #VteTerminal
- * @is_visible: whether the terminal should flash on bell
- *
- * Controls whether or not the terminal will present a visible bell to the
- * user when the child outputs the "bl" sequence.  The terminal
- * will clear itself to the default foreground color and then repaint itself.
- *
- */
-void
-vte_terminal_set_visible_bell(VteTerminal *terminal, gboolean is_visible)
-{
-        VteTerminalPrivate *pvt;
-
-	g_return_if_fail(VTE_IS_TERMINAL(terminal));
-
-        pvt = terminal->pvt;
-
-        is_visible = is_visible != FALSE;
-        if (is_visible == pvt->visible_bell)
-                return;
-
-	pvt->visible_bell = is_visible;
-
-        g_object_notify (G_OBJECT (terminal), "visible-bell");
-}
-
-/**
- * vte_terminal_get_visible_bell:
- * @terminal: a #VteTerminal
- *
- * Checks whether or not the terminal will present a visible bell to the
- * user when the child outputs the "bl" sequence.  The terminal
- * will clear itself to the default foreground color and then repaint itself.
- *
- * Returns: %TRUE if visible bell is enabled, %FALSE if not
- */
-gboolean
-vte_terminal_get_visible_bell(VteTerminal *terminal)
-{
-	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
-	return terminal->pvt->visible_bell;
 }
 
 /**

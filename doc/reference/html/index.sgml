@@ -24,8 +24,6 @@
 <ANCHOR id="vte-terminal-get-font-scale" href="vte/VteTerminal.html#vte-terminal-get-font-scale">
 <ANCHOR id="vte-terminal-set-audible-bell" href="vte/VteTerminal.html#vte-terminal-set-audible-bell">
 <ANCHOR id="vte-terminal-get-audible-bell" href="vte/VteTerminal.html#vte-terminal-get-audible-bell">
-<ANCHOR id="vte-terminal-set-visible-bell" href="vte/VteTerminal.html#vte-terminal-set-visible-bell">
-<ANCHOR id="vte-terminal-get-visible-bell" href="vte/VteTerminal.html#vte-terminal-get-visible-bell">
 <ANCHOR id="vte-terminal-set-allow-bold" href="vte/VteTerminal.html#vte-terminal-set-allow-bold">
 <ANCHOR id="vte-terminal-get-allow-bold" href="vte/VteTerminal.html#vte-terminal-get-allow-bold">
 <ANCHOR id="vte-terminal-set-scroll-on-output" href="vte/VteTerminal.html#vte-terminal-set-scroll-on-output">
@@ -35,7 +33,6 @@
 <ANCHOR id="vte-terminal-set-color-bold" href="vte/VteTerminal.html#vte-terminal-set-color-bold">
 <ANCHOR id="vte-terminal-set-color-foreground" href="vte/VteTerminal.html#vte-terminal-set-color-foreground">
 <ANCHOR id="vte-terminal-set-color-background" href="vte/VteTerminal.html#vte-terminal-set-color-background">
-<ANCHOR id="vte-terminal-set-color-dim" href="vte/VteTerminal.html#vte-terminal-set-color-dim">
 <ANCHOR id="vte-terminal-set-color-cursor" href="vte/VteTerminal.html#vte-terminal-set-color-cursor">
 <ANCHOR id="vte-terminal-set-color-highlight" href="vte/VteTerminal.html#vte-terminal-set-color-highlight">
 <ANCHOR id="vte-terminal-set-color-highlight-foreground" href="vte/VteTerminal.html#vte-terminal-set-color-highlight-foreground">
@@ -120,10 +117,9 @@
 <ANCHOR id="VteTerminal--scroll-on-keystroke" href="vte/VteTerminal.html#VteTerminal--scroll-on-keystroke">
 <ANCHOR id="VteTerminal--scroll-on-output" href="vte/VteTerminal.html#VteTerminal--scroll-on-output">
 <ANCHOR id="VteTerminal--scrollback-lines" href="vte/VteTerminal.html#VteTerminal--scrollback-lines">
-<ANCHOR id="VteTerminal--visible-bell" href="vte/VteTerminal.html#VteTerminal--visible-bell">
 <ANCHOR id="VteTerminal--window-title" href="vte/VteTerminal.html#VteTerminal--window-title">
 <ANCHOR id="VteTerminal.signal-details" href="vte/VteTerminal.html#VteTerminal.signal-details">
-<ANCHOR id="VteTerminal-beep" href="vte/VteTerminal.html#VteTerminal-beep">
+<ANCHOR id="VteTerminal-bell" href="vte/VteTerminal.html#VteTerminal-bell">
 <ANCHOR id="VteTerminal-char-size-changed" href="vte/VteTerminal.html#VteTerminal-char-size-changed">
 <ANCHOR id="VteTerminal-child-exited" href="vte/VteTerminal.html#VteTerminal-child-exited">
 <ANCHOR id="VteTerminal-commit" href="vte/VteTerminal.html#VteTerminal-commit">
