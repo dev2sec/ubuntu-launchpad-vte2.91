@@ -1,3 +1,13 @@
+vte2.91 (0.38.1-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Refresh patches.
+  * Add Homepage field.
+  * Bump Standards-Version to 3.9.6. No further changes.
+  * Update debian/copyright and make it compliant to the final spec.
+
+ -- Michael Biebl <biebl@debian.org>  Tue, 14 Oct 2014 20:38:29 +0200
+
 vte2.91 (0.38.0-1) unstable; urgency=medium
 
   * New upstream release
