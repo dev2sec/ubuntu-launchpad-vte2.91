@@ -1,3 +1,11 @@
+vte2.91 (0.38.1-1ubuntu1) vivid; urgency=medium
+
+  * Take change from vte3:
+    - debian/patches/91_keep_fds.patch:
+      + Keep file descriptors open on vte_fork_pty()
+
+ -- Iain Lane <iain.lane@canonical.com>  Fri, 07 Nov 2014 15:20:18 +0000
+
 vte2.91 (0.38.1-1) unstable; urgency=medium
 
   * New upstream release.
