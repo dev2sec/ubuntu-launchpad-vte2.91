@@ -1,3 +1,12 @@
+vte2.91 (0.38.1-1ubuntu2) vivid; urgency=medium
+
+  * d/p/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch: Add
+    patch taken from upstream bug to add the VteTerminal css rule with a lower
+    priority than the theme, allowing themes to set their own values for
+    properties on the VteTerminal widget.
+
+ -- Iain Lane <iain.lane@canonical.com>  Fri, 14 Nov 2014 16:26:54 +0000
+
 vte2.91 (0.38.1-1ubuntu1) vivid; urgency=medium
 
   * Take change from vte3:
