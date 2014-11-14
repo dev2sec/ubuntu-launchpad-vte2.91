@@ -1,3 +1,4 @@
 01_scroll_notebook.patch
 fix-out-of-tree-build.patch
 91_keep_fds.patch
+0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch
