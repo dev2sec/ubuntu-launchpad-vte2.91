@@ -1,2 +1,6 @@
 01_scroll_notebook.patch
+10_check_cursor_display.patch
+11_cjk_ambiguous_width.patch
+12_zombies.patch
+13_zombies.patch
 fix-out-of-tree-build.patch
