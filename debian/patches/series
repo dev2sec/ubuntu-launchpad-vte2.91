@@ -1,6 +1,4 @@
 01_scroll_notebook.patch
-10_check_cursor_display.patch
-11_cjk_ambiguous_width.patch
-12_zombies.patch
-13_zombies.patch
+0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch
 fix-out-of-tree-build.patch
+91_keep_fds.patch
