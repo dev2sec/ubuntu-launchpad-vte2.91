@@ -1,3 +1,85 @@
+commit b033047970a7bb7e9e17c6e38ce5107daf704a7a
+Author: Debarshi Ray <debarshir@gnome.org>
+Date:   Thu Dec 4 16:46:00 2014 +0100
+
+    widget: Reap only when a child is present
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=740929
+    (cherry picked from commit 5f19e0b08cb06c76d989592e1a859ac3a23b8b4b)
+
+ src/vte.c | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+commit d9d83d455a5b67fcce030c56fbd8de921dc3fa6d
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Dec 1 13:30:52 2014 +0100
+
+    widget: Do not leave behind a zombie child when closing a terminal
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=740929
+    (cherry picked from commit 31b150146189b49fadd126edc1c373ada234c865)
+
+ src/vte.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+commit 102468e58fe48512ef100e439577d08c2ba4fb7f
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sat Nov 22 13:33:33 2014 +0100
+
+    widget: Fix installing the CJK ambiguous width property
+    
+    (cherry picked from commit 447266e2925527f898d3e9d048db7cecd2397cb7)
+
+ src/vte.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 35070eb862efb3dbda64aaa95359fc5de6e76648
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Nov 10 20:34:44 2014 +0100
+
+    Post release verion bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 5cff499de0122b44d60c189ec138b2853af10a6c
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Nov 3 18:38:30 2014 +0100
+
+    widget: Check cursor's display before using it
+    
+    (cherry picked from commit 19963440f9da89e2a3035c8a7488a92a244f22e3)
+
+ src/vte.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+commit 449f78dba66695a8646028a0c097bf05455cb0ad
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Nov 3 18:38:29 2014 +0100
+
+    docs: Remove version markers
+    
+    0.38 has a new API/ABI, so the Since: markers really aren't appropriate.
+    
+    (cherry picked from commit 0a96716b8fe1a68d397862fc4dbb60dad5625c52)
+
+ doc/reference/vte-docs.xml |  24 ----------
+ src/pty.c                  |  24 ----------
+ src/vte.c                  | 111 ---------------------------------------------
+ src/vteenums.h             |   4 --
+ src/vtepty.h               |   2 -
+ src/vteversion.h.in        |  10 ----
+ 6 files changed, 175 deletions(-)
+
+commit bc68e694c12777e6381e3b6048d357416bc7f25a
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Oct 13 20:08:33 2014 +0200
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 commit 7241be371998976baa5b0fadbbb4ce32c7168289
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Oct 13 20:01:23 2014 +0200
