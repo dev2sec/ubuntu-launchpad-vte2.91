@@ -24,8 +24,6 @@
  *
  * The terminal widget uses these functions to start commands with new controlling
  * pseudo-terminals and to resize pseudo-terminals.
- *
- * Since: 0.26
  */
 
 #include <config.h>
@@ -212,12 +210,11 @@ typedef struct {
 
 	GSpawnChildSetupFunc extra_child_setup;
 	gpointer extra_child_setup_data;
+	int keep_fd;
 } VtePtyChildSetupData;
 
 /**
  * VtePty:
- *
- * Since: 0.26
  */
 struct _VtePty {
         GObject parent_instance;
@@ -248,8 +245,6 @@ struct _VtePtyClass {
  * @pty: a #VtePty
  *
  * FIXMEchpe
- *
- * Since: 0.26
  */
 void
 vte_pty_child_setup (VtePty *pty)
@@ -352,6 +347,20 @@ vte_pty_child_setup (VtePty *pty)
 		close(fd);
 	}
 
+        if (data->keep_fd > 0) {
+                int i;
+                /* Close most descriptors. */
+                for (i = 0; i < sysconf(_SC_OPEN_MAX); i++) {
+                        if (i != data->keep_fd &&
+                            i != fd && 
+                            i != STDOUT_FILENO && 
+                            i != STDIN_FILENO && 
+                            i != STDERR_FILENO) {
+                                close(i);
+                         }
+                }
+        }
+
 	/* Reset our signals -- our parent may have done any number of
 	 * weird things to them. */
 	_vte_pty_reset_signal_handlers();
@@ -435,6 +444,24 @@ __vte_pty_merge_environ (char **envp,
 	return (gchar **) g_ptr_array_free (array, FALSE);
 }
 
+static int
+_vte_pty_keep_fd(char **env_add)
+{
+        int i;
+        const gchar *needle = "VTE_PTY_KEEP_FD=";
+
+        if (env_add == NULL)
+                return -1;
+
+        for (i = 0; env_add[i] != NULL; i++) {
+                gchar *s = strstr(env_add[i], needle);
+                if (s != NULL)
+                        return atoi(&s[strlen(needle)]);
+        }
+
+        return -1;
+}
+
 /*
  * __vte_pty_spawn:
  * @pty: a #VtePty
@@ -495,6 +522,10 @@ __vte_pty_spawn (VtePty *pty,
 
         /* add the given environment to the childs */
         envp2 = __vte_pty_merge_environ (envv, inherit_envv);
+
+        pty->priv->child_setup_data.keep_fd = _vte_pty_keep_fd(envp2);
+        if (pty->priv->child_setup_data.keep_fd > 0)
+                spawn_flags |= G_SPAWN_LEAVE_DESCRIPTORS_OPEN;
 
         _VTE_DEBUG_IF (VTE_DEBUG_MISC) {
                 g_printerr ("Spawing command:\n");
@@ -559,8 +590,6 @@ __vte_pty_spawn (VtePty *pty,
  * If setting the window size failed, @error will be set to a #GIOError.
  *
  * Returns: %TRUE on success, %FALSE on failure with @error filled in
- *
- * Since: 0.26
  */
 gboolean
 vte_pty_set_size(VtePty *pty,
@@ -615,8 +644,6 @@ vte_pty_set_size(VtePty *pty,
  * If getting the window size failed, @error will be set to a #GIOError.
  *
  * Returns: %TRUE on success, %FALSE on failure with @error filled in
- *
- * Since: 0.26
  */
 gboolean
 vte_pty_get_size(VtePty *pty,
@@ -1334,8 +1361,6 @@ _vte_pty_open_with_helper(VtePty *pty,
  * discipline do multibyte backspace correctly.
  *
  * Returns: %TRUE on success, %FALSE on failure with @error filled in
- *
- * Since: 0.26
  */
 gboolean
 vte_pty_set_utf8(VtePty *pty,
@@ -1387,8 +1412,6 @@ vte_pty_set_utf8(VtePty *pty,
  *
  * Cleans up the PTY, specifically any logging performed for the session.
  * The file descriptor to the PTY master remains open.
- *
- * Since: 0.26
  */
 void
 vte_pty_close (VtePty *pty)
@@ -1617,8 +1640,6 @@ vte_pty_class_init (VtePtyClass *klass)
          *
          * Controls how the session is recorded in lastlog, utmp, and wtmp,
          * and whether to use the GNOME PTY helper.
-         *
-         * Since: 0.26
          */
         g_object_class_install_property
                 (object_class,
@@ -1634,8 +1655,6 @@ vte_pty_class_init (VtePtyClass *klass)
          * VtePty:fd:
          *
          * The file descriptor of the PTY master.
-         *
-         * Since: 0.26
          */
         g_object_class_install_property
                 (object_class,
@@ -1656,8 +1675,6 @@ vte_pty_class_init (VtePtyClass *klass)
  * enumeration. See #GError for more information on error domains.
  *
  * Returns: the error domain for VTE PTY errors
- *
- * Since: 0.26
  */
 GQuark
 vte_pty_error_quark(void)
@@ -1705,8 +1722,6 @@ vte_pty_error_quark(void)
  * be no fallback to allocate a PTY using Unix98 PTY functions.
  *
  * Returns: (transfer full): a new #VtePty, or %NULL on error with @error filled in
- *
- * Since: 0.26
  */
 VtePty *
 vte_pty_new_sync (VtePtyFlags flags,
@@ -1734,8 +1749,6 @@ vte_pty_new_sync (VtePtyFlags flags,
  * and close it on finalize.
  *
  * Returns: (transfer full): a new #VtePty for @fd, or %NULL on error with @error filled in
- *
- * Since: 0.26
  */
 VtePty *
 vte_pty_new_foreign_sync (int fd,
