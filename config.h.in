@@ -164,9 +164,6 @@
    */
 #undef LT_OBJDIR
 
-/* Define to 1 if your C compiler doesn't accept -c and -o together. */
-#undef NO_MINUS_C_MINUS_O
-
 /* Name of package */
 #undef PACKAGE
 
@@ -224,6 +221,9 @@
 
 /* Define if you intend to use gnome-pty-helper. */
 #undef VTE_USE_GNOME_PTY_HELPER
+
+/* Define to 1 to enable gnutls support */
+#undef WITH_GNUTLS
 
 /* Define to 1 if on MINIX. */
 #undef _MINIX

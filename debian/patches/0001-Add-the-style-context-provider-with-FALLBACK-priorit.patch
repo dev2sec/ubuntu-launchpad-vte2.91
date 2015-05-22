@@ -11,11 +11,11 @@ https://bugzilla.gnome.org/show_bug.cgi?id=740123
  src/vte.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-diff --git a/src/vte.c b/src/vte.c
-index 5b7c09a..7296a88 100644
---- a/src/vte.c
-+++ b/src/vte.c
-@@ -8057,7 +8057,7 @@ vte_terminal_init(VteTerminal *terminal)
+Index: vte-0.40.2/src/vte.c
+===================================================================
+--- vte-0.40.2.orig/src/vte.c	2015-05-22 21:41:48.408356779 +0200
++++ vte-0.40.2/src/vte.c	2015-05-22 21:41:48.404356721 +0200
+@@ -8241,7 +8241,7 @@
          context = gtk_widget_get_style_context (&terminal->widget);
          gtk_style_context_add_provider (context,
                                          VTE_TERMINAL_GET_CLASS (terminal)->priv->style_provider,
@@ -24,6 +24,3 @@ index 5b7c09a..7296a88 100644
  }
  
  /* Tell GTK+ how much space we need. */
--- 
-2.1.3
-

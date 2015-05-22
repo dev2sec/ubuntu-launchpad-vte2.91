@@ -54,6 +54,7 @@ typedef struct _VteTerminalAccessiblePrivate {
 	GArray *snapshot_attributes;	/* Attributes, per byte. */
 	GArray *snapshot_linebreaks;	/* Offsets to line breaks. */
 	gint snapshot_caret;       /* Location of the cursor (in characters). */
+        gboolean text_caret_moved_pending;
 
 	char *action_descriptions[LAST_ACTION];
 } VteTerminalAccessiblePrivate;
@@ -341,7 +342,7 @@ vte_terminal_accessible_update_private_data_if_needed(VteTerminalAccessible *acc
 			"Cursor at (%ld, " "%ld).\n", ccol, crow);
 
 	/* Get the offsets to the beginnings of each line. */
-	caret = -1;
+	caret = 0;
 	for (i = 0; i < priv->snapshot_characters->len; i++) {
 		/* Get the attributes for the current cell. */
 		offset = g_array_index(priv->snapshot_characters,
@@ -357,16 +358,11 @@ vte_terminal_accessible_update_private_data_if_needed(VteTerminalAccessible *acc
 		}
 	}
 
-	/* If no cells are before the caret, then the caret must be
-	 * at the end of the buffer. */
-	if (caret == -1) {
-		caret = priv->snapshot_characters->len;
-	}
-
-	/* Notify observers if the caret moved. */
+        /* Make a note that we'll need to notify observers if the caret moved.
+         * But only notify them after sending text-changed. */
 	if (caret != priv->snapshot_caret) {
 		priv->snapshot_caret = caret;
-		emit_text_caret_moved(G_OBJECT(accessible), caret);
+                priv->text_caret_moved_pending = TRUE;
 	}
 
 	/* Done updating the caret position, whether we needed to or not. */
@@ -377,6 +373,17 @@ vte_terminal_accessible_update_private_data_if_needed(VteTerminalAccessible *acc
 			"%ld cells, %ld characters.\n",
 			(long)priv->snapshot_attributes->len,
 			(long)priv->snapshot_characters->len);
+}
+
+static void
+vte_terminal_accessible_maybe_emit_text_caret_moved(VteTerminalAccessible *accessible)
+{
+        VteTerminalAccessiblePrivate *priv = _vte_terminal_accessible_get_instance_private(accessible);
+
+        if (priv->text_caret_moved_pending) {
+                emit_text_caret_moved(G_OBJECT(accessible), priv->snapshot_caret);
+                priv->text_caret_moved_pending = FALSE;
+        }
 }
 
 /* A signal handler to catch "text-inserted/deleted/modified" signals. */
@@ -484,6 +491,8 @@ vte_terminal_accessible_text_modified(VteTerminal *terminal, gpointer data)
 		}
 	}
 
+        vte_terminal_accessible_maybe_emit_text_caret_moved(accessible);
+
         g_string_free(old_text, TRUE);
         g_array_free(old_characters, TRUE);
 }
@@ -527,6 +536,7 @@ vte_terminal_accessible_text_scrolled(VteTerminal *terminal,
 							 priv->snapshot_text->len);
 			}
 		}
+                vte_terminal_accessible_maybe_emit_text_caret_moved(accessible);
 		return;
 	}
 	/* Find the start point. */
@@ -581,6 +591,7 @@ vte_terminal_accessible_text_scrolled(VteTerminal *terminal,
 							 len - i);
 			}
 		}
+                vte_terminal_accessible_maybe_emit_text_caret_moved(accessible);
 		return;
 	}
 	/* We scrolled down, so text was added at the bottom and removed
@@ -625,6 +636,7 @@ vte_terminal_accessible_text_scrolled(VteTerminal *terminal,
 							 len - i);
 			}
 		}
+                vte_terminal_accessible_maybe_emit_text_caret_moved(accessible);
 		return;
 	}
 	g_assert_not_reached();
@@ -642,6 +654,7 @@ vte_terminal_accessible_invalidate_cursor(VteTerminal *terminal, gpointer data)
 	priv->snapshot_caret_invalid = TRUE;
 	vte_terminal_accessible_update_private_data_if_needed(accessible,
 							      NULL, NULL);
+        vte_terminal_accessible_maybe_emit_text_caret_moved(accessible);
 }
 
 /* Handle title changes by resetting the description. */
@@ -758,6 +771,7 @@ _vte_terminal_accessible_init (VteTerminalAccessible *accessible)
 	priv->snapshot_caret = -1;
 	priv->snapshot_contents_invalid = TRUE;
 	priv->snapshot_caret_invalid = TRUE;
+        priv->text_caret_moved_pending = FALSE;
 }
 
 static void
@@ -893,11 +907,14 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 {
         VteTerminalAccessible *accessible = VTE_TERMINAL_ACCESSIBLE(text);
 	VteTerminalAccessiblePrivate *priv = _vte_terminal_accessible_get_instance_private(accessible);
+        VteTerminal *terminal;
 	gunichar current, prev, next;
 	guint start, end, line;
 
 	vte_terminal_accessible_update_private_data_if_needed(accessible,
 							      NULL, NULL);
+
+        terminal = VTE_TERMINAL(gtk_accessible_get_widget (GTK_ACCESSIBLE(text)));
 
 	_vte_debug_print(VTE_DEBUG_ALLY,
 			"Getting %s %s at %d of %d.\n",
@@ -931,7 +948,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			/* Back up to the previous non-word-word transition. */
 			while (offset > 0) {
 				prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-				if (_vte_is_word_char(prev)) {
+				if (_vte_terminal_is_word_char(terminal, prev)) {
 					offset--;
 				} else {
 					break;
@@ -945,7 +962,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			if (direction == direction_previous) {
 				while (offset > 0) {
 					prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-					if (!_vte_is_word_char(prev)) {
+					if (!_vte_terminal_is_word_char(terminal, prev)) {
 						offset--;
 					} else {
 						break;
@@ -953,7 +970,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 				}
 				while (offset > 0) {
 					prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-					if (_vte_is_word_char(prev)) {
+					if (_vte_terminal_is_word_char(terminal, prev)) {
 						offset--;
 					} else {
 						break;
@@ -968,7 +985,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			if (direction == direction_next) {
 				while (offset < (int) priv->snapshot_characters->len) {
 					next = vte_terminal_accessible_get_character_at_offset(text, offset);
-					if (_vte_is_word_char(next)) {
+					if (_vte_terminal_is_word_char(terminal, next)) {
 						offset++;
 					} else {
 						break;
@@ -976,7 +993,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 				}
 				while (offset < (int) priv->snapshot_characters->len) {
 					next = vte_terminal_accessible_get_character_at_offset(text, offset);
-					if (!_vte_is_word_char(next)) {
+					if (!_vte_terminal_is_word_char(terminal, next)) {
 						offset++;
 					} else {
 						break;
@@ -987,7 +1004,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			/* Now find the end of this word. */
 			while (offset < (int) priv->snapshot_characters->len) {
 				current = vte_terminal_accessible_get_character_at_offset(text, offset);
-				if (_vte_is_word_char(current)) {
+				if (_vte_terminal_is_word_char(terminal, current)) {
 					offset++;
 				} else {
 					break;
@@ -997,7 +1014,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			/* Now find the next non-word-word transition */
 			while (offset < (int) priv->snapshot_characters->len) {
 				next = vte_terminal_accessible_get_character_at_offset(text, offset);
-				if (!_vte_is_word_char(next)) {
+				if (!_vte_terminal_is_word_char(terminal, next)) {
 					offset++;
 				} else {
 					break;
@@ -1010,8 +1027,8 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			current = vte_terminal_accessible_get_character_at_offset(text, offset);
 			while (offset > 0) {
 				prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-				if (_vte_is_word_char(prev) &&
-				    !_vte_is_word_char(current)) {
+				if (_vte_terminal_is_word_char(terminal, prev) &&
+				    !_vte_terminal_is_word_char(terminal, current)) {
 					break;
 				} else {
 					offset--;
@@ -1026,7 +1043,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			if (direction == direction_previous) {
 				while (offset > 0) {
 					prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-					if (_vte_is_word_char(prev)) {
+					if (_vte_terminal_is_word_char(terminal, prev)) {
 						offset--;
 					} else {
 						break;
@@ -1035,8 +1052,8 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 				current = vte_terminal_accessible_get_character_at_offset(text, offset);
 				while (offset > 0) {
 					prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-					if (_vte_is_word_char(prev) &&
-					    !_vte_is_word_char(current)) {
+					if (_vte_terminal_is_word_char(terminal, prev) &&
+					    !_vte_terminal_is_word_char(terminal, current)) {
 						break;
 					} else {
 						offset--;
@@ -1052,7 +1069,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			if (direction == direction_next) {
 				while (offset < (int) priv->snapshot_characters->len) {
 					current = vte_terminal_accessible_get_character_at_offset(text, offset);
-					if (!_vte_is_word_char(current)) {
+					if (!_vte_terminal_is_word_char(terminal, current)) {
 						offset++;
 					} else {
 						break;
@@ -1060,7 +1077,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 				}
 				while (offset < (int) priv->snapshot_characters->len) {
 					current = vte_terminal_accessible_get_character_at_offset(text, offset);
-					if (_vte_is_word_char(current)) {
+					if (_vte_terminal_is_word_char(terminal, current)) {
 						offset++;
 					} else {
 						break;
@@ -1071,7 +1088,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			/* Now find the next word end. */
 			while (offset < (int) priv->snapshot_characters->len) {
 				current = vte_terminal_accessible_get_character_at_offset(text, offset);
-				if (!_vte_is_word_char(current)) {
+				if (!_vte_terminal_is_word_char(terminal, current)) {
 					offset++;
 				} else {
 					break;
@@ -1079,7 +1096,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			}
 			while (offset < (int) priv->snapshot_characters->len) {
 				current = vte_terminal_accessible_get_character_at_offset(text, offset);
-				if (_vte_is_word_char(current)) {
+				if (_vte_terminal_is_word_char(terminal, current)) {
 					offset++;
 				} else {
 					break;

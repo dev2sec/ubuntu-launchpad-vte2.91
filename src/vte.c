@@ -82,8 +82,9 @@ typedef gunichar wint_t;
 #define howmany(x, y) (((x) + ((y) - 1)) / (y))
 #endif
 
-#define WORD_CHAR_ASCII_PUNCT "-,.;/?%&#:_=+@~"
+#define WORD_CHAR_EXCEPTIONS_DEFAULT "-#%&+,./=?@\\_~\302\267"
 
+static int _vte_unichar_width(gunichar c, int utf8_ambiguous_width);
 static void vte_terminal_set_visibility (VteTerminal *terminal, GdkVisibilityState state);
 static void vte_terminal_paste(VteTerminal *terminal, GdkAtom board);
 static void vte_terminal_real_copy_clipboard(VteTerminal *terminal);
@@ -132,8 +133,10 @@ static void vte_terminal_add_process_timeout (VteTerminal *terminal);
 static void add_update_timeout (VteTerminal *terminal);
 static void remove_update_timeout (VteTerminal *terminal);
 static void reset_update_regions (VteTerminal *terminal);
-static void vte_terminal_set_cursor_blinks_internal(VteTerminal *terminal, gboolean blink);
+static void vte_terminal_update_cursor_blinks_internal(VteTerminal *terminal);
 static void _vte_check_cursor_blink(VteTerminal *terminal);
+static VteCursorShape _vte_terminal_decscusr_cursor_shape(VteTerminal *terminal);
+static VteCursorBlinkMode _vte_terminal_decscusr_cursor_blink(VteTerminal *terminal);
 
 static gboolean process_timeout (gpointer data);
 static gboolean update_timeout (gpointer data);
@@ -173,6 +176,7 @@ enum {
         PROP_SCROLL_ON_KEYSTROKE,
         PROP_SCROLL_ON_OUTPUT,
         PROP_WINDOW_TITLE,
+        PROP_WORD_CHAR_EXCEPTIONS
 };
 
 /* these static variables are guarded by the GDK mutex */
@@ -184,6 +188,22 @@ static GList *active_terminals;
 static GTimer *process_timer;
 
 static const GtkBorder default_padding = { 1, 1, 1, 1 };
+
+static int
+_vte_unichar_width(gunichar c, int utf8_ambiguous_width)
+{
+        if (G_LIKELY (c < 0x80))
+                return 1;
+        if (G_UNLIKELY (g_unichar_iszerowidth (c)))
+                return 0;
+        if (G_UNLIKELY (g_unichar_iswide (c)))
+                return 2;
+        if (G_LIKELY (utf8_ambiguous_width == 1))
+                return 1;
+        if (G_UNLIKELY (g_unichar_iswide_cjk (c)))
+                return 2;
+        return 1;
+}
 
 /* process incoming data without copying */
 static struct _vte_incoming_chunk *free_chunks;
@@ -308,12 +328,12 @@ _vte_terminal_ring_insert (VteTerminal *terminal, glong position, gboolean fill)
 	VteRing *ring = terminal->pvt->screen->row_data;
 	while (G_UNLIKELY (_vte_ring_next (ring) < position)) {
 		row = _vte_ring_append (ring);
-		if (terminal->pvt->screen->fill_defaults.attr.back != VTE_DEFAULT_BG)
-			_vte_row_data_fill (row, &terminal->pvt->screen->fill_defaults, terminal->pvt->column_count);
+                if (terminal->pvt->fill_defaults.attr.back != VTE_DEFAULT_BG)
+                        _vte_row_data_fill (row, &terminal->pvt->fill_defaults, terminal->pvt->column_count);
 	}
 	row = _vte_ring_insert (ring, position);
-	if (fill && terminal->pvt->screen->fill_defaults.attr.back != VTE_DEFAULT_BG)
-		_vte_row_data_fill (row, &terminal->pvt->screen->fill_defaults, terminal->pvt->column_count);
+        if (fill && terminal->pvt->fill_defaults.attr.back != VTE_DEFAULT_BG)
+                _vte_row_data_fill (row, &terminal->pvt->fill_defaults, terminal->pvt->column_count);
 	return row;
 }
 
@@ -333,13 +353,9 @@ _vte_terminal_ring_remove (VteTerminal *terminal, glong position)
 void
 _vte_terminal_set_default_attributes(VteTerminal *terminal)
 {
-	VteScreen *screen;
-
-	screen = terminal->pvt->screen;
-
-	screen->defaults = basic_cell.cell;
-	screen->color_defaults = screen->defaults;
-	screen->fill_defaults = screen->defaults;
+        terminal->pvt->defaults = basic_cell.cell;
+        terminal->pvt->color_defaults = terminal->pvt->defaults;
+        terminal->pvt->fill_defaults = terminal->pvt->defaults;
 }
 
 /* Cause certain cells to be repainted. */
@@ -618,7 +634,7 @@ vte_terminal_preedit_width(VteTerminal *terminal, gboolean left_only)
 		     (!left_only || (i < terminal->pvt->im_preedit_cursor));
 		     i++) {
 			c = g_utf8_get_char(preedit);
-			ret += _vte_iso2022_unichar_width(terminal->pvt->iso2022, c);
+                        ret += _vte_unichar_width(c, terminal->pvt->utf8_ambiguous_width);
 			preedit = g_utf8_next_char(preedit);
 		}
 	}
@@ -696,7 +712,6 @@ _vte_invalidate_cell(VteTerminal *terminal, glong col, glong row)
 void
 _vte_invalidate_cursor_once(VteTerminal *terminal, gboolean periodic)
 {
-	VteScreen *screen;
 	const VteCell *cell;
 	gssize preedit_width;
 	glong column, row;
@@ -719,9 +734,8 @@ _vte_invalidate_cursor_once(VteTerminal *terminal, gboolean periodic)
 	if (terminal->pvt->cursor_visible) {
 		preedit_width = vte_terminal_preedit_width(terminal, FALSE);
 
-		screen = terminal->pvt->screen;
-		row = screen->cursor_current.row;
-		column = screen->cursor_current.col;
+                row = terminal->pvt->cursor.row;
+                column = terminal->pvt->cursor.col;
 		columns = 1;
 		column = find_start_column (terminal, column, row);
 		cell = vte_terminal_find_charcell(terminal, column, row);
@@ -1298,6 +1312,8 @@ vte_terminal_match_add_gregex(VteTerminal *terminal, GRegex *regex, GRegexMatchF
  *
  * Sets which cursor the terminal will use if the pointer is over the pattern
  * specified by @tag.  The terminal keeps a reference to @cursor.
+ *
+ * Deprecated: 0.40: Use vte_terminal_match_set_cursor_type() or vte_terminal_match_set_cursor_named() instead.
  */
 void
 vte_terminal_match_set_cursor(VteTerminal *terminal, int tag, GdkCursor *cursor)
@@ -1735,7 +1751,7 @@ vte_terminal_emit_adjustment_changed(VteTerminal *terminal)
 		/* The upper value is the number of rows which might be visible.  (Add
 		 * one to the cursor offset because it's zero-based.) */
 		v = MAX(_vte_ring_next(screen->row_data),
-				screen->cursor_current.row + 1);
+                        terminal->pvt->cursor.row + 1);
 		current = gtk_adjustment_get_upper(terminal->pvt->vadjustment);
 		if (current != v) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
@@ -1821,8 +1837,8 @@ _vte_terminal_adjust_adjustments(VteTerminal *terminal)
 	 * area.  Leave the scrolling delta alone because it will be updated
 	 * when the adjustment changes. */
 	screen->insert_delta = MAX(screen->insert_delta, delta);
-	screen->cursor_current.row = MAX(screen->cursor_current.row,
-					 screen->insert_delta);
+        terminal->pvt->cursor.row = MAX(terminal->pvt->cursor.row,
+                                        screen->insert_delta);
 
 	if (screen->scroll_delta > screen->insert_delta) {
 		vte_terminal_queue_adjustment_value_changed(terminal,
@@ -2066,9 +2082,6 @@ vte_terminal_get_encoding(VteTerminal *terminal)
  * This setting controls whether ambiguous-width characters are narrow or wide
  * when using the UTF-8 encoding (vte_terminal_set_encoding()). In all other encodings,
  * the width of ambiguous-width characters is fixed.
- *
- * This setting only takes effect the next time the terminal is reset, either
- * via escape sequence or with vte_terminal_reset().
  */
 void
 vte_terminal_set_cjk_ambiguous_width(VteTerminal *terminal, int width)
@@ -2076,9 +2089,7 @@ vte_terminal_set_cjk_ambiguous_width(VteTerminal *terminal, int width)
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(width == 1 || width == 2);
 
-        terminal->pvt->iso2022_utf8_ambiguous_width = width;
-        if (terminal->pvt->pty == NULL)
-                _vte_iso2022_state_set_utf8_ambiguous_width(terminal->pvt->iso2022, width);
+        terminal->pvt->utf8_ambiguous_width = width;
 }
 
 /**
@@ -2094,7 +2105,7 @@ int
 vte_terminal_get_cjk_ambiguous_width(VteTerminal *terminal)
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), 1);
-        return terminal->pvt->iso2022_utf8_ambiguous_width;
+        return terminal->pvt->utf8_ambiguous_width;
 }
 
 static inline VteRowData *
@@ -2120,7 +2131,7 @@ _vte_terminal_ensure_row (VteTerminal *terminal)
 
 	/* Must make sure we're in a sane area. */
 	screen = terminal->pvt->screen;
-	v = screen->cursor_current.row;
+        v = terminal->pvt->cursor.row;
 
 	/* Figure out how many rows we need to add. */
 	delta = v - _vte_ring_next(screen->row_data) + 1;
@@ -2142,7 +2153,7 @@ vte_terminal_ensure_cursor(VteTerminal *terminal)
 	VteRowData *row;
 
 	row = _vte_terminal_ensure_row (terminal);
-	_vte_row_data_fill (row, &basic_cell.cell, terminal->pvt->screen->cursor_current.col);
+        _vte_row_data_fill (row, &basic_cell.cell, terminal->pvt->cursor.col);
 
 	return row;
 }
@@ -2160,7 +2171,7 @@ _vte_terminal_update_insert_delta(VteTerminal *terminal)
 	/* The total number of lines.  Add one to the cursor offset
 	 * because it's zero-based. */
 	rows = _vte_ring_next (screen->row_data);
-	delta = screen->cursor_current.row - rows + 1;
+        delta = terminal->pvt->cursor.row - rows + 1;
 	if (G_UNLIKELY (delta > 0)) {
 		vte_terminal_insert_rows (terminal, delta);
 		rows = _vte_ring_next (screen->row_data);
@@ -2172,7 +2183,7 @@ _vte_terminal_update_insert_delta(VteTerminal *terminal)
 	delta = screen->insert_delta;
 	delta = MIN(delta, rows - terminal->pvt->row_count);
 	delta = MAX(delta,
-		    screen->cursor_current.row - (terminal->pvt->row_count - 1));
+                    terminal->pvt->cursor.row - (terminal->pvt->row_count - 1));
 	delta = MAX(delta, _vte_ring_delta(screen->row_data));
 
 	/* Adjust the insert delta and scroll if needed. */
@@ -2512,19 +2523,15 @@ _vte_terminal_set_color_highlight_foreground(VteTerminal *terminal,
  * @palette: (array length=palette_size zero-terminated=0) (element-type Gdk.Color): the color palette
  * @palette_size: the number of entries in @palette
  *
- * The terminal widget uses a 28-color model comprised of the default foreground
- * and background colors, the bold foreground color, the dim foreground
- * color, an eight color palette, bold versions of the eight color palette,
- * and a dim version of the the eight color palette.
+ * @palette specifies the new values for the 256 palette colors: 8 standard colors,
+ * their 8 bright counterparts, 6x6x6 color cube, and 24 grayscale colors.
+ * Omitted entries will default to a hardcoded value.
  *
- * @palette_size must be either 0, 8, 16, or 24, or between 25 and 256 inclusive.
- * If @foreground is %NULL and
- * @palette_size is greater than 0, the new foreground color is taken from
- * @palette[7].  If @background is %NULL and @palette_size is greater than 0,
- * the new background color is taken from @palette[0].  If
- * @palette_size is 8 or 16, the third (dim) and possibly the second (bold)
- * 8-color palettes are extrapolated from the new background color and the items
- * in @palette.
+ * @palette_size must be 0, 8, 16, 232 or 256.
+ *
+ * If @foreground is %NULL and @palette_size is greater than 0, the new foreground
+ * color is taken from @palette[7].  If @background is %NULL and @palette_size is
+ * greater than 0, the new background color is taken from @palette[0].
  */
 static void
 _vte_terminal_set_colors(VteTerminal *terminal,
@@ -2786,19 +2793,15 @@ vte_terminal_set_color_highlight_foreground(VteTerminal *terminal,
  * @palette: (array length=palette_size zero-terminated=0) (element-type Gdk.RGBA) (allow-none): the color palette
  * @palette_size: the number of entries in @palette
  *
- * The terminal widget uses a 28-color model comprised of the default foreground
- * and background colors, the bold foreground color, the dim foreground
- * color, an eight color palette, bold versions of the eight color palette,
- * and a dim version of the the eight color palette.
+ * @palette specifies the new values for the 256 palette colors: 8 standard colors,
+ * their 8 bright counterparts, 6x6x6 color cube, and 24 grayscale colors.
+ * Omitted entries will default to a hardcoded value.
  *
- * @palette_size must be either 0, 8, 16, or 24, or between 25 and 256 inclusive.
- * If @foreground is %NULL and
- * @palette_size is greater than 0, the new foreground color is taken from
- * @palette[7].  If @background is %NULL and @palette_size is greater than 0,
- * the new background color is taken from @palette[0].  If
- * @palette_size is 8 or 16, the third (dim) and possibly the second (bold)
- * 8-color palettes are extrapolated from the new background color and the items
- * in @palette.
+ * @palette_size must be 0, 8, 16, 232 or 256.
+ *
+ * If @foreground is %NULL and @palette_size is greater than 0, the new foreground
+ * color is taken from @palette[7].  If @background is %NULL and @palette_size is
+ * greater than 0, the new background color is taken from @palette[0].
  */
 void
 vte_terminal_set_colors(VteTerminal *terminal,
@@ -2814,8 +2817,8 @@ vte_terminal_set_colors(VteTerminal *terminal,
 	g_return_if_fail((palette_size == 0) ||
 			 (palette_size == 8) ||
 			 (palette_size == 16) ||
-			 (palette_size == 24) ||
-			 (palette_size > 24 && palette_size <= 256));
+			 (palette_size == 232) ||
+			 (palette_size == 256));
 
 	pal = g_new (PangoColor, palette_size);
 	for (i = 0; i < palette_size; ++i)
@@ -2912,7 +2915,7 @@ _vte_terminal_cleanup_fragments(VteTerminal *terminal,
                         cell_end->attr.columns = 1;
                         _vte_invalidate_cells(terminal,
                                               end, 1,
-                                              terminal->pvt->screen->cursor_current.row, 1);
+                                              terminal->pvt->cursor.row, 1);
                 }
         }
 
@@ -2938,7 +2941,7 @@ _vte_terminal_cleanup_fragments(VteTerminal *terminal,
                                         g_assert(start - col == 1);
                                         _vte_invalidate_cells(terminal,
                                                               col, 1,
-                                                              terminal->pvt->screen->cursor_current.row, 1);
+                                                              terminal->pvt->cursor.row, 1);
                                 }
                                 keep_going = FALSE;
                         }
@@ -2958,26 +2961,26 @@ _vte_terminal_cursor_down (VteTerminal *terminal)
 
 	screen = terminal->pvt->screen;
 
-	if (screen->scrolling_restricted) {
-		start = screen->insert_delta + screen->scrolling_region.start;
-		end = screen->insert_delta + screen->scrolling_region.end;
+        if (terminal->pvt->scrolling_restricted) {
+                start = screen->insert_delta + terminal->pvt->scrolling_region.start;
+                end = screen->insert_delta + terminal->pvt->scrolling_region.end;
 	} else {
 		start = screen->insert_delta;
 		end = start + terminal->pvt->row_count - 1;
 	}
-	if (screen->cursor_current.row == end) {
-		if (screen->scrolling_restricted) {
+        if (terminal->pvt->cursor.row == end) {
+                if (terminal->pvt->scrolling_restricted) {
 			if (start == screen->insert_delta) {
 				/* Scroll this line into the scrollback
 				 * buffer by inserting a line at the next
 				 * line and scrolling the area up. */
 				screen->insert_delta++;
-				screen->cursor_current.row++;
+                                terminal->pvt->cursor.row++;
 				/* update start and end, as they are relative
 				 * to insert_delta. */
 				start++;
 				end++;
-				_vte_terminal_ring_insert (terminal, screen->cursor_current.row, FALSE);
+                                _vte_terminal_ring_insert (terminal, terminal->pvt->cursor.row, FALSE);
 				/* Force the areas below the region to be
 				 * redrawn -- they've moved. */
 				_vte_terminal_scroll_region(terminal, start,
@@ -2999,20 +3002,75 @@ _vte_terminal_cursor_down (VteTerminal *terminal)
 			}
 		} else {
 			/* Scroll up with history. */
-			screen->cursor_current.row++;
+                        terminal->pvt->cursor.row++;
 			_vte_terminal_update_insert_delta(terminal);
 		}
 
 		/* Match xterm and fill the new row when scrolling. */
-		if (screen->fill_defaults.attr.back != VTE_DEFAULT_BG) {
+                if (terminal->pvt->fill_defaults.attr.back != VTE_DEFAULT_BG) {
 			VteRowData *rowdata;
 			rowdata = _vte_terminal_ensure_row (terminal);
-			_vte_row_data_fill (rowdata, &screen->fill_defaults, terminal->pvt->column_count);
+                        _vte_row_data_fill (rowdata, &terminal->pvt->fill_defaults, terminal->pvt->column_count);
 		}
 	} else {
 		/* Otherwise, just move the cursor down. */
-		screen->cursor_current.row++;
+                terminal->pvt->cursor.row++;
 	}
+}
+
+/* Drop the scrollback. */
+void
+_vte_terminal_drop_scrollback (VteTerminal *terminal)
+{
+        /* Only for normal screen; alternate screen doesn't have a scrollback. */
+        _vte_ring_drop_scrollback (terminal->pvt->normal_screen.row_data,
+                                   terminal->pvt->normal_screen.insert_delta);
+
+        if (terminal->pvt->screen == &terminal->pvt->normal_screen) {
+                vte_terminal_queue_adjustment_value_changed (terminal, terminal->pvt->normal_screen.insert_delta);
+                _vte_terminal_adjust_adjustments_full (terminal);
+        }
+}
+
+/* Restore cursor on a screen. */
+void
+_vte_terminal_restore_cursor (VteTerminal *terminal, VteScreen *screen)
+{
+        terminal->pvt->cursor.col = screen->saved.cursor.col;
+        terminal->pvt->cursor.row = screen->insert_delta + CLAMP(screen->saved.cursor.row,
+                                                                 0, terminal->pvt->row_count - 1);
+
+        terminal->pvt->reverse_mode = screen->saved.reverse_mode;
+        terminal->pvt->origin_mode = screen->saved.origin_mode;
+        terminal->pvt->sendrecv_mode = screen->saved.sendrecv_mode;
+        terminal->pvt->insert_mode = screen->saved.insert_mode;
+        terminal->pvt->linefeed_mode = screen->saved.linefeed_mode;
+        terminal->pvt->defaults = screen->saved.defaults;
+        terminal->pvt->color_defaults = screen->saved.color_defaults;
+        terminal->pvt->fill_defaults = screen->saved.fill_defaults;
+        terminal->pvt->character_replacements[0] = screen->saved.character_replacements[0];
+        terminal->pvt->character_replacements[1] = screen->saved.character_replacements[1];
+        terminal->pvt->character_replacement = screen->saved.character_replacement;
+}
+
+/* Save cursor on a screen. */
+void
+_vte_terminal_save_cursor (VteTerminal *terminal, VteScreen *screen)
+{
+        screen->saved.cursor.col = terminal->pvt->cursor.col;
+        screen->saved.cursor.row = terminal->pvt->cursor.row - screen->insert_delta;
+
+        screen->saved.reverse_mode = terminal->pvt->reverse_mode;
+        screen->saved.origin_mode = terminal->pvt->origin_mode;
+        screen->saved.sendrecv_mode = terminal->pvt->sendrecv_mode;
+        screen->saved.insert_mode = terminal->pvt->insert_mode;
+        screen->saved.linefeed_mode = terminal->pvt->linefeed_mode;
+        screen->saved.defaults = terminal->pvt->defaults;
+        screen->saved.color_defaults = terminal->pvt->color_defaults;
+        screen->saved.fill_defaults = terminal->pvt->fill_defaults;
+        screen->saved.character_replacements[0] = terminal->pvt->character_replacements[0];
+        screen->saved.character_replacements[1] = terminal->pvt->character_replacements[1];
+        screen->saved.character_replacement = terminal->pvt->character_replacement;
 }
 
 /* Insert a single character into the stored data array. */
@@ -3027,45 +3085,74 @@ _vte_terminal_insert_char(VteTerminal *terminal, gunichar c,
 	VteScreen *screen;
 	gboolean line_wrapped = FALSE; /* cursor moved before char inserted */
 
+        /* DEC Special Character and Line Drawing Set.  VT100 and higher (per XTerm docs). */
+        static gunichar line_drawing_map[31] = {
+                0x25c6,  /* ` => diamond */
+                0x2592,  /* a => checkerboard */
+                0x2409,  /* b => HT symbol */
+                0x240c,  /* c => FF symbol */
+                0x240d,  /* d => CR symbol */
+                0x240a,  /* e => LF symbol */
+                0x00b0,  /* f => degree */
+                0x00b1,  /* g => plus/minus */
+                0x2424,  /* h => NL symbol */
+                0x240b,  /* i => VT symbol */
+                0x2518,  /* j => downright corner */
+                0x2510,  /* k => upright corner */
+                0x250c,  /* l => upleft corner */
+                0x2514,  /* m => downleft corner */
+                0x253c,  /* n => cross */
+                0x23ba,  /* o => scan line 1/9 */
+                0x23bb,  /* p => scan line 3/9 */
+                0x2500,  /* q => horizontal line (also scan line 5/9) */
+                0x23bc,  /* r => scan line 7/9 */
+                0x23bd,  /* s => scan line 9/9 */
+                0x251c,  /* t => left t */
+                0x2524,  /* u => right t */
+                0x2534,  /* v => bottom t */
+                0x252c,  /* w => top t */
+                0x2502,  /* x => vertical line */
+                0x2264,  /* y => <= */
+                0x2265,  /* z => >= */
+                0x03c0,  /* { => pi */
+                0x2260,  /* | => not equal */
+                0x00a3,  /* } => pound currency sign */
+                0x00b7,  /* ~ => bullet */
+        };
+
 	screen = terminal->pvt->screen;
-	insert |= screen->insert_mode;
+        insert |= terminal->pvt->insert_mode;
 	invalidate_now |= insert;
 
 	/* If we've enabled the special drawing set, map the characters to
 	 * Unicode. */
-	if (G_UNLIKELY (screen->alternate_charset)) {
-		_vte_debug_print(VTE_DEBUG_SUBSTITUTION,
-				"Attempting charset substitution"
-				"for U+%04X.\n", c);
-		/* See if there's a mapping for it. */
-		c = _vte_iso2022_process_single(terminal->pvt->iso2022, c, '0');
-	}
+        if (G_UNLIKELY (*terminal->pvt->character_replacement == VTE_CHARACTER_REPLACEMENT_LINE_DRAWING)) {
+                if (c >= 96 && c <= 126)
+                        c = line_drawing_map[c - 96];
+        } else if (G_UNLIKELY (*terminal->pvt->character_replacement == VTE_CHARACTER_REPLACEMENT_BRITISH)) {
+                if (G_UNLIKELY (c == '#'))
+                        c = 0x00a3;  /* pound sign */
+        }
 
 	/* Figure out how many columns this character should occupy. */
-	if (G_UNLIKELY (VTE_ISO2022_HAS_ENCODED_WIDTH(c))) {
-		columns = _vte_iso2022_get_encoded_width(c);
-		c &= ~VTE_ISO2022_ENCODED_WIDTH_MASK;
-	} else {
-		columns = _vte_iso2022_unichar_width(terminal->pvt->iso2022, c);
-	}
-
+        columns = _vte_unichar_width(c, terminal->pvt->utf8_ambiguous_width);
 
 	/* If we're autowrapping here, do it. */
-	col = screen->cursor_current.col;
+        col = terminal->pvt->cursor.col;
 	if (G_UNLIKELY (columns && col + columns > terminal->pvt->column_count)) {
 		if (terminal->pvt->autowrap) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
 					"Autowrapping before character\n");
 			/* Wrap. */
 			/* XXX clear to the end of line */
-			col = screen->cursor_current.col = 0;
+                        col = terminal->pvt->cursor.col = 0;
 			/* Mark this line as soft-wrapped. */
 			row = _vte_terminal_ensure_row (terminal);
 			row->attr.soft_wrapped = 1;
 			_vte_terminal_cursor_down (terminal);
 		} else {
 			/* Don't wrap, stay at the rightmost column. */
-			col = screen->cursor_current.col =
+                        col = terminal->pvt->cursor.col =
 				terminal->pvt->column_count - columns;
 		}
 		line_wrapped = TRUE;
@@ -3074,9 +3161,9 @@ _vte_terminal_insert_char(VteTerminal *terminal, gunichar c,
 	_vte_debug_print(VTE_DEBUG_PARSE,
 			"Inserting %ld '%c' (%d/%d) (%ld+%d, %ld), delta = %ld; ",
 			(long)c, c < 256 ? c : ' ',
-			screen->color_defaults.attr.fore,
-			screen->color_defaults.attr.back,
-			col, columns, (long)screen->cursor_current.row,
+                        terminal->pvt->color_defaults.attr.fore,
+                        terminal->pvt->color_defaults.attr.back,
+                        col, columns, (long)terminal->pvt->cursor.row,
 			(long)screen->insert_delta);
 
 
@@ -3089,7 +3176,7 @@ _vte_terminal_insert_char(VteTerminal *terminal, gunichar c,
 
 		_vte_debug_print(VTE_DEBUG_PARSE, "combining U+%04X", c);
 
-		row_num = screen->cursor_current.row;
+                row_num = terminal->pvt->cursor.row;
 		row = NULL;
 		if (G_UNLIKELY (col == 0)) {
 			/* We are at first column.  See if the previous line softwrapped.
@@ -3154,15 +3241,15 @@ _vte_terminal_insert_char(VteTerminal *terminal, gunichar c,
 	if (insert) {
                 _vte_terminal_cleanup_fragments (terminal, col, col);
 		for (i = 0; i < columns; i++)
-			_vte_row_data_insert (row, col + i, &screen->color_defaults);
+                        _vte_row_data_insert (row, col + i, &terminal->pvt->color_defaults);
 	} else {
                 _vte_terminal_cleanup_fragments (terminal, col, col + columns);
 		_vte_row_data_fill (row, &basic_cell.cell, col + columns);
 	}
 
-	attr = screen->defaults.attr;
-	attr.fore = screen->color_defaults.attr.fore;
-	attr.back = screen->color_defaults.attr.back;
+        attr = terminal->pvt->defaults.attr;
+        attr.fore = terminal->pvt->color_defaults.attr.fore;
+        attr.back = terminal->pvt->color_defaults.attr.back;
 	attr.columns = columns;
 
 	{
@@ -3189,10 +3276,10 @@ _vte_terminal_insert_char(VteTerminal *terminal, gunichar c,
 		_vte_invalidate_cells(terminal,
 				col - columns,
 				insert ? terminal->pvt->column_count : columns,
-				screen->cursor_current.row, 1);
+                                terminal->pvt->cursor.row, 1);
 	}
 
-	screen->cursor_current.col = col;
+        terminal->pvt->cursor.col = col;
 
 done:
 	/* We added text, so make a note of it. */
@@ -3441,6 +3528,27 @@ vte_get_user_shell (void)
 }
 
 /**
+ * vte_get_features:
+ *
+ * Gets a list of features vte was compiled with.
+ *
+ * Returns: (transfer none): a string with features
+ *
+ * Since: 0.40
+ */
+const char *
+vte_get_features (void)
+{
+        return
+#ifdef WITH_GNUTLS
+                "+GNUTLS"
+#else
+                "-GNUTLS"
+#endif
+                ;
+}
+
+/**
  * vte_terminal_spawn_sync:
  * @terminal: a #VteTerminal
  * @pty_flags: flags from #VtePtyFlags
@@ -3609,12 +3717,12 @@ vte_terminal_process_incoming(VteTerminal *terminal)
 	bottom = screen->insert_delta == delta;
 
 	/* Save the current cursor position. */
-	cursor = screen->cursor_current;
+        cursor = terminal->pvt->cursor;
 	cursor_visible = terminal->pvt->cursor_visible;
 
-	in_scroll_region = screen->scrolling_restricted
-	    && (screen->cursor_current.row >= (screen->insert_delta + screen->scrolling_region.start))
-	    && (screen->cursor_current.row <= (screen->insert_delta + screen->scrolling_region.end));
+        in_scroll_region = terminal->pvt->scrolling_restricted
+            && (terminal->pvt->cursor.row >= (screen->insert_delta + terminal->pvt->scrolling_region.start))
+            && (terminal->pvt->cursor.row <= (screen->insert_delta + terminal->pvt->scrolling_region.end));
 
 	/* We should only be called when there's data to process. */
 	g_assert(terminal->pvt->incoming ||
@@ -3723,9 +3831,9 @@ skip_chunk:
 			start = (next - wbuf);
 			modified = TRUE;
 
-			new_in_scroll_region = screen->scrolling_restricted
-			    && (screen->cursor_current.row >= (screen->insert_delta + screen->scrolling_region.start))
-			    && (screen->cursor_current.row <= (screen->insert_delta + screen->scrolling_region.end));
+                        new_in_scroll_region = terminal->pvt->scrolling_restricted
+                            && (terminal->pvt->cursor.row >= (screen->insert_delta + terminal->pvt->scrolling_region.start))
+                            && (terminal->pvt->cursor.row <= (screen->insert_delta + terminal->pvt->scrolling_region.end));
 
 			delta = screen->scroll_delta;	/* delta may have changed from sequence. */
 
@@ -3734,10 +3842,10 @@ skip_chunk:
                          */
 			if (invalidated_text &&
 					((new_in_scroll_region && !in_scroll_region) ||
-					 (screen->cursor_current.col > bbox_bottomright.x + VTE_CELL_BBOX_SLACK ||
-					  screen->cursor_current.col < bbox_topleft.x - VTE_CELL_BBOX_SLACK     ||
-					  screen->cursor_current.row > bbox_bottomright.y + VTE_CELL_BBOX_SLACK ||
-					  screen->cursor_current.row < bbox_topleft.y - VTE_CELL_BBOX_SLACK))) {
+                                         (terminal->pvt->cursor.col > bbox_bottomright.x + VTE_CELL_BBOX_SLACK ||
+                                          terminal->pvt->cursor.col < bbox_topleft.x - VTE_CELL_BBOX_SLACK     ||
+                                          terminal->pvt->cursor.row > bbox_bottomright.y + VTE_CELL_BBOX_SLACK ||
+                                          terminal->pvt->cursor.row < bbox_topleft.y - VTE_CELL_BBOX_SLACK))) {
 				/* Clip off any part of the box which isn't already on-screen. */
 				bbox_topleft.x = MAX(bbox_topleft.x, 0);
 				bbox_topleft.y = MAX(bbox_topleft.y, delta);
@@ -3799,38 +3907,37 @@ skip_chunk:
 				}
 			}
 			_VTE_DEBUG_IF(VTE_DEBUG_PARSE) {
-				gunichar cc = c & ~VTE_ISO2022_ENCODED_WIDTH_MASK;
-				if (cc > 255) {
-					g_printerr("U+%04lx\n", (long) cc);
+                                if (c > 255) {
+                                        g_printerr("U+%04lx\n", (long) c);
 				} else {
-					if (cc > 127) {
+                                        if (c > 127) {
 						g_printerr("%ld = ",
-								(long) cc);
+                                                                (long) c);
 					}
-					if (cc < 32) {
+                                        if (c < 32) {
 						g_printerr("^%lc\n",
-								(wint_t)cc + 64);
+                                                                (wint_t)c + 64);
 					} else {
 						g_printerr("`%lc'\n",
-								(wint_t)cc);
+                                                                (wint_t)c);
 					}
 				}
 			}
 
 			bbox_topleft.x = MIN(bbox_topleft.x,
-					screen->cursor_current.col);
+                                        terminal->pvt->cursor.col);
 			bbox_topleft.y = MIN(bbox_topleft.y,
-					screen->cursor_current.row);
+                                        terminal->pvt->cursor.row);
 
 			/* Insert the character. */
 			if (G_UNLIKELY (_vte_terminal_insert_char(terminal, c,
 						 FALSE, FALSE))) {
 				/* line wrapped, correct bbox */
 				if (invalidated_text &&
-						(screen->cursor_current.col > bbox_bottomright.x + VTE_CELL_BBOX_SLACK	||
-						 screen->cursor_current.col < bbox_topleft.x - VTE_CELL_BBOX_SLACK	||
-						 screen->cursor_current.row > bbox_bottomright.y + VTE_CELL_BBOX_SLACK	||
-						 screen->cursor_current.row < bbox_topleft.y - VTE_CELL_BBOX_SLACK)) {
+                                                (terminal->pvt->cursor.col > bbox_bottomright.x + VTE_CELL_BBOX_SLACK	||
+                                                 terminal->pvt->cursor.col < bbox_topleft.x - VTE_CELL_BBOX_SLACK	||
+                                                 terminal->pvt->cursor.row > bbox_bottomright.y + VTE_CELL_BBOX_SLACK	||
+                                                 terminal->pvt->cursor.row < bbox_topleft.y - VTE_CELL_BBOX_SLACK)) {
 					/* Clip off any part of the box which isn't already on-screen. */
 					bbox_topleft.x = MAX(bbox_topleft.x, 0);
 					bbox_topleft.y = MAX(bbox_topleft.y, delta);
@@ -3851,15 +3958,15 @@ skip_chunk:
 				}
 				bbox_topleft.x = MIN(bbox_topleft.x, 0);
 				bbox_topleft.y = MIN(bbox_topleft.y,
-						screen->cursor_current.row);
+                                                     terminal->pvt->cursor.row);
 			}
 			/* Add the cells over which we have moved to the region
 			 * which we need to refresh for the user. */
 			bbox_bottomright.x = MAX(bbox_bottomright.x,
-					screen->cursor_current.col);
-			/* cursor_current.row + 1 (defer until inv.) */
+                                                 terminal->pvt->cursor.col);
+                        /* cursor.row + 1 (defer until inv.) */
 			bbox_bottomright.y = MAX(bbox_bottomright.y,
-					screen->cursor_current.row);
+                                                 terminal->pvt->cursor.row);
 			invalidated_text = TRUE;
 
 			/* We *don't* emit flush pending signals here. */
@@ -3893,7 +4000,7 @@ skip_chunk:
 			 _vte_ring_delta(screen->row_data));
 		/* The cursor shouldn't be above or below the addressable
 		 * part of the display buffer. */
-		g_assert(screen->cursor_current.row >= screen->insert_delta);
+                g_assert(terminal->pvt->cursor.row >= terminal->pvt->screen->insert_delta);
 #endif
 
 next_match:
@@ -3967,8 +4074,8 @@ next_match:
 	}
 
 
-	if ((cursor.col != terminal->pvt->screen->cursor_current.col) ||
-	    (cursor.row != terminal->pvt->screen->cursor_current.row)) {
+        if ((cursor.col != terminal->pvt->cursor.col) ||
+            (cursor.row != terminal->pvt->cursor.row)) {
 		/* invalidate the old and new cursor positions */
 		if (cursor_visible)
 			_vte_invalidate_cell(terminal, cursor.col, cursor.row);
@@ -3984,10 +4091,10 @@ next_match:
 	/* Tell the input method where the cursor is. */
 	if (gtk_widget_get_realized (&terminal->widget)) {
 		GdkRectangle rect;
-		rect.x = terminal->pvt->screen->cursor_current.col *
+                rect.x = terminal->pvt->cursor.col *
 			 terminal->pvt->char_width + terminal->pvt->padding.left;
 		rect.width = terminal->pvt->char_width;
-		rect.y = (terminal->pvt->screen->cursor_current.row - delta) *
+                rect.y = (terminal->pvt->cursor.row - delta) *
 			 terminal->pvt->char_height + terminal->pvt->padding.top;
 		rect.height = terminal->pvt->char_height;
 		gtk_im_context_set_cursor_location(terminal->pvt->im_context,
@@ -4445,8 +4552,8 @@ vte_terminal_feed_child_using_modes(VteTerminal *terminal,
 	}
 	if (length > 0) {
 		vte_terminal_send(terminal, "UTF-8", data, length,
-				  !terminal->pvt->screen->sendrecv_mode,
-				  terminal->pvt->screen->linefeed_mode);
+                                  !terminal->pvt->sendrecv_mode,
+                                  terminal->pvt->linefeed_mode);
 	}
 }
 
@@ -4708,7 +4815,7 @@ vte_terminal_key_press(GtkWidget *widget, GdkEventKey *event)
 		/* If we're in margin bell mode and on the border of the
 		 * margin, bell. */
 		if (terminal->pvt->margin_bell) {
-			if ((terminal->pvt->screen->cursor_current.col +
+                        if ((terminal->pvt->cursor.col +
 			     (glong) terminal->pvt->bell_margin) ==
 			     terminal->pvt->column_count) {
 				_vte_terminal_beep (terminal);
@@ -5134,8 +5241,51 @@ vte_terminal_key_release(GtkWidget *widget, GdkEventKey *event)
         return FALSE;
 }
 
+static int
+compare_unichar_p(const void *u1p,
+                  const void *u2p)
+{
+        const gunichar u1 = *(gunichar*)u1p;
+        const gunichar u2 = *(gunichar*)u2p;
+        return u1 < u2 ? -1 : u1 > u2 ? 1 : 0;
+}
+
+static const guint8 word_char_by_category[] = {
+        [G_UNICODE_CONTROL]             = 2,
+        [G_UNICODE_FORMAT]              = 2,
+        [G_UNICODE_UNASSIGNED]          = 2,
+        [G_UNICODE_PRIVATE_USE]         = 0,
+        [G_UNICODE_SURROGATE]           = 2,
+        [G_UNICODE_LOWERCASE_LETTER]    = 1,
+        [G_UNICODE_MODIFIER_LETTER]     = 1,
+        [G_UNICODE_OTHER_LETTER]        = 1,
+        [G_UNICODE_TITLECASE_LETTER]    = 1,
+        [G_UNICODE_UPPERCASE_LETTER]    = 1,
+        [G_UNICODE_SPACING_MARK]        = 0,
+        [G_UNICODE_ENCLOSING_MARK]      = 0,
+        [G_UNICODE_NON_SPACING_MARK]    = 0,
+        [G_UNICODE_DECIMAL_NUMBER]      = 1,
+        [G_UNICODE_LETTER_NUMBER]       = 1,
+        [G_UNICODE_OTHER_NUMBER]        = 1,
+        [G_UNICODE_CONNECT_PUNCTUATION] = 0,
+        [G_UNICODE_DASH_PUNCTUATION]    = 0,
+        [G_UNICODE_CLOSE_PUNCTUATION]   = 0,
+        [G_UNICODE_FINAL_PUNCTUATION]   = 0,
+        [G_UNICODE_INITIAL_PUNCTUATION] = 0,
+        [G_UNICODE_OTHER_PUNCTUATION]   = 0,
+        [G_UNICODE_OPEN_PUNCTUATION]    = 0,
+        [G_UNICODE_CURRENCY_SYMBOL]     = 0,
+        [G_UNICODE_MODIFIER_SYMBOL]     = 0,
+        [G_UNICODE_MATH_SYMBOL]         = 0,
+        [G_UNICODE_OTHER_SYMBOL]        = 0,
+        [G_UNICODE_LINE_SEPARATOR]      = 2,
+        [G_UNICODE_PARAGRAPH_SEPARATOR] = 2,
+        [G_UNICODE_SPACE_SEPARATOR]     = 2,
+};
+
 /*
- * _vte_is_word_char:
+ * _vte_terminal_is_word_char:
+ * @terminal: a #VteTerminal
  * @c: a candidate Unicode code point
  *
  * Checks if a particular character is considered to be part of a word or not.
@@ -5143,13 +5293,20 @@ vte_terminal_key_release(GtkWidget *widget, GdkEventKey *event)
  * Returns: %TRUE if the character is considered to be part of a word
  */
 gboolean
-_vte_is_word_char(gunichar c)
+_vte_terminal_is_word_char(VteTerminal *terminal,
+                           gunichar c)
 {
-	return g_unichar_isgraph(c) &&
-               (g_unichar_isalnum(c) ||
-                (g_unichar_ispunct(c) &&
-                 (c >= 0x80 ||
-                  strchr (WORD_CHAR_ASCII_PUNCT, (int) c) != NULL)));
+        const guint8 v = word_char_by_category[g_unichar_type(c)];
+
+        if (v)
+                return v == 1;
+
+        /* Do we have an exception? */
+        return bsearch(&c,
+                       terminal->pvt->word_char_exceptions,
+                       terminal->pvt->word_char_exceptions_len,
+                       sizeof(gunichar),
+                       compare_unichar_p) != NULL;
 }
 
 /* Check if the characters in the two given locations are in the same class
@@ -5161,7 +5318,7 @@ vte_same_class(VteTerminal *terminal, glong acol, glong arow,
 	const VteCell *pcell = NULL;
 	gboolean word_char;
 	if ((pcell = vte_terminal_find_charcell(terminal, acol, arow)) != NULL && pcell->c != 0) {
-		word_char = _vte_is_word_char(_vte_unistr_get_base (pcell->c));
+		word_char = _vte_terminal_is_word_char(terminal, _vte_unistr_get_base (pcell->c));
 
 		/* Lets not group non-wordchars together (bug #25290) */
 		if (!word_char)
@@ -5171,7 +5328,7 @@ vte_same_class(VteTerminal *terminal, glong acol, glong arow,
 		if (pcell == NULL || pcell->c == 0) {
 			return FALSE;
 		}
-		if (word_char != _vte_is_word_char(_vte_unistr_get_base (pcell->c))) {
+		if (word_char != _vte_terminal_is_word_char(terminal, _vte_unistr_get_base (pcell->c))) {
 			return FALSE;
 		}
 		return TRUE;
@@ -5399,6 +5556,9 @@ vte_terminal_feed_mouse_event(VteTerminal *terminal,
 
 	/* Encode the button information in cb. */
 	switch (button) {
+        case 0:                 /* No button, just dragging. */
+                cb = 3;
+                break;
 	case 1:			/* Left. */
 		cb = 0;
 		break;
@@ -5532,6 +5692,7 @@ vte_terminal_maybe_send_mouse_drag(VteTerminal *terminal, GdkEventMotion *event)
 	int height = terminal->pvt->char_height;
 	long col = ((long) event->x - terminal->pvt->padding.left) / width;
 	long row = ((long) event->y - terminal->pvt->padding.top) / height;
+        int button;
 
 	/* First determine if we even want to send notification. */
 	switch (event->type) {
@@ -5541,7 +5702,7 @@ vte_terminal_maybe_send_mouse_drag(VteTerminal *terminal, GdkEventMotion *event)
 
 		if (terminal->pvt->mouse_tracking_mode < MOUSE_TRACKING_ALL_MOTION_TRACKING) {
 
-			if (terminal->pvt->mouse_last_button == 0) {
+                        if (terminal->pvt->mouse_pressed_buttons == 0) {
 				return FALSE;
 			}
 			/* the xterm doc is not clear as to whether
@@ -5556,7 +5717,16 @@ vte_terminal_maybe_send_mouse_drag(VteTerminal *terminal, GdkEventMotion *event)
 		break;
 	}
 
-	vte_terminal_feed_mouse_event(terminal, terminal->pvt->mouse_last_button,
+        /* As per xterm, report the leftmost pressed button - if any. */
+        if (terminal->pvt->mouse_pressed_buttons & 1)
+                button = 1;
+        else if (terminal->pvt->mouse_pressed_buttons & 2)
+                button = 2;
+        else if (terminal->pvt->mouse_pressed_buttons & 4)
+                button = 3;
+        else
+                button = 0;
+        vte_terminal_feed_mouse_event(terminal, button,
 				      TRUE /* drag */, FALSE /* not release */,
 				      col, row);
 	return TRUE;
@@ -6125,10 +6295,10 @@ vte_terminal_get_cursor_position(VteTerminal *terminal,
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
 	if (column) {
-		*column = terminal->pvt->screen->cursor_current.col;
+                *column = terminal->pvt->cursor.col;
 	}
 	if (row) {
-		*row = terminal->pvt->screen->cursor_current.row;
+                *row = terminal->pvt->cursor.row;
 	}
 }
 
@@ -6250,8 +6420,6 @@ vte_terminal_start_selection(VteTerminal *terminal, long x, long y,
 {
 	long delta;
 
-	terminal->pvt->selection_block_mode = !!(terminal->pvt->modifiers & GDK_CONTROL_MASK);
-
 	if (terminal->pvt->selection_block_mode)
 		selection_type = selection_type_char;
 
@@ -6364,24 +6532,22 @@ vte_terminal_extend_selection_expand (VteTerminal *terminal)
 			if (cell->attr.fragment || cell->c != 0)
 				break;
 		}
-		/* If the start point is to its right, then move the
-		 * startpoint up to the beginning of the next line
-		 * unless that would move the startpoint after the end
-		 * point, or we're in select-by-line mode. */
-		if ((sc->col >= i) &&
-				(terminal->pvt->selection_type != selection_type_line)) {
-			if (sc->row < ec->row) {
-				sc->col = 0;
-				sc->row++;
-			} else {
-				sc->col = i;
-			}
-		}
 	} else {
-		/* Snap to the leftmost column. */
-		sc->col = 0;
+                i = 0;
 	}
-	sc->col = find_start_column (terminal, sc->col, sc->row);
+        if (sc->col > i) {
+                if (terminal->pvt->selection_type == selection_type_char) {
+                        /* If the start point is neither over the used cells, nor over the first
+                         * unused one, then move it to the next line. This way you can still start
+                         * selecting at the newline character by clicking over the first unused cell.
+                         * See bug 725909. */
+                        sc->col = -1;
+                        sc->row++;
+                } else if (terminal->pvt->selection_type == selection_type_word) {
+                        sc->col = i;
+                }
+        }
+        sc->col = find_start_column (terminal, sc->col, sc->row);
 
 	/* Handle end-of-line at the end-cell. */
 	rowdata = _vte_terminal_find_row_data(terminal, ec->row);
@@ -6519,6 +6685,12 @@ vte_terminal_extend_selection_expand (VteTerminal *terminal)
 			sc->row = j;
 		}
 		/* And move forward as far as we can go. */
+                if (ec->col < 0) {
+                        /* If triple clicking on an unused area, ec already points
+                         * to the beginning of the next line after the second click.
+                         * Go back to the actual row we're at. See bug 725909. */
+                        ec->row--;
+                }
 		j = ec->row;
 		while (_vte_ring_contains (screen->row_data, j) &&
 		       vte_line_is_wrappable(terminal, j)) {
@@ -6911,7 +7083,7 @@ vte_terminal_motion_notify(GtkWidget *widget, GdkEventMotion *event)
 
 	vte_terminal_read_modifiers (terminal, (GdkEvent*) event);
 
-	if (terminal->pvt->mouse_last_button) {
+        if (terminal->pvt->mouse_pressed_buttons != 0) {
 		vte_terminal_match_hilite_hide (terminal);
 	} else {
 		/* Hilite any matches. */
@@ -6936,9 +7108,7 @@ vte_terminal_motion_notify(GtkWidget *widget, GdkEventMotion *event)
 		}
 
 		if (terminal->pvt->selecting &&
-		    ((terminal->pvt->modifiers & GDK_SHIFT_MASK) ||
-		      !terminal->pvt->mouse_tracking_mode))
-		{
+                    (terminal->pvt->mouse_handled_buttons & 1) != 0) {
 			_vte_debug_print(VTE_DEBUG_EVENTS, "Mousing drag 1.\n");
 			vte_terminal_extend_selection(terminal,
 						      x, y, FALSE, FALSE);
@@ -7042,6 +7212,7 @@ vte_terminal_button_press(GtkWidget *widget, GdkEventButton *event)
 			if (start_selecting) {
 				vte_terminal_deselect_all(terminal);
 				terminal->pvt->selecting_after_threshold = TRUE;
+                                terminal->pvt->selection_block_mode = !!(terminal->pvt->modifiers & GDK_CONTROL_MASK);
 				handled = TRUE;
 			}
 			if (extend_selecting) {
@@ -7074,6 +7245,12 @@ vte_terminal_button_press(GtkWidget *widget, GdkEventButton *event)
 		default:
 			break;
 		}
+                if (event->button >= 1 && event->button <= 3) {
+                        if (handled)
+                                terminal->pvt->mouse_handled_buttons |= (1 << (event->button - 1));
+                        else
+                                terminal->pvt->mouse_handled_buttons &= ~(1 << (event->button - 1));
+                }
 		/* If we haven't done anything yet, try sending the mouse
 		 * event to the app. */
 		if (handled == FALSE) {
@@ -7093,8 +7270,7 @@ vte_terminal_button_press(GtkWidget *widget, GdkEventButton *event)
 							     selection_type_char);
 				handled = TRUE;
 			}
-			if ((terminal->pvt->modifiers & GDK_SHIFT_MASK) ||
-			    !terminal->pvt->mouse_tracking_mode) {
+                        if ((terminal->pvt->mouse_handled_buttons & 1) != 0) {
 				vte_terminal_start_selection(terminal,
 							     x, y,
 							     selection_type_word);
@@ -7114,8 +7290,7 @@ vte_terminal_button_press(GtkWidget *widget, GdkEventButton *event)
 				x, y + (terminal->pvt->char_height * delta));
 		switch (event->button) {
 		case 1:
-			if ((terminal->pvt->modifiers & GDK_SHIFT_MASK) ||
-			    !terminal->pvt->mouse_tracking_mode) {
+                        if ((terminal->pvt->mouse_handled_buttons & 1) != 0) {
 				vte_terminal_start_selection(terminal,
 							     x, y,
 							     selection_type_line);
@@ -7132,7 +7307,8 @@ vte_terminal_button_press(GtkWidget *widget, GdkEventButton *event)
 	}
 
 	/* Save the pointer state for later use. */
-	terminal->pvt->mouse_last_button = event->button;
+        if (event->button >= 1 && event->button <= 3)
+                terminal->pvt->mouse_pressed_buttons |= (1 << (event->button - 1));
 	terminal->pvt->mouse_last_x = x;
 	terminal->pvt->mouse_last_y = y;
 
@@ -7167,10 +7343,12 @@ vte_terminal_button_release(GtkWidget *widget, GdkEventButton *event)
 				event->button, x, y);
 		switch (event->button) {
 		case 1:
-			handled = _vte_terminal_maybe_end_selection (terminal);
+                        if ((terminal->pvt->mouse_handled_buttons & 1) != 0)
+                                handled = _vte_terminal_maybe_end_selection (terminal);
 			break;
 		case 2:
-			handled = TRUE;
+                        handled = (terminal->pvt->mouse_handled_buttons & 2) != 0;
+                        terminal->pvt->mouse_handled_buttons &= ~2;
 			break;
 		case 3:
 		default:
@@ -7185,7 +7363,8 @@ vte_terminal_button_release(GtkWidget *widget, GdkEventButton *event)
 	}
 
 	/* Save the pointer state for later use. */
-	terminal->pvt->mouse_last_button = 0;
+        if (event->button >= 1 && event->button <= 3)
+                terminal->pvt->mouse_pressed_buttons &= ~(1 << (event->button - 1));
 	terminal->pvt->mouse_last_x = x;
 	terminal->pvt->mouse_last_y = y;
 	terminal->pvt->selecting_after_threshold = FALSE;
@@ -7245,7 +7424,8 @@ vte_terminal_focus_out(GtkWidget *widget, GdkEventFocus *event)
 		vte_terminal_match_hilite_hide (terminal);
 		/* Mark the cursor as invisible to disable hilite updating */
 		terminal->pvt->mouse_cursor_visible = FALSE;
-		terminal->pvt->mouse_last_button = 0;
+                terminal->pvt->mouse_pressed_buttons = 0;
+                terminal->pvt->mouse_handled_buttons = 0;
 	}
 
 	terminal->pvt->has_focus = FALSE;
@@ -7616,40 +7796,41 @@ vte_terminal_screen_set_size(VteTerminal *terminal, VteScreen *screen, glong old
 	glong old_top_lines;
 	glong new_scroll_delta;
 
+        if (terminal->pvt->selection_block_mode && do_rewrap && old_columns != terminal->pvt->column_count)
+                vte_terminal_deselect_all(terminal);
+
 	_vte_debug_print(VTE_DEBUG_RESIZE,
 			"Resizing %s screen\n"
 			"Old  insert_delta=%ld  scroll_delta=%ld\n"
-			"     cursor_current (absolute)  row=%ld  (visual line %ld)  col=%ld\n"
+                        "     cursor (absolute)  row=%ld  (visual line %ld)  col=%ld\n"
 			"     cursor_saved (relative to insert_delta)  row=%ld  col=%ld\n",
 			screen == &terminal->pvt->normal_screen ? "normal" : "alternate",
 			screen->insert_delta, screen->scroll_delta,
-			screen->cursor_current.row, screen->cursor_current.row - screen->scroll_delta + 1, screen->cursor_current.col,
-			screen->cursor_saved.row, screen->cursor_saved.col);
+                        terminal->pvt->cursor.row, terminal->pvt->cursor.row - screen->scroll_delta + 1, terminal->pvt->cursor.col,
+                        screen->saved.cursor.row, screen->saved.cursor.col);
 
-	screen->scrolling_restricted = FALSE;
-
-	cursor_saved_absolute.row = screen->cursor_saved.row + screen->insert_delta;
-	cursor_saved_absolute.col = screen->cursor_saved.col;
+        cursor_saved_absolute.row = screen->saved.cursor.row + screen->insert_delta;
+        cursor_saved_absolute.col = screen->saved.cursor.col;
 	below_viewport.row = screen->scroll_delta + old_rows;
 	below_viewport.col = 0;
-	below_current_paragraph.row = screen->cursor_current.row + 1;
+        below_current_paragraph.row = terminal->pvt->cursor.row + 1;
 	while (below_current_paragraph.row < _vte_ring_next(ring)
 	    && _vte_ring_index(ring, below_current_paragraph.row - 1)->attr.soft_wrapped) {
 		below_current_paragraph.row++;
 	}
 	below_current_paragraph.col = 0;
-	markers[0] = &screen->cursor_current;
-	markers[1] = &cursor_saved_absolute;
-	markers[2] = &below_viewport;
-	markers[3] = &below_current_paragraph;
-	if (screen == terminal->pvt->screen && terminal->pvt->has_selection) {
-		/* selection_end is inclusive, make it non-inclusive, see bug 722635. */
-		terminal->pvt->selection_end.col++;
-		markers[4] = &terminal->pvt->selection_start;
-		markers[5] = &terminal->pvt->selection_end;
-		markers[6] = NULL;
-	} else {
-		markers[4] = NULL;
+        memset(&markers, 0, sizeof(markers));
+        markers[0] = &cursor_saved_absolute;
+        markers[1] = &below_viewport;
+        markers[2] = &below_current_paragraph;
+        if (screen == terminal->pvt->screen)
+                /* Tracking the current cursor only makes sense on the active screen. */
+                markers[3] = &terminal->pvt->cursor;
+                if (terminal->pvt->has_selection) {
+                        /* selection_end is inclusive, make it non-inclusive, see bug 722635. */
+                        terminal->pvt->selection_end.col++;
+                        markers[4] = &terminal->pvt->selection_start;
+                        markers[5] = &terminal->pvt->selection_end;
 	}
 
 	old_top_lines = below_current_paragraph.row - screen->insert_delta;
@@ -7665,7 +7846,7 @@ vte_terminal_screen_set_size(VteTerminal *terminal, VteScreen *screen, glong old
 		screen->insert_delta = _vte_ring_next(ring) - terminal->pvt->row_count;
 		new_top_lines = below_current_paragraph.row - screen->insert_delta;
 		drop1 = _vte_ring_length(ring) - terminal->pvt->row_count;
-		drop2 = _vte_ring_length(ring) - below_current_paragraph.row;
+		drop2 = _vte_ring_next(ring) - below_current_paragraph.row;
 		drop3 = old_top_lines - new_top_lines;
 		drop = MIN(MIN(drop1, drop2), drop3);
 		if (drop > 0) {
@@ -7718,16 +7899,16 @@ vte_terminal_screen_set_size(VteTerminal *terminal, VteScreen *screen, glong old
 
 	/* Don't clamp, they'll be clamped when restored. Until then remember off-screen values
 	   since they might become on-screen again on subsequent resizes. */
-	screen->cursor_saved.row = cursor_saved_absolute.row - screen->insert_delta;
-	screen->cursor_saved.col = cursor_saved_absolute.col;
+        screen->saved.cursor.row = cursor_saved_absolute.row - screen->insert_delta;
+        screen->saved.cursor.col = cursor_saved_absolute.col;
 
 	_vte_debug_print(VTE_DEBUG_RESIZE,
 			"New  insert_delta=%ld  scroll_delta=%ld\n"
-			"     cursor_current (absolute)  row=%ld  (visual line %ld)  col=%ld\n"
+                        "     cursor (absolute)  row=%ld  (visual line %ld)  col=%ld\n"
 			"     cursor_saved (relative to insert_delta)  row=%ld  col=%ld\n\n",
 			screen->insert_delta, new_scroll_delta,
-			screen->cursor_current.row, screen->cursor_current.row - new_scroll_delta + 1, screen->cursor_current.col,
-			screen->cursor_saved.row, screen->cursor_saved.col);
+                        terminal->pvt->cursor.row, terminal->pvt->cursor.row - new_scroll_delta + 1, terminal->pvt->cursor.col,
+                        screen->saved.cursor.row, screen->saved.cursor.col);
 
 	if (screen == terminal->pvt->screen)
 		vte_terminal_queue_adjustment_value_changed (
@@ -7749,7 +7930,6 @@ vte_terminal_screen_set_size(VteTerminal *terminal, VteScreen *screen, glong old
 void
 vte_terminal_set_size(VteTerminal *terminal, glong columns, glong rows)
 {
-	VteScreen *screen;
 	glong old_columns, old_rows;
 
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
@@ -7777,8 +7957,10 @@ vte_terminal_set_size(VteTerminal *terminal, glong columns, glong rows)
 		terminal->pvt->column_count = columns;
 	}
 	if (old_rows != terminal->pvt->row_count || old_columns != terminal->pvt->column_count) {
-		_vte_ring_set_visible_rows_hint(terminal->pvt->normal_screen.row_data, terminal->pvt->row_count);
-		_vte_ring_set_visible_rows_hint(terminal->pvt->alternate_screen.row_data, terminal->pvt->row_count);
+                terminal->pvt->scrolling_restricted = FALSE;
+
+                _vte_ring_set_visible_rows(terminal->pvt->normal_screen.row_data, terminal->pvt->row_count);
+                _vte_ring_set_visible_rows(terminal->pvt->alternate_screen.row_data, terminal->pvt->row_count);
 
 		/* Resize the normal screen and (if rewrapping is enabled) rewrap it even if the alternate screen is visible: bug 415277 */
 		vte_terminal_screen_set_size(terminal, &terminal->pvt->normal_screen, old_columns, old_rows, terminal->pvt->rewrap_on_resize);
@@ -7790,16 +7972,10 @@ vte_terminal_set_size(VteTerminal *terminal, glong columns, glong rows)
                 vte_terminal_set_scrollback_lines(terminal,
                                                   terminal->pvt->scrollback_lines);
                 /* Ensure the cursor is valid */
-                screen = &terminal->pvt->normal_screen;
-                screen->cursor_current.row = CLAMP (screen->cursor_current.row,
-                                                    _vte_ring_delta (screen->row_data),
-                                                    MAX (_vte_ring_delta (screen->row_data),
-                                                         _vte_ring_next (screen->row_data) - 1));
-                screen = &terminal->pvt->alternate_screen;
-                screen->cursor_current.row = CLAMP (screen->cursor_current.row,
-                                                    _vte_ring_delta (screen->row_data),
-                                                    MAX (_vte_ring_delta (screen->row_data),
-                                                         _vte_ring_next (screen->row_data) - 1));
+                terminal->pvt->cursor.row = CLAMP (terminal->pvt->cursor.row,
+                                                    _vte_ring_delta (terminal->pvt->screen->row_data),
+                                                    MAX (_vte_ring_delta (terminal->pvt->screen->row_data),
+                                                         _vte_ring_next (terminal->pvt->screen->row_data) - 1));
 
 		_vte_terminal_adjust_adjustments_full (terminal);
 		gtk_widget_queue_resize_no_redraw (&terminal->widget);
@@ -7907,12 +8083,6 @@ _vte_terminal_inline_error_message(VteTerminal *terminal, const char *format, ..
 	g_free (str);
 }
 
-static void
-_vte_terminal_codeset_changed_cb(struct _vte_iso2022_state *state, gpointer p)
-{
-	vte_terminal_set_encoding(p, _vte_iso2022_state_get_codeset(state), NULL);
-}
-
 /* Initialize the terminal widget after the base widget stuff is initialized.
  * We need to create a new psuedo-terminal pair, and set ourselves up to do
  * the interpretation of sequences. */
@@ -7957,15 +8127,17 @@ vte_terminal_init(VteTerminal *terminal)
 	/* We allocated zeroed memory, just fill in non-zero stuff. */
 
 	/* Initialize the screens and histories. */
-	_vte_ring_init (pvt->alternate_screen.row_data, terminal->pvt->row_count);
-	pvt->alternate_screen.sendrecv_mode = TRUE;
+	_vte_ring_init (pvt->alternate_screen.row_data, terminal->pvt->row_count, FALSE);
 	pvt->screen = &terminal->pvt->alternate_screen;
+	_vte_ring_init (pvt->normal_screen.row_data,  VTE_SCROLLBACK_INIT, TRUE);
+	pvt->screen = &terminal->pvt->normal_screen;
+
 	_vte_terminal_set_default_attributes(terminal);
 
-	_vte_ring_init (pvt->normal_screen.row_data,  VTE_SCROLLBACK_INIT);
-	pvt->normal_screen.sendrecv_mode = TRUE;
-	pvt->screen = &terminal->pvt->normal_screen;
-	_vte_terminal_set_default_attributes(terminal);
+        /* Initialize charset modes. */
+        pvt->character_replacements[0] = VTE_CHARACTER_REPLACEMENT_NONE;
+        pvt->character_replacements[1] = VTE_CHARACTER_REPLACEMENT_NONE;
+        pvt->character_replacement = &pvt->character_replacements[0];
 
 	/* Set up the desired palette. */
 	vte_terminal_set_default_colors(terminal);
@@ -7973,11 +8145,8 @@ vte_terminal_init(VteTerminal *terminal)
 		terminal->pvt->palette[i].sources[VTE_COLOR_SOURCE_ESCAPE].is_set = FALSE;
 
 	/* Set up I/O encodings. */
-        pvt->iso2022_utf8_ambiguous_width = VTE_ISO2022_DEFAULT_UTF8_AMBIGUOUS_WIDTH;
-	pvt->iso2022 = _vte_iso2022_state_new(pvt->encoding,
-                                              pvt->iso2022_utf8_ambiguous_width,
-					      &_vte_terminal_codeset_changed_cb,
-					      terminal);
+        pvt->utf8_ambiguous_width = VTE_DEFAULT_UTF8_AMBIGUOUS_WIDTH;
+        pvt->iso2022 = _vte_iso2022_state_new(pvt->encoding);
 	pvt->incoming = NULL;
 	pvt->pending = g_array_new(FALSE, TRUE, sizeof(gunichar));
 	pvt->max_input_bytes = VTE_MAX_INPUT_READ;
@@ -7992,8 +8161,10 @@ vte_terminal_init(VteTerminal *terminal)
 	pvt->keypad_mode = VTE_KEYMODE_NORMAL;
 	pvt->cursor_mode = VTE_KEYMODE_NORMAL;
         pvt->autowrap = TRUE;
+        pvt->sendrecv_mode = TRUE;
 	pvt->dec_saved = g_hash_table_new(NULL, NULL);
         pvt->matcher = _vte_matcher_new();
+        pvt->alternate_screen_scroll = TRUE;
 
 	/* Setting the terminal type and size requires the PTY master to
 	 * be set up properly first. */
@@ -8016,7 +8187,6 @@ vte_terminal_init(VteTerminal *terminal)
 	pvt->audible_bell = TRUE;
 	pvt->bell_margin = 10;
 	pvt->allow_bold = TRUE;
-	pvt->nrc_mode = TRUE;
         pvt->deccolm_mode = FALSE;
         pvt->rewrap_on_resize = TRUE;
 	vte_terminal_set_default_tabstops(terminal);
@@ -8033,6 +8203,14 @@ vte_terminal_init(VteTerminal *terminal)
         pvt->cursor_blinks = FALSE;
         pvt->cursor_blink_mode = VTE_CURSOR_BLINK_SYSTEM;
 
+        /* DECSCUSR cursor style (shape and blinking possibly overridden
+         * via escape sequence) */
+        pvt->cursor_style = VTE_CURSOR_STYLE_TERMINAL_DEFAULT;
+
+        /* Initialize the saved cursor. */
+        _vte_terminal_save_cursor(terminal, &terminal->pvt->normal_screen);
+        _vte_terminal_save_cursor(terminal, &terminal->pvt->alternate_screen);
+
 	/* Matching data. */
 	pvt->match_regexes = g_array_new(FALSE, TRUE,
 					 sizeof(struct vte_match_regex));
@@ -8045,12 +8223,14 @@ vte_terminal_init(VteTerminal *terminal)
 	/* Set up background information. */
         pvt->background_alpha = 1.;
 
+        /* Word chars */
+        vte_terminal_set_word_char_exceptions(terminal, WORD_CHAR_EXCEPTIONS_DEFAULT);
+
+        /* Selection */
 	pvt->selection_block_mode = FALSE;
         pvt->unscaled_font_desc = pvt->fontdesc = NULL;
         pvt->font_scale = 1.;
 	pvt->has_fonts = FALSE;
-
-        pvt->alternate_screen_scroll = TRUE;
 
 	/* Not all backends generate GdkVisibilityNotify, so mark the
 	 * window as unobscured initially. */
@@ -8295,8 +8475,7 @@ vte_terminal_sync_settings (GtkSettings *settings,
         pvt->cursor_blink_cycle = blink_time / 2;
         pvt->cursor_blink_timeout = blink_timeout;
 
-        if (pvt->cursor_blink_mode == VTE_CURSOR_BLINK_SYSTEM)
-                vte_terminal_set_cursor_blinks_internal(terminal, blink);
+        vte_terminal_update_cursor_blinks_internal(terminal);
 }
 
 static void
@@ -8483,6 +8662,10 @@ vte_terminal_finalize(GObject *object)
         g_free(terminal->pvt->current_file_uri_changed);
         g_free(terminal->pvt->current_file_uri);
 
+        /* Word char exceptions */
+        g_free(terminal->pvt->word_char_exceptions_string);
+        g_free(terminal->pvt->word_char_exceptions);
+
 	/* Free public-facing data. */
 	g_free(terminal->pvt->icon_title);
 	if (terminal->pvt->vadjustment != NULL) {
@@ -8628,7 +8811,7 @@ vte_terminal_determine_colors_internal(VteTerminal *terminal,
 	back = cell->attr.back;
 
 	/* Reverse-mode switches default fore and back colors */
-	if (G_UNLIKELY (terminal->pvt->screen->reverse_mode)) {
+        if (G_UNLIKELY (terminal->pvt->reverse_mode)) {
 		if (fore == VTE_DEFAULT_FG)
 			fore = VTE_DEFAULT_BG;
 		if (back == VTE_DEFAULT_BG)
@@ -8712,15 +8895,6 @@ vte_terminal_determine_cursor_colors (VteTerminal *terminal,
 						       fore, back);
 }
 
-/* Check if a unicode character is actually a graphic character we draw
- * ourselves to handle cases where fonts don't have glyphs for them. */
-static gboolean
-vte_unichar_is_local_graphic(vteunistr c)
-{
-        /* Box Drawing & Block Elements */
-        return (c >= 0x2500) && (c <= 0x259f);
-}
-
 static void
 vte_terminal_fill_rectangle(VteTerminal *terminal,
 			    const PangoColor *color,
@@ -8762,489 +8936,6 @@ vte_terminal_draw_rectangle(VteTerminal *terminal,
                                  y + terminal->pvt->padding.top,
 				 width, height,
 				 color, VTE_DRAW_OPAQUE);
-}
-
-#include "box_drawing.h"
-
-/* Draw the graphic representation of a line-drawing or special graphics
- * character. */
-static gboolean
-vte_terminal_draw_graphic(VteTerminal *terminal, vteunistr c,
-			  guint fore, guint back, gboolean draw_default_bg,
-			  gint x, gint y,
-			  gint column_width, gint columns, gint row_height)
-{
-	gint width, xcenter, xright, ycenter, ybottom;
-        int upper_half, lower_half, left_half, right_half;
-        int light_line_width, heavy_line_width;
-        double adjust;
-        cairo_t *cr = _vte_draw_get_context (terminal->pvt->draw);
-
-        PangoColor fg, bg;
-        vte_terminal_get_rgb_from_index(terminal, fore, &fg);
-        vte_terminal_get_rgb_from_index(terminal, back, &bg);
-
-        width = column_width * columns;
-
-	if ((back != VTE_DEFAULT_BG) || draw_default_bg) {
-		vte_terminal_fill_rectangle(terminal,
-					    &bg,
-					    x, y, width, row_height);
-	}
-
-        cairo_save (cr);
-
-        cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-        _vte_draw_set_source_color_alpha (terminal->pvt->draw, &fg, VTE_DRAW_OPAQUE);
-
-        // FIXME wtf!?
-        x += terminal->pvt->padding.left;
-        y += terminal->pvt->padding.top;
-
-        upper_half = row_height / 2;
-        lower_half = row_height - upper_half;
-        left_half = width / 2;
-        right_half = width - left_half;
-
-        /* Note that the upper/left halves above are the same as 4 eights */
-        /* FIXME: this could be smarter for very small n (< 8 resp. < 4) */
-#define EIGHTS(n, k) \
-        ({ int k_eights = (n) * (k) / 8; \
-           k_eights = MAX(k_eights, 1); \
-           k_eights; \
-        })
-
-        light_line_width = column_width / 5;
-        light_line_width = MAX (light_line_width, 1);
-
-	if (c >= 0x2550 && c <= 0x256c) {
-		heavy_line_width = 3 * light_line_width;
-	} else {
-		heavy_line_width = light_line_width + 2;
-	}
-
-        xcenter = x + left_half;
-        ycenter = y + upper_half;
-        xright = x + width;
-        ybottom = y + row_height;
-
-        switch (c) {
-
-        /* Box Drawing */
-        case 0x2500: /* box drawings light horizontal */
-        case 0x2501: /* box drawings heavy horizontal */
-        case 0x2502: /* box drawings light vertical */
-        case 0x2503: /* box drawings heavy vertical */
-        case 0x250c: /* box drawings light down and right */
-        case 0x250d: /* box drawings down light and right heavy */
-        case 0x250e: /* box drawings down heavy and right light */
-        case 0x250f: /* box drawings heavy down and right */
-        case 0x2510: /* box drawings light down and left */
-        case 0x2511: /* box drawings down light and left heavy */
-        case 0x2512: /* box drawings down heavy and left light */
-        case 0x2513: /* box drawings heavy down and left */
-        case 0x2514: /* box drawings light up and right */
-        case 0x2515: /* box drawings up light and right heavy */
-        case 0x2516: /* box drawings up heavy and right light */
-        case 0x2517: /* box drawings heavy up and right */
-        case 0x2518: /* box drawings light up and left */
-        case 0x2519: /* box drawings up light and left heavy */
-        case 0x251a: /* box drawings up heavy and left light */
-        case 0x251b: /* box drawings heavy up and left */
-        case 0x251c: /* box drawings light vertical and right */
-        case 0x251d: /* box drawings vertical light and right heavy */
-        case 0x251e: /* box drawings up heavy and right down light */
-        case 0x251f: /* box drawings down heavy and right up light */
-        case 0x2520: /* box drawings vertical heavy and right light */
-        case 0x2521: /* box drawings down light and right up heavy */
-        case 0x2522: /* box drawings up light and right down heavy */
-        case 0x2523: /* box drawings heavy vertical and right */
-        case 0x2524: /* box drawings light vertical and left */
-        case 0x2525: /* box drawings vertical light and left heavy */
-        case 0x2526: /* box drawings up heavy and left down light */
-        case 0x2527: /* box drawings down heavy and left up light */
-        case 0x2528: /* box drawings vertical heavy and left light */
-        case 0x2529: /* box drawings down light and left up heavy */
-        case 0x252a: /* box drawings up light and left down heavy */
-        case 0x252b: /* box drawings heavy vertical and left */
-        case 0x252c: /* box drawings light down and horizontal */
-        case 0x252d: /* box drawings left heavy and right down light */
-        case 0x252e: /* box drawings right heavy and left down light */
-        case 0x252f: /* box drawings down light and horizontal heavy */
-        case 0x2530: /* box drawings down heavy and horizontal light */
-        case 0x2531: /* box drawings right light and left down heavy */
-        case 0x2532: /* box drawings left light and right down heavy */
-        case 0x2533: /* box drawings heavy down and horizontal */
-        case 0x2534: /* box drawings light up and horizontal */
-        case 0x2535: /* box drawings left heavy and right up light */
-        case 0x2536: /* box drawings right heavy and left up light */
-        case 0x2537: /* box drawings up light and horizontal heavy */
-        case 0x2538: /* box drawings up heavy and horizontal light */
-        case 0x2539: /* box drawings right light and left up heavy */
-        case 0x253a: /* box drawings left light and right up heavy */
-        case 0x253b: /* box drawings heavy up and horizontal */
-        case 0x253c: /* box drawings light vertical and horizontal */
-        case 0x253d: /* box drawings left heavy and right vertical light */
-        case 0x253e: /* box drawings right heavy and left vertical light */
-        case 0x253f: /* box drawings vertical light and horizontal heavy */
-        case 0x2540: /* box drawings up heavy and down horizontal light */
-        case 0x2541: /* box drawings down heavy and up horizontal light */
-        case 0x2542: /* box drawings vertical heavy and horizontal light */
-        case 0x2543: /* box drawings left up heavy and right down light */
-        case 0x2544: /* box drawings right up heavy and left down light */
-        case 0x2545: /* box drawings left down heavy and right up light */
-        case 0x2546: /* box drawings right down heavy and left up light */
-        case 0x2547: /* box drawings down light and up horizontal heavy */
-        case 0x2548: /* box drawings up light and down horizontal heavy */
-        case 0x2549: /* box drawings right light and left vertical heavy */
-        case 0x254a: /* box drawings left light and right vertical heavy */
-        case 0x254b: /* box drawings heavy vertical and horizontal */
-        case 0x2550: /* box drawings double horizontal */
-        case 0x2551: /* box drawings double vertical */
-        case 0x2552: /* box drawings down single and right double */
-        case 0x2553: /* box drawings down double and right single */
-        case 0x2554: /* box drawings double down and right */
-        case 0x2555: /* box drawings down single and left double */
-        case 0x2556: /* box drawings down double and left single */
-        case 0x2557: /* box drawings double down and left */
-        case 0x2558: /* box drawings up single and right double */
-        case 0x2559: /* box drawings up double and right single */
-        case 0x255a: /* box drawings double up and right */
-        case 0x255b: /* box drawings up single and left double */
-        case 0x255c: /* box drawings up double and left single */
-        case 0x255d: /* box drawings double up and left */
-        case 0x255e: /* box drawings vertical single and right double */
-        case 0x255f: /* box drawings vertical double and right single */
-        case 0x2560: /* box drawings double vertical and right */
-        case 0x2561: /* box drawings vertical single and left double */
-        case 0x2562: /* box drawings vertical double and left single */
-        case 0x2563: /* box drawings double vertical and left */
-        case 0x2564: /* box drawings down single and horizontal double */
-        case 0x2565: /* box drawings down double and horizontal single */
-        case 0x2566: /* box drawings double down and horizontal */
-        case 0x2567: /* box drawings up single and horizontal double */
-        case 0x2568: /* box drawings up double and horizontal single */
-        case 0x2569: /* box drawings double up and horizontal */
-        case 0x256a: /* box drawings vertical single and horizontal double */
-        case 0x256b: /* box drawings vertical double and horizontal single */
-        case 0x256c: /* box drawings double vertical and horizontal */
-        case 0x2574: /* box drawings light left */
-        case 0x2575: /* box drawings light up */
-        case 0x2576: /* box drawings light right */
-        case 0x2577: /* box drawings light down */
-        case 0x2578: /* box drawings heavy left */
-        case 0x2579: /* box drawings heavy up */
-        case 0x257a: /* box drawings heavy right */
-        case 0x257b: /* box drawings heavy down */
-        case 0x257c: /* box drawings light left and heavy right */
-        case 0x257d: /* box drawings light up and heavy down */
-        case 0x257e: /* box drawings heavy left and light right */
-        case 0x257f: /* box drawings heavy up and light down */
-        {
-                guint32 bitmap = _vte_box_drawing_bitmaps[c - 0x2500];
-                int xboundaries[6] = { 0,
-                                       left_half - heavy_line_width / 2,
-                                       left_half - light_line_width / 2,
-                                       left_half - light_line_width / 2 + light_line_width,
-                                       left_half - heavy_line_width / 2 + heavy_line_width,
-                                       width};
-                int yboundaries[6] = { 0,
-                                       upper_half - heavy_line_width / 2,
-                                       upper_half - light_line_width / 2,
-                                       upper_half - light_line_width / 2 + light_line_width,
-                                       upper_half - heavy_line_width / 2 + heavy_line_width,
-                                       row_height};
-                int xi, yi;
-                cairo_set_line_width(cr, 0);
-                for (yi = 4; yi >= 0; yi--) {
-                        for (xi = 4; xi >= 0; xi--) {
-                                if (bitmap & 1) {
-                                        cairo_rectangle(cr,
-                                                        x + xboundaries[xi],
-                                                        y + yboundaries[yi],
-                                                        xboundaries[xi + 1] - xboundaries[xi],
-                                                        yboundaries[yi + 1] - yboundaries[yi]);
-                                        cairo_fill(cr);
-                                }
-                                bitmap >>= 1;
-                        }
-                }
-                break;
-        }
-
-        case 0x2504: /* box drawings light triple dash horizontal */
-        case 0x2505: /* box drawings heavy triple dash horizontal */
-        case 0x2506: /* box drawings light triple dash vertical */
-        case 0x2507: /* box drawings heavy triple dash vertical */
-        case 0x2508: /* box drawings light quadruple dash horizontal */
-        case 0x2509: /* box drawings heavy quadruple dash horizontal */
-        case 0x250a: /* box drawings light quadruple dash vertical */
-        case 0x250b: /* box drawings heavy quadruple dash vertical */
-        case 0x254c: /* box drawings light double dash horizontal */
-        case 0x254d: /* box drawings heavy double dash horizontal */
-        case 0x254e: /* box drawings light double dash vertical */
-        case 0x254f: /* box drawings heavy double dash vertical */
-        {
-                const guint v = c - 0x2500;
-                int size, line_width;
-
-                size = (v & 2) ? row_height : width;
-
-                switch (v >> 2) {
-                case 1: /* triple dash */
-                {
-                        double segment = size / 8.;
-                        double dashes[2] = { segment * 2., segment };
-                        cairo_set_dash(cr, dashes, G_N_ELEMENTS(dashes), 0.);
-                        break;
-                }
-                case 2: /* quadruple dash */
-                {
-                        double segment = size / 11.;
-                        double dashes[2] = { segment * 2., segment };
-                        cairo_set_dash(cr, dashes, G_N_ELEMENTS(dashes), 0.);
-                        break;
-                }
-                case 19: /* double dash */
-                {
-                        double segment = size / 5.;
-                        double dashes[2] = { segment * 2., segment };
-                        cairo_set_dash(cr, dashes, G_N_ELEMENTS(dashes), 0.);
-                        break;
-                }
-                }
-
-                line_width = (v & 1) ? heavy_line_width : light_line_width;
-                adjust = (line_width & 1) ? .5 : 0.;
-
-                cairo_set_line_width(cr, line_width);
-                cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
-                if (v & 2) {
-                        cairo_move_to(cr, xcenter + adjust, y);
-                        cairo_line_to(cr, xcenter + adjust, y + row_height);
-                } else {
-                        cairo_move_to(cr, x, ycenter + adjust);
-                        cairo_line_to(cr, x + width, ycenter + adjust);
-                }
-                cairo_stroke(cr);
-                break;
-        }
-
-        case 0x256d: /* box drawings light arc down and right */
-        case 0x256e: /* box drawings light arc down and left */
-        case 0x256f: /* box drawings light arc up and left */
-        case 0x2570: /* box drawings light arc up and right */
-        {
-                const guint v = c - 0x256d;
-                int line_width;
-                int radius;
-
-                cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
-
-                line_width = light_line_width;
-                adjust = (line_width & 1) ? .5 : 0.;
-                cairo_set_line_width(cr, line_width);
-
-                radius = (column_width + 2) / 3;
-                radius = MAX(radius, heavy_line_width);
-
-                if (v & 2) {
-                        cairo_move_to(cr, xcenter + adjust, y);
-                        cairo_line_to(cr, xcenter + adjust, ycenter - radius + 2 * adjust);
-                } else {
-                        cairo_move_to(cr, xcenter + adjust, ybottom);
-                        cairo_line_to(cr, xcenter + adjust, ycenter + radius);
-                }
-                cairo_stroke(cr);
-
-                cairo_arc(cr,
-                          (v == 1 || v == 2) ? xcenter - radius + 2 * adjust
-                                             : xcenter + radius,
-                          (v & 2) ? ycenter - radius + 2 * adjust
-                                  : ycenter + radius,
-                          radius - adjust,
-                          (v + 2) * M_PI / 2.0, (v + 3) * M_PI / 2.0);
-                cairo_stroke(cr);
-
-                if (v == 1 || v == 2) {
-                        cairo_move_to(cr, xcenter - radius + 2 * adjust, ycenter + adjust);
-                        cairo_line_to(cr, x, ycenter + adjust);
-                } else {
-                        cairo_move_to(cr, xcenter + radius, ycenter + adjust);
-                        cairo_line_to(cr, xright, ycenter + adjust);
-                }
-
-                cairo_stroke(cr);
-                break;
-        }
-
-        case 0x2571: /* box drawings light diagonal upper right to lower left */
-        case 0x2572: /* box drawings light diagonal upper left to lower right */
-        case 0x2573: /* box drawings light diagonal cross */
-        {
-                cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-                cairo_set_line_width(cr, light_line_width);
-                adjust = light_line_width / 2.;
-                if (c != 0x2571) {
-                        cairo_move_to(cr, x + adjust, y + adjust);
-                        cairo_line_to(cr, xright - adjust, ybottom - adjust);
-                        cairo_stroke(cr);
-                }
-                if (c != 0x2572) {
-                        cairo_move_to(cr, xright - adjust, y + adjust);
-                        cairo_line_to(cr, x + adjust, ybottom - adjust);
-                        cairo_stroke(cr);
-                }
-                break;
-        }
-
-        /* Block Elements */
-        case 0x2580: /* upper half block */
-                cairo_rectangle(cr, x, y, width, upper_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x2581: /* lower one eighth block */
-        case 0x2582: /* lower one quarter block */
-        case 0x2583: /* lower three eighths block */
-        case 0x2584: /* lower half block */
-        case 0x2585: /* lower five eighths block */
-        case 0x2586: /* lower three quarters block */
-        case 0x2587: /* lower seven eighths block */
-        {
-                const guint v = c - 0x2580;
-                /* Use the number of eights from the top, so that
-                 * U+2584 aligns with U+2596..U+259f.
-                 */
-                const int h = EIGHTS (row_height, 8 - v);
-
-                cairo_rectangle(cr, x, y + h, width, row_height - h);
-                cairo_fill (cr);
-                break;
-        }
-
-        case 0x2588: /* full block */
-        case 0x2589: /* left seven eighths block */
-        case 0x258a: /* left three quarters block */
-        case 0x258b: /* left five eighths block */
-        case 0x258c: /* left half block */
-        case 0x258d: /* left three eighths block */
-        case 0x258e: /* left one quarter block */
-        case 0x258f: /* left one eighth block */
-        {
-                const guint v = c - 0x2588;
-                /* Use the number of eights from the top, so that
-                 * U+258c aligns with U+2596..U+259f.
-                 */
-                const int w = EIGHTS (width, 8 - v);
-
-                cairo_rectangle(cr, x, y, w, row_height);
-                cairo_fill (cr);
-                break;
-        }
-
-        case 0x2590: /* right half block */
-                cairo_rectangle(cr, x + left_half, y, right_half, row_height);
-                cairo_fill (cr);
-                break;
-
-        case 0x2591: /* light shade */
-        case 0x2592: /* medium shade */
-        case 0x2593: /* dark shade */
-                cairo_set_source_rgba (cr,
-                                       fg.red / 65535.,
-                                       fg.green / 65535.,
-                                       fg.blue / 65535.,
-                                       (c - 0x2590) / 4.);
-                cairo_rectangle(cr, x, y, width, row_height);
-                cairo_fill (cr);
-                break;
-
-        case 0x2594: /* upper one eighth block */
-        {
-                const int h = EIGHTS (row_height, 1); /* Align with U+2587 */
-                cairo_rectangle(cr, x, y, width, h);
-                cairo_fill (cr);
-                break;
-        }
-
-        case 0x2595: /* right one eighth block */
-        {
-                const int w = EIGHTS (width, 7);  /* Align with U+2589 */
-                cairo_rectangle(cr, x + w, y, width - w, row_height);
-                cairo_fill (cr);
-                break;
-        }
-
-        case 0x2596: /* quadrant lower left */
-                cairo_rectangle(cr, x, y + upper_half, left_half, lower_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x2597: /* quadrant lower right */
-                cairo_rectangle(cr, x + left_half, y + upper_half, right_half, lower_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x2598: /* quadrant upper left */
-                cairo_rectangle(cr, x, y, left_half, upper_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x2599: /* quadrant upper left and lower left and lower right */
-                cairo_rectangle(cr, x, y, left_half, upper_half);
-                cairo_rectangle(cr, x, y + upper_half, left_half, lower_half);
-                cairo_rectangle(cr, x + left_half, y + upper_half, right_half, lower_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x259a: /* quadrant upper left and lower right */
-                cairo_rectangle(cr, x, y, left_half, upper_half);
-                cairo_rectangle(cr, x + left_half, y + upper_half, right_half, lower_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x259b: /* quadrant upper left and upper right and lower left */
-                cairo_rectangle(cr, x, y, left_half, upper_half);
-                cairo_rectangle(cr, x + left_half, y, right_half, upper_half);
-                cairo_rectangle(cr, x, y + upper_half, left_half, lower_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x259c: /* quadrant upper left and upper right and lower right */
-                cairo_rectangle(cr, x, y, left_half, upper_half);
-                cairo_rectangle(cr, x + left_half, y, right_half, upper_half);
-                cairo_rectangle(cr, x + left_half, y + upper_half, right_half, lower_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x259d: /* quadrant upper right */
-                cairo_rectangle(cr, x + left_half, y, right_half, upper_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x259e: /* quadrant upper right and lower left */
-                cairo_rectangle(cr, x + left_half, y, right_half, upper_half);
-                cairo_rectangle(cr, x, y + upper_half, left_half, lower_half);
-                cairo_fill (cr);
-                break;
-
-        case 0x259f: /* quadrant upper right and lower left and lower right */
-                cairo_rectangle(cr, x + left_half, y, right_half, upper_half);
-                cairo_rectangle(cr, x, y + upper_half, left_half, lower_half);
-                cairo_rectangle(cr, x + left_half, y + upper_half, right_half, lower_half);
-                cairo_fill (cr);
-                break;
-
-        default:
-                g_assert_not_reached();
-        }
-
-#undef EIGHTS
-
-        cairo_restore(cr);
-
-	return TRUE;
 }
 
 /* Draw a string of characters with similar attributes. */
@@ -9425,8 +9116,8 @@ _vte_terminal_fudge_pango_colors(VteTerminal *terminal, GSList *attributes,
 				(props[i].bg.red == 0) &&
 				(props[i].bg.green == 0) &&
 				(props[i].bg.blue == 0)) {
-			cells[i].attr.fore = terminal->pvt->screen->color_defaults.attr.fore;
-			cells[i].attr.back = terminal->pvt->screen->color_defaults.attr.back;
+                        cells[i].attr.fore = terminal->pvt->color_defaults.attr.fore;
+                        cells[i].attr.back = terminal->pvt->color_defaults.attr.back;
 			cells[i].attr.reverse = TRUE;
 		}
 	}
@@ -9512,7 +9203,7 @@ _vte_terminal_translate_pango_cells(VteTerminal *terminal, PangoAttrList *attrs,
 	guint i;
 
 	for (i = 0; i < n_cells; i++) {
-		cells[i] = terminal->pvt->screen->fill_defaults;
+                cells[i] = terminal->pvt->fill_defaults;
 	}
 
 	attriter = pango_attr_list_get_iterator(attrs);
@@ -9771,22 +9462,6 @@ vte_terminal_draw_rows(VteTerminal *terminal,
 			items[0].y = y;
 			j = i + items[0].columns;
 
-			/* If this is a graphics character, draw it locally. */
-			if (vte_unichar_is_local_graphic(cell->c)) {
-				if (vte_terminal_draw_graphic(terminal,
-							items[0].c,
-							fore, back,
-							FALSE,
-							items[0].x,
-							items[0].y,
-							column_width,
-							items[0].columns,
-							row_height)) {
-					i = j;
-					continue;
-				}
-			}
-
 			/* Now find out how many cells have the same attributes. */
 			do {
 				while (j < end_column &&
@@ -9819,11 +9494,6 @@ vte_terminal_draw_rows(VteTerminal *terminal,
 					 * in this chunk. */
 					selected = vte_cell_is_selected(terminal, j, row, NULL);
 					vte_terminal_determine_colors(terminal, cell, selected, &nfore, &nback);
-					/* Graphic characters must be drawn individually and thus break the
-                                         * run of characters with the same attributes. */
-					if (vte_unichar_is_local_graphic(cell->c)) {
-						break;
-					}
 					if (nfore != fore) {
 						break;
 					}
@@ -10029,8 +9699,8 @@ vte_terminal_paint_cursor(VteTerminal *terminal)
 
 	screen = terminal->pvt->screen;
 	delta = screen->scroll_delta;
-	col = screen->cursor_current.col;
-	drow = screen->cursor_current.row;
+        col = terminal->pvt->cursor.col;
+        drow = terminal->pvt->cursor.row;
 	row = drow - delta;
 	width = terminal->pvt->char_width;
 	height = terminal->pvt->char_height;
@@ -10076,7 +9746,7 @@ vte_terminal_paint_cursor(VteTerminal *terminal)
 	x = item.x;
 	y = item.y;
 
-	switch (terminal->pvt->cursor_shape) {
+        switch (_vte_terminal_decscusr_cursor_shape(terminal)) {
 
 		case VTE_CURSOR_SHAPE_IBEAM: {
                         int stem_width;
@@ -10106,49 +9776,38 @@ vte_terminal_paint_cursor(VteTerminal *terminal)
 		case VTE_CURSOR_SHAPE_BLOCK:
 
 			if (focus) {
+                                gboolean hilite = FALSE;
+
 				/* just reverse the character under the cursor */
 				vte_terminal_fill_rectangle (terminal,
 							     &bg,
 							     x, y,
 							     cursor_width, height);
 
-				if (!vte_unichar_is_local_graphic(item.c) ||
-				    !vte_terminal_draw_graphic(terminal,
-							       item.c,
-							       fore, back,
-							       TRUE,
-							       item.x,
-							       item.y,
-							       width,
-							       item.columns,
-							       height)) {
-					gboolean hilite = FALSE;
-					if (cell && terminal->pvt->show_match) {
-						hilite = vte_cell_is_between(col, row,
-								terminal->pvt->match_start.col,
-								terminal->pvt->match_start.row,
-								terminal->pvt->match_end.col,
-								terminal->pvt->match_end.row,
-								TRUE);
-					}
-					if (cell && cell->c != 0 && cell->c != ' ') {
-						vte_terminal_draw_cells(terminal,
-								&item, 1,
-								fore, back, TRUE, FALSE,
-								cell->attr.bold,
-								cell->attr.italic,
-								cell->attr.underline,
-								cell->attr.strikethrough,
-								hilite,
-								FALSE,
-								width,
-								height);
-					}
+                                if (cell && terminal->pvt->show_match) {
+                                        hilite = vte_cell_is_between(col, row,
+                                                        terminal->pvt->match_start.col,
+                                                        terminal->pvt->match_start.row,
+                                                        terminal->pvt->match_end.col,
+                                                        terminal->pvt->match_end.row,
+                                                        TRUE);
+                                }
+                                if (cell && cell->c != 0 && cell->c != ' ') {
+                                        vte_terminal_draw_cells(terminal,
+                                                        &item, 1,
+                                                        fore, back, TRUE, FALSE,
+                                                        cell->attr.bold,
+                                                        cell->attr.italic,
+                                                        cell->attr.underline,
+                                                        cell->attr.strikethrough,
+                                                        hilite,
+                                                        FALSE,
+                                                        width,
+                                                        height);
 				}
 
 			} else {
 				/* draw a box around the character */
-
 				vte_terminal_draw_rectangle (terminal,
 							    &bg,
 							     x - VTE_LINE_WIDTH,
@@ -10181,7 +9840,7 @@ vte_terminal_paint_im_preedit_string(VteTerminal *terminal)
 	height = terminal->pvt->char_height;
 	delta = screen->scroll_delta;
 
-	row = screen->cursor_current.row - delta;
+        row = terminal->pvt->cursor.row - delta;
 
 	/* Find out how many columns the pre-edit string takes up. */
 	columns = vte_terminal_preedit_width(terminal, FALSE);
@@ -10189,7 +9848,7 @@ vte_terminal_paint_im_preedit_string(VteTerminal *terminal)
 
 	/* If the pre-edit string won't fit on the screen if we start
 	 * drawing it at the cursor's position, move it left. */
-	col = screen->cursor_current.col;
+        col = terminal->pvt->cursor.col;
 	if (col + columns > terminal->pvt->column_count) {
 		col = MAX(0, terminal->pvt->column_count - columns);
 	}
@@ -10203,8 +9862,8 @@ vte_terminal_paint_im_preedit_string(VteTerminal *terminal)
 		items = g_new(struct _vte_draw_text_request, len);
 		for (i = columns = 0; i < len; i++) {
 			items[i].c = g_utf8_get_char(preedit);
-			items[i].columns = _vte_iso2022_unichar_width(terminal->pvt->iso2022,
-								      items[i].c);
+                        items[i].columns = _vte_unichar_width(items[i].c,
+                                                              terminal->pvt->utf8_ambiguous_width);
 			items[i].x = (col + columns) * width;
 			items[i].y = row * height;
 			columns += items[i].columns;
@@ -10215,8 +9874,8 @@ vte_terminal_paint_im_preedit_string(VteTerminal *terminal)
 				row * height + terminal->pvt->padding.top,
 				width * columns,
 				height);
-		fore = screen->color_defaults.attr.fore;
-		back = screen->color_defaults.attr.back;
+                fore = terminal->pvt->color_defaults.attr.fore;
+                back = terminal->pvt->color_defaults.attr.back;
 		vte_terminal_draw_cells_with_attributes(terminal,
 							items, len,
 							terminal->pvt->im_preedit_attrs,
@@ -10561,6 +10220,9 @@ vte_terminal_get_property (GObject *object,
                 case PROP_WINDOW_TITLE:
                         g_value_set_string (value, vte_terminal_get_window_title (terminal));
                         break;
+                case PROP_WORD_CHAR_EXCEPTIONS:
+                        g_value_set_string (value, vte_terminal_get_word_char_exceptions (terminal));
+                        break;
 
 		default:
 			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
@@ -10643,6 +10305,9 @@ vte_terminal_set_property (GObject *object,
                         break;
                 case PROP_SCROLL_ON_OUTPUT:
                         vte_terminal_set_scroll_on_output (terminal, g_value_get_boolean (value));
+                        break;
+                case PROP_WORD_CHAR_EXCEPTIONS:
+                        vte_terminal_set_word_char_exceptions (terminal, g_value_get_string (value));
                         break;
 
                 /* Not writable */
@@ -11305,7 +10970,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                 (gobject_class,
                  PROP_CJK_AMBIGUOUS_WIDTH,
                  g_param_spec_int ("cjk-ambiguous-width", NULL, NULL,
-                                   1, 2, VTE_ISO2022_DEFAULT_UTF8_AMBIGUOUS_WIDTH,
+                                   1, 2, VTE_DEFAULT_UTF8_AMBIGUOUS_WIDTH,
                                     G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
         /**
@@ -11538,6 +11203,24 @@ vte_terminal_class_init(VteTerminalClass *klass)
                 (gobject_class,
                  PROP_CURRENT_FILE_URI,
                  g_param_spec_string ("current-file-uri", NULL, NULL,
+                                      NULL,
+                                      G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
+         * VteTerminal:word-char-exceptions:
+         *
+         * The set of characters which will be considered parts of a word
+         * when doing word-wise selection, in addition to the default which only
+         * considers alphanumeric characters part of a word.
+         *
+         * If %NULL, a built-in set is used.
+         *
+         * Since: 0.40
+         */
+        g_object_class_install_property
+                (gobject_class,
+                 PROP_WORD_CHAR_EXCEPTIONS,
+                 g_param_spec_string ("word-char-exceptions", NULL, NULL,
                                       NULL,
                                       G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
@@ -11869,11 +11552,25 @@ vte_terminal_get_has_selection(VteTerminal *terminal)
 }
 
 static void
-vte_terminal_set_cursor_blinks_internal(VteTerminal *terminal, gboolean blink)
+vte_terminal_update_cursor_blinks_internal(VteTerminal *terminal)
 {
         VteTerminalPrivate *pvt = terminal->pvt;
+        gboolean blink = FALSE;
 
-	blink = !!blink;
+        switch (_vte_terminal_decscusr_cursor_blink(terminal)) {
+        case VTE_CURSOR_BLINK_SYSTEM:
+                g_object_get(gtk_widget_get_settings(GTK_WIDGET(terminal)),
+                                                     "gtk-cursor-blink",
+                                                     &blink, NULL);
+                break;
+        case VTE_CURSOR_BLINK_ON:
+                blink = TRUE;
+                break;
+        case VTE_CURSOR_BLINK_OFF:
+                blink = FALSE;
+                break;
+        }
+
 	if (pvt->cursor_blinks == blink)
 		return;
 
@@ -11893,7 +11590,6 @@ void
 vte_terminal_set_cursor_blink_mode(VteTerminal *terminal, VteCursorBlinkMode mode)
 {
         VteTerminalPrivate *pvt;
-        gboolean blinks;
 
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
         pvt = terminal->pvt;
@@ -11903,21 +11599,7 @@ vte_terminal_set_cursor_blink_mode(VteTerminal *terminal, VteCursorBlinkMode mod
 
         pvt->cursor_blink_mode = mode;
 
-        switch (mode) {
-          case VTE_CURSOR_BLINK_SYSTEM:
-            g_object_get(gtk_widget_get_settings(GTK_WIDGET(terminal)),
-                                                 "gtk-cursor-blink", &blinks,
-                                                 NULL);
-            break;
-          case VTE_CURSOR_BLINK_ON:
-            blinks = TRUE;
-            break;
-          case VTE_CURSOR_BLINK_OFF:
-            blinks = FALSE;
-            break;
-        }
-
-        vte_terminal_set_cursor_blinks_internal(terminal, blinks);
+        vte_terminal_update_cursor_blinks_internal(terminal);
 
         g_object_notify(G_OBJECT(terminal), "cursor-blink-mode");
 }
@@ -11978,6 +11660,83 @@ vte_terminal_get_cursor_shape(VteTerminal *terminal)
         return terminal->pvt->cursor_shape;
 }
 
+/* DECSCUSR set cursor style */
+void
+_vte_terminal_set_cursor_style(VteTerminal *terminal, VteCursorStyle style)
+{
+        VteTerminalPrivate *pvt;
+
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+        pvt = terminal->pvt;
+
+        if (pvt->cursor_style == style)
+                return;
+
+        pvt->cursor_style = style;
+
+        vte_terminal_update_cursor_blinks_internal(terminal);
+
+        /* and this will also make cursor shape match the DECSCUSR style */
+        _vte_invalidate_cursor_once(terminal, FALSE);
+}
+
+/*
+ * _vte_terminal_decscusr_cursor_blink:
+ * @terminal: a #VteTerminal
+ *
+ * Returns the cursor blink mode set by DECSCUSR. If DECSCUSR was never
+ * called, or it set the blink mode to terminal default, this returns the
+ * value set via API or in dconf. Internal use only.
+ *
+ * Return value: cursor blink mode
+ */
+static VteCursorBlinkMode
+_vte_terminal_decscusr_cursor_blink(VteTerminal *terminal)
+{
+        switch (terminal->pvt->cursor_style) {
+        default:
+        case VTE_CURSOR_STYLE_TERMINAL_DEFAULT:
+                return terminal->pvt->cursor_blink_mode;
+        case VTE_CURSOR_STYLE_BLINK_BLOCK:
+        case VTE_CURSOR_STYLE_BLINK_UNDERLINE:
+        case VTE_CURSOR_STYLE_BLINK_IBEAM:
+                return VTE_CURSOR_BLINK_ON;
+        case VTE_CURSOR_STYLE_STEADY_BLOCK:
+        case VTE_CURSOR_STYLE_STEADY_UNDERLINE:
+        case VTE_CURSOR_STYLE_STEADY_IBEAM:
+                return VTE_CURSOR_BLINK_OFF;
+        }
+}
+
+/*
+ * _vte_terminal_decscusr_cursor_shape:
+ * @terminal: a #VteTerminal
+ *
+ * Returns the cursor shape set by DECSCUSR. If DECSCUSR was never called,
+ * or it set the cursor shape to terminal default, this returns the value
+ * set via API. Internal use only.
+ *
+ * Return value: cursor shape
+ */
+static VteCursorShape
+_vte_terminal_decscusr_cursor_shape(VteTerminal *terminal)
+{
+        switch (terminal->pvt->cursor_style) {
+        default:
+        case VTE_CURSOR_STYLE_TERMINAL_DEFAULT:
+                return terminal->pvt->cursor_shape;
+        case VTE_CURSOR_STYLE_BLINK_BLOCK:
+        case VTE_CURSOR_STYLE_STEADY_BLOCK:
+                return VTE_CURSOR_SHAPE_BLOCK;
+        case VTE_CURSOR_STYLE_BLINK_UNDERLINE:
+        case VTE_CURSOR_STYLE_STEADY_UNDERLINE:
+                return VTE_CURSOR_SHAPE_UNDERLINE;
+        case VTE_CURSOR_STYLE_BLINK_IBEAM:
+        case VTE_CURSOR_STYLE_STEADY_IBEAM:
+                return VTE_CURSOR_SHAPE_IBEAM;
+        }
+}
+
 /**
  * vte_terminal_set_scrollback_lines:
  * @terminal: a #VteTerminal
@@ -12026,7 +11785,7 @@ vte_terminal_set_scrollback_lines(VteTerminal *terminal, glong lines)
         /* The main screen gets the full scrollback buffer. */
         screen = &terminal->pvt->normal_screen;
         lines = MAX (lines, terminal->pvt->row_count);
-        next = MAX (screen->cursor_current.row + 1,
+        next = MAX (terminal->pvt->cursor.row + 1,
                     _vte_ring_next (screen->row_data));
         _vte_ring_resize (screen->row_data, lines);
         low = _vte_ring_delta (screen->row_data);
@@ -12191,10 +11950,7 @@ vte_terminal_reset(VteTerminal *terminal,
 	_vte_byte_array_clear(pvt->outgoing);
 	/* Reset charset substitution state. */
 	_vte_iso2022_state_free(pvt->iso2022);
-	pvt->iso2022 = _vte_iso2022_state_new(NULL,
-                                              pvt->iso2022_utf8_ambiguous_width,
-							&_vte_terminal_codeset_changed_cb,
-							terminal);
+        pvt->iso2022 = _vte_iso2022_state_new(NULL);
 	_vte_iso2022_state_set_codeset(pvt->iso2022,
 				       pvt->encoding);
 	/* Reset keypad/cursor key modes. */
@@ -12206,8 +11962,6 @@ vte_terminal_reset(VteTerminal *terminal,
 	pvt->meta_sends_escape = TRUE;
 	/* Disable margin bell. */
 	pvt->margin_bell = FALSE;
-	/* Enable iso2022/NRC processing. */
-	pvt->nrc_mode = TRUE;
         /* Disable DECCOLM mode. */
         pvt->deccolm_mode = FALSE;
 	/* Reset saved settings. */
@@ -12220,58 +11974,41 @@ vte_terminal_reset(VteTerminal *terminal,
 		terminal->pvt->palette[i].sources[VTE_COLOR_SOURCE_ESCAPE].is_set = FALSE;
 	/* Reset the default attributes.  Reset the alternate attribute because
 	 * it's not a real attribute, but we need to treat it as one here. */
-	pvt->screen = &pvt->alternate_screen;
 	_vte_terminal_set_default_attributes(terminal);
-	pvt->screen = &pvt->normal_screen;
-	_vte_terminal_set_default_attributes(terminal);
-	/* Reset alternate charset mode. */
-	pvt->normal_screen.alternate_charset = FALSE;
-	pvt->alternate_screen.alternate_charset = FALSE;
-	/* Clear the scrollback buffers and reset the cursors. */
+        /* Reset charset modes. */
+        pvt->character_replacements[0] = VTE_CHARACTER_REPLACEMENT_NONE;
+        pvt->character_replacements[1] = VTE_CHARACTER_REPLACEMENT_NONE;
+        pvt->character_replacement = &pvt->character_replacements[0];
+	/* Clear the scrollback buffers and reset the cursors. Switch to normal screen. */
 	if (clear_history) {
-		_vte_ring_fini(pvt->normal_screen.row_data);
-		_vte_ring_init(pvt->normal_screen.row_data, pvt->scrollback_lines);
-                _vte_ring_set_visible_rows_hint(pvt->normal_screen.row_data, pvt->row_count);
-		_vte_ring_fini(pvt->alternate_screen.row_data);
-		_vte_ring_init(pvt->alternate_screen.row_data, pvt->row_count);
-                _vte_ring_set_visible_rows_hint(pvt->alternate_screen.row_data, pvt->row_count);
-		pvt->normal_screen.cursor_saved.row = 0;
-		pvt->normal_screen.cursor_saved.col = 0;
-		pvt->normal_screen.cursor_current.row = 0;
-		pvt->normal_screen.cursor_current.col = 0;
-		pvt->normal_screen.scroll_delta = 0;
-		pvt->normal_screen.insert_delta = 0;
-		pvt->alternate_screen.cursor_saved.row = 0;
-		pvt->alternate_screen.cursor_saved.col = 0;
-		pvt->alternate_screen.cursor_current.row = 0;
-		pvt->alternate_screen.cursor_current.col = 0;
-		pvt->alternate_screen.scroll_delta = 0;
-		pvt->alternate_screen.insert_delta = 0;
+                pvt->screen = &pvt->normal_screen;
+                pvt->normal_screen.scroll_delta = pvt->normal_screen.insert_delta =
+                        _vte_ring_reset(pvt->normal_screen.row_data);
+                pvt->alternate_screen.scroll_delta = pvt->alternate_screen.insert_delta =
+                        _vte_ring_reset(pvt->alternate_screen.row_data);
+                pvt->cursor.row = pvt->screen->insert_delta;
+                pvt->cursor.col = 0;
                 /* Adjust the scrollbar to the new location. */
                 /* Hack: force a change in scroll_delta even if the value remains, so that
                    vte_term_q_adj_val_changed() doesn't shortcut to no-op, see bug 730599. */
                 pvt->screen->scroll_delta = -1;
-                vte_terminal_queue_adjustment_value_changed (terminal, 0);
+                vte_terminal_queue_adjustment_value_changed (terminal, pvt->screen->insert_delta);
 		_vte_terminal_adjust_adjustments_full (terminal);
 	}
+        /* DECSCUSR cursor style */
+        pvt->cursor_style = VTE_CURSOR_STYLE_TERMINAL_DEFAULT;
 	/* Do more stuff we refer to as a "full" reset. */
 	if (clear_tabstops) {
 		vte_terminal_set_default_tabstops(terminal);
 	}
 	/* Reset restricted scrolling regions, leave insert mode, make
 	 * the cursor visible again. */
-	pvt->normal_screen.scrolling_restricted = FALSE;
-	pvt->normal_screen.sendrecv_mode = TRUE;
-	pvt->normal_screen.insert_mode = FALSE;
-	pvt->normal_screen.linefeed_mode = FALSE;
-	pvt->normal_screen.origin_mode = FALSE;
-	pvt->normal_screen.reverse_mode = FALSE;
-	pvt->alternate_screen.scrolling_restricted = FALSE;
-	pvt->alternate_screen.sendrecv_mode = TRUE;
-	pvt->alternate_screen.insert_mode = FALSE;
-	pvt->alternate_screen.linefeed_mode = FALSE;
-	pvt->alternate_screen.origin_mode = FALSE;
-	pvt->alternate_screen.reverse_mode = FALSE;
+        pvt->scrolling_restricted = FALSE;
+        pvt->sendrecv_mode = TRUE;
+        pvt->insert_mode = FALSE;
+        pvt->linefeed_mode = FALSE;
+        pvt->origin_mode = FALSE;
+        pvt->reverse_mode = FALSE;
 	pvt->cursor_visible = TRUE;
         /* For some reason, xterm doesn't reset alternateScroll, but we do. */
         pvt->alternate_screen_scroll = TRUE;
@@ -12298,7 +12035,8 @@ vte_terminal_reset(VteTerminal *terminal,
 	}
 	/* Reset mouse motion events. */
 	pvt->mouse_tracking_mode = MOUSE_TRACKING_NONE;
-	pvt->mouse_last_button = 0;
+        pvt->mouse_pressed_buttons = 0;
+        pvt->mouse_handled_buttons = 0;
 	pvt->mouse_last_x = 0;
 	pvt->mouse_last_y = 0;
 	pvt->mouse_xterm_extension = FALSE;
@@ -12308,6 +12046,9 @@ vte_terminal_reset(VteTerminal *terminal,
 	pvt->modifiers = 0;
 	/* Reset miscellaneous stuff. */
 	pvt->bracketed_paste_mode = FALSE;
+        /* Reset the saved cursor. */
+        _vte_terminal_save_cursor(terminal, &terminal->pvt->normal_screen);
+        _vte_terminal_save_cursor(terminal, &terminal->pvt->alternate_screen);
 	/* Cause everything to be redrawn (or cleared). */
 	vte_terminal_maybe_scroll_to_bottom(terminal);
 	_vte_invalidate_all(terminal);
@@ -13645,4 +13386,189 @@ vte_terminal_get_input_enabled (VteTerminal *terminal)
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
 
         return terminal->pvt->input_enabled;
+}
+
+static gboolean
+process_word_char_exceptions(const char *str,
+                             gunichar **arrayp,
+                             gsize *lenp)
+{
+        const char *p;
+        gunichar *array, c;
+        gsize len, i;
+
+        if (str == NULL)
+                str = WORD_CHAR_EXCEPTIONS_DEFAULT;
+
+        len = g_utf8_strlen(str, -1);
+        array = g_new(gunichar, len);
+        i = 0;
+
+        for (p = str; *p; p = g_utf8_next_char(p)) {
+                c = g_utf8_get_char(p);
+
+                /* For forward compatibility reasons, we skip
+                 * characters that aren't supposed to be here,
+                 * instead of erroring out.
+                 */
+                /* '-' must only be used*  at the start of the string */
+                if (c == (gunichar)'-' && p != str)
+                        continue;
+                if (!g_unichar_isgraph(c))
+                        continue;
+                if (g_unichar_isspace(c))
+                        continue;
+                if (g_unichar_isalnum(c))
+                        continue;
+
+                array[i++] = g_utf8_get_char(p);
+        }
+
+        g_assert(i <= len);
+        len = i; /* we may have skipped some characters */
+
+        /* Sort the result since we want to use bsearch on it */
+        qsort(array, len, sizeof(gunichar), compare_unichar_p);
+
+        /* Check that no character occurs twice */
+        for (i = 1; i < len; i++) {
+                if (array[i-1] != array[i])
+                        continue;
+
+                g_free(array);
+                return FALSE;
+        }
+
+#if 0
+        /* Debug */
+        for (i = 0; i < len; i++) {
+                char utf[7];
+                c = array[i];
+                utf[g_unichar_to_utf8(c, utf)] = '\0';
+                g_printerr("Word char exception: U+%04X %s\n", c, utf);
+        }
+#endif
+
+        *lenp = len;
+        *arrayp = array;
+        return TRUE;
+}
+
+/**
+ * vte_terminal_set_word_char_exceptions:
+ * @terminal: a #VteTerminal
+ * @exceptions: a string of ASCII punctuation characters, or %NULL
+ *
+ * With this function you can provide a set of characters which will
+ * be considered parts of a word when doing word-wise selection, in
+ * addition to the default which only considers alphanumeric characters
+ * part of a word.
+ *
+ * The characters in @exceptions must be non-alphanumeric, each character
+ * must occur only once, and if @exceptions contains the character
+ * U+002D HYPHEN-MINUS, it must be at the start of the string.
+ *
+ * Use %NULL to reset the set of exception characters to the default.
+ *
+ * Since: 0.40
+ */
+void
+vte_terminal_set_word_char_exceptions(VteTerminal *terminal,
+                                      const char *exceptions)
+{
+        gunichar *array;
+        gsize len;
+
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (g_strcmp0(exceptions, terminal->pvt->word_char_exceptions_string) == 0)
+                return;
+
+        if (!process_word_char_exceptions(exceptions, &array, &len))
+                return;
+
+        g_free(terminal->pvt->word_char_exceptions_string);
+        terminal->pvt->word_char_exceptions_string = g_strdup(exceptions);
+
+        g_free(terminal->pvt->word_char_exceptions);
+        terminal->pvt->word_char_exceptions = array;
+        terminal->pvt->word_char_exceptions_len = len;
+
+        g_object_notify(G_OBJECT(terminal), "word-char-exceptions");
+}
+
+/**
+ * vte_terminal_get_word_char_exceptions:
+ * @terminal: a #VteTerminal
+ *
+ * Returns the set of characters which will be considered parts of a word
+ * when doing word-wise selection, in addition to the default which only
+ * considers alphanumeric characters part of a word.
+ *
+ * If %NULL, a built-in set is used.
+ *
+ * Returns: (transfer none): a string, or %NULL
+ *
+ * Since: 0.40
+ */
+const char *
+vte_terminal_get_word_char_exceptions(VteTerminal *terminal)
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
+
+        return terminal->pvt->word_char_exceptions_string;
+}
+
+/**
+ * vte_get_major_version:
+ *
+ * Returns the major version of the VTE library at runtime.
+ * Contrast this with %VTE_MAJOR_VERSION which represents
+ * the version of the VTE library that the code was compiled
+ * with.
+ *
+ * Returns: the major version
+ *
+ * Since: 0.40
+ */
+guint
+vte_get_major_version (void)
+{
+        return VTE_MAJOR_VERSION;
+}
+
+/**
+ * vte_get_minor_version:
+ *
+ * Returns the minor version of the VTE library at runtime.
+ * Contrast this with %VTE_MINOR_VERSION which represents
+ * the version of the VTE library that the code was compiled
+ * with.
+ *
+ * Returns: the minor version
+ *
+ * Since: 0.40
+ */
+guint
+vte_get_minor_version (void)
+{
+        return VTE_MINOR_VERSION;
+}
+
+/**
+ * vte_get_micro_version:
+ *
+ * Returns the micro version of the VTE library at runtime.
+ * Contrast this with %VTE_MICRO_VERSION which represents
+ * the version of the VTE library that the code was compiled
+ * with.
+ *
+ * Returns: the micro version
+ *
+ * Since: 0.40
+ */
+guint
+vte_get_micro_version (void)
+{
+        return VTE_MICRO_VERSION;
 }
