@@ -51,7 +51,7 @@ _vte_ring_validate (VteRing * ring)
 
 
 void
-_vte_ring_init (VteRing *ring, gulong max_rows)
+_vte_ring_init (VteRing *ring, gulong max_rows, gboolean has_streams)
 {
 	_vte_debug_print(VTE_DEBUG_RING, "New ring %p.\n", ring);
 
@@ -62,9 +62,14 @@ _vte_ring_init (VteRing *ring, gulong max_rows)
 	ring->mask = 31;
 	ring->array = g_malloc0 (sizeof (ring->array[0]) * (ring->mask + 1));
 
-	ring->attr_stream = _vte_file_stream_new ();
-	ring->text_stream = _vte_file_stream_new ();
-	ring->row_stream = _vte_file_stream_new ();
+	ring->has_streams = has_streams;
+	if (has_streams) {
+		ring->attr_stream = _vte_file_stream_new ();
+		ring->text_stream = _vte_file_stream_new ();
+		ring->row_stream = _vte_file_stream_new ();
+	} else {
+		ring->attr_stream = ring->text_stream = ring->row_stream = NULL;
+	}
 
 	ring->last_attr_text_start_offset = 0;
 	ring->last_attr.i = basic_cell.i.attr;
@@ -73,7 +78,7 @@ _vte_ring_init (VteRing *ring, gulong max_rows)
 	_vte_row_data_init (&ring->cached_row);
 	ring->cached_row_num = (gulong) -1;
 
-	ring->visible_rows_hint = 0;
+        ring->visible_rows = 0;
 
 	_vte_ring_validate(ring);
 }
@@ -88,9 +93,11 @@ _vte_ring_fini (VteRing *ring)
 
 	g_free (ring->array);
 
-	g_object_unref (ring->attr_stream);
-	g_object_unref (ring->text_stream);
-	g_object_unref (ring->row_stream);
+	if (ring->has_streams) {
+		g_object_unref (ring->attr_stream);
+		g_object_unref (ring->text_stream);
+		g_object_unref (ring->row_stream);
+	}
 
 	g_string_free (ring->utf8_buffer, TRUE);
 
@@ -132,6 +139,8 @@ _vte_ring_freeze_row (VteRing *ring, gulong position, const VteRowData *row)
 	int i;
 
 	_vte_debug_print (VTE_DEBUG_RING, "Freezing row %lu.\n", position);
+
+        g_assert(ring->has_streams);
 
 	memset(&record, 0, sizeof (record));
 	record.text_start_offset = _vte_stream_head (ring->text_stream);
@@ -205,6 +214,8 @@ _vte_ring_thaw_row (VteRing *ring, gulong position, VteRowData *row, gboolean do
 	GString *buffer = ring->utf8_buffer;
 
 	_vte_debug_print (VTE_DEBUG_RING, "Thawing row %lu.\n", position);
+
+        g_assert(ring->has_streams);
 
 	_vte_row_data_clear (row);
 
@@ -308,12 +319,26 @@ _vte_ring_reset_streams (VteRing *ring, gulong position)
 {
 	_vte_debug_print (VTE_DEBUG_RING, "Reseting streams to %lu.\n", position);
 
-	_vte_stream_reset (ring->row_stream, position * sizeof (VteRowRecord));
-	_vte_stream_reset (ring->text_stream, 0);
-	_vte_stream_reset (ring->attr_stream, 0);
+	if (ring->has_streams) {
+		_vte_stream_reset (ring->row_stream, position * sizeof (VteRowRecord));
+                _vte_stream_reset (ring->text_stream, _vte_stream_head (ring->text_stream));
+                _vte_stream_reset (ring->attr_stream, _vte_stream_head (ring->attr_stream));
+	}
 
 	ring->last_attr_text_start_offset = 0;
 	ring->last_attr.i = basic_cell.i.attr;
+}
+
+long
+_vte_ring_reset (VteRing *ring)
+{
+        _vte_debug_print (VTE_DEBUG_RING, "Reseting the ring at %lu.\n", ring->end);
+
+        _vte_ring_reset_streams (ring, ring->end);
+        ring->start = ring->writable = ring->end;
+        ring->cached_row_num = (gulong) -1;
+
+        return ring->end;
 }
 
 static inline VteRowData *
@@ -386,22 +411,22 @@ _vte_ring_discard_one_row (VteRing *ring)
 	ring->start++;
 	if (G_UNLIKELY (ring->start == ring->writable)) {
 		_vte_ring_reset_streams (ring, ring->writable);
-	} else {
+	} else if (ring->start < ring->writable) {
 		VteRowRecord record;
 		_vte_stream_advance_tail (ring->row_stream, ring->start * sizeof (record));
 		if (G_LIKELY (_vte_ring_read_row_record (ring, &record, ring->start))) {
 			_vte_stream_advance_tail (ring->text_stream, record.text_start_offset);
 			_vte_stream_advance_tail (ring->attr_stream, record.attr_start_offset);
 		}
-	}
-	if (ring->start > ring->writable)
+	} else {
 		ring->writable = ring->start;
+	}
 }
 
 static void
 _vte_ring_maybe_freeze_one_row (VteRing *ring)
 {
-	if (G_LIKELY (ring->mask >= ring->visible_rows_hint && ring->writable + ring->mask + 1 == ring->end))
+        if (G_LIKELY (ring->mask >= ring->visible_rows && ring->writable + ring->mask + 1 == ring->end))
 		_vte_ring_freeze_one_row (ring);
 	else
 		_vte_ring_ensure_writable_room (ring);
@@ -420,7 +445,7 @@ _vte_ring_ensure_writable_room (VteRing *ring)
 	gulong new_mask, old_mask, i, end;
 	VteRowData *old_array, *new_array;;
 
-	if (G_LIKELY (ring->mask >= ring->visible_rows_hint && ring->writable + ring->mask + 1 > ring->end))
+        if (G_LIKELY (ring->mask >= ring->visible_rows && ring->writable + ring->mask + 1 > ring->end))
 		return;
 
 	old_mask = ring->mask;
@@ -428,7 +453,7 @@ _vte_ring_ensure_writable_room (VteRing *ring)
 
 	do {
 		ring->mask = (ring->mask << 1) + 1;
-	} while (ring->mask < ring->visible_rows_hint || ring->writable + ring->mask + 1 <= ring->end);
+        } while (ring->mask < ring->visible_rows || ring->writable + ring->mask + 1 <= ring->end);
 
 	_vte_debug_print(VTE_DEBUG_RING, "Enlarging writable array from %lu to %lu\n", old_mask, ring->mask);
 
@@ -595,15 +620,36 @@ _vte_ring_append (VteRing * ring)
 
 
 /**
- * _vte_ring_set_visible_rows_hint:
+ * _vte_ring_drop_scrollback:
  * @ring: a #VteRing
+ * @position: drop contents up to this point, which must be in the writable region.
  *
- * Set the number of visible rows, a hint only for better performance.
+ * Drop the scrollback (offscreen contents).
+ *
+ * TODOegmont: We wouldn't need the position argument after addressing 708213#c29.
  */
 void
-_vte_ring_set_visible_rows_hint (VteRing *ring, gulong rows)
+_vte_ring_drop_scrollback (VteRing * ring, gulong position)
 {
-	ring->visible_rows_hint = rows;
+        _vte_ring_ensure_writable (ring, position);
+
+        ring->start = ring->writable = position;
+        _vte_ring_reset_streams (ring, position);
+}
+
+
+/**
+ * _vte_ring_set_visible_rows:
+ * @ring: a #VteRing
+ *
+ * Set the number of visible rows.
+ * It's required to be set correctly for the alternate screen so that it
+ * never hits the streams. It's also required for clearing the scrollback.
+ */
+void
+_vte_ring_set_visible_rows (VteRing *ring, gulong rows)
+{
+        ring->visible_rows = rows;
 }
 
 

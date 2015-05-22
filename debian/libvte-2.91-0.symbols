@@ -2,6 +2,10 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_cursor_blink_mode_get_type@Base 0
  vte_cursor_shape_get_type@Base 0
  vte_erase_binding_get_type@Base 0
+ vte_get_features@Base 0.40.2
+ vte_get_major_version@Base 0.40.2
+ vte_get_micro_version@Base 0.40.2
+ vte_get_minor_version@Base 0.40.2
  vte_get_resource@Base 0
  vte_get_user_shell@Base 0
  vte_pty_child_setup@Base 0
@@ -48,6 +52,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_get_text_range@Base 0
  vte_terminal_get_type@Base 0
  vte_terminal_get_window_title@Base 0
+ vte_terminal_get_word_char_exceptions@Base 0.40.2
  vte_terminal_match_add_gregex@Base 0
  vte_terminal_match_check@Base 0
  vte_terminal_match_check_event@Base 0
@@ -95,6 +100,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_scroll_on_output@Base 0
  vte_terminal_set_scrollback_lines@Base 0
  vte_terminal_set_size@Base 0
+ vte_terminal_set_word_char_exceptions@Base 0.40.2
  vte_terminal_spawn_sync@Base 0
  vte_terminal_unselect_all@Base 0
  vte_terminal_watch_child@Base 0

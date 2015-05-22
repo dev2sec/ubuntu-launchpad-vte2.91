@@ -30,6 +30,10 @@
 #include "vtetypebuiltins.h"
 #include "vteversion.h"
 
+#ifndef VTE_DISABLE_DEPRECATED
+#include "vtedeprecated.h"
+#endif /* VTE_DISABLE_DEPRECATED */
+
 #undef __VTE_VTE_H_INSIDE__
 
 #endif /* __VTE_VTE_H__ */
