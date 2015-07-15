@@ -1,3 +1,11 @@
+vte2.91 (0.40.2-2) unstable; urgency=medium
+
+  * Drop 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch as it
+    causes a regression and makes gnome-terminal use a smaller size then
+    configured. Thanks Ian Abbott for tracking this down. Closes: #787104
+
+ -- Michael Biebl <biebl@debian.org>  Wed, 15 Jul 2015 21:12:49 +0200
+
 vte2.91 (0.40.2-1) unstable; urgency=medium
 
   * New upstream release.
