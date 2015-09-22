@@ -6,7 +6,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_get_major_version@Base 0.40.2
  vte_get_micro_version@Base 0.40.2
  vte_get_minor_version@Base 0.40.2
- vte_get_resource@Base 0
+#MISSING: 0.42.0-1# vte_get_resource@Base 0
  vte_get_user_shell@Base 0
  vte_pty_child_setup@Base 0
  vte_pty_close@Base 0

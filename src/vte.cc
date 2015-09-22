@@ -29,7 +29,7 @@
 
 #include <math.h>
 
-#include "vte.h"
+#include <vte/vte.h>
 #include "vte-private.h"
 
 #ifdef HAVE_WCHAR_H
@@ -60,6 +60,8 @@
 #include <locale.h>
 #endif
 
+#include <new> /* placement new */
+
 #ifndef HAVE_ROUND
 static inline double round(double x) {
 	if(x - floor(x) < 0.5) {
@@ -74,7 +76,7 @@ static inline double round(double x) {
 typedef gunichar wint_t;
 #endif
 
-#if !GLIB_CHECK_VERSION(2, 41, 2)
+#if !GLIB_CHECK_VERSION(2, 42, 0)
 #define G_PARAM_EXPLICIT_NOTIFY 0
 #endif
 
@@ -83,6 +85,8 @@ typedef gunichar wint_t;
 #endif
 
 #define WORD_CHAR_EXCEPTIONS_DEFAULT "-#%&+,./=?@\\_~\302\267"
+
+#define I_(string) (g_intern_static_string(string))
 
 static int _vte_unichar_width(gunichar c, int utf8_ambiguous_width);
 static void vte_terminal_set_visibility (VteTerminal *terminal, GdkVisibilityState state);
@@ -141,6 +145,11 @@ static VteCursorBlinkMode _vte_terminal_decscusr_cursor_blink(VteTerminal *termi
 static gboolean process_timeout (gpointer data);
 static gboolean update_timeout (gpointer data);
 static cairo_region_t *vte_cairo_get_clip_region (cairo_t *cr);
+static void vte_terminal_determine_colors_internal(VteTerminal *terminal,
+                                                   const VteCellAttr *attr,
+                                                   gboolean selected,
+                                                   gboolean cursor,
+                                                   guint *pfore, guint *pback);
 
 enum {
     COPY_CLIPBOARD,
@@ -816,7 +825,7 @@ vte_terminal_emit_commit(VteTerminal *terminal, const gchar *text, gssize length
 		length = strlen(text);
 		result = text;
 	} else {
-		result = wrapped = g_slice_alloc(length + 1);
+		result = wrapped = (char *) g_slice_alloc(length + 1);
 		memcpy(wrapped, text, length);
 		wrapped[length] = '\0';
 	}
@@ -1163,7 +1172,7 @@ vte_terminal_set_cursor_from_regex_match(VteTerminal *terminal, struct vte_match
                 case VTE_REGEX_CURSOR_GDKCURSOR:
                         if (regex->cursor.cursor != NULL &&
                             gdk_cursor_get_display(regex->cursor.cursor) == gtk_widget_get_display(&terminal->widget)) {
-                                cursor = g_object_ref(regex->cursor.cursor);
+                                cursor = (GdkCursor *)g_object_ref(regex->cursor.cursor);
                         }
                         break;
                 case VTE_REGEX_CURSOR_GDKCURSORTYPE:
@@ -1326,7 +1335,7 @@ vte_terminal_match_set_cursor(VteTerminal *terminal, int tag, GdkCursor *cursor)
 			       tag);
         regex_match_clear_cursor(regex);
         regex->cursor_mode = VTE_REGEX_CURSOR_GDKCURSOR;
-	regex->cursor.cursor = cursor ? g_object_ref(cursor) : NULL;
+	regex->cursor.cursor = cursor ? (GdkCursor *)g_object_ref(cursor) : NULL;
 	vte_terminal_match_hilite_clear(terminal);
 }
 
@@ -1573,7 +1582,7 @@ vte_terminal_match_check_internal_gregex(VteTerminal *terminal,
                                         g_match_info_free(match_info);
 					return result;
 				}
-				if (ko > rm_eo &&
+				if (ko > rm_eo - 1 &&
 						rm_eo > sblank) {
 					sblank = rm_eo;
 				}
@@ -1599,7 +1608,7 @@ vte_terminal_match_check_internal_gregex(VteTerminal *terminal,
 		*start = sattr + start_blank;
 	}
 	if (end != NULL) {
-		*end = sattr + end_blank;
+		*end = sattr + end_blank - 1;
 	}
 	return NULL;
 }
@@ -2240,7 +2249,7 @@ _vte_terminal_set_pointer_visible(VteTerminal *terminal, gboolean visible)
 GtkWidget *
 vte_terminal_new(void)
 {
-	return g_object_new(VTE_TYPE_TERMINAL, NULL);
+	return (GtkWidget *)g_object_new(VTE_TYPE_TERMINAL, NULL);
 }
 
 /*
@@ -2899,8 +2908,8 @@ _vte_terminal_cleanup_fragments(VteTerminal *terminal,
                 } while (cell_col->attr.fragment);
                 if (cell_col->c == '\t') {
                         _vte_debug_print(VTE_DEBUG_MISC,
-                                         "Replacing right part of TAB with a shorter one at %ld (%d cells) => %ld (%ld cells)\n",
-                                         col, cell_col->attr.columns, end, cell_col->attr.columns - (end - col));
+                                         "Replacing right part of TAB with a shorter one at %ld (%ld cells) => %ld (%ld cells)\n",
+                                         col, (long) cell_col->attr.columns, end, (long) cell_col->attr.columns - (end - col));
                         cell_end->c = '\t';
                         cell_end->attr.fragment = 0;
                         g_assert(cell_col->attr.columns > end - col);
@@ -2931,8 +2940,8 @@ _vte_terminal_cleanup_fragments(VteTerminal *terminal,
                         if (!cell_col->attr.fragment) {
                                 if (cell_col->c == '\t') {
                                         _vte_debug_print(VTE_DEBUG_MISC,
-                                                         "Replacing left part of TAB with spaces at %ld (%d => %ld cells)\n",
-                                                         col, cell_col->attr.columns, start - col);
+                                                         "Replacing left part of TAB with spaces at %ld (%ld => %ld cells)\n",
+                                                         col, (long)cell_col->attr.columns, start - col);
                                         /* nothing to do here */
                                 } else {
                                         _vte_debug_print(VTE_DEBUG_MISC,
@@ -3161,8 +3170,8 @@ _vte_terminal_insert_char(VteTerminal *terminal, gunichar c,
 	_vte_debug_print(VTE_DEBUG_PARSE,
 			"Inserting %ld '%c' (%d/%d) (%ld+%d, %ld), delta = %ld; ",
 			(long)c, c < 256 ? c : ' ',
-                        terminal->pvt->color_defaults.attr.fore,
-                        terminal->pvt->color_defaults.attr.back,
+                         (int)terminal->pvt->color_defaults.attr.fore,
+                         (int)terminal->pvt->color_defaults.attr.back,
                         col, columns, (long)terminal->pvt->cursor.row,
 			(long)screen->insert_delta);
 
@@ -3356,7 +3365,7 @@ _vte_terminal_connect_pty_read(VteTerminal *terminal)
 		terminal->pvt->pty_input_source =
 			g_io_add_watch_full(terminal->pvt->pty_channel,
 					    VTE_CHILD_INPUT_PRIORITY,
-					    G_IO_IN | G_IO_HUP,
+					    (GIOCondition)(G_IO_IN | G_IO_HUP),
 					    (GIOFunc) vte_terminal_io_read,
 					    terminal,
 					    (GDestroyNotify) mark_input_source_invalid);
@@ -3586,13 +3595,14 @@ vte_terminal_spawn_sync(VteTerminal *terminal,
                                const char *working_directory,
                                char **argv,
                                char **envv,
-                               GSpawnFlags spawn_flags,
+                               GSpawnFlags spawn_flags_,
                                GSpawnChildSetupFunc child_setup,
                                gpointer child_setup_data,
                                GPid *child_pid /* out */,
                                GCancellable *cancellable,
                                GError **error)
 {
+        guint spawn_flags = (guint)spawn_flags_;
         VtePty *pty;
         GPid pid;
 
@@ -3612,7 +3622,7 @@ vte_terminal_spawn_sync(VteTerminal *terminal,
                              working_directory,
                              argv,
                              envv,
-                             spawn_flags,
+                             (GSpawnFlags)spawn_flags,
                              child_setup, child_setup_data,
                              &pid,
                              error)) {
@@ -3705,7 +3715,7 @@ vte_terminal_process_incoming(VteTerminal *terminal)
 	struct _vte_incoming_chunk *chunk, *next_chunk, *achunk = NULL;
 
 	_vte_debug_print(VTE_DEBUG_IO,
-			"Handler processing %"G_GSIZE_FORMAT" bytes over %"G_GSIZE_FORMAT" chunks + %d bytes pending.\n",
+			"Handler processing %" G_GSIZE_FORMAT " bytes over %" G_GSIZE_FORMAT " chunks + %d bytes pending.\n",
 			_vte_incoming_chunks_length(terminal->pvt->incoming),
 			_vte_incoming_chunks_count(terminal->pvt->incoming),
 			terminal->pvt->pending->len);
@@ -4041,8 +4051,9 @@ next_match:
 						    vte_cell_is_selected,
 						    NULL,
 						    NULL);
-			if ((selection == NULL) || (terminal->pvt->selection == NULL) ||
-			    (strcmp(selection, terminal->pvt->selection) != 0)) {
+			if ((selection == NULL) ||
+			    (terminal->pvt->selection_text[VTE_SELECTION_PRIMARY] == NULL) ||
+			    (strcmp(selection, terminal->pvt->selection_text[VTE_SELECTION_PRIMARY]) != 0)) {
 				vte_terminal_deselect_all(terminal);
 			}
 			g_free(selection);
@@ -4103,7 +4114,7 @@ next_match:
 
 	_vte_debug_print (VTE_DEBUG_WORK, ")");
 	_vte_debug_print (VTE_DEBUG_IO,
-			"%ld chars and %ld bytes in %"G_GSIZE_FORMAT" chunks left to process.\n",
+			"%ld chars and %ld bytes in %" G_GSIZE_FORMAT " chunks left to process.\n",
 			(long) unichars->len,
 			(long) _vte_incoming_chunks_length(terminal->pvt->incoming),
 			_vte_incoming_chunks_count(terminal->pvt->incoming));
@@ -4121,7 +4132,7 @@ _vte_terminal_enable_input_source (VteTerminal *terminal)
 		terminal->pvt->pty_input_source =
 			g_io_add_watch_full(terminal->pvt->pty_channel,
 					    VTE_CHILD_INPUT_PRIORITY,
-					    G_IO_IN | G_IO_HUP,
+					    (GIOCondition)(G_IO_IN | G_IO_HUP),
 					    (GIOFunc) vte_terminal_io_read,
 					    terminal,
 					    (GDestroyNotify) mark_input_source_invalid);
@@ -4132,7 +4143,7 @@ _vte_terminal_feed_chunks (VteTerminal *terminal, struct _vte_incoming_chunk *ch
 {
 	struct _vte_incoming_chunk *last;
 
-	_vte_debug_print(VTE_DEBUG_IO, "Feed %"G_GSIZE_FORMAT" bytes, in %"G_GSIZE_FORMAT" chunks.\n",
+	_vte_debug_print(VTE_DEBUG_IO, "Feed %" G_GSIZE_FORMAT " bytes, in %" G_GSIZE_FORMAT " chunks.\n",
 			_vte_incoming_chunks_length(chunks),
 			_vte_incoming_chunks_count(chunks));
 
@@ -4391,7 +4402,7 @@ vte_terminal_send(VteTerminal *terminal, const char *encoding,
 	}
 
 	icount = length;
-	ibuf =  data;
+	ibuf = (const guchar *)data;
 	ocount = ((length + 1) * VTE_UTF8_BPC) + 1;
 	_vte_byte_array_set_minimum_size(terminal->pvt->conv_buffer, ocount);
 	obuf = obufptr = terminal->pvt->conv_buffer->data;
@@ -4413,7 +4424,7 @@ vte_terminal_send(VteTerminal *terminal, const char *encoding,
 			}
 		}
 		if (crcount > 0) {
-			cooked = g_malloc(obuf - obufptr + crcount);
+			cooked = (char *)g_malloc(obuf - obufptr + crcount);
 			cooked_length = 0;
 			for (i = 0; i < obuf - obufptr; i++) {
 				switch (obufptr[i]) {
@@ -4683,6 +4694,10 @@ remove_cursor_timeout (VteTerminal *terminal)
 
 	g_source_remove (terminal->pvt->cursor_blink_tag);
 	terminal->pvt->cursor_blink_tag = 0;
+        if (terminal->pvt->cursor_blink_state == FALSE) {
+                _vte_invalidate_cursor_once(terminal, FALSE);
+                terminal->pvt->cursor_blink_state = TRUE;
+        }
 }
 
 /* Activates / disactivates the cursor blink timer to reduce wakeups */
@@ -4733,9 +4748,10 @@ vte_translate_ctrlkey (GdkEventKey *event)
 		GdkModifierType consumed_modifiers;
 
 		gdk_keymap_translate_keyboard_state (keymap,
-				event->hardware_keycode, event->state,
-				i,
-				&keyval, NULL, NULL, &consumed_modifiers);
+                                                     event->hardware_keycode,
+                                                     (GdkModifierType)event->state,
+                                                     i,
+                                                     &keyval, NULL, NULL, &consumed_modifiers);
 		if (keyval < 128) {
 			_vte_debug_print (VTE_DEBUG_EVENTS,
 					"ctrl+Key, group=%d de-grouped into keyval=0x%x\n",
@@ -4752,16 +4768,18 @@ vte_terminal_read_modifiers (VteTerminal *terminal,
 			     GdkEvent *event)
 {
         GdkKeymap *keymap;
-	GdkModifierType modifiers;
+	GdkModifierType mods;
+        guint modifiers;
 
 	/* Read the modifiers. */
-	if (!gdk_event_get_state((GdkEvent*)event, &modifiers))
+	if (!gdk_event_get_state((GdkEvent*)event, &mods))
                 return;
 
         keymap = gdk_keymap_get_for_display(gdk_window_get_display(((GdkEventAny*)event)->window));
 
-        gdk_keymap_add_virtual_modifiers (keymap, &modifiers);
+        gdk_keymap_add_virtual_modifiers (keymap, &mods);
 
+        modifiers = (guint)mods;
 #if 1
         /* HACK! Treat ALT as META; see bug #663779. */
         if (modifiers & GDK_MOD1_MASK)
@@ -4776,8 +4794,8 @@ static gint
 vte_terminal_key_press(GtkWidget *widget, GdkEventKey *event)
 {
 	VteTerminal *terminal;
-	GdkModifierType modifiers;
-	char *normal = NULL, *output;
+	guint modifiers;
+	char *normal = NULL;
 	gssize normal_length = 0;
 	int i;
 	struct termios tio;
@@ -4825,10 +4843,6 @@ vte_terminal_key_press(GtkWidget *widget, GdkEventKey *event)
 		if (terminal->pvt->cursor_blink_tag != 0)
 		{
 			remove_cursor_timeout (terminal);
-                        if (terminal->pvt->cursor_blink_state == FALSE) {
-                                _vte_invalidate_cursor_once(terminal, FALSE);
-                                terminal->pvt->cursor_blink_state = TRUE;
-                        }
 			add_cursor_timeout (terminal);
 		}
 
@@ -4998,6 +5012,13 @@ vte_terminal_key_press(GtkWidget *widget, GdkEventKey *event)
 				suppress_meta_esc = FALSE;
 				break;
 			}
+                        /* Toggle ^H vs ^? if Ctrl is pressed */
+                        if (normal_length == 1 && modifiers & GDK_CONTROL_MASK) {
+                                if (normal[0] == '\010')
+                                        normal[0] = '\177';
+                                else if (normal[0] == '\177')
+                                        normal[0] = '\010';
+                        }
 			handled = TRUE;
 			break;
 		case GDK_KEY_KP_Delete:
@@ -5164,7 +5185,7 @@ vte_terminal_key_press(GtkWidget *widget, GdkEventKey *event)
 				normal_length = g_unichar_to_utf8(keychar,
 								  keybuf);
 				if (normal_length != 0) {
-					normal = g_malloc(normal_length + 1);
+					normal = (char *)g_malloc(normal_length + 1);
 					memcpy(normal, keybuf, normal_length);
 					normal[normal_length] = '\0';
 				} else {
@@ -5440,13 +5461,13 @@ vte_cell_is_selected(VteTerminal *terminal, glong col, glong row, gpointer data)
 static void
 vte_terminal_paste_cb(GtkClipboard *clipboard, const gchar *text, gpointer data)
 {
-	VteTerminal *terminal;
+	VteTerminal *terminal = (VteTerminal *)data;
 	gchar *paste, *p;
-	long length;
-	terminal = data;
+	gsize length;
+
 	if (text != NULL) {
 		_vte_debug_print(VTE_DEBUG_SELECTION,
-				"Pasting %"G_GSIZE_FORMAT" UTF-8 bytes.\n",
+				"Pasting %" G_GSIZE_FORMAT " UTF-8 bytes.\n",
 				strlen(text));
 		if (!g_utf8_validate(text, -1, NULL)) {
 			g_warning(_("Error (%s) converting data for child, dropping."), g_strerror(EINVAL));
@@ -5458,8 +5479,8 @@ vte_terminal_paste_cb(GtkClipboard *clipboard, const gchar *text, gpointer data)
 		paste = g_strdup(text);
 		length = strlen(paste);
 		p = paste;
-		while ((p != NULL) && (p - paste < length)) {
-			p = memchr(p, '\n', length - (p - paste));
+		while ((p != NULL) && ((gsize)(p - paste) < length)) {
+			p = (char *)memchr(p, '\n', length - (gsize)(p - paste));
 			if (p != NULL) {
 				*p = '\r';
 				p++;
@@ -5633,6 +5654,25 @@ vte_terminal_send_mouse_button_internal(VteTerminal *terminal,
 	long row = (y - terminal->pvt->padding.top) / height;
 
 	vte_terminal_feed_mouse_event(terminal, button, FALSE /* not drag */, is_release, col, row);
+}
+
+void
+_vte_terminal_feed_focus_event(VteTerminal *terminal,
+                               gboolean in)
+{
+        char buf[8];
+        gsize len;
+
+        len = g_snprintf(buf, sizeof(buf), _VTE_CAP_CSI "%c", in ? 'I' : 'O');
+        vte_terminal_feed_child_binary(terminal, (guint8 *)buf, len);
+}
+
+static void
+vte_terminal_feed_focus_event_internal(VteTerminal *terminal,
+                                       gboolean in)
+{
+        if (terminal->pvt->focus_tracking_mode)
+                _vte_terminal_feed_focus_event(terminal, in);
 }
 
 /*
@@ -5943,16 +5983,25 @@ vte_terminal_match_hilite(VteTerminal *terminal, long x, long y)
 	vte_terminal_match_hilite_update(terminal, x, y);
 }
 
+static GtkClipboard *
+vte_terminal_clipboard_get(VteTerminal *terminal, GdkAtom board)
+{
+	GdkDisplay *display;
+	display = gtk_widget_get_display(&terminal->widget);
+	return gtk_clipboard_get_for_display(display, board);
+}
 
 /* Note that the clipboard has cleared. */
 static void
 vte_terminal_clear_cb(GtkClipboard *clipboard, gpointer owner)
 {
-	VteTerminal *terminal;
-	terminal = owner;
-	if (terminal->pvt->has_selection) {
-		_vte_debug_print(VTE_DEBUG_SELECTION, "Lost selection.\n");
-		vte_terminal_deselect_all(terminal);
+	VteTerminal *terminal = (VteTerminal *)owner;
+
+	if (clipboard == vte_terminal_clipboard_get(terminal, GDK_SELECTION_PRIMARY)) {
+		if (terminal->pvt->has_selection) {
+			_vte_debug_print(VTE_DEBUG_SELECTION, "Lost selection.\n");
+			vte_terminal_deselect_all(terminal);
+		}
 	}
 }
 
@@ -5961,19 +6010,43 @@ static void
 vte_terminal_copy_cb(GtkClipboard *clipboard, GtkSelectionData *data,
 		     guint info, gpointer owner)
 {
-	VteTerminal *terminal;
-	terminal = owner;
-	if (terminal->pvt->selection != NULL) {
-		_VTE_DEBUG_IF(VTE_DEBUG_SELECTION) {
-			int i;
-			g_printerr("Setting selection (%"G_GSIZE_FORMAT" UTF-8 bytes.)\n",
-				strlen(terminal->pvt->selection));
-			for (i = 0; terminal->pvt->selection[i] != '\0'; i++) {
-				g_printerr("0x%04x\n",
-					terminal->pvt->selection[i]);
+	VteTerminal *terminal = (VteTerminal *)owner;
+	int sel;
+
+	for (sel = 0; sel < LAST_VTE_SELECTION; sel++) {
+		if (clipboard == terminal->pvt->clipboard[sel] && terminal->pvt->selection_text[sel] != NULL) {
+			_VTE_DEBUG_IF(VTE_DEBUG_SELECTION) {
+				int i;
+				g_printerr("Setting selection %d (%" G_GSIZE_FORMAT " UTF-8 bytes.)\n",
+					sel,
+					strlen(terminal->pvt->selection_text[sel]));
+				for (i = 0; terminal->pvt->selection_text[sel][i] != '\0'; i++) {
+					g_printerr("0x%04x\n",
+						terminal->pvt->selection_text[sel][i]);
+				}
 			}
+			if (info == VTE_TARGET_TEXT) {
+				gtk_selection_data_set_text(data, terminal->pvt->selection_text[sel], -1);
+			} else if (info == VTE_TARGET_HTML) {
+#ifdef HTML_SELECTION
+				gsize len;
+				gchar *selection;
+
+				/* Mozilla asks that we start our text/html with the Unicode byte order mark */
+				/* (Comment found in gtkimhtml.c of pidgin fame) */
+				selection = g_convert(terminal->pvt->selection_html[sel],
+					-1, "UTF-16", "UTF-8", NULL, &len, NULL);
+				gtk_selection_data_set(data,
+					gdk_atom_intern("text/html", FALSE),
+					16,
+					(const guchar *)selection,
+					len);
+				g_free(selection);
+#endif
+			} else {
+                                /* Not reached */
+                        }
 		}
-		gtk_selection_data_set_text(data, terminal->pvt->selection, -1);
 	}
 }
 
@@ -6280,6 +6353,171 @@ vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
 						   TRUE);
 }
 
+/*
+ * Compares the visual attributes of a VteCellAttr for equality, but ignores
+ * attributes that tend to change from character to character or are otherwise
+ * strange (in particular: fragment, columns).
+ */
+static gboolean
+vte_terminal_cellattr_equal(const VteCellAttr *attr1,
+                            const VteCellAttr *attr2)
+{
+	return (attr1->bold          == attr2->bold      &&
+	        attr1->fore          == attr2->fore      &&
+	        attr1->back          == attr2->back      &&
+	        attr1->underline     == attr2->underline &&
+	        attr1->strikethrough == attr2->strikethrough &&
+	        attr1->reverse       == attr2->reverse   &&
+	        attr1->blink         == attr2->blink     &&
+	        attr1->invisible     == attr2->invisible);
+}
+
+/*
+ * Wraps a given string according to the VteCellAttr in HTML tags. Used
+ * old-style HTML (and not CSS) for better compatibility with, for example,
+ * evolution's mail editor component.
+ */
+static gchar *
+vte_terminal_cellattr_to_html(VteTerminal *terminal,
+                              const VteCellAttr *attr,
+                              const gchar *text)
+{
+	GString *string;
+	guint fore, back;
+
+	string = g_string_new(text);
+
+	vte_terminal_determine_colors_internal (terminal, attr,
+					        FALSE, FALSE,
+						&fore, &back);
+
+	if (attr->bold) {
+		g_string_prepend(string, "<b>");
+		g_string_append(string, "</b>");
+	}
+	if (attr->fore != VTE_DEFAULT_FG || attr->reverse) {
+		PangoColor color;
+                char *tag;
+
+                vte_terminal_get_rgb_from_index(terminal, attr->fore, &color);
+		tag = g_strdup_printf("<font color=\"#%02X%02X%02X\">",
+                                      color.red >> 8,
+                                      color.green >> 8,
+                                      color.blue >> 8);
+		g_string_prepend(string, tag);
+		g_free(tag);
+		g_string_append(string, "</font>");
+	}
+	if (attr->back != VTE_DEFAULT_BG || attr->reverse) {
+		PangoColor color;
+                char *tag;
+
+                vte_terminal_get_rgb_from_index(terminal, attr->back, &color);
+		tag = g_strdup_printf("<span style=\"background-color:#%02X%02X%02X\">",
+                                      color.red >> 8,
+                                      color.green >> 8,
+                                      color.blue >> 8);
+		g_string_prepend(string, tag);
+		g_free(tag);
+		g_string_append(string, "</span>");
+	}
+	if (attr->underline) {
+		g_string_prepend(string, "<u>");
+		g_string_append(string, "</u>");
+	}
+	if (attr->strikethrough) {
+		g_string_prepend(string, "<strike>");
+		g_string_append(string, "</strike>");
+	}
+	if (attr->blink) {
+		g_string_prepend(string, "<blink>");
+		g_string_append(string, "</blink>");
+	}
+	/* reverse and invisible are not supported */
+
+	return g_string_free(string, FALSE);
+}
+
+/*
+ * Similar to vte_terminal_find_charcell, but takes a VteCharAttribute for
+ * indexing and returns the VteCellAttr.
+ */
+static const VteCellAttr *
+vte_terminal_char_to_cell_attr(VteTerminal *terminal,
+                               VteCharAttributes *attr)
+{
+	const VteCell *cell;
+
+	cell = vte_terminal_find_charcell(terminal, attr->column, attr->row);
+	if (cell)
+		return &cell->attr;
+	return NULL;
+}
+
+
+/*
+ * _vte_terminal_attributes_to_html:
+ * @terminal: a #VteTerminal
+ * @text: A string as returned by the vte_terminal_get_* family of functions.
+ * @attrs: (array) (element-type Vte.CharAttributes): text attributes, as created by vte_terminal_get_*
+ *
+ * Marks the given text up according to the given attributes, using HTML <span>
+ * commands, and wraps the string in a <pre> element. The attributes have to be
+ * "fresh" in the sense that the terminal must not have changed since they were
+ * obtained using the vte_terminal_get* function.
+ *
+ * Returns: (transfer full): a newly allocated text string, or %NULL.
+ */
+char *
+_vte_terminal_attributes_to_html(VteTerminal *terminal,
+                                 const gchar *text,
+                                 GArray *attrs)
+{
+	GString *string;
+	guint from,to;
+	const VteCellAttr *attr;
+	char *escaped, *marked;
+
+	g_assert(strlen(text) == attrs->len);
+
+	/* Initial size fits perfectly if the text has no attributes and no
+	 * characters that need to be escaped
+         */
+	string = g_string_sized_new (strlen(text) + 11);
+	
+	g_string_append(string, "<pre>");
+	/* Find streches with equal attributes. Newlines are treated specially,
+	 * so that the <span> do not cover multiple lines.
+         */
+	from = to = 0;
+	while (text[from] != '\0') {
+		g_assert(from == to);
+		if (text[from] == '\n') {
+			g_string_append_c(string, '\n');
+			from = ++to;
+		} else {
+			attr = vte_terminal_char_to_cell_attr(terminal,
+				&g_array_index(attrs, VteCharAttributes, from));
+			while (text[to] != '\0' && text[to] != '\n' &&
+			       vte_terminal_cellattr_equal(attr,
+					vte_terminal_char_to_cell_attr(terminal,
+						&g_array_index(attrs, VteCharAttributes, to))))
+			{
+				to++;
+			}
+			escaped = g_markup_escape_text(text + from, to - from);
+			marked = vte_terminal_cellattr_to_html(terminal, attr, escaped);
+			g_string_append(string, marked);
+			g_free(escaped);
+			g_free(marked);
+			from = to;
+		}
+	}
+	g_string_append(string, "</pre>");
+
+	return g_string_free(string, FALSE);
+}
+
 /**
  * vte_terminal_get_cursor_position:
  * @terminal: a #VteTerminal
@@ -6302,28 +6540,23 @@ vte_terminal_get_cursor_position(VteTerminal *terminal,
 	}
 }
 
-static GtkClipboard *
-vte_terminal_clipboard_get(VteTerminal *terminal, GdkAtom board)
-{
-	GdkDisplay *display;
-	display = gtk_widget_get_display(&terminal->widget);
-	return gtk_clipboard_get_for_display(display, board);
-}
-
 /* Place the selected text onto the clipboard.  Do this asynchronously so that
  * we get notified when the selection we placed on the clipboard is replaced. */
 static void
-vte_terminal_copy(VteTerminal *terminal, GdkAtom board)
+vte_terminal_copy(VteTerminal *terminal, VteSelection sel)
 {
 	GtkClipboard *clipboard;
 	static GtkTargetEntry *targets = NULL;
 	static gint n_targets = 0;
+	GArray *attributes;
 
-	clipboard = vte_terminal_clipboard_get(terminal, board);
+	clipboard = terminal->pvt->clipboard[sel];
+
+	attributes = g_array_new(FALSE, TRUE, sizeof(struct _VteCharAttributes));
 
 	/* Chuck old selected text and retrieve the newly-selected text. */
-	g_free(terminal->pvt->selection);
-	terminal->pvt->selection =
+	g_free(terminal->pvt->selection_text[sel]);
+	terminal->pvt->selection_text[sel] =
 		vte_terminal_get_text_range(terminal,
 					    terminal->pvt->selection_start.row,
 					    0,
@@ -6331,18 +6564,37 @@ vte_terminal_copy(VteTerminal *terminal, GdkAtom board)
 					    terminal->pvt->column_count,
 					    vte_cell_is_selected,
 					    NULL,
-					    NULL);
-	terminal->pvt->has_selection = TRUE;
+					    attributes);
+#ifdef HTML_SELECTION
+	g_free(terminal->pvt->selection_html[sel]);
+	terminal->pvt->selection_html[sel] =
+		_vte_terminal_attributes_to_html(terminal,
+                                                 terminal->pvt->selection_text[sel],
+                                                 attributes);
+#endif
+
+	g_array_free (attributes, TRUE);
+
+	if (sel == VTE_SELECTION_PRIMARY)
+		terminal->pvt->has_selection = TRUE;
 
 	/* Place the text on the clipboard. */
-	if (terminal->pvt->selection != NULL) {
+	if (terminal->pvt->selection_text[sel] != NULL) {
 		_vte_debug_print(VTE_DEBUG_SELECTION,
 				"Assuming ownership of selection.\n");
 		if (!targets) {
 			GtkTargetList *list;
 
 			list = gtk_target_list_new (NULL, 0);
-			gtk_target_list_add_text_targets (list, 0);
+			gtk_target_list_add_text_targets (list, VTE_TARGET_TEXT);
+
+#ifdef HTML_SELECTION
+			gtk_target_list_add (list,
+				gdk_atom_intern("text/html", FALSE),
+				0,
+				VTE_TARGET_HTML);
+#endif
+
                         targets = gtk_target_table_new_from_list (list, &n_targets);
 			gtk_target_list_unref (list);
 		}
@@ -7397,6 +7649,7 @@ vte_terminal_focus_in(GtkWidget *widget, GdkEventFocus *event)
 		gtk_im_context_focus_in(terminal->pvt->im_context);
 		_vte_invalidate_cursor_once(terminal, FALSE);
 		_vte_terminal_set_pointer_visible(terminal, TRUE);
+                vte_terminal_feed_focus_event_internal(terminal, TRUE);
 	}
 
 	return FALSE;
@@ -7413,6 +7666,8 @@ vte_terminal_focus_out(GtkWidget *widget, GdkEventFocus *event)
 	/* We only have an IM context when we're realized, and there's not much
 	 * point to painting ourselves if we don't have a window. */
 	if (gtk_widget_get_realized (widget)) {
+                vte_terminal_feed_focus_event_internal(terminal, FALSE);
+
 		_vte_terminal_maybe_end_selection (terminal);
 
 		gtk_im_context_focus_out(terminal->pvt->im_context);
@@ -8029,7 +8284,7 @@ vte_terminal_set_hadjustment(VteTerminal *terminal,
   if (pvt->hadjustment)
     g_object_unref (pvt->hadjustment);
 
-  pvt->hadjustment = adjustment ? g_object_ref_sink (adjustment) : NULL;
+  pvt->hadjustment = adjustment ? (GtkAdjustment *)g_object_ref_sink (adjustment) : NULL;
 }
 
 static void
@@ -8052,7 +8307,7 @@ vte_terminal_set_vadjustment(VteTerminal *terminal,
 	if (terminal->pvt->vadjustment != NULL) {
 		/* Disconnect our signal handlers from this object. */
 		g_signal_handlers_disconnect_by_func(terminal->pvt->vadjustment,
-						     vte_terminal_handle_scroll,
+						     (void*)vte_terminal_handle_scroll,
 						     terminal);
 		g_object_unref(terminal->pvt->vadjustment);
 	}
@@ -8089,14 +8344,17 @@ _vte_terminal_inline_error_message(VteTerminal *terminal, const char *format, ..
 static void
 vte_terminal_init(VteTerminal *terminal)
 {
+        void *place;
 	VteTerminalPrivate *pvt;
 	GtkStyleContext *context;
 	int i;
+	GdkDisplay *display;
 
 	_vte_debug_print(VTE_DEBUG_LIFECYCLE, "vte_terminal_init()\n");
 
 	/* Initialize private data. */
-	pvt = terminal->pvt = G_TYPE_INSTANCE_GET_PRIVATE (terminal, VTE_TYPE_TERMINAL, VteTerminalPrivate);
+	place = G_TYPE_INSTANCE_GET_PRIVATE (terminal, VTE_TYPE_TERMINAL, VteTerminalPrivate);
+        pvt = terminal->pvt = new (place) VteTerminalPrivate();
 
 	gtk_widget_set_can_focus(&terminal->widget, TRUE);
 
@@ -8179,6 +8437,11 @@ vte_terminal_init(VteTerminal *terminal)
 	pvt->alternate_screen_scroll = TRUE;
         pvt->scrollback_lines = -1; /* force update in vte_terminal_set_scrollback_lines */
 	vte_terminal_set_scrollback_lines(terminal, VTE_SCROLLBACK_INIT);
+
+	/* Selection info. */
+	display = gtk_widget_get_display(&terminal->widget);
+	pvt->clipboard[VTE_SELECTION_PRIMARY] = gtk_clipboard_get_for_display(display, GDK_SELECTION_PRIMARY);
+	pvt->clipboard[VTE_SELECTION_CLIPBOARD] = gtk_clipboard_get_for_display(display, GDK_SELECTION_CLIPBOARD);
 
 	/* Miscellaneous options. */
 	vte_terminal_set_backspace_binding(terminal, VTE_ERASE_AUTO);
@@ -8393,7 +8656,7 @@ vte_terminal_unrealize(GtkWidget *widget)
 	/* Shut down input methods. */
 	if (terminal->pvt->im_context != NULL) {
 	        g_signal_handlers_disconnect_by_func (terminal->pvt->im_context,
-						      vte_terminal_im_preedit_changed,
+						      (void *)vte_terminal_im_preedit_changed,
 						      terminal);
 		vte_terminal_im_reset(terminal);
 		gtk_im_context_set_client_window(terminal->pvt->im_context,
@@ -8522,6 +8785,7 @@ vte_terminal_finalize(GObject *object)
 	GtkClipboard *clipboard;
         GtkSettings *settings;
 	struct vte_match_regex *regex;
+	int sel;
 	guint i;
 
 	_vte_debug_print(VTE_DEBUG_LIFECYCLE, "vte_terminal_finalize()\n");
@@ -8580,15 +8844,19 @@ vte_terminal_finalize(GObject *object)
 	/* Free any selected text, but if we currently own the selection,
 	 * throw the text onto the clipboard without an owner so that it
 	 * doesn't just disappear. */
-	if (terminal->pvt->selection != NULL) {
-		clipboard = vte_terminal_clipboard_get(terminal,
-						       GDK_SELECTION_PRIMARY);
-		if (gtk_clipboard_get_owner(clipboard) == object) {
-			gtk_clipboard_set_text(clipboard,
-					       terminal->pvt->selection,
-					       -1);
+	for (sel = VTE_SELECTION_PRIMARY; sel < LAST_VTE_SELECTION; sel++) {
+		if (terminal->pvt->selection_text[sel] != NULL) {
+			clipboard = terminal->pvt->clipboard[sel];
+			if (gtk_clipboard_get_owner(clipboard) == object) {
+				gtk_clipboard_set_text(clipboard,
+						       terminal->pvt->selection_text[sel],
+						       -1);
+			}
+			g_free(terminal->pvt->selection_text[sel]);
+#ifdef HTML_SELECTION
+			g_free(terminal->pvt->selection_html[sel]);
+#endif
 		}
-		g_free(terminal->pvt->selection);
 	}
 
 	/* Clear the output histories. */
@@ -8637,7 +8905,6 @@ vte_terminal_finalize(GObject *object)
 		g_io_channel_unref (terminal->pvt->pty_channel);
 	}
 	if (terminal->pvt->pty != NULL) {
-                vte_pty_close(terminal->pvt->pty);
                 g_object_unref(terminal->pvt->pty);
 	}
 
@@ -8677,6 +8944,8 @@ vte_terminal_finalize(GObject *object)
                                               0, 0, NULL, NULL,
                                               terminal);
 
+        terminal->pvt->~VteTerminalPrivate();
+
 	/* Call the inherited finalize() method. */
 	G_OBJECT_CLASS(vte_terminal_parent_class)->finalize(object);
 }
@@ -8715,9 +8984,7 @@ vte_terminal_realize(GtkWidget *widget)
 				GDK_EXPOSURE_MASK |
 				GDK_VISIBILITY_NOTIFY_MASK |
 				GDK_FOCUS_CHANGE_MASK |
-#if GTK_CHECK_VERSION (3, 4, 0)
 				GDK_SMOOTH_SCROLL_MASK |
-#endif
 				GDK_SCROLL_MASK |
 				GDK_BUTTON_PRESS_MASK |
 				GDK_BUTTON_RELEASE_MASK |
@@ -8796,19 +9063,18 @@ swap (guint *a, guint *b)
 
 static void
 vte_terminal_determine_colors_internal(VteTerminal *terminal,
-				       const VteCell *cell,
+				       const VteCellAttr *attr,
 				       gboolean selected,
 				       gboolean cursor,
 				       guint *pfore, guint *pback)
 {
 	guint fore, back;
 
-	if (!cell)
-		cell = &basic_cell.cell;
+        g_assert(attr);
 
 	/* Start with cell colors */
-	fore = cell->attr.fore;
-	back = cell->attr.back;
+	fore = attr->fore;
+	back = attr->back;
 
 	/* Reverse-mode switches default fore and back colors */
         if (G_UNLIKELY (terminal->pvt->reverse_mode)) {
@@ -8819,7 +9085,7 @@ vte_terminal_determine_colors_internal(VteTerminal *terminal,
 	}
 
 	/* Handle bold by using set bold color or brightening */
-	if (cell->attr.bold) {
+	if (attr->bold) {
 		if (fore == VTE_DEFAULT_FG)
 			fore = VTE_BOLD_FG;
 		else if (fore >= VTE_LEGACY_COLORS_OFFSET && fore < VTE_LEGACY_COLORS_OFFSET + VTE_LEGACY_COLOR_SET_SIZE) {
@@ -8830,12 +9096,12 @@ vte_terminal_determine_colors_internal(VteTerminal *terminal,
         /* Handle dim colors.  Only apply to palette colors, dimming direct RGB wouldn't make sense.
          * Apply to the foreground color only, but do this before handling reverse/highlight so that
          * those can be used to dim the background instead. */
-        if (cell->attr.dim && !(fore & VTE_RGB_COLOR)) {
+        if (attr->dim && !(fore & VTE_RGB_COLOR)) {
 	        fore |= VTE_DIM_COLOR;
         }
 
 	/* Reverse cell? */
-	if (cell->attr.reverse) {
+	if (attr->reverse) {
 		swap (&fore, &back);
 	}
 
@@ -8865,7 +9131,7 @@ vte_terminal_determine_colors_internal(VteTerminal *terminal,
 	}
 
 	/* Invisible? */
-	if (cell && cell->attr.invisible) {
+	if (attr->invisible) {
 		fore = back;
 	}
 
@@ -8879,7 +9145,7 @@ vte_terminal_determine_colors (VteTerminal *terminal,
 			       gboolean highlight,
 			       guint *fore, guint *back)
 {
-	vte_terminal_determine_colors_internal (terminal, cell,
+	vte_terminal_determine_colors_internal (terminal, cell ? &cell->attr : &basic_cell.cell.attr,
 						       highlight, FALSE,
 						       fore, back);
 }
@@ -8890,7 +9156,7 @@ vte_terminal_determine_cursor_colors (VteTerminal *terminal,
 				      gboolean highlight,
 				      guint *fore, guint *back)
 {
-	vte_terminal_determine_colors_internal (terminal, cell,
+	vte_terminal_determine_colors_internal (terminal, cell ? &cell->attr : &basic_cell.cell.attr,
 						       highlight, TRUE,
 						       fore, back);
 }
@@ -9073,7 +9339,7 @@ _vte_terminal_fudge_pango_colors(VteTerminal *terminal, GSList *attributes,
 	}
 
 	while (attributes != NULL) {
-		PangoAttribute *attr = attributes->data;
+		PangoAttribute *attr = (PangoAttribute *)attributes->data;
 		PangoAttrColor *color;
 		switch (attr->klass->type) {
 		case PANGO_ATTR_FOREGROUND:
@@ -9191,7 +9457,7 @@ _vte_terminal_apply_pango_attr(VteTerminal *terminal, PangoAttribute *attr,
 static void
 _vte_terminal_pango_attribute_destroy(gpointer attr, gpointer data)
 {
-	pango_attribute_destroy(attr);
+	pango_attribute_destroy((PangoAttribute *)attr);
 }
 static void
 _vte_terminal_translate_pango_cells(VteTerminal *terminal, PangoAttrList *attrs,
@@ -9214,13 +9480,13 @@ _vte_terminal_translate_pango_cells(VteTerminal *terminal, PangoAttrList *attrs,
 				for (listiter = list;
 				     listiter != NULL;
 				     listiter = g_slist_next(listiter)) {
-					attr = listiter->data;
+					attr = (PangoAttribute *)listiter->data;
 					_vte_terminal_apply_pango_attr(terminal,
 								       attr,
 								       cells,
 								       n_cells);
 				}
-				attr = list->data;
+				attr = (PangoAttribute *)list->data;
 				_vte_terminal_fudge_pango_colors(terminal,
 								 list,
 								 cells +
@@ -10052,7 +10318,6 @@ vte_terminal_scroll(GtkWidget *widget, GdkEventScroll *event)
 		terminal->pvt->mouse_smooth_scroll_delta += 1.;
 		_vte_debug_print(VTE_DEBUG_EVENTS, "Scroll down\n");
 		break;
-#if GTK_CHECK_VERSION (3, 4, 0)
 	case GDK_SCROLL_SMOOTH:
 		gdk_event_get_scroll_deltas ((GdkEvent*) event, &delta_x, &delta_y);
 		terminal->pvt->mouse_smooth_scroll_delta += delta_y;
@@ -10060,7 +10325,6 @@ vte_terminal_scroll(GtkWidget *widget, GdkEventScroll *event)
 				"Smooth scroll by %f, delta now at %f\n",
 				delta_y, terminal->pvt->mouse_smooth_scroll_delta);
 		break;
-#endif
 	default:
 		break;
 	}
@@ -10242,10 +10506,10 @@ vte_terminal_set_property (GObject *object,
 	switch (prop_id)
 	{
                 case PROP_HADJUSTMENT:
-                        vte_terminal_set_hadjustment (terminal, g_value_get_object (value));
+                        vte_terminal_set_hadjustment (terminal, (GtkAdjustment *)g_value_get_object (value));
                         break;
                 case PROP_VADJUSTMENT:
-                        vte_terminal_set_vadjustment (terminal, g_value_get_object (value));
+                        vte_terminal_set_vadjustment (terminal, (GtkAdjustment *)g_value_get_object (value));
                         break;
                 case PROP_HSCROLL_POLICY:
                         pvt->hscroll_policy = g_value_get_enum (value);
@@ -10262,25 +10526,25 @@ vte_terminal_set_property (GObject *object,
                         vte_terminal_set_audible_bell (terminal, g_value_get_boolean (value));
                         break;
                 case PROP_BACKSPACE_BINDING:
-                        vte_terminal_set_backspace_binding (terminal, g_value_get_enum (value));
+                        vte_terminal_set_backspace_binding (terminal, (VteEraseBinding)g_value_get_enum (value));
                         break;
                 case PROP_CJK_AMBIGUOUS_WIDTH:
                         vte_terminal_set_cjk_ambiguous_width (terminal, g_value_get_int (value));
                         break;
                 case PROP_CURSOR_BLINK_MODE:
-                        vte_terminal_set_cursor_blink_mode (terminal, g_value_get_enum (value));
+                        vte_terminal_set_cursor_blink_mode (terminal, (VteCursorBlinkMode)g_value_get_enum (value));
                         break;
                 case PROP_CURSOR_SHAPE:
-                        vte_terminal_set_cursor_shape (terminal, g_value_get_enum (value));
+                        vte_terminal_set_cursor_shape (terminal, (VteCursorShape)g_value_get_enum (value));
                         break;
                 case PROP_DELETE_BINDING:
-                        vte_terminal_set_delete_binding (terminal, g_value_get_enum (value));
+                        vte_terminal_set_delete_binding (terminal, (VteEraseBinding)g_value_get_enum (value));
                         break;
                 case PROP_ENCODING:
                         vte_terminal_set_encoding (terminal, g_value_get_string (value), NULL);
                         break;
                 case PROP_FONT_DESC:
-                        vte_terminal_set_font (terminal, g_value_get_boxed (value));
+                        vte_terminal_set_font (terminal, (PangoFontDescription *)g_value_get_boxed (value));
                         break;
                 case PROP_FONT_SCALE:
                         vte_terminal_set_font_scale (terminal, g_value_get_double (value));
@@ -10292,7 +10556,7 @@ vte_terminal_set_property (GObject *object,
                         vte_terminal_set_mouse_autohide (terminal, g_value_get_boolean (value));
                         break;
                 case PROP_PTY:
-                        vte_terminal_set_pty (terminal, g_value_get_object (value));
+                        vte_terminal_set_pty (terminal, (VtePty *)g_value_get_object (value));
                         break;
                 case PROP_REWRAP_ON_RESIZE:
                         vte_terminal_set_rewrap_on_resize (terminal, g_value_get_boolean (value));
@@ -10876,7 +11140,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	signals[COPY_CLIPBOARD] =
                 g_signal_new(I_("copy-clipboard"),
 			     G_OBJECT_CLASS_TYPE(klass),
-			     G_SIGNAL_RUN_LAST | G_SIGNAL_ACTION,
+			     (GSignalFlags)(G_SIGNAL_RUN_LAST | G_SIGNAL_ACTION),
 			     G_STRUCT_OFFSET(VteTerminalClass, copy_clipboard),
 			     NULL,
 			     NULL,
@@ -10892,7 +11156,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	signals[PASTE_CLIPBOARD] =
                 g_signal_new(I_("paste-clipboard"),
 			     G_OBJECT_CLASS_TYPE(klass),
-			     G_SIGNAL_RUN_LAST | G_SIGNAL_ACTION,
+			     (GSignalFlags)(G_SIGNAL_RUN_LAST | G_SIGNAL_ACTION),
 			     G_STRUCT_OFFSET(VteTerminalClass, paste_clipboard),
 			     NULL,
 			     NULL,
@@ -10927,7 +11191,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_ALLOW_BOLD,
                  g_param_spec_boolean ("allow-bold", NULL, NULL,
                                        TRUE,
-                                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
      
         /**
          * VteTerminal:audible-bell:
@@ -10940,7 +11204,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_AUDIBLE_BELL,
                  g_param_spec_boolean ("audible-bell", NULL, NULL,
                                        TRUE,
-                                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:backspace-binding:
@@ -10954,7 +11218,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  g_param_spec_enum ("backspace-binding", NULL, NULL,
                                     VTE_TYPE_ERASE_BINDING,
                                     VTE_ERASE_AUTO,
-                                    G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                    (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:cjk-ambiguous-width:
@@ -10971,7 +11235,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_CJK_AMBIGUOUS_WIDTH,
                  g_param_spec_int ("cjk-ambiguous-width", NULL, NULL,
                                    1, 2, VTE_DEFAULT_UTF8_AMBIGUOUS_WIDTH,
-                                    G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                   (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:cursor-blink-mode:
@@ -10985,7 +11249,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  g_param_spec_enum ("cursor-blink-mode", NULL, NULL,
                                     VTE_TYPE_CURSOR_BLINK_MODE,
                                     VTE_CURSOR_BLINK_SYSTEM,
-                                    G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                    (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:cursor-shape:
@@ -10998,7 +11262,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  g_param_spec_enum ("cursor-shape", NULL, NULL,
                                     VTE_TYPE_CURSOR_SHAPE,
                                     VTE_CURSOR_SHAPE_BLOCK,
-                                    G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                    (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
      
         /**
          * VteTerminal:delete-binding:
@@ -11012,7 +11276,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  g_param_spec_enum ("delete-binding", NULL, NULL,
                                     VTE_TYPE_ERASE_BINDING,
                                     VTE_ERASE_AUTO,
-                                    G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                    (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:font-scale:
@@ -11026,7 +11290,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                       VTE_FONT_SCALE_MIN,
                                       VTE_FONT_SCALE_MAX,
                                       1.,
-                                      G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                      (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:encoding:
@@ -11041,7 +11305,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_ENCODING,
                  g_param_spec_string ("encoding", NULL, NULL,
                                       NULL,
-                                      G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                      (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
      
         /**
          * VteTerminal:font-desc:
@@ -11057,7 +11321,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_FONT_DESC,
                  g_param_spec_boxed ("font-desc", NULL, NULL,
                                      PANGO_TYPE_FONT_DESCRIPTION,
-                                     G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                     (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
      
         /**
          * VteTerminal:icon-title:
@@ -11069,7 +11333,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_ICON_TITLE,
                  g_param_spec_string ("icon-title", NULL, NULL,
                                       NULL,
-                                      G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                      (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:input-enabled:
@@ -11083,7 +11347,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_INPUT_ENABLED,
                  g_param_spec_boolean ("input-enabled", NULL, NULL,
                                        TRUE,
-                                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:pointer-autohide:
@@ -11097,7 +11361,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_MOUSE_POINTER_AUTOHIDE,
                  g_param_spec_boolean ("pointer-autohide", NULL, NULL,
                                        FALSE,
-                                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:pty:
@@ -11109,8 +11373,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_PTY,
                  g_param_spec_object ("pty", NULL, NULL,
                                       VTE_TYPE_PTY,
-                                      G_PARAM_READWRITE |
-                                      G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                      (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:rewrap-on-resize:
@@ -11123,7 +11386,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_REWRAP_ON_RESIZE,
                  g_param_spec_boolean ("rewrap-on-resize", NULL, NULL,
                                        TRUE,
-                                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:scrollback-lines:
@@ -11141,7 +11404,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  g_param_spec_uint ("scrollback-lines", NULL, NULL,
                                     0, G_MAXUINT,
                                     VTE_SCROLLBACK_INIT,
-                                    G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                    (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
      
         /**
          * VteTerminal:scroll-on-keystroke:
@@ -11155,7 +11418,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_SCROLL_ON_KEYSTROKE,
                  g_param_spec_boolean ("scroll-on-keystroke", NULL, NULL,
                                        FALSE,
-                                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
      
         /**
          * VteTerminal:scroll-on-output:
@@ -11168,7 +11431,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_SCROLL_ON_OUTPUT,
                  g_param_spec_boolean ("scroll-on-output", NULL, NULL,
                                        TRUE,
-                                       G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
      
         /**
          * VteTerminal:window-title:
@@ -11180,7 +11443,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_WINDOW_TITLE,
                  g_param_spec_string ("window-title", NULL, NULL,
                                       NULL,
-                                      G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                      (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:current-directory-uri:
@@ -11192,7 +11455,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_CURRENT_DIRECTORY_URI,
                  g_param_spec_string ("current-directory-uri", NULL, NULL,
                                       NULL,
-                                      G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                      (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:current-file-uri:
@@ -11204,7 +11467,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_CURRENT_FILE_URI,
                  g_param_spec_string ("current-file-uri", NULL, NULL,
                                       NULL,
-                                      G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                      (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
         /**
          * VteTerminal:word-char-exceptions:
@@ -11222,7 +11485,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
                  PROP_WORD_CHAR_EXCEPTIONS,
                  g_param_spec_string ("word-char-exceptions", NULL, NULL,
                                       NULL,
-                                      G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                      (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY)));
 
 	/* Disable GtkWidget's keybindings except for Shift-F10 and MenuKey
          * which pop up the context menu.
@@ -11419,16 +11682,12 @@ vte_terminal_get_rewrap_on_resize(VteTerminal *terminal)
 	return terminal->pvt->rewrap_on_resize;
 }
 
+/* Place the selected text onto the CLIPBOARD clipboard. Do this
+ * asynchronously, so that we can support the html target as well */
 static void
 vte_terminal_real_copy_clipboard(VteTerminal *terminal)
 {
-	_vte_debug_print(VTE_DEBUG_SELECTION, "Copying to CLIPBOARD.\n");
-	if (terminal->pvt->selection != NULL) {
-		GtkClipboard *clipboard;
-		clipboard = vte_terminal_clipboard_get(terminal,
-						       GDK_SELECTION_CLIPBOARD);
-		gtk_clipboard_set_text(clipboard, terminal->pvt->selection, -1);
-	}
+	vte_terminal_copy(terminal, VTE_SELECTION_CLIPBOARD);
 }
 
 /**
@@ -11480,7 +11739,7 @@ vte_terminal_copy_primary(VteTerminal *terminal)
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
 	_vte_debug_print(VTE_DEBUG_SELECTION, "Copying to PRIMARY.\n");
-	vte_terminal_copy(terminal, GDK_SELECTION_PRIMARY);
+	vte_terminal_copy(terminal, VTE_SELECTION_PRIMARY);
 }
 
 /**
@@ -11938,7 +12197,7 @@ vte_terminal_reset(VteTerminal *terminal,
                    gboolean clear_history)
 {
         VteTerminalPrivate *pvt;
-        int i;
+        int i, sel;
 
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
 
@@ -12021,18 +12280,25 @@ vte_terminal_reset(VteTerminal *terminal,
 	pvt->selecting = FALSE;
 	pvt->selecting_restart = FALSE;
 	pvt->selecting_had_delta = FALSE;
-	if (pvt->selection != NULL) {
-		g_free(pvt->selection);
-		pvt->selection = NULL;
-		memset(&pvt->selection_origin, 0,
-		       sizeof(pvt->selection_origin));
-		memset(&pvt->selection_last, 0,
-		       sizeof(pvt->selection_last));
-		memset(&pvt->selection_start, 0,
-		       sizeof(pvt->selection_start));
-		memset(&pvt->selection_end, 0,
-		       sizeof(pvt->selection_end));
+	for (sel = VTE_SELECTION_PRIMARY; sel < LAST_VTE_SELECTION; sel++) {
+		if (pvt->selection_text[sel] != NULL) {
+			g_free(pvt->selection_text[sel]);
+			pvt->selection_text[sel] = NULL;
+#ifdef HTML_SELECTION
+			g_free(pvt->selection_html[sel]);
+			pvt->selection_html[sel] = NULL;
+#endif
+		}
 	}
+        memset(&pvt->selection_origin, 0,
+               sizeof(pvt->selection_origin));
+        memset(&pvt->selection_last, 0,
+               sizeof(pvt->selection_last));
+        memset(&pvt->selection_start, 0,
+               sizeof(pvt->selection_start));
+        memset(&pvt->selection_end, 0,
+               sizeof(pvt->selection_end));
+
 	/* Reset mouse motion events. */
 	pvt->mouse_tracking_mode = MOUSE_TRACKING_NONE;
         pvt->mouse_pressed_buttons = 0;
@@ -12042,6 +12308,8 @@ vte_terminal_reset(VteTerminal *terminal,
 	pvt->mouse_xterm_extension = FALSE;
 	pvt->mouse_urxvt_extension = FALSE;
 	pvt->mouse_smooth_scroll_delta = 0.;
+        /* Reset focus tracking */
+        pvt->focus_tracking_mode = FALSE;
 	/* Clear modifiers. */
 	pvt->modifiers = 0;
 	/* Reset miscellaneous stuff. */
@@ -12218,7 +12486,6 @@ vte_terminal_set_pty(VteTerminal *terminal,
 		/* Clear the outgoing buffer as well. */
 		_vte_byte_array_clear(terminal->pvt->outgoing);
 
-                vte_pty_close(pvt->pty);
                 g_object_unref(pvt->pty);
                 pvt->pty = NULL;
         }
@@ -12230,7 +12497,7 @@ vte_terminal_set_pty(VteTerminal *terminal,
                 return;
         }
 
-        pvt->pty = g_object_ref(pty);
+        pvt->pty = (VtePty *)g_object_ref(pty);
         pty_master = vte_pty_get_fd(pvt->pty);
 
         pvt->pty_channel = g_io_channel_unix_new (pty_master);
@@ -12287,7 +12554,7 @@ _vte_terminal_get_selection(VteTerminal *terminal)
 {
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
 
-	return g_strdup (terminal->pvt->selection);
+	return g_strdup (terminal->pvt->selection_text[VTE_SELECTION_PRIMARY]);
 }
 
 void
@@ -12613,7 +12880,7 @@ process_timeout (gpointer data)
 			g_list_length (active_terminals));
 
 	for (l = active_terminals; l != NULL; l = next) {
-		VteTerminal *terminal = l->data;
+		VteTerminal *terminal = (VteTerminal *)l->data;
 		gboolean active = FALSE;
 
 		next = g_list_next (l);
@@ -12706,11 +12973,12 @@ update_regions (VteTerminal *terminal)
 		/* amalgamate into one super-region */
 		region = cairo_region_create ();
 		do {
-			cairo_region_union (region, l->data);
-			cairo_region_destroy (l->data);
+                        cairo_region_t *r = (cairo_region_t *)l->data;
+			cairo_region_union (region, r);
+			cairo_region_destroy (r);
 		} while ((l = g_slist_next (l)) != NULL);
 	} else {
-		region = l->data;
+		region = (cairo_region_t *)l->data;
 	}
 	g_slist_free (terminal->pvt->update_regions);
 	terminal->pvt->update_regions = NULL;
@@ -12745,7 +13013,7 @@ update_repeat_timeout (gpointer data)
 			g_list_length (active_terminals));
 
 	for (l = active_terminals; l != NULL; l = next) {
-		VteTerminal *terminal = l->data;
+		VteTerminal *terminal = (VteTerminal *)l->data;
 
 		next = g_list_next (l);
 
@@ -12858,7 +13126,7 @@ update_timeout (gpointer data)
 	}
 
 	for (l = active_terminals; l != NULL; l = next) {
-		VteTerminal *terminal = l->data;
+		VteTerminal *terminal = (VteTerminal *)l->data;
 
 		next = g_list_next (l);
 
@@ -13052,7 +13320,7 @@ vte_terminal_search_rows (VteTerminal *terminal,
 	row_text = vte_terminal_get_text_range (terminal, start_row, 0, end_row, -1, NULL, NULL, NULL);
 
 	g_regex_match_full (pvt->search_regex, row_text, -1, 0,
-                            pvt->search_match_flags | G_REGEX_MATCH_NOTEMPTY,
+                            (GRegexMatchFlags)(pvt->search_match_flags | G_REGEX_MATCH_NOTEMPTY),
                             &match_info, &error);
 	if (error) {
 		g_printerr ("Error while matching: %s\n", error->message);
@@ -13318,9 +13586,9 @@ vte_terminal_set_geometry_hints_for_window(VteTerminal *terminal,
         gtk_window_set_geometry_hints(window,
                                       &terminal->widget,
                                       &hints,
-                                      GDK_HINT_RESIZE_INC |
-                                      GDK_HINT_MIN_SIZE |
-                                      GDK_HINT_BASE_SIZE);
+                                      (GdkWindowHints)(GDK_HINT_RESIZE_INC |
+                                                       GDK_HINT_MIN_SIZE |
+                                                       GDK_HINT_BASE_SIZE));
 }
 
 /**
