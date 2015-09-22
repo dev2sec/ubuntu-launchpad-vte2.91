@@ -1,3 +1,19 @@
+vte2.91 (0.42.0-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Update (build-)dependencies according to configure.ac changes:
+    - bump libgnutls28-dev to >= 3.2.7
+  * Update debian/patches/*.patch to apply cleanly.
+  * Stop shipping gnome-pty-helper in libvte-2.91-0
+    - no longer shipped by upstream (see bgo#747046).
+      (this means no utmp/wtmp updating anymore.)
+  * Update debian/libvte-2.91-0.symbols with one removal
+    - The magic vte_get_resource symbol has no users according
+      to codesearch.debian.net and noone will likely notice it's
+      missing.
+
+ -- Andreas Henriksson <andreas@fatal.se>  Tue, 22 Sep 2015 15:54:47 +0200
+
 vte2.91 (0.40.2-2) unstable; urgency=medium
 
   * Drop 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch as it

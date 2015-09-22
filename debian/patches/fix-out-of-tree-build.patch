@@ -1,8 +1,6 @@
-Index: vte-0.40.2/src/Makefile.am
-===================================================================
---- vte-0.40.2.orig/src/Makefile.am	2015-05-22 21:40:32.599241409 +0200
-+++ vte-0.40.2/src/Makefile.am	2015-05-22 21:40:32.599241409 +0200
-@@ -282,6 +282,7 @@
+--- a/src/Makefile.am
++++ b/src/Makefile.am
+@@ -290,6 +290,7 @@
  	-Wno-unused-but-set-variable \
  	$(VTE_CFLAGS) \
  	$(AM_CFLAGS) \

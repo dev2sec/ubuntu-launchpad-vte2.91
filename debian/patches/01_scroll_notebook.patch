@@ -4,11 +4,9 @@ notebook. This patch prevents vte from interecepting the signal.
 
 Corresponding GTK+ bug: GNOME #145244
 
-Index: vte-0.40.2/src/vte.c
-===================================================================
---- vte-0.40.2.orig/src/vte.c	2015-05-22 21:39:06.725969534 +0200
-+++ vte-0.40.2/src/vte.c	2015-05-22 21:39:06.721969476 +0200
-@@ -10036,6 +10036,13 @@
+--- a/src/vte.cc
++++ b/src/vte.cc
+@@ -10302,6 +10302,13 @@
  
  	vte_terminal_read_modifiers (terminal, (GdkEvent*) event);
  

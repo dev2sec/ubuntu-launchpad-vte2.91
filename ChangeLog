@@ -1,61 +1,652 @@
-commit 5e41c83e31157a7c6008e7d50d15c6e9f9e5b8f0
-Author: Egmont Koblinger <egmont@gmail.com>
-Date:   Tue Apr 28 23:51:21 2015 +0200
-
-    stream: Fix a crash on truncate followed by reset
-    
-    https://bugzilla.gnome.org/show_bug.cgi?id=748484
-    (cherry picked from commit a235384892c617c961cd1c9131227f8b1363fa22)
-
- src/vtestream-file.h | 66 ++++++++++++++++++++++++++++++++++++++++++----------
- 1 file changed, 54 insertions(+), 12 deletions(-)
-
-commit 9d56f7fe2e196981dc1028798b7ebc96d1d63a58
-Author: Egmont Koblinger <egmont@gmail.com>
-Date:   Tue Apr 28 22:57:04 2015 +0200
-
-    pty: Reset SIGQUIT handler to its default
-    
-    https://bugzilla.gnome.org/show_bug.cgi?id=748520
-    (cherry picked from commit a8b2ae135e352497301dd5ed7d37c9af08a9e75d)
-
- src/pty.c | 1 +
- 1 file changed, 1 insertion(+)
-
-commit e4c1e5b57deb9dde9ebc2d4f37546b0ee01a5cf4
+commit 91b6c8d5dde3d153e7b234e5f6dcd40fd57981df
 Author: Christian Persch <chpe@gnome.org>
-Date:   Mon Apr 13 19:04:27 2015 +0200
+Date:   Mon Sep 21 16:50:16 2015 +0200
 
-    lib: Add missing G_BEGIN/END_DECLS
+    Version 0.42.0
+
+ configure.ac | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 546aa781692b83393f96c89b68ceaa7f9f9c0d46
+Author: Arash Mousavi <mousavi.arash@gmail.com>
+Date:   Thu Sep 17 01:46:27 2015 +0430
+
+    Update Persian translation
+
+ po/fa.po | 110 ++++++++++++++++++++++++++++++++++++---------------------------
+ 1 file changed, 63 insertions(+), 47 deletions(-)
+
+commit 1c703aaefa44f88ca50e210fcb0265f2b65851b9
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Sep 13 15:27:39 2015 +0200
+
+    widget: Fix regex matches not always being recognized
     
-    (cherry picked from commit 101addedd67374536e71b4ed7e5cfa29fd781670)
+    https://bugzilla.gnome.org/show_bug.cgi?id=754949
 
- src/vteversion.h.in | 6 ++++++
- 1 file changed, 6 insertions(+)
+ src/vte.cc | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
 
-commit 3ed154d899851690b5c89d13d7d2869a981a2aed
+commit 2477ae1d8e904f3dcff27f716ee30073dc3c298e
 Author: Christian Persch <chpe@gnome.org>
-Date:   Mon Apr 13 18:44:24 2015 +0200
+Date:   Mon Sep 7 20:59:04 2015 +0200
+
+    emulation: Fix comment
+    
+    Turns out that xterm does reset this property on hard reset.
+
+ src/vte.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 89541b675021b74a8668462fd930ebce2cda3afc
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun Aug 30 22:21:10 2015 +0200
+
+    emulation: Implement DECSET 1004
+    
+    Add support for xterm's DECSET 1004 to enable focus tracking.
+    This sends CSI I on focus in, and CSI O on focus out.
+    
+    Contrary to xterm, vte disables the focus tracking on reset, and when
+    focus tracking is enabled, immediately sends a focus in or focus out, so
+    that clients always have an accurate value.
+
+ src/vte-private.h  |  2 ++
+ src/vte.cc         | 24 ++++++++++++++++++++++++
+ src/vteinternal.hh |  2 ++
+ src/vteseq.cc      | 16 ++++++++++++++++
+ 4 files changed, 44 insertions(+)
+
+commit f1b199b66e9eedef163bcbd68bc28613408a2e54
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun Aug 30 22:21:10 2015 +0200
+
+    tests: mev: Add focus tracking mode
+
+ src/mev.c | 241 ++++++++++++++++++++++++++++++++++++++++++--------------------
+ 1 file changed, 164 insertions(+), 77 deletions(-)
+
+commit d1efd072ac616385823d9be345ce4add12835b53
+Author: Piotr Drąg <piotrdrag@gmail.com>
+Date:   Wed Aug 26 20:01:43 2015 +0200
+
+    Updated Polish translation
+
+ po/pl.po | 35 ++++++++++-------------------------
+ 1 file changed, 10 insertions(+), 25 deletions(-)
+
+commit c640d0af6074aebc5853860b2a8db74c5750e7f4
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Aug 17 19:15:42 2015 +0200
 
     Post release version bump
 
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 0e6769ca811e7338b013a2d60d8e3b3145c6b981
+commit 837d13d432f7caa56ea36b840c12d8176b045022
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Aug 17 19:15:12 2015 +0200
+
+    Version 0.41.90
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit a477bdd38db0068d013cff6eefa4f5c8757d3839
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Aug 17 19:15:12 2015 +0200
+
+    build: Fix make dist
+
+ src/Makefile.am | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 587f24ec206425b386f4b1dc5b765713f7596f9b
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Aug 17 19:15:12 2015 +0200
+
+    ring: Make assertion more informative
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=753025
+
+ src/ring.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit c1db666000f9c8e3d05930690926a6d7908e8e41
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Aug 16 12:31:39 2015 +0200
+
+    widget: Ensure cursor is shown when blinking gets turned off
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=753645
+
+ src/vte.cc | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+commit 23c7cd0f99d504cbab06d4c27254d4f3e2807ba8
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Aug 16 12:22:20 2015 +0200
+
+    emulation: Fix escape sequence of Ctrl+Backspace
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=733246
+
+ src/vte.cc | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+commit bd86e7637d89a55941674756e3e223c82aee2305
+Author: Christian Persch <chpe@gnome.org>
+Date:   Wed Jul 15 18:53:10 2015 +0200
+
+    Revert "Add the style context provider with FALLBACK priority"
+    
+    This reverts commit a264918ad22973c69897c559260e77cb14018235.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=750559
+
+ src/vte.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit f4027d541a3907cb5daa52943f3e25b7c29e263c
+Author: Christian Persch <chpe@gnome.org>
+Date:   Wed Jul 15 13:33:16 2015 +0200
+
+    build: Fix the required gnutls version
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=752372
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 7e8a9e1cc350126f1487743734a70ee3664f2f21
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Jul 15 09:11:25 2015 +0200
+
+    docs: Fix typo in function name
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=751980
+
+ doc/reference/vte-sections.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 019c48f5cbcf5fb84109a48b77540c58d68f7555
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun Jul 5 14:17:34 2015 +0200
+
+    docs: Add missing symbols to sections.txt
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=751980
+
+ doc/reference/vte-sections.txt | 3 +++
+ 1 file changed, 3 insertions(+)
+
+commit fc3f6529d08e543ba064a2aaa668ea9a85af1733
+Author: Pedro Albuquerque <palbuquerque73@gmail.com>
+Date:   Wed Jul 1 22:02:13 2015 +0000
+
+    Updated Portuguese translation
+
+ po/pt.po | 108 +++++++++++++++++++++++++++++++++++++--------------------------
+ 1 file changed, 63 insertions(+), 45 deletions(-)
+
+commit 06be4f6701e240117c8f991566bb213bf850c4ee
+Author: Daniel Șerbănescu <daniel@serbanescu.dk>
+Date:   Mon Jun 22 20:22:15 2015 +0200
+
+    Updated Romanian Translation
+
+ po/ro.po | 99 ++++++++++++++++++++++++++++++++++++----------------------------
+ 1 file changed, 56 insertions(+), 43 deletions(-)
+
+commit ecaf60ddab5e2c7c84e245fdce987fea7a51e24e
+Author: Behdad Esfahbod <behdad@behdad.org>
+Date:   Tue May 12 12:48:58 2015 -0700
+
+    Remove check for unused fwrite_unlocked function
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 1efffd36979560620b7efd4880188a0ea4a30d5c
+Author: Daniel Martinez <dmartinez@src.gnome.org>
+Date:   Mon May 4 18:15:45 2015 +0200
+
+    Added Aragonese translation
+
+ po/LINGUAS |  1 +
+ po/an.po   | 84 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 85 insertions(+)
+
+commit a235384892c617c961cd1c9131227f8b1363fa22
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Tue Apr 28 23:48:05 2015 +0200
+
+    stream: Fix a crash on truncate followed by reset
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=748484
+
+ src/vtestream-file.h | 66 ++++++++++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 54 insertions(+), 12 deletions(-)
+
+commit a8b2ae135e352497301dd5ed7d37c9af08a9e75d
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Tue Apr 28 22:57:04 2015 +0200
+
+    pty: Reset SIGQUIT handler to its default
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=748520
+
+ src/pty.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit d37abbc17afa94d0e0c6e18e0924510c0fe9e3ba
+Author: Cédric Valmary <cvalmary@yahoo.fr>
+Date:   Tue Apr 28 13:37:27 2015 +0000
+
+    Updated Occitan translation
+
+ po/oc.po | 144 ++++++++++++++++++++++++++++-----------------------------------
+ 1 file changed, 64 insertions(+), 80 deletions(-)
+
+commit 48f8200340825161566eb06d47c1cdb4185c219f
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Apr 27 14:53:33 2015 +0200
+
+    all: Fix includes
+
+ src/pty.cc                      | 5 +----
+ src/ring.h                      | 2 +-
+ src/vte-private.h               | 1 -
+ src/vte.cc                      | 2 +-
+ src/vteaccess.cc                | 2 +-
+ src/vteaccess.h                 | 1 -
+ src/vteapp.c                    | 2 +-
+ src/vtedraw.h                   | 2 --
+ src/vteint.h                    | 3 +--
+ src/vteseq.cc                   | 2 +-
+ src/vtetypebuiltins.cc.template | 2 +-
+ 11 files changed, 8 insertions(+), 16 deletions(-)
+
+commit 6a74baeaabb0a1ce54444611b324338f94721a5c
+Merge: 3fac446 56ea581
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Apr 27 13:48:52 2015 +0200
+
+    Merge branch 'work-html' into merge-html
+
+commit 3fac4469de267f662c761ea4f247c8017ced483d
+Author: Piotr Drąg <piotrdrag@gmail.com>
+Date:   Thu Apr 23 23:15:18 2015 +0200
+
+    Updated POTFILES.in
+
+ po/POTFILES.in | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+commit 5a58273b8ec252fad7a810614ed612a7e42f2a9b
+Author: Ting-Wei Lan <lantw@src.gnome.org>
+Date:   Fri Apr 24 00:18:42 2015 +0800
+
+    build: Add libc++ check to check-libstdc++.sh
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=748376
+
+ src/check-libstdc++.sh | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+commit 42ecf1a705a3ff57f3a6eafc0d1dcc594217a18a
+Author: Ting-Wei Lan <lantw@src.gnome.org>
+Date:   Fri Apr 24 00:10:10 2015 +0800
+
+    build: Fix build when using C++11 mode
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=748376
+
+ src/vte.cc     | 10 +++++-----
+ src/vtedraw.cc |  2 +-
+ 2 files changed, 6 insertions(+), 6 deletions(-)
+
+commit 669131f41aee180e8cdb994c09264e8ba4578b18
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Thu Apr 23 12:17:17 2015 +0200
+
+    stream: Don't nest VteIv's definition
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=748354
+
+ src/vtestream-file.h | 18 +++++++++++-------
+ 1 file changed, 11 insertions(+), 7 deletions(-)
+
+commit 6ee7dd640c9124f016ae2ce351439af37b530936
+Author: Christian Persch <chpe@gnome.org>
+Date:   Wed Apr 1 22:10:24 2015 +0200
+
+    lib: Make VteTerminalPrivate a C++ class
+
+ src/vte-private.h     | 353 +----------------------------------------------
+ src/vte.cc            |   8 +-
+ src/vte/vteterminal.h |   6 +
+ src/vteinternal.hh    | 375 ++++++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 389 insertions(+), 353 deletions(-)
+
+commit e167d6da450c6c1a9fa9b3b10f658af23c8759bb
+Author: Christian Persch <chpe@gnome.org>
+Date:   Wed Apr 1 21:41:27 2015 +0200
+
+    emacs: Adjust settings for C++ mode too
+
+ .dir-locals.el | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+commit b27e3ccf5133bd845aa9d9620c5d09acd4b56be0
+Author: Christian Persch <chpe@gnome.org>
+Date:   Wed Apr 1 21:28:40 2015 +0200
+
+    lib: Move define to the few places where it is used
+
+ src/pty.cc        | 2 ++
+ src/vte-private.h | 2 --
+ src/vte.cc        | 2 ++
+ 3 files changed, 4 insertions(+), 2 deletions(-)
+
+commit d7149e997970899957c63463b977270f205b7471
+Author: Christian Persch <chpe@gnome.org>
+Date:   Wed Apr 1 21:24:28 2015 +0200
+
+    lib: Move defines to vtedefines.hh
+
+ src/Makefile.am   |  1 +
+ src/vte-private.h | 70 ++------------------------------------------
+ src/vtedefines.hh | 87 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 3 files changed, 90 insertions(+), 68 deletions(-)
+
+commit 958859d14ef4d94fc4735c700f550b57739f31ac
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Mar 30 17:54:33 2015 +0200
+
+    all: Move to C++
+
+ doc/reference/Makefile.am       |     3 +-
+ src/Makefile.am                 |   130 +-
+ src/caps.c                      |   302 -
+ src/caps.cc                     |   302 +
+ src/debug.cc                    |     1 +
+ src/iso2022.c                   |   201 -
+ src/iso2022.cc                  |   201 +
+ src/keymap.c                    |  1029 ---
+ src/keymap.cc                   |  1029 +++
+ src/matcher.c                   |   220 -
+ src/matcher.cc                  |   220 +
+ src/pty.c                       |  1247 ----
+ src/pty.cc                      |  1247 ++++
+ src/ring.c                      |  1150 ----
+ src/ring.cc                     |  1150 ++++
+ src/table.c                     |   895 ---
+ src/table.cc                    |   895 +++
+ src/vte.c                       | 13565 --------------------------------------
+ src/vte.cc                      | 13565 ++++++++++++++++++++++++++++++++++++++
+ src/vteaccess.c                 |  1720 -----
+ src/vteaccess.cc                |  1720 +++++
+ src/vteconv.c                   |   791 ---
+ src/vteconv.cc                  |   793 +++
+ src/vtedraw.c                   |  1599 -----
+ src/vtedraw.cc                  |  1599 +++++
+ src/vterowdata.c                |   164 -
+ src/vterowdata.cc               |   164 +
+ src/vteseq.c                    |  3293 ---------
+ src/vteseq.cc                   |  3293 +++++++++
+ src/vtestream-file.h            |     6 +-
+ src/vtestream.c                 |    33 -
+ src/vtestream.cc                |    33 +
+ src/vtetree.c                   |    60 -
+ src/vtetree.cc                  |    60 +
+ src/vtetypebuiltins.c.template  |    40 -
+ src/vtetypebuiltins.cc.template |    40 +
+ src/vteunistr.c                 |   175 -
+ src/vteunistr.cc                |   175 +
+ src/vteutils.c                  |    98 -
+ src/vteutils.cc                 |    98 +
+ 40 files changed, 26660 insertions(+), 26646 deletions(-)
+
+commit 618a96fea213d2c1310521dd88c252de6cbd256d
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Mar 30 15:19:27 2015 +0200
+
+    build: Add C++ infrastructure
+    
+    In preparation of moving to C++, add configure check for C++ compiler,
+    and add compiler flags and a check script to make sure we do NOT link
+    to libstdc++.
+
+ configure.ac           | 117 +++++++++++++++++++++++++++++++------------------
+ src/Makefile.am        |  18 ++++++--
+ src/check-libstdc++.sh |  13 ++++++
+ 3 files changed, 101 insertions(+), 47 deletions(-)
+
+commit a264918ad22973c69897c559260e77cb14018235
+Author: Iain Lane <iain@orangesquash.org.uk>
+Date:   Fri Nov 14 16:02:47 2014 +0000
+
+    Add the style context provider with FALLBACK priority
+    
+    Adwaita doesn't set these properties any more, but other themes might
+    want to. Set a lower priority than the theme.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=740123
+
+ src/vte.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 101addedd67374536e71b4ed7e5cfa29fd781670
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Apr 13 19:04:27 2015 +0200
+
+    lib: Add missing G_BEGIN/END_DECLS
+
+ src/vte/vteversion.h.in | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+commit 6e369a5d6e5d21dd6242b362c15a7c634483b0dc
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Thu Apr 2 01:00:07 2015 +0200
+
+    Revert "emulation: Make clear compatible with xterm, don't add lines to scrollback"
+    
+    This reverts commit 450bf257266c1ec0f380e88a5512743acc6fc863.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=747191
+
+ src/vteseq.c | 29 ++++++++++++-----------------
+ 1 file changed, 12 insertions(+), 17 deletions(-)
+
+commit 4af7670b6e429f4f15c0f5597ce4d4d276d53151
+Author: Christian Persch <chpe@gnome.org>
+Date:   Wed Apr 1 18:58:01 2015 +0200
+
+    build: Fix srcdir != builddir issue
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=747137
+
+ src/Makefile.am | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit bad099d7bf3922fb7ea7e537f96167d0a052d332
+Author: Christian Persch <chpe@gnome.org>
+Date:   Tue Mar 31 19:56:29 2015 +0200
+
+    build: m4: Respect language
+    
+    Make it possible to use the CC_* macros with C and C++ in the same
+    configure script, by renaming the cache variables appropriately.
+
+ acinclude.m4 | 72 ++++++++++++++++++++++++++++++------------------------------
+ 1 file changed, 36 insertions(+), 36 deletions(-)
+
+commit 3539be453711e38858d79035867d742c534a6a1e
+Author: Christian Persch <chpe@gnome.org>
+Date:   Tue Mar 31 19:53:46 2015 +0200
+
+    build: m4: Fix m4 warning about missing AC_LANG_SOURCE
+
+ acinclude.m4 | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit d7d095c0db1d14243d278603c9a389ff77148c6d
+Author: Christian Persch <chpe@gnome.org>
+Date:   Tue Mar 31 19:52:22 2015 +0200
+
+    build: m4: Update from upstream
+    
+    Update with latest version from systemd.
+
+ acinclude.m4 | 31 ++++++++++++++++---------------
+ 1 file changed, 16 insertions(+), 15 deletions(-)
+
+commit 868e47e19f7fbf25f01363c62c4a2201fc60c1f4
+Author: Christian Persch <chpe@gnome.org>
+Date:   Tue Mar 31 18:56:13 2015 +0200
+
+    all: Reorganise source tree
+    
+    Move public headers to src/vte/ so that in-tree and out-of-tree inclusion can
+    both use #include <vte/vte.h>.
+
+ Makefile.am               |   4 +-
+ configure.ac              |   2 +-
+ doc/reference/Makefile.am |  14 +-
+ src/Makefile.am           |  82 ++++++-----
+ src/reflect.c             |   2 +-
+ src/vte.h                 |  39 -----
+ src/vte/vte.h             |  39 +++++
+ src/vte/vtedeprecated.h   |  47 ++++++
+ src/vte/vteenums.h        | 122 +++++++++++++++
+ src/vte/vteglobals.h      |  32 ++++
+ src/vte/vtemacros.h       |  38 +++++
+ src/vte/vtepty.h          |  87 +++++++++++
+ src/vte/vteterminal.h     | 368 ++++++++++++++++++++++++++++++++++++++++++++++
+ src/vte/vteversion.h.in   |  78 ++++++++++
+ src/vtedeprecated.h       |  47 ------
+ src/vteenums.h            | 122 ---------------
+ src/vteglobals.h          |  32 ----
+ src/vtemacros.h           |  38 -----
+ src/vtepty.h              |  87 -----------
+ src/vteterminal.h         | 368 ----------------------------------------------
+ src/vteversion.h.in       |  78 ----------
+ vte/vte.h                 |   1 -
+ 22 files changed, 873 insertions(+), 854 deletions(-)
+
+commit 77114e490fd8ca10616292dc36fbcc6ff694091f
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Mar 30 17:54:33 2015 +0200
+
+    all: Fix compilation with CC=g++
+    
+    In preparation of moving to C++.
+
+ src/debug.c          |   2 +-
+ src/debug.h          |   6 +-
+ src/keymap.c         |  32 +++++-----
+ src/keymap.h         |   4 +-
+ src/pty.c            |  55 ++++++++--------
+ src/ring.c           |   8 +--
+ src/table.c          |   2 +-
+ src/vte-private.h    |  86 ++++++++++++++-----------
+ src/vte.c            | 174 ++++++++++++++++++++++++++-------------------------
+ src/vteaccess.c      |  87 ++++++++++++--------------
+ src/vtedraw.c        |  12 ++--
+ src/vterowdata.c     |   2 +-
+ src/vteseq.c         |  26 ++++----
+ src/vtestream-base.h |   5 ++
+ src/vtestream-file.h |  18 ++++--
+ 15 files changed, 271 insertions(+), 248 deletions(-)
+
+commit 299c700c743c7d5dfd14e3b3a21417d9e9f35818
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Mar 30 20:04:40 2015 +0200
+
+    pty: Remove PTY helper
+    
+    It's only used for the obsolete [uw]tmp logging.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=747046
+
+ Makefile.am                            |   5 -
+ configure.ac                           |  33 +-
+ doc/reference/vte-sections.txt         |   8 +-
+ gnome-pty-helper/AUTHORS               |   4 -
+ gnome-pty-helper/COPYING               | 502 ----------------------
+ gnome-pty-helper/Makefile.am           |  32 --
+ gnome-pty-helper/NEWS                  |   0
+ gnome-pty-helper/README                |   9 -
+ gnome-pty-helper/acinclude.m4          | 244 -----------
+ gnome-pty-helper/configure.ac          |  33 --
+ gnome-pty-helper/git.mk                |   1 -
+ gnome-pty-helper/gnome-login-support.c | 380 -----------------
+ gnome-pty-helper/gnome-login-support.h |  39 --
+ gnome-pty-helper/gnome-pty-helper.c    | 751 ---------------------------------
+ gnome-pty-helper/gnome-pty.h           |  22 -
+ gnome-pty-helper/gnome-utmp.c          | 374 ----------------
+ src/Makefile.am                        |   1 -
+ src/pty.c                              | 512 +---------------------
+ src/vte.c                              |   2 -
+ src/vtedeprecated.h                    |   4 +
+ src/vteenums.h                         |  14 +-
+ src/vtepty.h                           |   2 -
+ 22 files changed, 22 insertions(+), 2950 deletions(-)
+
+commit 450bf257266c1ec0f380e88a5512743acc6fc863
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Mar 30 23:26:39 2015 +0200
+
+    emulation: Make clear compatible with xterm, don't add lines to scrollback
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=506438
+
+ src/vteseq.c | 29 +++++++++++++++++------------
+ 1 file changed, 17 insertions(+), 12 deletions(-)
+
+commit 41d2e152878cc35d78a4dd8feb7cad52f088cdf9
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Mon Mar 30 23:19:46 2015 +0200
 
     emulation: Fix vertical positioning after resize in some rare cases
     
     https://bugzilla.gnome.org/show_bug.cgi?id=747059
-    (cherry picked from commit 41d2e152878cc35d78a4dd8feb7cad52f088cdf9)
 
  doc/rewrap.txt | 10 +++++-----
  src/vte.c      |  2 +-
  2 files changed, 6 insertions(+), 6 deletions(-)
 
-commit e332692fa0a460ff0897d54dcd20fe2945d618f9
+commit ef3d7942c9ab3c89d315f8bee5a53a76d3d5a7f6
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Mar 30 12:50:21 2015 +0200
+
+    all: Update version check to stable version
+
+ src/pty.c | 2 +-
+ src/vte.c | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+commit 5c946bbffd8a3040009f4735afa5afe04ad2b276
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Mar 30 11:48:46 2015 +0200
+
+    git.mk: Update from upstream
+
+ git.mk | 29 ++++++++++++++++++++++-------
+ 1 file changed, 22 insertions(+), 7 deletions(-)
+
+commit 8427999ef982baef3c45762a656aa6b4a9f170ad
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Mar 29 13:00:20 2015 +0200
+
+    build: Remove obsolete gtk check
+
+ src/vte.c | 4 ----
+ 1 file changed, 4 deletions(-)
+
+commit 3291b8700e77c0254347b0d65cf4ea9595b96199
 Author: Christian Persch <chpe@gnome.org>
 Date:   Tue Mar 24 14:58:29 2015 +0100
 
@@ -63,17 +654,15 @@ Date:   Tue Mar 24 14:58:29 2015 +0100
     
     Unlikely this is a problem, but was pointed out in
     https://bugzilla.gnome.org/show_bug.cgi?id=746667
-    
-    (cherry picked from commit 3b1a3ce742c8dcbb58d0d434f82758d5156db9dc)
 
  src/pty.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 91eb77d1dab735ded9c6fa43ccc6efe9e151f524
+commit 56f4d7c5fe81cd6f04aee1722da855aa156896d4
 Author: Christian Persch <chpe@gnome.org>
-Date:   Mon Mar 23 19:42:11 2015 +0100
+Date:   Mon Mar 23 19:42:37 2015 +0100
 
-    Post release version bump
+    Post branch version bump
 
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
@@ -3479,6 +4068,28 @@ Date:   Sat Apr 12 17:12:17 2014 +0200
 
  src/vte.c | 25 ++++++++++++++-----------
  1 file changed, 14 insertions(+), 11 deletions(-)
+
+commit 56ea5810759b9943a4203f9382919f058a66f224
+Author: Christian Persch <chpe@gnome.org>
+Date:   Fri Apr 11 19:44:42 2014 +0200
+
+    all: Fix comment style
+
+ src/vte.c | 12 +++++++-----
+ 1 file changed, 7 insertions(+), 5 deletions(-)
+
+commit a71e0eb84d1b88f764d13b5bb38e3faaded672d2
+Merge: 7f76548 0beed99
+Author: Christian Persch <chpe@gnome.org>
+Date:   Fri Apr 11 11:38:53 2014 +0200
+
+    Merge remote-tracking branch 'nomeata/master-html-copy-paste' into work-master
+    
+    Works, but needs much cleanup before it can be merged.
+    
+    Conflicts:
+    	src/vte-private.h
+    	src/vte.c
 
 commit 7f765481c24765dfb3d02932666686103e2a4e07
 Author: Christian Persch <chpe@gnome.org>
@@ -8405,6 +9016,159 @@ Date:   Mon Jul 25 11:19:05 2011 +0300
 
  po/be.po | 147 +++++++++++++++++++--------------------------------------------
  1 file changed, 44 insertions(+), 103 deletions(-)
+
+commit 0beed99e3000e8b60d8f0ab0e47f0f0865268d0c
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Thu Jul 21 14:02:01 2011 +0200
+
+    Set colors in HTML if attr->reverse is set
+
+ src/vte.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 55c514ae6a714abcfa818c33f00a2c051412c3d9
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Thu Jul 21 12:08:56 2011 +0200
+
+    Refactor vte_terminal_determine_colors_internal
+    
+    to work on VteCellAttr instead of VteCell, and use it in
+    vte_terminal_cellattr_to_html.
+
+ src/vte.c | 47 ++++++++++++++++-------------------------------
+ 1 file changed, 16 insertions(+), 31 deletions(-)
+
+commit a054a54f6712d3c1a10fefc354ae9b05ba7b4db7
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Thu Jul 21 12:06:48 2011 +0200
+
+    Reorder functions (no other change)
+
+ src/vte.c | 217 +++++++++++++++++++++++++++++++-------------------------------
+ 1 file changed, 109 insertions(+), 108 deletions(-)
+
+commit 28ff7e6cd10f3f1eb163a984eb790865e1b27b76
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Thu Jul 21 12:03:37 2011 +0200
+
+    Transform colors according to bold, half, standout
+    
+    Otherwise, the combination of bold and some color does not give the
+    desired result in HTML colors.
+
+ src/vte.c | 38 ++++++++++++++++++++++++--------------
+ 1 file changed, 24 insertions(+), 14 deletions(-)
+
+commit 7f32fb26c1c9417b34b2f89e2a045b94ba29ab63
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Thu Jul 21 11:58:17 2011 +0200
+
+    Generate <font color=".."> tags
+
+ src/vte.c | 43 ++++++++++++++++++++++++++++++++++++++-----
+ 1 file changed, 38 insertions(+), 5 deletions(-)
+
+commit cf3a13b60bf51bc5e085ead8d516025a452d69cc
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Thu Jul 21 00:21:02 2011 +0200
+
+    Switch to ancient-style HTML
+    
+    But at least you can paste a manpage into evolution and it works great.
+
+ src/vte.c | 49 +++++++++++++++++++++++++++----------------------
+ 1 file changed, 27 insertions(+), 22 deletions(-)
+
+commit 830de14b922789c24800e987de1db3050d0e942d
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Thu Jul 21 00:08:24 2011 +0200
+
+    Convert VteCellAttr to CSS string
+    
+    This works, but is unsatisfying. Pasting into evolution does not
+    preserve boldness, as it seems to expect <b> tags.
+
+ src/vte.c | 39 ++++++++++++++++++++++++++++++++++-----
+ 1 file changed, 34 insertions(+), 5 deletions(-)
+
+commit 512330985be3f81bc0143408d16d0e4303c27dc6
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Wed Jul 20 23:55:06 2011 +0200
+
+    Work with VteCellAttr instead of VteCharAttributes
+    
+    because VteCellAttr are more semantic. The downside is that some weird
+    ways to get hold of them are required.
+
+ src/vte.c | 52 ++++++++++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 42 insertions(+), 10 deletions(-)
+
+commit 612a9b47ac16208ee2b91a874ade73681e340460
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Wed Jul 20 23:37:32 2011 +0200
+
+    Identify spans of equal attributes
+    
+    This works with VteCharAttributes, which unfortunately do not carry the
+    information we want (boldness etc.). Therefore, this is going to be
+    refactored further.
+
+ src/vte.c | 52 ++++++++++++++++++++++++++++++++++++++++++++++++----
+ 1 file changed, 48 insertions(+), 4 deletions(-)
+
+commit 970b01983df90d0c0d10c2a306e2def16821519c
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Wed Jul 20 22:46:14 2011 +0200
+
+    Store the htmlified selection in terminal->pvt
+    
+    Just a refactoring: We "generate" html already when taking the
+    selection, and vte_terminal_attributes_to_html() will perform the actual
+    conversion.
+
+ src/vte-private.h |  1 +
+ src/vte.c         | 40 ++++++++++++++++++++++++++++++++++------
+ src/vte.h         |  3 +++
+ 3 files changed, 38 insertions(+), 6 deletions(-)
+
+commit 68ea4d259f898112425616bdb3a597a941dd1d4b
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Wed Jul 20 21:30:38 2011 +0200
+
+    Implement text/html target
+    
+    For now without actually transferring any markup, but we do wrap the
+    data in <pre>, so a possible user of the data will use fixed-width
+    fonts.
+
+ src/vte-private.h |  8 ++++++++
+ src/vte.c         | 49 ++++++++++++++++++++++++++++++++++++-------------
+ 2 files changed, 44 insertions(+), 13 deletions(-)
+
+commit 7785c154472b644770d55337b1edbd0cdbef29ff
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Wed Jul 20 21:04:25 2011 +0200
+
+    Unify SELECTION_PRIMARY and _CLIPBOARD treatment
+    
+    By adding a custom enumeration and storing data required for either in
+    an array in terminal->pvt.
+
+ src/vte-private.h |  11 +++-
+ src/vte.c         | 150 ++++++++++++++++++++----------------------------------
+ 2 files changed, 65 insertions(+), 96 deletions(-)
+
+commit 44b05c360907f9a8570f46396af0260853161ce7
+Author: Joachim Breitner <mail@joachim-breitner.de>
+Date:   Wed Jul 20 19:24:58 2011 +0200
+
+    Use async clipboard API also for CLIPBOARD selection
+    
+    In preparation of supporting the HTML target as well.
+
+ src/vte-private.h |   3 ++
+ src/vte.c         | 117 +++++++++++++++++++++++++++++++++++++++---------------
+ 2 files changed, 87 insertions(+), 33 deletions(-)
 
 commit f8e59be9a8d27d0c172638bb63ee871ef5f952d1
 Author: Behdad Esfahbod <behdad@behdad.org>
