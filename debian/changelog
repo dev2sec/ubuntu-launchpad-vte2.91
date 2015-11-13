@@ -1,3 +1,13 @@
+vte2.91 (0.42.1-2) unstable; urgency=medium
+
+  * Bump debhelper version to 9
+  * Add multi-arch support (LP: #1508636)
+  * Remove remaining bits related to gnome-pty-helper
+  * Pass --as-needed to dh_autoreconf and to the linker to reduce runtime
+    dependencies
+
+ -- Laurent Bigonville <bigon@debian.org>  Fri, 13 Nov 2015 15:26:04 +0100
+
 vte2.91 (0.42.1-1) unstable; urgency=medium
 
   * New upstream release.
