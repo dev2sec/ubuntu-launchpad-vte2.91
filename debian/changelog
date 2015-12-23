@@ -1,3 +1,11 @@
+vte2.91 (0.42.1-1ubuntu2) xenial; urgency=medium
+
+  * debian/patches/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+    Replace with new version that does not cause gnome-terminal to
+    miscalculate the terminal size at startup.  (LP: #1528728)
+
+ -- Anders Kaseorg <andersk@mit.edu>  Tue, 22 Dec 2015 16:30:43 -0800
+
 vte2.91 (0.42.1-1ubuntu1) xenial; urgency=medium
 
   * Merge with Debian, remaining Ubuntu changes:
