@@ -1,3 +1,9 @@
+vte2.91 (0.42.3-1) unstable; urgency=medium
+
+  * New upstream release.
+
+ -- Andreas Henriksson <andreas@fatal.se>  Wed, 03 Feb 2016 10:56:48 +0100
+
 vte2.91 (0.42.1-2) unstable; urgency=medium
 
   * Bump debhelper version to 9
