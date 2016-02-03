@@ -1757,10 +1757,7 @@ vte_terminal_emit_adjustment_changed(VteTerminal *terminal)
 			changed = TRUE;
 		}
 
-		/* The upper value is the number of rows which might be visible.  (Add
-		 * one to the cursor offset because it's zero-based.) */
-		v = MAX(_vte_ring_next(screen->row_data),
-                        terminal->pvt->cursor.row + 1);
+		v = terminal->pvt->screen->insert_delta + terminal->pvt->row_count;
 		current = gtk_adjustment_get_upper(terminal->pvt->vadjustment);
 		if (current != v) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
@@ -8078,7 +8075,7 @@ vte_terminal_screen_set_size(VteTerminal *terminal, VteScreen *screen, glong old
         markers[0] = &cursor_saved_absolute;
         markers[1] = &below_viewport;
         markers[2] = &below_current_paragraph;
-        if (screen == terminal->pvt->screen)
+        if (screen == terminal->pvt->screen) {
                 /* Tracking the current cursor only makes sense on the active screen. */
                 markers[3] = &terminal->pvt->cursor;
                 if (terminal->pvt->has_selection) {
@@ -8086,6 +8083,7 @@ vte_terminal_screen_set_size(VteTerminal *terminal, VteScreen *screen, glong old
                         terminal->pvt->selection_end.col++;
                         markers[4] = &terminal->pvt->selection_start;
                         markers[5] = &terminal->pvt->selection_end;
+		}
 	}
 
 	old_top_lines = below_current_paragraph.row - screen->insert_delta;
