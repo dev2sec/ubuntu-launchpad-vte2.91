@@ -1,3 +1,15 @@
+vte2.91 (0.42.4-1ubuntu1) xenial; urgency=low
+
+  * Merge from Debian unstable.  Remaining changes:
+  * debian/control:
+    - Depend on libgnutls-dev instead of obsolete libgnutls28-dev
+  * debian/patches/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+    - Keep as it is require for the Ubuntu theming
+  * debian/patches/91_keep_fds.patch:
+    - Keep file descriptors open on vte_fork_pty()
+
+ -- Jackson Doak <noskcaj@ubuntu.com>  Fri, 12 Feb 2016 18:20:17 +1100
+
 vte2.91 (0.42.4-1) unstable; urgency=medium
 
   * New upstream release.
@@ -10,6 +22,18 @@ vte2.91 (0.42.3-1) unstable; urgency=medium
 
  -- Andreas Henriksson <andreas@fatal.se>  Wed, 03 Feb 2016 10:56:48 +0100
 
+vte2.91 (0.42.1-2ubuntu1) xenial; urgency=low
+
+  * Merge from Debian unstable (LP: #1508636).  Remaining changes:
+  * debian/control:
+    - Depend on libgnutls-dev instead of obsolete libgnutls28-dev
+  * debian/patches/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+    - Keep as it is require for the Ubuntu theming
+  * debian/patches/91_keep_fds.patch:
+    - Keep file descriptors open on vte_fork_pty()
+
+ -- Jackson Doak <noskcaj@ubuntu.com>  Sun, 20 Dec 2015 07:10:18 +1100
+
 vte2.91 (0.42.1-2) unstable; urgency=medium
 
   * Bump debhelper version to 9
@@ -19,6 +43,26 @@ vte2.91 (0.42.1-2) unstable; urgency=medium
     dependencies
 
  -- Laurent Bigonville <bigon@debian.org>  Fri, 13 Nov 2015 15:26:04 +0100
+
+vte2.91 (0.42.1-1ubuntu2) xenial; urgency=medium
+
+  * debian/patches/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+    Replace with new version that does not cause gnome-terminal to
+    miscalculate the terminal size at startup.  (LP: #1528728)
+
+ -- Anders Kaseorg <andersk@mit.edu>  Tue, 22 Dec 2015 16:30:43 -0800
+
+vte2.91 (0.42.1-1ubuntu1) xenial; urgency=medium
+
+  * Merge with Debian, remaining Ubuntu changes:
+  * debian/control:
+    - Depend on libgnutls-dev instead of obsolete libgnutls28-dev
+  * debian/patches/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+    - Keep as it is require for the Ubuntu theming
+  * debian/patches/91_keep_fds.patch:
+    - Keep file descriptors open on vte_fork_pty()
+
+ -- Robert Ancell <robert.ancell@canonical.com>  Tue, 27 Oct 2015 16:47:07 +1300
 
 vte2.91 (0.42.1-1) unstable; urgency=medium
 
@@ -50,6 +94,27 @@ vte2.91 (0.40.2-2) unstable; urgency=medium
 
  -- Michael Biebl <biebl@debian.org>  Wed, 15 Jul 2015 21:12:49 +0200
 
+vte2.91 (0.40.2-1ubuntu3) wily; urgency=medium
+
+  * debian/control:
+    - Depend on libgnutls-dev instead of obsolete libgnutls28-dev
+
+ -- Robert Ancell <robert.ancell@canonical.com>  Fri, 31 Jul 2015 12:51:23 +1200
+
+vte2.91 (0.40.2-1ubuntu2) wily; urgency=medium
+
+  * No-change rebuild to fix broken devhelp2 file
+
+ -- Iain Lane <iain.lane@canonical.com>  Tue, 09 Jun 2015 11:04:43 +0100
+
+vte2.91 (0.40.2-1ubuntu1) wily; urgency=low
+
+  * Rebase on Debian, remaining change:
+    - debian/patches/91_keep_fds.patch:
+      + Keep file descriptors open on vte_fork_pty()
+
+ -- Iain Lane <iain@orangesquash.org.uk>  Mon, 01 Jun 2015 13:35:49 +0100
+
 vte2.91 (0.40.2-1) unstable; urgency=medium
 
   * New upstream release.
@@ -59,6 +124,14 @@ vte2.91 (0.40.2-1) unstable; urgency=medium
   * Disable GnuTLS support for udeb build.
 
  -- Michael Biebl <biebl@debian.org>  Fri, 22 May 2015 22:23:23 +0200
+
+vte2.91 (0.38.3-1ubuntu1) vivid; urgency=medium
+
+  * Rebase on Debian, remaining change:
+    - debian/patches/91_keep_fds.patch:
+      + Keep file descriptors open on vte_fork_pty()
+
+ -- Iain Lane <iain.lane@canonical.com>  Tue, 16 Dec 2014 13:53:49 +0000
 
 vte2.91 (0.38.3-1) experimental; urgency=medium
 
