@@ -1,3 +1,24 @@
+commit 8d3fb14d16094b1f5310967a5f897d733877ec48
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Mar 2 12:42:08 2016 +0100
+
+    widget: Invalidate cursor on style change
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=762963
+    (cherry picked from commit a633f57e05dc30f444c5407ecb30b1bd67754ff4)
+
+ src/vte.cc | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+commit 08d68ed84a88377a776ef403d7814c9c1792e573
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun Jan 17 21:40:57 2016 +0100
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 commit fff3b5f904d3b6d1deb9beec9ae871b135696966
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Thu Jan 28 14:09:55 2016 +0100
