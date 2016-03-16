@@ -55,6 +55,7 @@ G_BEGIN_DECLS
 
 struct _VteTerminalClassPrivate {
         GtkStyleProvider *style_provider;
+        GtkStyleProvider *style_provider_padding;
 };
 
 VteRowData *_vte_terminal_ensure_row(VteTerminal *terminal);
