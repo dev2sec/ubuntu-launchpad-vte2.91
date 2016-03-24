@@ -7,6 +7,8 @@ namespace Vte {
 		[CCode (has_construct_function = false)]
 		protected Pty ();
 		public void child_setup ();
+		[Deprecated (since = "0.42")]
+		public void close ();
 		[CCode (has_construct_function = false)]
 		public Pty.foreign_sync (owned int fd, GLib.Cancellable? cancellable = null) throws GLib.Error;
 		public int get_fd ();
@@ -24,6 +26,7 @@ namespace Vte {
 		[CCode (has_construct_function = false, type = "GtkWidget*")]
 		public Terminal ();
 		public void copy_primary ();
+		public bool event_check_gregex_simple (Gdk.Event event, [CCode (array_length_cname = "n_regexes", array_length_pos = 2.5, array_length_type = "gsize")] GLib.Regex[] regexes, GLib.RegexMatchFlags match_flags, [CCode (array_length_cname = "n_regexes", array_length_pos = 2.5, array_length_type = "gsize")] out unowned string[] matches);
 		public void feed ([CCode (array_length_cname = "length", array_length_pos = 1.1, array_length_type = "gssize")] uint8[] data);
 		public void feed_child (string text, ssize_t length);
 		public void feed_child_binary (uint8 data, size_t length);
@@ -54,11 +57,14 @@ namespace Vte {
 		public string get_text_range (long start_row, long start_col, long end_row, long end_col, [CCode (delegate_target_pos = 5.5)] Vte.SelectionFunc? is_selected, out GLib.Array<Vte.CharAttributes> attributes);
 		public unowned string get_window_title ();
 		public unowned string get_word_char_exceptions ();
-		public int match_add_gregex (GLib.Regex regex, GLib.RegexMatchFlags flags);
+		public int match_add_gregex (GLib.Regex gregex, GLib.RegexMatchFlags gflags);
+		[Deprecated (since = "0.44")]
 		public string match_check (long column, long row, out int tag);
 		public string match_check_event (Gdk.Event event, out int tag);
 		public void match_remove (int tag);
 		public void match_remove_all ();
+		[Deprecated (since = "0.40")]
+		public void match_set_cursor (int tag, Gdk.Cursor? cursor);
 		public void match_set_cursor_name (int tag, string cursor_name);
 		public void match_set_cursor_type (int tag, Gdk.CursorType cursor_type);
 		public void paste_primary ();
@@ -68,7 +74,7 @@ namespace Vte {
 		public bool search_find_previous ();
 		public unowned GLib.Regex search_get_gregex ();
 		public bool search_get_wrap_around ();
-		public void search_set_gregex (GLib.Regex? regex, GLib.RegexMatchFlags flags);
+		public void search_set_gregex (GLib.Regex? gregex, GLib.RegexMatchFlags gflags);
 		public void search_set_wrap_around (bool wrap_around);
 		public void select_all ();
 		public void set_allow_bold (bool allow_bold);
@@ -78,6 +84,7 @@ namespace Vte {
 		public void set_color_background (Gdk.RGBA background);
 		public void set_color_bold (Gdk.RGBA? bold);
 		public void set_color_cursor (Gdk.RGBA? cursor_background);
+		public void set_color_cursor_foreground (Gdk.RGBA? cursor_foreground);
 		public void set_color_foreground (Gdk.RGBA foreground);
 		public void set_color_highlight (Gdk.RGBA? highlight_background);
 		public void set_color_highlight_foreground (Gdk.RGBA? highlight_foreground);

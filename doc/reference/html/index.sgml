@@ -34,6 +34,7 @@
 <ANCHOR id="vte-terminal-set-color-foreground" href="vte/VteTerminal.html#vte-terminal-set-color-foreground">
 <ANCHOR id="vte-terminal-set-color-background" href="vte/VteTerminal.html#vte-terminal-set-color-background">
 <ANCHOR id="vte-terminal-set-color-cursor" href="vte/VteTerminal.html#vte-terminal-set-color-cursor">
+<ANCHOR id="vte-terminal-set-color-cursor-foreground" href="vte/VteTerminal.html#vte-terminal-set-color-cursor-foreground">
 <ANCHOR id="vte-terminal-set-color-highlight" href="vte/VteTerminal.html#vte-terminal-set-color-highlight">
 <ANCHOR id="vte-terminal-set-color-highlight-foreground" href="vte/VteTerminal.html#vte-terminal-set-color-highlight-foreground">
 <ANCHOR id="vte-terminal-set-colors" href="vte/VteTerminal.html#vte-terminal-set-colors">
@@ -55,7 +56,6 @@
 <ANCHOR id="vte-terminal-get-text-include-trailing-spaces" href="vte/VteTerminal.html#vte-terminal-get-text-include-trailing-spaces">
 <ANCHOR id="vte-terminal-get-text-range" href="vte/VteTerminal.html#vte-terminal-get-text-range">
 <ANCHOR id="vte-terminal-get-cursor-position" href="vte/VteTerminal.html#vte-terminal-get-cursor-position">
-<ANCHOR id="vte-terminal-match-add-gregex" href="vte/VteTerminal.html#vte-terminal-match-add-gregex">
 <ANCHOR id="vte-terminal-match-remove" href="vte/VteTerminal.html#vte-terminal-match-remove">
 <ANCHOR id="vte-terminal-match-remove-all" href="vte/VteTerminal.html#vte-terminal-match-remove-all">
 <ANCHOR id="vte-terminal-match-check" href="vte/VteTerminal.html#vte-terminal-match-check">
@@ -71,10 +71,12 @@
 <ANCHOR id="vte-terminal-write-contents-sync" href="vte/VteTerminal.html#vte-terminal-write-contents-sync">
 <ANCHOR id="vte-terminal-search-find-next" href="vte/VteTerminal.html#vte-terminal-search-find-next">
 <ANCHOR id="vte-terminal-search-find-previous" href="vte/VteTerminal.html#vte-terminal-search-find-previous">
-<ANCHOR id="vte-terminal-search-get-gregex" href="vte/VteTerminal.html#vte-terminal-search-get-gregex">
 <ANCHOR id="vte-terminal-search-get-wrap-around" href="vte/VteTerminal.html#vte-terminal-search-get-wrap-around">
-<ANCHOR id="vte-terminal-search-set-gregex" href="vte/VteTerminal.html#vte-terminal-search-set-gregex">
 <ANCHOR id="vte-terminal-search-set-wrap-around" href="vte/VteTerminal.html#vte-terminal-search-set-wrap-around">
+<ANCHOR id="vte-terminal-match-add-gregex" href="vte/VteTerminal.html#vte-terminal-match-add-gregex">
+<ANCHOR id="vte-terminal-search-get-gregex" href="vte/VteTerminal.html#vte-terminal-search-get-gregex">
+<ANCHOR id="vte-terminal-search-set-gregex" href="vte/VteTerminal.html#vte-terminal-search-set-gregex">
+<ANCHOR id="vte-terminal-event-check-gregex-simple" href="vte/VteTerminal.html#vte-terminal-event-check-gregex-simple">
 <ANCHOR id="vte-get-user-shell" href="vte/VteTerminal.html#vte-get-user-shell">
 <ANCHOR id="vte-get-features" href="vte/VteTerminal.html#vte-get-features">
 <ANCHOR id="vte-terminal-spawn-sync" href="vte/VteTerminal.html#vte-terminal-spawn-sync">

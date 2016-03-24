@@ -22,6 +22,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_pty_set_utf8@Base 0
  vte_terminal_copy_clipboard@Base 0
  vte_terminal_copy_primary@Base 0
+ vte_terminal_event_check_gregex_simple@Base 0.44.0
  vte_terminal_feed@Base 0
  vte_terminal_feed_child@Base 0
  vte_terminal_feed_child_binary@Base 0
@@ -80,6 +81,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_color_background@Base 0
  vte_terminal_set_color_bold@Base 0
  vte_terminal_set_color_cursor@Base 0
+ vte_terminal_set_color_cursor_foreground@Base 0.44.0
  vte_terminal_set_color_foreground@Base 0
  vte_terminal_set_color_highlight@Base 0
  vte_terminal_set_color_highlight_foreground@Base 0
