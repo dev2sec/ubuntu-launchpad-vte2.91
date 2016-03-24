@@ -1,6 +1,6 @@
 --- a/src/Makefile.am
 +++ b/src/Makefile.am
-@@ -290,6 +290,7 @@
+@@ -288,6 +288,7 @@
  	-Wno-unused-but-set-variable \
  	$(VTE_CFLAGS) \
  	$(AM_CFLAGS) \

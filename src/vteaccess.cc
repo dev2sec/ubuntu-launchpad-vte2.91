@@ -33,13 +33,18 @@
 #include "debug.h"
 #include <vte/vte.h>
 #include "vteaccess.h"
-#include "vteint.h"
-#include "vte-private.h"
+#include "vteinternal.hh"
 
 #ifdef HAVE_LOCALE_H
 #include <locale.h>
 #endif
 #include <glib/gi18n-lib.h>
+
+#define TERMINAL_FROM_ACCESSIBLE(a) (VTE_TERMINAL(gtk_accessible_get_widget(GTK_ACCESSIBLE(a))))
+
+#define IMPL(t) (_vte_terminal_get_impl(t))
+#define IMPL_FROM_WIDGET(w) (IMPL(VTE_TERMINAL(w)))
+#define IMPL_FROM_ACCESSIBLE(a) (IMPL_FROM_WIDGET(gtk_accessible_get_widget(GTK_ACCESSIBLE(a))))
 
 enum {
         ACTION_MENU,
@@ -142,13 +147,6 @@ xy_from_offset (VteTerminalAccessiblePrivate *priv,
 	*y = cur_y;
 }
 
-/* "Oh yeah, that's selected.  Sure." callback. */
-static gboolean
-all_selected(VteTerminal *terminal, glong column, glong row, gpointer data)
-{
-	return TRUE;
-}
-
 static void
 emit_text_caret_moved(GObject *object, glong caret)
 {
@@ -204,9 +202,8 @@ vte_terminal_accessible_update_private_data_if_needed(VteTerminalAccessible *acc
                                                       GArray **old_characters)
 {
 	VteTerminalAccessiblePrivate *priv = (VteTerminalAccessiblePrivate *)_vte_terminal_accessible_get_instance_private(accessible);
-        VteTerminal *terminal;
 	struct _VteCharAttributes attrs;
-	char *next, *tmp;
+	char *next;
 	long row, offset, caret;
 	long ccol, crow;
 	guint i;
@@ -237,7 +234,8 @@ vte_terminal_accessible_update_private_data_if_needed(VteTerminalAccessible *acc
 	}
 
 	/* Re-read the contents of the widget if the contents have changed. */
-	terminal = VTE_TERMINAL(gtk_accessible_get_widget(GTK_ACCESSIBLE(accessible)));
+        VteTerminal* terminal = TERMINAL_FROM_ACCESSIBLE(accessible);
+        auto impl = IMPL(terminal);
 	if (priv->snapshot_contents_invalid) {
 		/* Free the outdated snapshot data, unless the caller
 		 * wants it. */
@@ -285,17 +283,9 @@ vte_terminal_accessible_update_private_data_if_needed(VteTerminalAccessible *acc
 		priv->snapshot_linebreaks = g_array_new(FALSE, FALSE, sizeof(int));
 
 		/* Get a new view of the uber-label. */
-		tmp = vte_terminal_get_text_include_trailing_spaces(terminal,
-								    all_selected,
-								    NULL,
-								    priv->snapshot_attributes);
-		if (tmp == NULL) {
-			/* Aaargh!  We're screwed. */
-			return;
-		}
-		priv->snapshot_text = g_string_new_len(tmp,
-						       priv->snapshot_attributes->len);
-		g_free(tmp);
+		priv->snapshot_text = impl->get_text_displayed_a11y(true /* wrap */,
+                                                                             true /* include trailing whitespace */,
+                                                                             priv->snapshot_attributes);
 
 		/* Get the offsets to the beginnings of each character. */
 		i = 0;
@@ -511,7 +501,9 @@ vte_terminal_accessible_text_scrolled(VteTerminal *terminal,
 	long delta, row_count;
 	guint i, len;
 
-	g_assert(howmuch != 0);
+        /* TODOegmont: Fix this for smooth scrolling */
+        /* g_assert(howmuch != 0); */
+        if (howmuch == 0) return;
 
         row_count = vte_terminal_get_row_count(terminal);
 	if (((howmuch < 0) && (howmuch <= -row_count)) ||
@@ -720,7 +712,8 @@ vte_terminal_accessible_initialize (AtkObject *obj, gpointer data)
 
 	ATK_OBJECT_CLASS (_vte_terminal_accessible_parent_class)->initialize (obj, data);
 
-	_vte_terminal_accessible_ref(terminal);
+        auto impl = IMPL(terminal);
+        impl->subscribe_accessible_events();
 
 	g_signal_connect(terminal, "text-inserted",
 			 G_CALLBACK(vte_terminal_accessible_text_modified),
@@ -904,14 +897,13 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 {
         VteTerminalAccessible *accessible = VTE_TERMINAL_ACCESSIBLE(text);
 	VteTerminalAccessiblePrivate *priv = (VteTerminalAccessiblePrivate *)_vte_terminal_accessible_get_instance_private(accessible);
-        VteTerminal *terminal;
 	gunichar current, prev, next;
 	guint start, end, line;
 
 	vte_terminal_accessible_update_private_data_if_needed(accessible,
 							      NULL, NULL);
 
-        terminal = VTE_TERMINAL(gtk_accessible_get_widget (GTK_ACCESSIBLE(text)));
+        auto impl = IMPL_FROM_ACCESSIBLE(text);
 
 	_vte_debug_print(VTE_DEBUG_ALLY,
 			"Getting %s %s at %d of %d.\n",
@@ -945,7 +937,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			/* Back up to the previous non-word-word transition. */
 			while (offset > 0) {
 				prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-				if (_vte_terminal_is_word_char(terminal, prev)) {
+				if (impl->is_word_char(prev)) {
 					offset--;
 				} else {
 					break;
@@ -959,7 +951,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			if (direction == direction_previous) {
 				while (offset > 0) {
 					prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-					if (!_vte_terminal_is_word_char(terminal, prev)) {
+					if (!impl->is_word_char(prev)) {
 						offset--;
 					} else {
 						break;
@@ -967,7 +959,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 				}
 				while (offset > 0) {
 					prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-					if (_vte_terminal_is_word_char(terminal, prev)) {
+					if (impl->is_word_char(prev)) {
 						offset--;
 					} else {
 						break;
@@ -982,7 +974,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			if (direction == direction_next) {
 				while (offset < (int) priv->snapshot_characters->len) {
 					next = vte_terminal_accessible_get_character_at_offset(text, offset);
-					if (_vte_terminal_is_word_char(terminal, next)) {
+					if (impl->is_word_char(next)) {
 						offset++;
 					} else {
 						break;
@@ -990,7 +982,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 				}
 				while (offset < (int) priv->snapshot_characters->len) {
 					next = vte_terminal_accessible_get_character_at_offset(text, offset);
-					if (!_vte_terminal_is_word_char(terminal, next)) {
+					if (!impl->is_word_char(next)) {
 						offset++;
 					} else {
 						break;
@@ -1001,7 +993,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			/* Now find the end of this word. */
 			while (offset < (int) priv->snapshot_characters->len) {
 				current = vte_terminal_accessible_get_character_at_offset(text, offset);
-				if (_vte_terminal_is_word_char(terminal, current)) {
+				if (impl->is_word_char(current)) {
 					offset++;
 				} else {
 					break;
@@ -1011,7 +1003,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			/* Now find the next non-word-word transition */
 			while (offset < (int) priv->snapshot_characters->len) {
 				next = vte_terminal_accessible_get_character_at_offset(text, offset);
-				if (!_vte_terminal_is_word_char(terminal, next)) {
+				if (!impl->is_word_char(next)) {
 					offset++;
 				} else {
 					break;
@@ -1024,8 +1016,8 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			current = vte_terminal_accessible_get_character_at_offset(text, offset);
 			while (offset > 0) {
 				prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-				if (_vte_terminal_is_word_char(terminal, prev) &&
-				    !_vte_terminal_is_word_char(terminal, current)) {
+				if (impl->is_word_char(prev) &&
+				    !impl->is_word_char(current)) {
 					break;
 				} else {
 					offset--;
@@ -1040,7 +1032,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			if (direction == direction_previous) {
 				while (offset > 0) {
 					prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-					if (_vte_terminal_is_word_char(terminal, prev)) {
+					if (impl->is_word_char(prev)) {
 						offset--;
 					} else {
 						break;
@@ -1049,8 +1041,8 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 				current = vte_terminal_accessible_get_character_at_offset(text, offset);
 				while (offset > 0) {
 					prev = vte_terminal_accessible_get_character_at_offset(text, offset - 1);
-					if (_vte_terminal_is_word_char(terminal, prev) &&
-					    !_vte_terminal_is_word_char(terminal, current)) {
+					if (impl->is_word_char(prev) &&
+					    !impl->is_word_char(current)) {
 						break;
 					} else {
 						offset--;
@@ -1066,7 +1058,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			if (direction == direction_next) {
 				while (offset < (int) priv->snapshot_characters->len) {
 					current = vte_terminal_accessible_get_character_at_offset(text, offset);
-					if (!_vte_terminal_is_word_char(terminal, current)) {
+					if (!impl->is_word_char(current)) {
 						offset++;
 					} else {
 						break;
@@ -1074,7 +1066,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 				}
 				while (offset < (int) priv->snapshot_characters->len) {
 					current = vte_terminal_accessible_get_character_at_offset(text, offset);
-					if (_vte_terminal_is_word_char(terminal, current)) {
+					if (impl->is_word_char(current)) {
 						offset++;
 					} else {
 						break;
@@ -1085,7 +1077,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			/* Now find the next word end. */
 			while (offset < (int) priv->snapshot_characters->len) {
 				current = vte_terminal_accessible_get_character_at_offset(text, offset);
-				if (!_vte_terminal_is_word_char(terminal, current)) {
+				if (!impl->is_word_char(current)) {
 					offset++;
 				} else {
 					break;
@@ -1093,7 +1085,7 @@ vte_terminal_accessible_get_text_somewhere(AtkText *text,
 			}
 			while (offset < (int) priv->snapshot_characters->len) {
 				current = vte_terminal_accessible_get_character_at_offset(text, offset);
-				if (_vte_terminal_is_word_char(terminal, current)) {
+				if (impl->is_word_char(current)) {
 					offset++;
 				} else {
 					break;
@@ -1381,7 +1373,6 @@ vte_terminal_accessible_get_offset_at_point(AtkText *text,
 	terminal = VTE_TERMINAL (gtk_accessible_get_widget (GTK_ACCESSIBLE (text)));
 
 	atk_component_get_extents (ATK_COMPONENT (text), &base_x, &base_y, &w, &h, coords);
-        /* FIXME: use _vte_terminal_xy_to_grid */
 	char_width = vte_terminal_get_char_width (terminal);
 	char_height = vte_terminal_get_char_height (terminal);
 	x -= base_x;
@@ -1417,8 +1408,9 @@ vte_terminal_accessible_get_selection(AtkText *text, gint selection_number,
         VteTerminalAccessible *accessible = VTE_TERMINAL_ACCESSIBLE(text);
 	VteTerminalAccessiblePrivate *priv = (VteTerminalAccessiblePrivate *)_vte_terminal_accessible_get_instance_private(accessible);
 	GtkWidget *widget;
-	VteTerminal *terminal;
-	long start_x, start_y, end_x, end_y;
+
+	if (selection_number != 0)
+		return NULL;
 
 	vte_terminal_accessible_update_private_data_if_needed(accessible,
 							      NULL, NULL);
@@ -1428,20 +1420,18 @@ vte_terminal_accessible_get_selection(AtkText *text, gint selection_number,
 		return NULL;
 	}
 
-	terminal = VTE_TERMINAL (widget);
-	if (!vte_terminal_get_has_selection (terminal)) {
-		return NULL;
-	}
-	if (selection_number != 0) {
-		return NULL;
-	}
+        auto impl = IMPL_FROM_WIDGET(widget);
 
-	_vte_terminal_get_start_selection (terminal, &start_x, &start_y);
+	if (!impl->m_has_selection)
+		return NULL;
 
-	*start_offset = offset_from_xy (priv, start_x, start_y);
-	_vte_terminal_get_end_selection (terminal, &end_x, &end_y);
-	*end_offset = offset_from_xy (priv, end_x, end_y);
-	return _vte_terminal_get_selection (terminal);
+        auto start_sel = impl->m_selection_start;
+        auto end_sel = impl->m_selection_end;
+
+	*start_offset = offset_from_xy (priv, start_sel.col, start_sel.row);
+	*end_offset = offset_from_xy (priv, end_sel.col, end_sel.row);
+
+	return g_strdup(impl->m_selection_text[VTE_SELECTION_PRIMARY]);
 }
 
 static gboolean
@@ -1451,8 +1441,6 @@ vte_terminal_accessible_add_selection(AtkText *text,
         VteTerminalAccessible *accessible = VTE_TERMINAL_ACCESSIBLE(text);
 	VteTerminalAccessiblePrivate *priv = (VteTerminalAccessiblePrivate *)_vte_terminal_accessible_get_instance_private(accessible);
 	GtkWidget *widget;
-	VteTerminal *terminal;
-	gint start_x, start_y, end_x, end_y;
 
 	vte_terminal_accessible_update_private_data_if_needed(accessible,
 							      NULL, NULL);
@@ -1462,12 +1450,10 @@ vte_terminal_accessible_add_selection(AtkText *text,
 		return FALSE;
 	}
 
-	terminal = VTE_TERMINAL (widget);
-	g_assert(!vte_terminal_get_has_selection (terminal));
-
+	int start_x, start_y, end_x, end_y;
 	xy_from_offset (priv, start_offset, &start_x, &start_y);
 	xy_from_offset (priv, end_offset, &end_x, &end_y);
-	_vte_terminal_select_text (terminal, start_x, start_y, end_x, end_y, start_offset, end_offset);
+	IMPL_FROM_WIDGET(widget)->select_text(start_x, start_y, end_x, end_y);
 	return TRUE;
 }
 
@@ -1488,8 +1474,9 @@ vte_terminal_accessible_remove_selection(AtkText *text,
 	}
 
 	terminal = VTE_TERMINAL (widget);
+        auto impl = IMPL_FROM_WIDGET(widget);
 	if (selection_number == 0 && vte_terminal_get_has_selection (terminal)) {
-		_vte_terminal_remove_selection (terminal);
+		impl->deselect_all();
 		return TRUE;
 	} else {
 		return FALSE;
@@ -1513,11 +1500,12 @@ vte_terminal_accessible_set_selection(AtkText *text, gint selection_number,
 	}
 
 	terminal = VTE_TERMINAL (widget);
+        auto impl = IMPL_FROM_WIDGET(widget);
 	if (selection_number != 0) {
 		return FALSE;
 	}
 	if (vte_terminal_get_has_selection (terminal)) {
-		_vte_terminal_remove_selection (terminal);
+		impl->deselect_all();
 	}
 
 	return vte_terminal_accessible_add_selection (text, start_offset, end_offset);
@@ -1581,19 +1569,24 @@ vte_terminal_accessible_set_size(AtkComponent *component,
 				 gint width, gint height)
 {
         VteTerminalAccessible *accessible = VTE_TERMINAL_ACCESSIBLE(component);
-	VteTerminal *terminal;
-	long columns, rows;
 	GtkWidget *widget;
 
 	widget = gtk_accessible_get_widget (GTK_ACCESSIBLE(accessible));
-	if (widget == NULL) {
+	if (widget == NULL)
 		return FALSE;
-	}
-	terminal = VTE_TERMINAL(widget);
+
+        VteTerminal *terminal = VTE_TERMINAL(widget);
+        auto impl = IMPL(terminal);
 
         /* If the size is an exact multiple of the cell size, use that,
          * otherwise round down. */
-        (void) _vte_terminal_size_to_grid_size(terminal, width, height, &columns, &rows);
+        width -= impl->m_padding.left + impl->m_padding.right;
+        height -= impl->m_padding.top + impl->m_padding.bottom;
+
+        auto columns = width / impl->m_char_width;
+        auto rows = height / impl->m_char_height;
+        if (columns <= 0 || rows <= 0)
+                return FALSE;
 
 	vte_terminal_set_size(terminal, columns, rows);
 	return (vte_terminal_get_row_count (terminal) == rows) &&

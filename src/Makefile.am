@@ -42,6 +42,7 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	vte/vteglobals.h \
 	vte/vtemacros.h \
 	vte/vtepty.h \
+	vte/vteregex.h \
 	vte/vteterminal.h \
 	buffer.h \
 	caps.cc \
@@ -60,17 +61,20 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	table.cc \
 	table.h \
 	vte.cc \
-	vte-private.h \
 	vteaccess.cc \
 	vteaccess.h \
 	vteconv.cc \
 	vteconv.h \
 	vtedefines.hh \
 	vtedraw.cc \
-	vtedraw.h \
-	vteint.h \
+	vtedraw.hh \
+	vtegtk.cc \
+	vtegtk.hh \
 	vteinternal.hh \
+	vtepcre2.h \
 	vtepty-private.h \
+	vteregex.cc \
+	vteregexinternal.hh \
 	vterowdata.cc \
 	vterowdata.h \
 	vteseq.cc \
@@ -81,6 +85,8 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	vtestream-file.h \
 	vtetree.cc \
 	vtetree.h \
+	vtetypes.cc \
+	vtetypes.hh \
 	vteunistr.cc \
 	vteunistr.h \
 	vteutils.cc \
@@ -116,20 +122,10 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS = \
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_LDFLAGS = \
 	$(VTE_CXXLDFLAGS) \
 	-version-info $(LT_VERSION_INFO) \
-	-export-symbols-regex "^vte_.*" \
 	$(AM_LDFLAGS)
 
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_LIBADD = \
 	$(VTE_LIBS)
-
-# Try hard to avoid linking to libstd++ by using the C linker instead of the C++ linker
-if HAVE_GXX
-libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_LINK = \
-	$(LINK) \
-	$(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CFLAGS) \
-	$(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_LDFLAGS) \
-	$(NULL)
-endif # HAVE_GXX
 
 # Generated sources
 
@@ -171,7 +167,7 @@ vteseq-list.h: vteseq-n.gperf
 	mv -f $@.tmp $@
 
 vteresources.cc: vte.gresource.xml Makefile $(shell $(GLIB_COMPILE_RESOURCES) --generate-dependencies vte.gresource.xml)
-	$(AM_V_GEN)$(GLIB_COMPILE_RESOURCES) --target $@ --sourcedir . --generate-source --c-name vte $<
+	$(AM_V_GEN)$(GLIB_COMPILE_RESOURCES) --target $@ --sourcedir . --generate-source --c-name _vte $<
 
 # introspection
 
@@ -184,14 +180,14 @@ include $(INTROSPECTION_MAKEFILE)
 
 Vte-@VTE_API_VERSION@.gir: libvte-$(VTE_API_VERSION).la
 Vte_@VTE_API_VERSION_U@_gir_INCLUDES = Pango-1.0 Gdk-$(GTK_API_VERSION) Gtk-$(GTK_API_VERSION)
-Vte_@VTE_API_VERSION_U@_gir_CFLAGS = $(VTE_CFLAGS) -DVTE_COMPILATION -I$(builddir)/vte
+Vte_@VTE_API_VERSION_U@_gir_CFLAGS = $(VTE_CFLAGS) -DVTE_COMPILATION -I$(builddir)/vte -I$(srcdir)/vte
 Vte_@VTE_API_VERSION_U@_gir_LIBS = libvte-$(VTE_API_VERSION).la
 Vte_@VTE_API_VERSION_U@_gir_EXPORT_PACKAGES = vte-$(VTE_API_VERSION)
 Vte_@VTE_API_VERSION_U@_gir_SCANNERFLAGS = --c-include "vte/vte.h"
 Vte_@VTE_API_VERSION_U@_gir_FILES = \
-	$(filter-out vte/vtedeprecated.h,$(header_HEADERS)) \
+	$(header_HEADERS) \
 	$(nodist_header_HEADERS) \
-	vte.cc \
+	vtegtk.cc \
 	vtetypebuiltins.cc \
 	pty.cc \
 	$(NULL)
@@ -234,25 +230,26 @@ endif # HAVE_INTROSPECTION
 # C Test application
 
 testvte_SOURCES = \
-        vteapp.c \
-        debug.c \
-        debug.h \
-        $(NULL)
+	vteapp.c \
+	vtepcre2.h \
+	debug.c \
+	debug.h \
+	$(NULL)
 
 testvte_CPPFLAGS = \
-        -DGLIB_DISABLE_DEPRECATION_WARNINGS \
-        -DGDK_DISABLE_DEPRECATION_WARNINGS \
+	-DGLIB_DISABLE_DEPRECATION_WARNINGS \
+	-DGDK_DISABLE_DEPRECATION_WARNINGS \
 	-I$(srcdir)/vte \
 	-I$(builddir)/vte \
-        $(AM_CPPFLAGS)
+	$(AM_CPPFLAGS)
 
 testvte_CFLAGS = \
-        $(VTE_CFLAGS) \
-        $(AM_CFLAGS)
+	$(VTE_CFLAGS) \
+	$(AM_CFLAGS)
 
 testvte_LDADD = \
-        libvte-$(VTE_API_VERSION).la \
-        $(VTE_LIBS)
+	libvte-$(VTE_API_VERSION).la \
+	$(VTE_LIBS)
 
 # VALA Test application
 
@@ -271,6 +268,7 @@ nodist_vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_SOURCES = \
 	$(NULL)
 
 vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_VALAFLAGS = \
+	--target-glib=2.38 \
 	--vapidir=. \
 	--girdir=. \
 	--pkg=posix \
@@ -302,6 +300,13 @@ vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_LDADD = \
 	$(VTE_LIBS) \
 	$(NULL)
 
+if HAVE_GTK_3_16
+vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_VALAFLAGS += -D GTK_3_16
+endif
+#if WITH_PCRE2
+#vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_VALAFLAGS += -D WITH_PCRE2
+#endif
+
 CLEANFILES += \
 	app.c \
 	appresources.c \
@@ -310,6 +315,7 @@ CLEANFILES += \
 EXTRA_DIST += \
         app.gresource.xml \
 	app.ui \
+	search-popover.ui \
 	$(NULL)
 
 appresources.c: app.gresource.xml Makefile $(shell $(GLIB_COMPILE_RESOURCES) --generate-dependencies --sourcedir $(srcdir) $(srcdir)/app.gresource.xml)
@@ -323,15 +329,30 @@ noinst_PROGRAMS += interpret slowcat
 noinst_SCRIPTS = decset osc window
 EXTRA_DIST += $(noinst_SCRIPTS)
 
-check_PROGRAMS = dumpkeys reflect-text-view reflect-vte mev table xticker vteconv vtestream-file
+check_PROGRAMS = \
+	dumpkeys \
+	reflect-text-view \
+	reflect-vte mev \
+	table \
+	xticker \
+	vteconv \
+	vtestream-file \
+	test-vtetypes \
+	$(NULL)
 
 dist_check_SCRIPTS = \
 	check-doc-syntax.sh \
-	check-libstdc++.sh \
 	test-vte-sh.sh \
 	$(NULL)
 
-TESTS = table vteconv vtestream-file $(dist_check_SCRIPTS)
+TESTS = \
+	table \
+	test-vtetypes \
+	vteconv \
+	vtestream-file \
+	$(dist_check_SCRIPTS) \
+	$(NULL)
+
 TESTS_ENVIRONMENT = \
 	srcdir="$(srcdir)" \
 	top_builddir="$(top_builddir)" \
@@ -416,6 +437,22 @@ table_CXXFLAGS = \
 table_LDADD = \
 	$(GLIB_LIBS) \
 	$(GOBJECT_LIBS)
+
+test_vtetypes_SOURCES = \
+	vtetypes.cc \
+	vtetypes.hh \
+	$(NULL)
+test_vtetypes_CPPFLAGS = \
+	-DMAIN \
+	-I$(srcdir) \
+	-I$(builddir) \
+	$(AM_CPPFLAGS)
+test_vtetypes_CXXFLAGS = \
+	$(VTE_CFLAGS) \
+	$(AM_CXXFLAGS)
+test_vtetypes_LDADD = \
+	$(VTE_LIBS) \
+	$(NULL)
 
 vtestream_file_SOURCES = \
 	vtestream-base.h \
