@@ -1,3 +1,12 @@
+vte2.91 (0.44.1-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Refresh patches.
+  * Bump Standards-Version to 3.9.8.
+  * Upload to unstable.
+
+ -- Michael Biebl <biebl@debian.org>  Sat, 16 Apr 2016 21:53:56 +0200
+
 vte2.91 (0.44.0-2) experimental; urgency=medium
 
   * Team upload
