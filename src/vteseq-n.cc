@@ -54,7 +54,7 @@ vteseq_n_hash (register const char *str, register unsigned int len)
       127, 127, 127, 127, 127, 127, 127, 127, 127, 127,
       127, 127, 127, 127, 127, 127, 127, 127, 127, 127,
       127, 127, 127, 127, 127,   8,  21, 127, 127,  21,
-       10, 127, 127, 127, 127, 127, 127, 127, 127, 127,
+       10, 127, 127, 127, 127,  61, 127, 127, 127, 127,
       127, 127, 127, 127, 127, 127, 127, 127, 127, 127,
       127, 127, 127, 127, 127, 127, 127, 127, 127, 127,
       127, 127, 127, 127, 127, 127, 127, 127, 127, 127,
@@ -191,6 +191,7 @@ struct vteseq_n_pool_t
     char vteseq_n_pool_str98[sizeof("designate-g0-line-drawing")];
     char vteseq_n_pool_str99[sizeof("return-terminal-id")];
     char vteseq_n_pool_str100[sizeof("insert-blank-characters")];
+    char vteseq_n_pool_str101[sizeof("urxvt-777")];
     char vteseq_n_pool_str102[sizeof("send-secondary-device-attributes")];
     char vteseq_n_pool_str103[sizeof("designate-g1-plain")];
     char vteseq_n_pool_str106[sizeof("designate-g1-british")];
@@ -287,6 +288,7 @@ static const struct vteseq_n_pool_t vteseq_n_pool_contents =
     "designate-g0-line-drawing",
     "return-terminal-id",
     "insert-blank-characters",
+    "urxvt-777",
     "send-secondary-device-attributes",
     "designate-g1-plain",
     "designate-g1-british",
@@ -313,7 +315,7 @@ vteseq_n_lookup (register const char *str, register unsigned int len)
 {
   enum
     {
-      TOTAL_KEYWORDS = 93,
+      TOTAL_KEYWORDS = 94,
       MIN_WORD_LENGTH = 3,
       MAX_WORD_LENGTH = 37,
       MIN_HASH_VALUE = 10,
@@ -329,7 +331,7 @@ vteseq_n_lookup (register const char *str, register unsigned int len)
       26, 27, 26, 27, 12, 25, 14, 22, 25, 22, 14, 15, 23, 36,
       37, 36, 37, 20, 29, 16, 16, 25, 16, 19, 27, 20, 13, 13,
       31, 12, 21, 25, 21, 20, 27, 27, 20, 32, 22, 32, 31, 30,
-      25, 18, 23,  0, 32, 18,  0,  0, 20,  0, 24, 12,  0,  0,
+      25, 18, 23,  9, 32, 18,  0,  0, 20,  0, 24, 12,  0,  0,
        0,  0, 18, 16, 18, 20, 22,  0,  0, 25,  0,  0,  0, 33,
       34
     };
@@ -502,7 +504,8 @@ vteseq_n_lookup (register const char *str, register unsigned int len)
       {(int)(long)&((struct vteseq_n_pool_t *)0)->vteseq_n_pool_str99, VTE_SEQUENCE_HANDLER(vte_sequence_handler_return_terminal_id)},
 #line 114 "vteseq-n.gperf"
       {(int)(long)&((struct vteseq_n_pool_t *)0)->vteseq_n_pool_str100, VTE_SEQUENCE_HANDLER(vte_sequence_handler_insert_blank_characters)},
-      {-1},
+#line 171 "vteseq-n.gperf"
+      {(int)(long)&((struct vteseq_n_pool_t *)0)->vteseq_n_pool_str101, VTE_SEQUENCE_HANDLER(vte_sequence_handler_urxvt_777)},
 #line 162 "vteseq-n.gperf"
       {(int)(long)&((struct vteseq_n_pool_t *)0)->vteseq_n_pool_str102, VTE_SEQUENCE_HANDLER(vte_sequence_handler_send_secondary_device_attributes)},
 #line 125 "vteseq-n.gperf"

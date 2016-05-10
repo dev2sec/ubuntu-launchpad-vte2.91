@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
-<book xmlns="http://www.devhelp.net/book" title="VTE Reference Manual" link="index.html" author="" name="vte" version="2" language="c">
+<book xmlns="http://www.devhelp.net/book" title="VTE Reference Manual" link="index.html" author="" name="vte" version="2" language="c" online="http://library.gnome.org/devel/vte/">
   <chapters>
     <sub name="API Reference" link="pt01.html">
       <sub name="" link="ch01.html">
@@ -177,13 +177,13 @@
     <keyword type="struct" name="VtePty" link="vte-Vte-PTY.html#VtePty-struct"/>
     <keyword type="property" name="The “fd” property" link="vte-Vte-PTY.html#VtePty--fd"/>
     <keyword type="property" name="The “flags” property" link="vte-Vte-PTY.html#VtePty--flags"/>
-    <keyword type="macro" name="VTE_MAJOR_VERSION" link="vte-Version-Information.html#VTE-MAJOR-VERSION:CAPS"/>
     <keyword type="function" name="vte_get_major_version ()" link="vte-Version-Information.html#vte-get-major-version"/>
-    <keyword type="macro" name="VTE_MINOR_VERSION" link="vte-Version-Information.html#VTE-MINOR-VERSION:CAPS"/>
     <keyword type="function" name="vte_get_minor_version ()" link="vte-Version-Information.html#vte-get-minor-version"/>
-    <keyword type="macro" name="VTE_MICRO_VERSION" link="vte-Version-Information.html#VTE-MICRO-VERSION:CAPS"/>
     <keyword type="function" name="vte_get_micro_version ()" link="vte-Version-Information.html#vte-get-micro-version"/>
     <keyword type="macro" name="VTE_CHECK_VERSION()" link="vte-Version-Information.html#VTE-CHECK-VERSION:CAPS"/>
+    <keyword type="macro" name="VTE_MAJOR_VERSION" link="vte-Version-Information.html#VTE-MAJOR-VERSION:CAPS"/>
+    <keyword type="macro" name="VTE_MINOR_VERSION" link="vte-Version-Information.html#VTE-MINOR-VERSION:CAPS"/>
+    <keyword type="macro" name="VTE_MICRO_VERSION" link="vte-Version-Information.html#VTE-MICRO-VERSION:CAPS"/>
     <keyword type="constant" name="VTE_CURSOR_BLINK_SYSTEM" link="VteTerminal.html#VTE-CURSOR-BLINK-SYSTEM:CAPS"/>
     <keyword type="constant" name="VTE_CURSOR_BLINK_ON" link="VteTerminal.html#VTE-CURSOR-BLINK-ON:CAPS"/>
     <keyword type="constant" name="VTE_CURSOR_BLINK_OFF" link="VteTerminal.html#VTE-CURSOR-BLINK-OFF:CAPS"/>
