@@ -1,3 +1,10 @@
+vte2.91 (0.44.2-1) unstable; urgency=medium
+
+  * New upstream release.
+  * Refresh debian/patches/01_scroll_notebook.patch.
+
+ -- Michael Biebl <biebl@debian.org>  Tue, 10 May 2016 18:14:57 +0200
+
 vte2.91 (0.44.1-1) unstable; urgency=medium
 
   * New upstream release.
