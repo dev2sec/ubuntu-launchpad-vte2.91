@@ -1,3 +1,10 @@
+vte2.91 (0.42.5-1ubuntu2) yakkety; urgency=medium
+
+  * Build-depend on libgnutls28-dev, not libgnutls-dev, which Debian never
+    renamed to.
+
+ -- Steve Langasek <steve.langasek@ubuntu.com>  Thu, 14 Jul 2016 23:12:10 -0700
+
 vte2.91 (0.42.5-1ubuntu1) xenial; urgency=medium
 
   * Merge from Debian unstable.  Remaining changes (LP: 1557947)
