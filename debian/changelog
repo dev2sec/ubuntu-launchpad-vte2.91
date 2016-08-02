@@ -1,3 +1,10 @@
+vte2.91 (0.44.2-1ubuntu2) yakkety; urgency=medium
+
+  * debian/control{,.in}: Remove libpcre2-dev BDs and Ds; this has been
+    disabled unconditionally upstream, and those packages are in universe.
+
+ -- Iain Lane <iain@orangesquash.org.uk>  Tue, 02 Aug 2016 21:38:04 +0100
+
 vte2.91 (0.44.2-1ubuntu1) yakkety; urgency=medium
 
   [ Rico Tzschichholz ]
