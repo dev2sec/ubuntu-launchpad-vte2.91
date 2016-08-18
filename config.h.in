@@ -200,9 +200,6 @@
 /* Define to 1 to enable gnutls support */
 #undef WITH_GNUTLS
 
-/* Define to 1 to enable pcre2 support */
-#undef WITH_PCRE2
-
 /* Enable large inode numbers on Mac OS X 10.5.  */
 #ifndef _DARWIN_USE_64_BIT_INODE
 # define _DARWIN_USE_64_BIT_INODE 1

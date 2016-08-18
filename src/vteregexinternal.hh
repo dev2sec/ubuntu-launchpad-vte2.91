@@ -17,16 +17,20 @@
 
 #pragma once
 
+enum class VteRegexPurpose {
+        match,
+        search
+};
+
+gboolean _vte_regex_has_purpose(VteRegex *regex,
+                                VteRegexPurpose purpose);
+
 gboolean _vte_regex_get_jited(VteRegex *regex);
 
-#ifdef WITH_PCRE2
 const pcre2_code_8 *_vte_regex_get_pcre (VteRegex *regex);
-#endif
 
-typedef enum {
-        /* Negative values are PCRE2 errors */
+/* GRegex translation */
+VteRegex *_vte_regex_new_gregex(VteRegexPurpose purpose,
+                                GRegex *gregex);
 
-        /* VTE specific values */
-        VTE_REGEX_ERROR_INCOMPATIBLE  = G_MAXINT-1,
-        VTE_REGEX_ERROR_NOT_SUPPORTED = G_MAXINT
-} VteRegexError;
+guint32 _vte_regex_translate_gregex_match_flags(GRegexMatchFlags flags);
