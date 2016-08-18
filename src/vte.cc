@@ -908,6 +908,20 @@ VteTerminalPrivate::emit_text_scrolled(long delta)
 }
 
 void
+VteTerminalPrivate::emit_copy_clipboard()
+{
+	_vte_debug_print(VTE_DEBUG_SIGNALS, "Emitting 'copy-clipboard'.\n");
+	g_signal_emit(m_terminal, signals[SIGNAL_COPY_CLIPBOARD], 0);
+}
+
+void
+VteTerminalPrivate::emit_paste_clipboard()
+{
+	_vte_debug_print(VTE_DEBUG_SIGNALS, "Emitting 'paste-clipboard'.\n");
+	g_signal_emit(m_terminal, signals[SIGNAL_PASTE_CLIPBOARD], 0);
+}
+
+void
 VteTerminalPrivate::deselect_all()
 {
 	if (m_has_selection) {
@@ -1038,14 +1052,10 @@ regex_match_clear_cursor (struct vte_match_regex *regex)
 static void
 regex_and_flags_clear(struct vte_regex_and_flags *regex)
 {
-        if (regex->mode == VTE_REGEX_PCRE2) {
-                vte_regex_unref(regex->pcre.regex);
-                regex->pcre.regex = NULL;
-        } else if (regex->mode == VTE_REGEX_GREGEX) {
-                g_regex_unref(regex->gregex.regex);
-                regex->gregex.regex = NULL;
+        if (regex->regex) {
+                vte_regex_unref(regex->regex);
+                regex->regex = nullptr;
         }
-        regex->mode = VTE_REGEX_UNDECIDED;
 }
 
 static void
@@ -1140,9 +1150,6 @@ VteTerminalPrivate::regex_match_add(struct vte_match_regex *new_regex_match)
 {
         struct vte_match_regex *regex_match;
         guint ret, len;
-
-        g_assert(m_match_regex_mode == VTE_REGEX_UNDECIDED || m_match_regex_mode == new_regex_match->regex.mode);
-        m_match_regex_mode = new_regex_match->regex.mode;
 
         /* Search for a hole. */
         len = m_match_regexes->len;
@@ -1358,8 +1365,6 @@ VteTerminalPrivate::match_rowcol_to_offset(vte::grid::column_t column,
         return true;
 }
 
-#ifdef WITH_PCRE2
-
 /* creates a pcre match context with appropriate limits */
 pcre2_match_context_8 *
 VteTerminalPrivate::create_match_context()
@@ -1531,11 +1536,9 @@ VteTerminalPrivate::match_check_internal_pcre(vte::grid::column_t column,
 			continue;
 		}
 
-                g_assert_cmpint(regex->regex.mode, ==, VTE_REGEX_PCRE2);
-
                 if (match_check_pcre(match_data, match_context,
-                                     regex->regex.pcre.regex,
-                                     regex->regex.pcre.match_flags,
+                                     regex->regex.regex,
+                                     regex->regex.match_flags,
                                      sattr, eattr, offset,
                                      &dingu_match,
                                      start, end,
@@ -1581,180 +1584,6 @@ VteTerminalPrivate::match_check_internal_pcre(vte::grid::column_t column,
 	return dingu_match;
 }
 
-#endif /* WITH_PCRE2 */
-
-bool
-VteTerminalPrivate::match_check_gregex(GRegex *regex,
-                   GRegexMatchFlags match_flags,
-                   gsize sattr,
-                   gsize eattr,
-                   gsize offset,
-                   char **result_ptr,
-                   gsize *start,
-                   gsize *end,
-                   gsize *sblank_ptr,
-                   gsize *eblank_ptr)
-{
-        GMatchInfo *match_info;
-        const char *line;
-        gsize line_length;
-        gint sblank = G_MININT, eblank = G_MAXINT;
-
-        line = m_match_contents;
-        line_length = eattr;
-
-        /* We'll only match the first item in the buffer which
-         * matches, so we'll have to skip each match until we
-         * stop getting matches. */
-        if (!g_regex_match_full(regex,
-                                line, line_length, /* subject, length */
-                                sattr, /* start position */
-                                match_flags,
-                                &match_info,
-                                NULL)) {
-                g_match_info_free(match_info);
-                return FALSE;
-        }
-
-        while (g_match_info_matches(match_info)) {
-                gint ko = offset;
-                gint rm_so, rm_eo;
-
-                if (g_match_info_fetch_pos (match_info, 0, &rm_so, &rm_eo)) {
-                        /* The offsets should be "sane". */
-                        g_assert(rm_so < (int)eattr);
-                        g_assert(rm_eo <= (int)eattr);
-                        _VTE_DEBUG_IF(VTE_DEBUG_REGEX) {
-                                gchar *result;
-                                struct _VteCharAttributes *_sattr, *_eattr;
-                                result = g_strndup(line + rm_so, rm_eo - rm_so);
-                                _sattr = &g_array_index(m_match_attributes,
-							struct _VteCharAttributes,
-							rm_so);
-                                _eattr = &g_array_index(m_match_attributes,
-							struct _VteCharAttributes,
-							rm_eo - 1);
-                                g_printerr("Match `%s' from %d(%ld,%ld) to %d(%ld,%ld) (%" G_GSIZE_FORMAT ").\n",
-                                           result,
-                                           rm_so,
-                                           _sattr->column,
-                                           _sattr->row,
-                                           rm_eo - 1,
-                                           _eattr->column,
-                                           _eattr->row,
-                                           offset);
-                                g_free(result);
-
-                        }
-                        /* If the pointer is in this substring,
-                         * then we're done. */
-                        if (ko >= rm_so && ko < rm_eo) {
-                                *start = rm_so;
-                                *end = rm_eo - 1;
-                                *result_ptr = g_match_info_fetch(match_info, 0);
-
-                                g_match_info_free(match_info);
-                                return true;
-                        }
-
-                        if (ko >= rm_eo && rm_eo > sblank) {
-                                sblank = rm_eo;
-                        }
-                        if (ko < rm_so && rm_so < eblank) {
-                                eblank = rm_so;
-                        }
-                }
-
-                g_match_info_next(match_info, NULL);
-        }
-
-        g_match_info_free(match_info);
-
-        *sblank_ptr = sblank;
-        *eblank_ptr = eblank;
-        return false;
-}
-
-char *
-VteTerminalPrivate::match_check_internal_gregex(vte::grid::column_t column,
-                                                vte::grid::row_t row,
-                                                int *tag,
-                                                gsize *start,
-                                                gsize *end)
-{
-        guint i;
-	struct vte_match_regex *regex = nullptr;
-	gsize sattr, eattr, offset, start_blank, end_blank;
-        char *dingu_match = nullptr;
-
-	_vte_debug_print(VTE_DEBUG_REGEX,
-                         "Checking for gregex match at (%ld,%ld).\n", row, column);
-
-        if (!match_rowcol_to_offset(column, row,
-                                    &offset, &sattr, &eattr))
-                return nullptr;
-
-	start_blank = sattr;
-	end_blank = eattr;
-
-	/* Now iterate over each regex we need to match against. */
-	for (i = 0; i < m_match_regexes->len; i++) {
-                gsize sblank = 0, eblank = G_MAXSIZE;
-
-		regex = &g_array_index(m_match_regexes,
-				       struct vte_match_regex,
-				       i);
-		/* Skip holes. */
-		if (regex->tag < 0) {
-			continue;
-		}
-
-                g_assert_cmpint(regex->regex.mode, ==, VTE_REGEX_GREGEX);
-
-                if (match_check_gregex(regex->regex.gregex.regex,
-                                       regex->regex.gregex.match_flags,
-                                       sattr, eattr, offset,
-                                       &dingu_match,
-                                       start, end,
-                                       &sblank, &eblank)) {
-                        _vte_debug_print(VTE_DEBUG_REGEX, "Matched dingu with tag %d\n", regex->tag);
-                        set_cursor_from_regex_match(regex);
-                        *tag = regex->tag;
-                        break;
-                }
-
-                if (sblank > start_blank) {
-                        start_blank = sblank;
-                }
-                if (eblank < end_blank) {
-                        end_blank = eblank;
-                }
-	}
-
-        if (dingu_match == nullptr) {
-                /* If we get here, there was no dingu match.
-                 * Record smallest span where none of the dingus match.
-                 */
-                *start = start_blank;
-                *end = end_blank - 1;
-
-                _VTE_DEBUG_IF(VTE_DEBUG_REGEX) {
-                        struct _VteCharAttributes *_sattr, *_eattr;
-                        _sattr = &g_array_index(m_match_attributes,
-                                                struct _VteCharAttributes,
-                                                start_blank);
-                        _eattr = &g_array_index(m_match_attributes,
-                                                struct _VteCharAttributes,
-                                                end_blank - 1);
-                        g_printerr("No-match region from %" G_GSIZE_FORMAT "(%ld,%ld) to %" G_GSIZE_FORMAT "(%ld,%ld)\n",
-                                   start_blank, _sattr->column, _sattr->row,
-                                   end_blank - 1, _eattr->column, _eattr->row);
-                }
-        }
-
-	return dingu_match;
-}
-
 /*
  * vte_terminal_match_check_internal:
  * @terminal:
@@ -1790,14 +1619,7 @@ VteTerminalPrivate::match_check_internal(vte::grid::column_t column,
         *start = 0;
         *end = 0;
 
-#ifdef WITH_PCRE2
-        if (G_LIKELY(m_match_regex_mode == VTE_REGEX_PCRE2))
-                return match_check_internal_pcre(column, row, tag, start, end);
-#endif
-        if (m_match_regex_mode == VTE_REGEX_GREGEX)
-                return match_check_internal_gregex(column, row, tag, start, end);
-
-        return nullptr;
+        return match_check_internal_pcre(column, row, tag, start, end);
 }
 
 char *
@@ -2002,7 +1824,6 @@ VteTerminalPrivate::regex_match_check_extra(GdkEvent *event,
                                             guint32 match_flags,
                                             char **matches)
 {
-#ifdef WITH_PCRE2
 	gsize offset, sattr, eattr;
         pcre2_match_data_8 *match_data;
         pcre2_match_context_8 *match_context;
@@ -2050,58 +1871,6 @@ VteTerminalPrivate::regex_match_check_extra(GdkEvent *event,
 
         pcre2_match_data_free_8(match_data);
         pcre2_match_context_free_8(match_context);
-
-        return any_matches;
-#else
-        return false;
-#endif
-}
-
-bool
-VteTerminalPrivate::regex_match_check_extra(GdkEvent *event,
-                                            GRegex **regexes,
-                                            gsize n_regexes,
-                                            GRegexMatchFlags match_flags,
-                                            char **matches)
-{
-	gsize offset, sattr, eattr;
-        gboolean any_matches = FALSE;
-        long col, row;
-        guint i;
-
-        g_assert(event);
-        g_assert(regexes != nullptr || n_regexes == 0);
-        g_assert(matches != nullptr);
-
-        if (!rowcol_from_event(event, &col, &row))
-                return false;
-
-	if (m_match_contents == nullptr) {
-		match_contents_refresh();
-	}
-
-        if (!match_rowcol_to_offset(col, row,
-                                    &offset, &sattr, &eattr))
-                return false;
-
-        for (i = 0; i < n_regexes; i++) {
-                gsize start, end, sblank, eblank;
-                char *match_string;
-
-                g_return_val_if_fail(regexes[i] != nullptr, FALSE);
-
-                if (match_check_gregex(
-                                       regexes[i], match_flags,
-                                       sattr, eattr, offset,
-                                       &match_string,
-                                       &start, &end,
-                                       &sblank, &eblank)) {
-                        _vte_debug_print(VTE_DEBUG_REGEX, "Matched gregex with text: %s\n", match_string);
-                        matches[i] = match_string;
-                        any_matches = true;
-                } else
-                        matches[i] = nullptr;
-        }
 
         return any_matches;
 }
@@ -3545,7 +3314,7 @@ VteTerminalPrivate::watch_child (GPid child_pid)
                                        (GChildWatchFunc)child_watch_cb,
                                        this, nullptr);
 
-        /* FIXMEchpe: call vte_terminal_set_size here? */
+        /* FIXMEchpe: call set_size() here? */
 
         g_object_thaw_notify(object);
 }
@@ -3622,9 +3391,9 @@ VteTerminalPrivate::spawn_sync(VtePtyFlags pty_flags,
                 return false;
         }
 
-        vte_terminal_set_pty(m_terminal, new_pty);
-        vte_terminal_watch_child(m_terminal, pid);
+        set_pty(new_pty);
         g_object_unref (new_pty);
+        watch_child(pid);
 
         if (child_pid)
                 *child_pid = pid;
@@ -4675,7 +4444,7 @@ VteTerminalPrivate::im_update_cursor()
 void
 VteTerminalPrivate::widget_style_updated()
 {
-        vte_terminal_set_font(m_terminal, m_unscaled_font_desc);
+        set_font_desc(m_unscaled_font_desc);
 
         auto context = gtk_widget_get_style_context(m_widget);
         GtkBorder new_padding;
@@ -5050,16 +4819,16 @@ VteTerminalPrivate::widget_key_press(GdkEventKey *event)
 		case GDK_KEY_Insert:
 			if (m_modifiers & GDK_SHIFT_MASK) {
 				if (m_modifiers & GDK_CONTROL_MASK) {
-					vte_terminal_paste_clipboard(m_terminal);
+                                        emit_paste_clipboard();
 					handled = TRUE;
 					suppress_meta_esc = TRUE;
 				} else {
-					vte_terminal_paste_primary(m_terminal);
+                                        widget_paste(GDK_SELECTION_PRIMARY);
 					handled = TRUE;
 					suppress_meta_esc = TRUE;
 				}
 			} else if (m_modifiers & GDK_CONTROL_MASK) {
-				vte_terminal_copy_clipboard(m_terminal);
+                                emit_copy_clipboard();
 				handled = TRUE;
 				suppress_meta_esc = TRUE;
 			}
@@ -5216,9 +4985,7 @@ VteTerminalPrivate::widget_key_press(GdkEventKey *event)
 			    !suppress_meta_esc &&
 			    (normal_length > 0) &&
 			    (m_modifiers & VTE_META_MASK)) {
-				vte_terminal_feed_child(m_terminal,
-							_VTE_CAP_ESC,
-							1);
+				feed_child(_VTE_CAP_ESC, 1);
 			}
 			if (normal_length > 0) {
 				feed_child_using_modes(normal, normal_length);
@@ -5581,7 +5348,7 @@ VteTerminalPrivate::feed_mouse_event(vte::grid::coords const& rowcol /* confined
 	}
 
 	/* Send event direct to the child, this is binary not text data */
-	vte_terminal_feed_child_binary(m_terminal, (guint8*) buf, len);
+	feed_child_binary((guint8*) buf, len);
 
         return true;
 }
@@ -5593,7 +5360,7 @@ VteTerminalPrivate::feed_focus_event(bool in)
         gsize len;
 
         len = g_snprintf(buf, sizeof(buf), _VTE_CAP_CSI "%c", in ? 'I' : 'O');
-        vte_terminal_feed_child_binary(m_terminal, (guint8 *)buf, len);
+        feed_child_binary((guint8 *)buf, len);
 }
 
 void
@@ -6528,7 +6295,7 @@ VteTerminalPrivate::maybe_end_selection()
 		if (m_has_selection &&
 		    !m_selecting_restart &&
 		    m_selecting_had_delta) {
-			vte_terminal_copy_primary(m_terminal);
+                        widget_copy(VTE_SELECTION_PRIMARY);
 			emit_selection_changed();
 		}
 		m_selecting = false;
@@ -7000,7 +6767,7 @@ VteTerminalPrivate::select_all()
 
 	_vte_debug_print(VTE_DEBUG_SELECTION, "Selecting *all* text.\n");
 
-	vte_terminal_copy_primary(m_terminal);
+        widget_copy(VTE_SELECTION_PRIMARY);
 	emit_selection_changed();
 
 	invalidate_all();
@@ -7241,7 +7008,7 @@ VteTerminalPrivate::widget_button_press(GdkEventButton *event)
                                               "gtk-enable-primary-paste",
                                               &do_paste, nullptr);
                                 if (do_paste)
-                                        vte_terminal_paste_primary(m_terminal);
+                                        widget_paste(GDK_SELECTION_PRIMARY);
 				handled = do_paste;
 			}
 			break;
@@ -7558,8 +7325,7 @@ VteTerminalPrivate::ensure_font()
 	if (m_draw != NULL) {
 		/* Load default fonts, if no fonts have been loaded. */
 		if (!m_has_fonts) {
-			vte_terminal_set_font(m_terminal,
-                                              m_unscaled_font_desc);
+			set_font_desc(m_unscaled_font_desc);
 		}
 		if (m_fontdirty) {
 			gint width, height, ascent;
@@ -7872,8 +7638,8 @@ VteTerminalPrivate::set_size(long columns,
 			screen_set_size(&m_alternate_screen, old_columns, old_rows, false);
 
                 /* Ensure scrollback buffers cover the screen. */
-                vte_terminal_set_scrollback_lines(m_terminal,
-                                                  m_scrollback_lines);
+                set_scrollback_lines(m_scrollback_lines);
+
                 /* Ensure the cursor is valid */
                 m_screen->cursor.row = CLAMP (m_screen->cursor.row,
                                               _vte_ring_delta (m_screen->row_data),
@@ -8041,7 +7807,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	m_outgoing = _vte_byte_array_new();
 	m_outgoing_conv = VTE_INVALID_CONV;
 	m_conv_buffer = _vte_byte_array_new();
-	vte_terminal_set_encoding(m_terminal, NULL /* UTF-8 */, NULL);
+	set_encoding(nullptr /* UTF-8 */);
 	g_assert_cmpstr(m_encoding, ==, "UTF-8");
 
         /* Set up the emulation. */
@@ -8051,12 +7817,11 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         m_sendrecv_mode = TRUE;
 	m_dec_saved = g_hash_table_new(NULL, NULL);
         m_matcher = _vte_matcher_new();
-        m_alternate_screen_scroll = TRUE;
 
 	/* Setting the terminal type and size requires the PTY master to
 	 * be set up properly first. */
         m_pty = nullptr;
-        vte_terminal_set_size(m_terminal, VTE_COLUMNS, VTE_ROWS);
+        set_size(VTE_COLUMNS, VTE_ROWS);
 	m_pty_input_source = 0;
 	m_pty_output_source = 0;
 	m_pty_pid = -1;
@@ -8065,7 +7830,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	m_scroll_on_keystroke = TRUE;
 	m_alternate_screen_scroll = TRUE;
         m_scrollback_lines = -1; /* force update in vte_terminal_set_scrollback_lines */
-	vte_terminal_set_scrollback_lines(m_terminal, VTE_SCROLLBACK_INIT);
+	set_scrollback_lines(VTE_SCROLLBACK_INIT);
 
 	/* Selection info. */
 	display = gtk_widget_get_display(m_widget);
@@ -8075,8 +7840,8 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         m_selection_owned[VTE_SELECTION_CLIPBOARD] = false;
 
 	/* Miscellaneous options. */
-	vte_terminal_set_backspace_binding(m_terminal, VTE_ERASE_AUTO);
-	vte_terminal_set_delete_binding(m_terminal, VTE_ERASE_AUTO);
+	set_backspace_binding(VTE_ERASE_AUTO);
+	set_delete_binding(VTE_ERASE_AUTO);
 	m_meta_sends_escape = TRUE;
 	m_audible_bell = TRUE;
 	m_bell_margin = 10;
@@ -8106,7 +7871,6 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         save_cursor(&m_alternate_screen);
 
 	/* Matching data. */
-        m_match_regex_mode = VTE_REGEX_UNDECIDED;
 	m_match_regexes = g_array_new(FALSE, TRUE,
 					 sizeof(struct vte_match_regex));
         m_match_tag = -1;
@@ -8114,7 +7878,8 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	match_hilite_clear(); // FIXMEchpe unnecessary
 
         /* Search data */
-        m_search_regex.mode = VTE_REGEX_UNDECIDED;
+        m_search_regex.regex = nullptr;
+        m_search_regex.match_flags = 0;
 
 	/* Rendering data */
 	m_draw = _vte_draw_new();
@@ -8123,7 +7888,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         m_background_alpha = 1.;
 
         /* Word chars */
-        vte_terminal_set_word_char_exceptions(m_terminal, WORD_CHAR_EXCEPTIONS_DEFAULT);
+        set_word_char_exceptions(WORD_CHAR_EXCEPTIONS_DEFAULT);
 
         /* Selection */
 	m_selection_block_mode = FALSE;
@@ -8138,6 +7903,16 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 
         m_padding = default_padding;
         update_view_extents();
+
+#ifndef WITH_GNUTLS
+{
+        char buf[1024];
+        auto len = g_snprintf(buf, sizeof(buf), "\e[1m\e[31m%s:\e[39m %s\e[0m\n",
+                              _("WARNING"),
+                              _("GNUTLS not enabled; data will be written to disk unencrypted!"));
+        feed(buf, len);
+ }
+#endif
 }
 
 void
@@ -8179,10 +7954,10 @@ VteTerminalPrivate::widget_get_preferred_height(int *minimum_height,
 	*minimum_height = m_char_height * 1;
         *natural_height = m_char_height * m_row_count;
 
-	*minimum_height += m_padding.left +
-			   m_padding.right;
-	*natural_height += m_padding.left +
-			   m_padding.right;
+	*minimum_height += m_padding.top +
+			   m_padding.bottom;
+	*natural_height += m_padding.top +
+			   m_padding.bottom;
 
 	_vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
 			"[Terminal %p] minimum_height=%d, natural_height=%d for %ldx%ld cells.\n",
@@ -8229,7 +8004,7 @@ VteTerminalPrivate::widget_size_allocate(GtkAllocation *allocation)
 			|| update_scrollback)
 	{
 		/* Set the size of the pseudo-terminal. */
-		vte_terminal_set_size(m_terminal, width, height);
+		set_size(width, height);
 
 		/* Notify viewers that the contents have changed. */
 		queue_contents_changed();
@@ -10203,8 +9978,12 @@ VteTerminalPrivate::set_mouse_autohide(bool autohide)
  */
 void
 VteTerminalPrivate::reset(bool clear_tabstops,
-                          bool clear_history)
+                          bool clear_history,
+                          bool from_api)
 {
+        if (from_api && !m_input_enabled)
+                return;
+
         GObject *object = G_OBJECT(m_terminal);
         g_object_freeze_notify(object);
 
@@ -10277,7 +10056,7 @@ VteTerminalPrivate::reset(bool clear_tabstops,
         /* For some reason, xterm doesn't reset alternateScroll, but we do. */
         m_alternate_screen_scroll = TRUE;
 	/* Reset the encoding. */
-	vte_terminal_set_encoding(m_terminal, NULL /* UTF-8 */, NULL);
+	set_encoding(nullptr /* UTF-8 */);
 	g_assert_cmpstr(m_encoding, ==, "UTF-8");
 	/* Reset selection. */
 	deselect_all();
@@ -10379,9 +10158,7 @@ VteTerminalPrivate::set_pty(VtePty *new_pty)
         m_pty_channel = g_io_channel_unix_new(pty_master);
         g_io_channel_set_close_on_unref(m_pty_channel, FALSE);
 
-        vte_terminal_set_size(m_terminal,
-                              m_column_count,
-                              m_row_count);
+        set_size(m_column_count, m_row_count);
 
         GError *error = nullptr;
         if (!vte_pty_set_utf8(m_pty,
@@ -10940,8 +10717,6 @@ VteTerminalPrivate::write_contents_sync (GOutputStream *stream,
 
 /* TODO Add properties & signals */
 
-#ifdef WITH_PCRE2
-
 /*
  * VteTerminalPrivate::search_set_regex:
  * @regex: (allow-none): a #VteRegex, or %nullptr
@@ -10957,50 +10732,15 @@ VteTerminalPrivate::search_set_regex (VteRegex *regex,
 
         rx = &m_search_regex;
 
-        if (rx->mode == VTE_REGEX_PCRE2 &&
-            rx->pcre.regex == regex &&
-            rx->pcre.match_flags == flags)
+        if (rx->regex == regex &&
+            rx->match_flags == flags)
                 return false;
 
         regex_and_flags_clear(rx);
 
-        if (regex != NULL) {
-                rx->mode = VTE_REGEX_PCRE2;
-                rx->pcre.regex = vte_regex_ref(regex);
-                rx->pcre.match_flags = flags;
-        }
-
-	invalidate_all();
-
-        return true;
-}
-
-#endif /* WITH_PCRE2 */
-
-/*
- * VteTerminalPrivate::search_set_gregex:
- * @gregex: (allow-none): a #GRegex, or %nullptr
- * @gflags: flags from #GRegexMatchFlags
- *
- * Sets the #GRegex regex to search for. Unsets the search regex when passed %nullptr.
- */
-bool
-VteTerminalPrivate::search_set_gregex(GRegex *gregex,
-                                      GRegexMatchFlags gflags)
-{
-        struct vte_regex_and_flags *rx = &m_search_regex;
-
-        if (rx->mode == VTE_REGEX_GREGEX &&
-            rx->gregex.regex == gregex &&
-            rx->gregex.match_flags == gflags)
-                return false;
-
-        regex_and_flags_clear(rx);
-
-        if (gregex != NULL) {
-                rx->mode = VTE_REGEX_GREGEX;
-                rx->gregex.regex = g_regex_ref(gregex);
-                rx->gregex.match_flags = gflags;
+        if (regex != nullptr) {
+                rx->regex = vte_regex_ref(regex);
+                rx->match_flags = flags;
         }
 
 	invalidate_all();
@@ -11019,11 +10759,8 @@ VteTerminalPrivate::search_set_wrap_around(bool wrap)
 }
 
 bool
-VteTerminalPrivate::search_rows(
-#ifdef WITH_PCRE2
-                                pcre2_match_context_8 *match_context,
+VteTerminalPrivate::search_rows(pcre2_match_context_8 *match_context,
                                 pcre2_match_data_8 *match_data,
-#endif
                                 vte::grid::row_t start_row,
                                 vte::grid::row_t end_row,
                                 bool backward)
@@ -11046,73 +10783,40 @@ VteTerminalPrivate::search_rows(
                             nullptr,
                             &row_text_length);
 
-#ifdef WITH_PCRE2
-        if (G_LIKELY(m_search_regex.mode == VTE_REGEX_PCRE2)) {
-                int (* match_fn) (const pcre2_code_8 *,
-                                  PCRE2_SPTR8, PCRE2_SIZE, PCRE2_SIZE, uint32_t,
-                                  pcre2_match_data_8 *, pcre2_match_context_8 *);
-                gsize *ovector, so, eo;
-                int r;
+        int (* match_fn) (const pcre2_code_8 *,
+                          PCRE2_SPTR8, PCRE2_SIZE, PCRE2_SIZE, uint32_t,
+                          pcre2_match_data_8 *, pcre2_match_context_8 *);
+        gsize *ovector, so, eo;
+        int r;
 
-                if (_vte_regex_get_jited(m_search_regex.pcre.regex))
-                        match_fn = pcre2_jit_match_8;
-                else
-                        match_fn = pcre2_match_8;
+        if (_vte_regex_get_jited(m_search_regex.regex))
+                match_fn = pcre2_jit_match_8;
+        else
+                match_fn = pcre2_match_8;
 
-                r = match_fn(_vte_regex_get_pcre(m_search_regex.pcre.regex),
-                             (PCRE2_SPTR8)row_text, row_text_length , /* subject, length */
-                             0, /* start offset */
-                             m_search_regex.pcre.match_flags |
-                             PCRE2_NO_UTF_CHECK | PCRE2_NOTEMPTY | PCRE2_PARTIAL_SOFT /* FIXME: HARD? */,
-                             match_data,
-                             match_context);
+        r = match_fn(_vte_regex_get_pcre(m_search_regex.regex),
+                     (PCRE2_SPTR8)row_text, row_text_length , /* subject, length */
+                     0, /* start offset */
+                     m_search_regex.match_flags |
+                     PCRE2_NO_UTF_CHECK | PCRE2_NOTEMPTY | PCRE2_PARTIAL_SOFT /* FIXME: HARD? */,
+                     match_data,
+                     match_context);
 
-                if (r == PCRE2_ERROR_NOMATCH)
-                        return false;
-                // FIXME: handle partial matches (PCRE2_ERROR_PARTIAL)
-                if (r < 0)
-                        return false;
+        if (r == PCRE2_ERROR_NOMATCH)
+                return false;
+        // FIXME: handle partial matches (PCRE2_ERROR_PARTIAL)
+        if (r < 0)
+                return false;
 
-                ovector = pcre2_get_ovector_pointer_8(match_data);
-                so = ovector[0];
-                eo = ovector[1];
-                if (G_UNLIKELY(so == PCRE2_UNSET || eo == PCRE2_UNSET))
-                        return false;
+        ovector = pcre2_get_ovector_pointer_8(match_data);
+        so = ovector[0];
+        eo = ovector[1];
+        if (G_UNLIKELY(so == PCRE2_UNSET || eo == PCRE2_UNSET))
+                return false;
 
-                start = so;
-                end = eo;
-                word = g_strndup(row_text, end - start);
-        } else
-#endif /* WITH_PCRE2 */
-        {
-                GMatchInfo *match_info;
-                GError *error = NULL;
-
-                g_assert_cmpint(m_search_regex.mode, ==, VTE_REGEX_GREGEX);
-
-                g_regex_match_full (m_search_regex.gregex.regex, row_text, row_text_length, 0,
-                                    (GRegexMatchFlags)(m_search_regex.gregex.match_flags | G_REGEX_MATCH_NOTEMPTY),
-                                    &match_info, &error);
-                if (error) {
-                        g_printerr ("Error while matching: %s\n", error->message);
-                        g_error_free (error);
-                        g_match_info_free (match_info);
-                        g_free (row_text);
-                        return false;
-                }
-
-                if (!g_match_info_matches (match_info)) {
-                        g_match_info_free (match_info);
-                        g_free (row_text);
-                        return false;
-                }
-
-                word = g_match_info_fetch (match_info, 0);
-                /* This gives us the offset in the buffer */
-                g_match_info_fetch_pos (match_info, 0, &start, &end);
-
-                g_match_info_free (match_info);
-        }
+        start = so;
+        end = eo;
+        word = g_strndup(row_text, end - start);
 
 	/* Fetch text again, with attributes */
 	g_free (row_text);
@@ -11153,11 +10857,8 @@ VteTerminalPrivate::search_rows(
 }
 
 bool
-VteTerminalPrivate::search_rows_iter(
-#ifdef WITH_PCRE2
-                                     pcre2_match_context_8 *match_context,
+VteTerminalPrivate::search_rows_iter(pcre2_match_context_8 *match_context,
                                      pcre2_match_data_8 *match_data,
-#endif
                                      vte::grid::row_t start_row,
                                      vte::grid::row_t end_row,
                                      bool backward)
@@ -11175,11 +10876,8 @@ VteTerminalPrivate::search_rows_iter(
 				row = find_row_data(iter_start_row);
 			} while (row && row->attr.soft_wrapped);
 
-			if (search_rows(
-#ifdef WITH_PCRE2
-                                                      match_context, match_data,
-#endif
-                                                      iter_start_row, iter_end_row, backward))
+			if (search_rows(match_context, match_data,
+                                        iter_start_row, iter_end_row, backward))
 				return true;
 		}
 	} else {
@@ -11192,11 +10890,8 @@ VteTerminalPrivate::search_rows_iter(
 				iter_end_row++;
 			} while (row && row->attr.soft_wrapped);
 
-			if (search_rows(
-#ifdef WITH_PCRE2
-                                                      match_context, match_data,
-#endif
-                                                      iter_start_row, iter_end_row, backward))
+			if (search_rows(match_context, match_data,
+                                        iter_start_row, iter_end_row, backward))
 				return true;
 		}
 	}
@@ -11210,25 +10905,17 @@ VteTerminalPrivate::search_find (bool backward)
         vte::grid::row_t buffer_start_row, buffer_end_row;
         vte::grid::row_t last_start_row, last_end_row;
         bool match_found = true;
-#ifdef WITH_PCRE2
-        pcre2_match_context_8 *match_context = nullptr;
-        pcre2_match_data_8 *match_data = nullptr;
-#endif
 
-	if (m_search_regex.mode == VTE_REGEX_UNDECIDED)
-		return false;
+        if (m_search_regex.regex == nullptr)
+                return false;
 
 	/* TODO
 	 * Currently We only find one result per extended line, and ignore columns
 	 * Moreover, the whole search thing is implemented very inefficiently.
 	 */
 
-#ifdef WITH_PCRE2
-        if (G_LIKELY(m_search_regex.mode == VTE_REGEX_PCRE2)) {
-                match_context = create_match_context();
-                match_data = pcre2_match_data_create_8(256 /* should be plenty */, nullptr /* general context */);
-        }
-#endif
+        auto match_context = create_match_context();
+        auto match_data = pcre2_match_data_create_8(256 /* should be plenty */, nullptr /* general context */);
 
 	buffer_start_row = _vte_ring_delta (m_screen->row_data);
 	buffer_end_row = _vte_ring_next (m_screen->row_data);
@@ -11246,18 +10933,12 @@ VteTerminalPrivate::search_find (bool backward)
 	/* If search fails, we make an empty selection at the last searched
 	 * position... */
 	if (backward) {
-		if (search_rows_iter (
-#ifdef WITH_PCRE2
-                                                   match_context, match_data,
-#endif
-                                                   buffer_start_row, last_start_row, backward))
+		if (search_rows_iter (match_context, match_data,
+                                      buffer_start_row, last_start_row, backward))
 			goto found;
 		if (m_search_wrap_around &&
-		    search_rows_iter (
-#ifdef WITH_PCRE2
-                                                   match_context, match_data,
-#endif
-                                                   last_end_row, buffer_end_row, backward))
+		    search_rows_iter (match_context, match_data,
+                                      last_end_row, buffer_end_row, backward))
 			goto found;
 		if (m_has_selection) {
 			if (m_search_wrap_around)
@@ -11267,18 +10948,12 @@ VteTerminalPrivate::search_find (bool backward)
 		}
                 match_found = false;
 	} else {
-		if (search_rows_iter (
-#ifdef WITH_PCRE2
-                                                   match_context, match_data,
-#endif
-                                                   last_end_row, buffer_end_row, backward))
+		if (search_rows_iter (match_context, match_data,
+                                      last_end_row, buffer_end_row, backward))
 			goto found;
 		if (m_search_wrap_around &&
-		    search_rows_iter (
-#ifdef WITH_PCRE2
-                                                   match_context, match_data,
-#endif
-                                                   buffer_start_row, last_start_row, backward))
+		    search_rows_iter (match_context, match_data,
+                                      buffer_start_row, last_start_row, backward))
 			goto found;
 		if (m_has_selection) {
 			if (m_search_wrap_around)
@@ -11291,12 +10966,8 @@ VteTerminalPrivate::search_find (bool backward)
 
  found:
 
-#ifdef WITH_PCRE2
-        if (match_data)
-                pcre2_match_data_free_8(match_data);
-        if (match_context)
-                pcre2_match_context_free_8(match_context);
-#endif
+        pcre2_match_data_free_8(match_data);
+        pcre2_match_context_free_8(match_context);
 
 	return match_found;
 }

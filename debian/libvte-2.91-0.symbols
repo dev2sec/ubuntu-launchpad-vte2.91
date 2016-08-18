@@ -20,9 +20,18 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_pty_new_sync@Base 0
  vte_pty_set_size@Base 0
  vte_pty_set_utf8@Base 0
+ vte_regex_error_get_type@Base 0.45.90
+ vte_regex_error_quark@Base 0.45.90
+ vte_regex_get_type@Base 0.45.90
+ vte_regex_jit@Base 0.45.90
+ vte_regex_new_for_match@Base 0.45.90
+ vte_regex_new_for_search@Base 0.45.90
+ vte_regex_ref@Base 0.45.90
+ vte_regex_unref@Base 0.45.90
  vte_terminal_copy_clipboard@Base 0
  vte_terminal_copy_primary@Base 0
  vte_terminal_event_check_gregex_simple@Base 0.44.0
+ vte_terminal_event_check_regex_simple@Base 0.45.90
  vte_terminal_feed@Base 0
  vte_terminal_feed_child@Base 0
  vte_terminal_feed_child_binary@Base 0
@@ -55,6 +64,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_get_window_title@Base 0
  vte_terminal_get_word_char_exceptions@Base 0.40.2
  vte_terminal_match_add_gregex@Base 0
+ vte_terminal_match_add_regex@Base 0.45.90
  vte_terminal_match_check@Base 0
  vte_terminal_match_check_event@Base 0
  vte_terminal_match_remove@Base 0
@@ -70,8 +80,10 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_search_find_next@Base 0
  vte_terminal_search_find_previous@Base 0
  vte_terminal_search_get_gregex@Base 0
+ vte_terminal_search_get_regex@Base 0.45.90
  vte_terminal_search_get_wrap_around@Base 0
  vte_terminal_search_set_gregex@Base 0
+ vte_terminal_search_set_regex@Base 0.45.90
  vte_terminal_search_set_wrap_around@Base 0
  vte_terminal_select_all@Base 0
  vte_terminal_set_allow_bold@Base 0

@@ -1,4 +1,326 @@
-commit 8dbe242198fb3a4ce453866cfb4aa9dae9c3b9c4
+commit 18c271221d86f35940fee9ef6be88d637da781dd
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Aug 15 20:19:10 2016 +0200
+
+    Version 0.45.90
+
+ NEWS         | 6 ++++++
+ configure.ac | 2 +-
+ 2 files changed, 7 insertions(+), 1 deletion(-)
+
+commit 28871b33b03d2f7e2df8c065189547add12f673d
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Aug 15 14:39:28 2016 +0200
+
+    widget: gtk: Pass NULL for geometry widget
+    
+    Since gtk 3.20 the geometry hints are not applied if
+    the geometry widget passed is not NULL.
+    
+    This makes geometry a bit better, but still not right. Need
+    to bring over the fixed to gnome-terminal from bug 760944.
+
+ src/vtegtk.cc | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+commit 51361d236afd98eeeddaab6f1169dcbc865c0360
+Author: Aurimas Černius <aurisc4@gmail.com>
+Date:   Sun Aug 14 21:34:11 2016 +0300
+
+    Updated Lithuanian translation
+
+ po/lt.po | 124 +++++++++++++++++++++++++++++----------------------------------
+ 1 file changed, 57 insertions(+), 67 deletions(-)
+
+commit 8115d0c169639b4005fec131ff6d5e4bedd5e25d
+Author: Marek Černocký <marek@manet.cz>
+Date:   Sat Aug 13 23:26:18 2016 +0200
+
+    Updated Czech translation
+
+ po/cs.po | 118 +++++++++++++++++++++++++++++----------------------------------
+ 1 file changed, 54 insertions(+), 64 deletions(-)
+
+commit 18fc1015f62b75765ba1269876f3d2e355cece7c
+Author: Yosef Or Boczko <yoseforb@src.gnome.org>
+Date:   Tue Aug 9 20:40:03 2016 +0300
+
+    Updated Hebrew translation
+
+ po/he.po | 107 +++++++++++++++++++++++++++++----------------------------------
+ 1 file changed, 49 insertions(+), 58 deletions(-)
+
+commit 4003f01ef2e732ae313bcf870c5364cfa6cf372f
+Author: Christian Persch <chpe@gnome.org>
+Date:   Thu Aug 4 17:51:44 2016 +0200
+
+    regex: Require PCRE2
+    
+    Drop --without-pcre2 and just require PCRE2 to be present.
+
+ configure.ac            |  23 +------
+ src/Makefile.am         |   3 -
+ src/app.vala            |  28 ++-------
+ src/vte.cc              | 155 ++++++++++++++++--------------------------------
+ src/vteapp.c            |  17 +-----
+ src/vtegtk.cc           |   8 ---
+ src/vteinternal.hh      |  17 +-----
+ src/vteregex.cc         |  57 +-----------------
+ src/vteregexinternal.hh |   2 -
+ 9 files changed, 64 insertions(+), 246 deletions(-)
+
+commit 00f252725c1eb1c5dc65fd9901221523418e18be
+Author: Christian Persch <chpe@gnome.org>
+Date:   Thu Aug 4 17:51:44 2016 +0200
+
+    regex: Translate GRegex to PCRE2
+    
+    Instead of duplicating all internal functions to deal with either
+    a PCRE2 regex or a GRegex, just translate the GRegex to PCRE2 in
+    the API entry points.
+
+ src/vte.cc              | 344 ++++--------------------------------------------
+ src/vtegtk.cc           |  72 ++++------
+ src/vteinternal.hh      |  42 +-----
+ src/vteregex.cc         |  90 +++++++++++++
+ src/vteregexinternal.hh |   6 +
+ 5 files changed, 149 insertions(+), 405 deletions(-)
+
+commit da6eb4f22a1ccc9ceb3dcbccf0ed397fb9e297e6
+Author: Piotr Drąg <piotrdrag@gmail.com>
+Date:   Mon Jul 25 23:41:08 2016 +0200
+
+    Add Language headers to po files
+    
+    Future versions of gettext will fail if this header is missing.
+
+ po/am.po          | 1 +
+ po/ang.po         | 1 +
+ po/ar.po          | 1 +
+ po/ast.po         | 1 +
+ po/az.po          | 1 +
+ po/be@latin.po    | 1 +
+ po/bn.po          | 1 +
+ po/bn_IN.po       | 1 +
+ po/ca@valencia.po | 2 +-
+ po/cy.po          | 1 +
+ po/dz.po          | 1 +
+ po/en@shaw.po     | 1 +
+ po/en_CA.po       | 1 +
+ po/eo.po          | 1 +
+ po/es.po          | 2 +-
+ po/gu.po          | 1 +
+ po/hi.po          | 1 +
+ po/hr.po          | 1 +
+ po/hu.po          | 2 +-
+ po/ja.po          | 1 +
+ po/ka.po          | 1 +
+ po/kn.po          | 1 +
+ po/ko.po          | 2 +-
+ po/ku.po          | 1 +
+ po/ky.po          | 1 +
+ po/li.po          | 1 +
+ po/lv.po          | 1 +
+ po/mai.po         | 1 +
+ po/mi.po          | 1 +
+ po/mk.po          | 1 +
+ po/ml.po          | 1 +
+ po/mr.po          | 1 +
+ po/ms.po          | 1 +
+ po/nb.po          | 2 +-
+ po/nds.po         | 1 +
+ po/ne.po          | 1 +
+ po/nn.po          | 1 +
+ po/or.po          | 1 +
+ po/rw.po          | 1 +
+ po/si.po          | 1 +
+ po/sl.po          | 2 +-
+ po/sq.po          | 1 +
+ po/sr@latin.po    | 2 +-
+ po/ta.po          | 1 +
+ po/te.po          | 1 +
+ po/th.po          | 1 +
+ po/ug.po          | 1 +
+ po/uz@cyrillic.po | 1 +
+ po/vi.po          | 1 +
+ po/wa.po          | 1 +
+ po/xh.po          | 1 +
+ po/zh_HK.po       | 2 +-
+ 52 files changed, 52 insertions(+), 8 deletions(-)
+
+commit a8bfe9d843cc58d7cb41c874a66a693cc0ae662c
+Author: Fabio Tomat <f.t.public@gmail.com>
+Date:   Mon Jul 25 10:07:46 2016 +0000
+
+    Updated Friulian translation
+
+ po/fur.po | 21 +++++++++++++++------
+ 1 file changed, 15 insertions(+), 6 deletions(-)
+
+commit be0ae73fe58b9a3b37a0ca9568ac5999416552a2
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Jul 24 19:06:52 2016 +0200
+
+    widget: Fix a memory leak in set_colors
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=768994
+
+ src/vtegtk.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 3c56e2cb170b7f5f085570f0f60ccc62bdc65700
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Jul 4 21:26:50 2016 +0200
+
+    emulation: Swallow iterm2 OSC 1337
+    
+    Accept OSC 1337 but make it a no-op.
+    
+    When sshing to an osx host the iterm2 integration may be active,
+    causing the remote shell to emit iterm2 OSC 1337 sequences that
+    clutter the vte terminal since we don't ignore unknown sequences
+    (bug 403130).
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=403130
+
+ src/caps.cc        |  2 ++
+ src/vteseq-n.gperf |  1 +
+ src/vteseq.cc      | 12 ++++++++++++
+ 3 files changed, 15 insertions(+)
+
+commit 975a9436fe9f06c6e122c7f0c426f49277ea923d
+Author: Mario Blättermann <mario.blaettermann@gmail.com>
+Date:   Wed Jun 22 11:30:28 2016 +0000
+
+    Updated German translation
+
+ po/de.po | 125 +++++++++++++++++++++++++++++++--------------------------------
+ 1 file changed, 61 insertions(+), 64 deletions(-)
+
+commit c36482e9c438d146cc733584b9cc8c710f7948cd
+Author: Rafael Fontenelle <rafaelff@gnome.org>
+Date:   Mon Jun 13 23:19:45 2016 +0000
+
+    Updated Brazilian Portuguese translation
+
+ po/pt_BR.po | 125 +++++++++++++++++++++++++++++-------------------------------
+ 1 file changed, 60 insertions(+), 65 deletions(-)
+
+commit 5bc6b3f8d8e733c02bebb9da8090429fef2b2688
+Author: Simon McVittie <smcv@debian.org>
+Date:   Mon May 23 10:42:41 2016 +0100
+
+    widget: Fix get_preferred_height to use the correct padding
+    
+    The implementation of GtkWidgetClass:get_preferred_height by
+    mistake used the horizontal padding instead of the vertical padding.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=760944
+
+ src/vte.cc | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+commit dff6ea72abd509e5ae132ff75b343402433b13ac
+Author: Tiago Santos <tiagofsantos81@sapo.pt>
+Date:   Sat Jun 4 11:36:51 2016 +0000
+
+    Updated Portuguese translation
+
+ po/pt.po | 101 +++++++++++++++++++++++++++++++--------------------------------
+ 1 file changed, 49 insertions(+), 52 deletions(-)
+
+commit 7b4cf2aac53e0e0daa4ff89fb2d1f30b90063148
+Author: Cédric Valmary <cvalmary@yahoo.fr>
+Date:   Mon May 30 19:46:22 2016 +0000
+
+    Updated Occitan translation
+
+ po/oc.po | 16 ++++++++++++----
+ 1 file changed, 12 insertions(+), 4 deletions(-)
+
+commit c810e88839087d924d27f5aaef55126641cacf12
+Author: Daniel Mustieles <daniel.mustieles@gmail.com>
+Date:   Mon May 30 19:22:38 2016 +0200
+
+    Updated Spanish translation
+
+ po/es.po | 113 ++++++++++++++++++++++++++++++---------------------------------
+ 1 file changed, 53 insertions(+), 60 deletions(-)
+
+commit 0cbdca11efab935f9edfc86b0a3811d1b2cc9e21
+Author: Muhammet Kara <muhammetk@gmail.com>
+Date:   Thu May 26 19:23:07 2016 +0000
+
+    Updated Turkish translation
+
+ po/tr.po | 97 +++++++++++++++++++++++++++++++---------------------------------
+ 1 file changed, 47 insertions(+), 50 deletions(-)
+
+commit 4a6e4a42ff511d768e3daba13ed44efc45ad0e51
+Author: Dušan Kazik <prescott66@gmail.com>
+Date:   Sun May 22 09:57:06 2016 +0000
+
+    Updated Slovak translation
+
+ po/sk.po | 121 +++++++++++++++++++++++++++++----------------------------------
+ 1 file changed, 56 insertions(+), 65 deletions(-)
+
+commit a81a797b0cc75b1801fcda11f5d844962d4a0f6c
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon May 16 10:25:30 2016 +0200
+
+    terminal: Warn on terminal if compiled without GNUTLS
+
+ src/vte.cc | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+commit cb7589ea01526ec696daae60c5ff8a96d00a73e4
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon May 16 10:25:29 2016 +0200
+
+    api: Validate colour values
+    
+    Don't allow in a GdkRGBA whose components exceed the allowed range of 0..1.
+
+ src/vtegtk.cc | 23 ++++++++++++++++++++++-
+ 1 file changed, 22 insertions(+), 1 deletion(-)
+
+commit 8c70f85361ddc54a61086929210add51dfc44da7
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon May 16 10:25:29 2016 +0200
+
+    api: Don't process a reset when input is disabled
+    
+    With input disabled, only allow a reset when it comes from
+    the terminal, not via the API.
+
+ src/vte.cc         | 6 +++++-
+ src/vtegtk.cc      | 2 +-
+ src/vteinternal.hh | 3 ++-
+ 3 files changed, 8 insertions(+), 3 deletions(-)
+
+commit 3da10648004c2d201d5bbea1d773c183984a6e39
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon May 16 09:33:18 2016 +0200
+
+    test: Don't use IMMEDIATE resize mode for the window
+    
+    This makes testvte segfault on startup due to an infinite recursion
+    below gtk_window_size_allocate().
+
+ src/vteapp.c | 2 --
+ 1 file changed, 2 deletions(-)
+
+commit c4c589fee91b889f398f1829beade82ff12a2e6e
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed May 11 07:54:00 2016 +0200
+
+    widget: Don't initialize a variable twice
+
+ src/vte.cc | 1 -
+ 1 file changed, 1 deletion(-)
+
+commit 47879674b97aa610174ce79e427a181ca23aad8d
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun May 8 12:55:32 2016 +0200
 
@@ -14,38 +336,13 @@ Date:   Sun May 8 12:55:32 2016 +0200
     
     https://bugzilla.gnome.org/show_bug.cgi?id=403130
     https://bugzilla.gnome.org/show_bug.cgi?id=711059
-    (cherry picked from commit 47879674b97aa610174ce79e427a181ca23aad8d)
 
  src/caps.cc        | 2 ++
  src/vteseq-n.gperf | 1 +
  src/vteseq.cc      | 7 +++++++
  3 files changed, 10 insertions(+)
 
-commit 090c0b50abea895a2ff0b1b1d32b26177fcf4859
-Author: Egmont Koblinger <egmont@gmail.com>
-Date:   Wed Apr 6 10:55:57 2016 +0200
-
-    emulation: Don't use smart tabs if the cells are already in use
-    
-    https://bugzilla.gnome.org/show_bug.cgi?id=764330#c3
-    (cherry picked from commit 30a7c0b7f75fc72703e700838db1d831e90430c4)
-
- src/vteseq.cc | 44 ++++++++++++++++----------------------------
- 1 file changed, 16 insertions(+), 28 deletions(-)
-
-commit 6dcccaa2a944bbafad18047c50a178e6fadf5024
-Author: Egmont Koblinger <egmont@gmail.com>
-Date:   Wed Apr 6 10:54:02 2016 +0200
-
-    emulation: Fix Tab not to alter the background color
-    
-    https://bugzilla.gnome.org/show_bug.cgi?id=764330
-    (cherry picked from commit f5452acf78a105466157a540beadd5dd2ced9efc)
-
- src/vteseq.cc | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit c9fc1f16d4acd721b6b0754dd75067893541898b
+commit 2b05a52f318f3f9b10ef3784a18e69ba4f04d79e
 Author: Alexander Maznev <alexander.maznev@gmail.com>
 Date:   Sun May 8 10:22:07 2016 +0200
 
@@ -54,12 +351,11 @@ Date:   Sun May 8 10:22:07 2016 +0200
     vte_terminal_search_find was always returning FALSE.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=765328
-    (cherry picked from commit 2b05a52f318f3f9b10ef3784a18e69ba4f04d79e)
 
  src/vte.cc | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 6f2304c4355521b5d1729d880adba33ad80b92f7
+commit d005d622f458f259919b35e448a985e2aabc7ecd
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun May 8 08:59:09 2016 +0200
 
@@ -72,23 +368,91 @@ Date:   Sun May 8 08:59:09 2016 +0200
     Regression from commit 3696348c0b9c7d60caf7302411ec4c0298f56e57.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=765276
-    (cherry picked from commit d005d622f458f259919b35e448a985e2aabc7ecd)
 
  src/vte.cc | 3 +++
  1 file changed, 3 insertions(+)
 
-commit 928f2284b25e5ac3bd2a79b83d788a7dbbb358ec
+commit 5b7ff132b16f9da882a2b359e68c40903a57b166
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun May 8 08:59:09 2016 +0200
 
     test: Typo fix
-    
-    (cherry picked from commit 5b7ff132b16f9da882a2b359e68c40903a57b166)
 
  src/vteapp.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 17e0a69e54cbbd547128a3c6d0f5bd5b99ee2ce8
+commit 2367a68928b85cf1724b84a36086d4e368eb0524
+Author: Cédric Valmary <cvalmary@yahoo.fr>
+Date:   Thu May 5 20:17:47 2016 +0000
+
+    Updated Occitan translation
+
+ po/oc.po | 95 ++++++++++++++++++++++++++++------------------------------------
+ 1 file changed, 42 insertions(+), 53 deletions(-)
+
+commit fb3dd7cd9fb236f8e42e00bec84d64f832a9c3df
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun Apr 24 13:08:13 2016 +0200
+
+    build: Treat precious variables correctly
+    
+    Test if a precious variable is set already before overwriting it.
+
+ configure.ac | 12 ++++++++----
+ 1 file changed, 8 insertions(+), 4 deletions(-)
+
+commit ac9b60acf5b187987153aabfe7ed8e09350e123a
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Apr 20 19:22:41 2016 +0200
+
+    build: Drop the unused cp437.py script
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=765301
+
+ src/cp437.py | 9 ---------
+ 1 file changed, 9 deletions(-)
+
+commit 035f79c27f680c0e4920afa84a98772823bfaf20
+Author: Debarshi Ray <debarshir@gnome.org>
+Date:   Mon Apr 18 16:11:02 2016 +0200
+
+    Use my_object_get_instance_private, not G_TYPE_INSTANCE_GET_PRIVATE
+    
+    Both do the same thing, but G_TYPE_INSTANCE_GET_PRIVATE is a slower
+    version of my_object_get_instance_private. Since we are already using
+    G_ADD_PRIVATE, which generates my_object_get_instance_private, let's
+    just go for the faster alternative.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=765210
+
+ src/vtegtk.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 9069734acd66f4fcf28dfe140718a4e3357b9c75
+Author: Debarshi Ray <debarshir@gnome.org>
+Date:   Mon Apr 18 16:40:09 2016 +0200
+
+    Add autocleanups for all exported types
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=765217
+
+ src/vte/vtepty.h      | 4 ++++
+ src/vte/vteregex.h    | 4 ++++
+ src/vte/vteterminal.h | 4 ++++
+ 3 files changed, 12 insertions(+)
+
+commit 6edda4d403067c2a8d2d8b5d59879e11fbbe92fd
+Author: Debarshi Ray <debarshir@gnome.org>
+Date:   Mon Apr 18 13:14:11 2016 +0200
+
+    pty: Use G_ADD_PRIVATE instead of g_type_class_add_private
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=765210
+
+ src/pty.cc | 5 ++---
+ 1 file changed, 2 insertions(+), 3 deletions(-)
+
+commit bc72a5fbc474c0c48527c461cba04e0253a6478c
 Author: Alberts Muktupāvels <alberts.muktupavels@gmail.com>
 Date:   Fri Apr 15 18:09:41 2016 +0200
 
@@ -102,131 +466,152 @@ Date:   Fri Apr 15 18:09:41 2016 +0200
  src/Makefile.am | 4 ++++
  2 files changed, 7 insertions(+)
 
-commit c5c129a65bcd749452f3e34152894d1490aea27d
-Author: Egmont Koblinger <egmont@gmail.com>
-Date:   Mon Apr 11 10:11:33 2016 +0200
-
-    Post release version bump
-
- configure.ac | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit 7fa0c02dbae2b6d749e6867533794933eb0ffb10
+commit 4b2a92a4a7a8014dd9bb4cb7a05a50aa2bd626a8
 Author: Fabio Tomat <f.t.public@gmail.com>
 Date:   Thu Apr 7 22:59:21 2016 +0000
 
     Updated Friulian translation
+    (cherry picked from commit 7fa0c02dbae2b6d749e6867533794933eb0ffb10)
 
  po/fur.po | 75 ++++++++++++++++++++++-----------------------------------------
  1 file changed, 26 insertions(+), 49 deletions(-)
 
-commit 66a4c95a414c38a010c30fc25c3534516c058055
+commit 30a7c0b7f75fc72703e700838db1d831e90430c4
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Apr 6 10:55:57 2016 +0200
+
+    emulation: Don't use smart tabs if the cells are already in use
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=764330#c3
+
+ src/vteseq.cc | 44 ++++++++++++++++----------------------------
+ 1 file changed, 16 insertions(+), 28 deletions(-)
+
+commit f5452acf78a105466157a540beadd5dd2ced9efc
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Apr 6 10:54:02 2016 +0200
+
+    emulation: Fix Tab not to alter the background color
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=764330
+
+ src/vteseq.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit e5a00b5b71194be9f2881dee67d82c308406dea7
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Wed Mar 30 10:46:53 2016 +0200
 
     widget: Properly remove the cursor from its old position
     
     https://bugzilla.gnome.org/show_bug.cgi?id=764299
-    (cherry picked from commit e5a00b5b71194be9f2881dee67d82c308406dea7)
 
  src/vte.cc | 4 +---
  1 file changed, 1 insertion(+), 3 deletions(-)
 
-commit 0af901285835b330348a576e71e3a320405f4be1
+commit 8bc51bbfe464727d5fab8d6b5ef83087c286ba90
 Author: Christian Persch <chpe@gnome.org>
-Date:   Sat Mar 19 13:03:15 2016 +0100
+Date:   Sat Mar 19 16:07:51 2016 +0100
 
-    Post release version bump
+    lib: Add missing include
+    
+    Should fix the build on build.g.o.
 
- configure.ac | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
+ src/vtegtk.cc | 1 +
+ 1 file changed, 1 insertion(+)
 
-commit 87af7767c189015c85ad1c7ce55f00010acc1cd5
+commit 4a05c4413419c2d4a8d9edc2da22ca1ff48680bb
 Author: Christian Persch <chpe@gnome.org>
-Date:   Mon Mar 14 18:11:54 2016 +0100
+Date:   Sat Mar 19 15:47:00 2016 +0100
 
-    Post release version bump
+    regex: Distinguish regex purposes
 
- configure.ac | 4 ++--
- 1 file changed, 2 insertions(+), 2 deletions(-)
+ doc/reference/vte-sections.txt |  3 +-
+ src/app.vala                   |  6 +--
+ src/vte/vteregex.h             | 14 ++++--
+ src/vteapp.c                   |  8 ++--
+ src/vtegtk.cc                  |  6 +++
+ src/vteregex.cc                | 98 +++++++++++++++++++++++++++++++++---------
+ src/vteregexinternal.hh        |  8 ++++
+ 7 files changed, 111 insertions(+), 32 deletions(-)
 
-commit 61657b7f9d9476ca92823c95b2a258a211715589
+commit 0e8d3cb52be25a81060b5a8c0bb184ddf6139c81
 Author: Christian Persch <chpe@gnome.org>
-Date:   Mon Mar 14 18:10:09 2016 +0100
+Date:   Mon Mar 14 18:07:35 2016 +0100
+
+    widget: Call internal functions directly
+
+ src/vte.cc         | 69 ++++++++++++++++++++++++++++++------------------------
+ src/vtegtk.cc      | 10 ++++----
+ src/vtegtk.hh      |  4 ++--
+ src/vteinternal.hh |  2 ++
+ 4 files changed, 49 insertions(+), 36 deletions(-)
+
+commit fa008f96d9484204db73d2b500f22f47c247905e
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Mar 14 18:07:35 2016 +0100
 
     widget: Warn about CSS problem with upgrade to gtk 3.19
     
     https://bugzilla.gnome.org/show_bug.cgi?id=763538
-    (cherry picked from commit fa008f96d9484204db73d2b500f22f47c247905e)
 
  src/vtegtk.cc | 4 ++++
  1 file changed, 4 insertions(+)
 
-commit 6d91ca041d9a49d8c06d17e11785f5052817eea1
+commit 656530adcba25745e250de6d73ce40310c1c4d4c
 Author: Takao Fujiwara <tfujiwar@redhat.com>
-Date:   Mon Mar 14 18:10:09 2016 +0100
+Date:   Mon Mar 14 18:07:35 2016 +0100
 
     widget: Move IM cursor to the right position in im_update_cursor()
     
     IM cursor is moved with pre-edit text.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=756141
-    (cherry picked from commit 656530adcba25745e250de6d73ce40310c1c4d4c)
 
  src/vte.cc | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
-commit f376a757c52ee989ee8993c67f3730ffb62f2db5
+commit 659d64b76f89790eb4453effb9c31d66b4a119be
 Author: Christian Persch <chpe@gnome.org>
 Date:   Fri Mar 4 17:59:32 2016 +0100
 
     build: Don't define GDK_MULTIHEAD_SAFE
-    
-    (cherry picked from commit 659d64b76f89790eb4453effb9c31d66b4a119be)
 
  configure.ac | 2 --
  1 file changed, 2 deletions(-)
 
-commit d950c5df7e2905b5897cc30160e20cf605af1d6a
+commit a633f57e05dc30f444c5407ecb30b1bd67754ff4
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Wed Mar 2 12:42:08 2016 +0100
 
     widget: Invalidate cursor on style change
     
     https://bugzilla.gnome.org/show_bug.cgi?id=762963
-    (cherry picked from commit a633f57e05dc30f444c5407ecb30b1bd67754ff4)
 
  src/vte.cc | 5 ++++-
  1 file changed, 4 insertions(+), 1 deletion(-)
 
-commit ca5d9e6a905241dd6667fc3df4057ca1c6d8899f
-Author: Cédric Valmary <cvalmary@yahoo.fr>
-Date:   Mon Feb 29 18:57:47 2016 +0000
-
-    Updated Occitan translation
-
- po/oc.po | 92 ++++++++++++++++++++++++++++------------------------------------
- 1 file changed, 40 insertions(+), 52 deletions(-)
-
-commit 1452aad1e2ed21bcee2a97b8fa21702e3e367b07
+commit 083bb1e749ed53ccedc57f4ccc89566e58bdef78
 Author: Christian Persch <chpe@gnome.org>
-Date:   Mon Feb 29 18:29:45 2016 +0100
+Date:   Mon Feb 29 18:38:27 2016 +0100
 
-    Post release version bump
+    docs: Add section for API new in 0.46
 
- configure.ac | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
+ doc/reference/vte-docs.xml | 5 +++++
+ 1 file changed, 5 insertions(+)
 
-commit 1ac999c8790c871be8214c9a9e83d0f74a4e4a37
+commit 2322cfaa6791284ae074ba9b421a70bff469eb60
 Author: Christian Persch <chpe@gnome.org>
-Date:   Mon Feb 29 18:28:22 2016 +0100
+Date:   Mon Feb 29 18:37:36 2016 +0100
 
-    Version 0.43.91
+    lib: Fix Since: tags for VteRegex to 0.46
 
- configure.ac | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
+ src/vte/vteenums.h |  2 +-
+ src/vtegtk.cc      | 18 +++++++++---------
+ src/vteregex.cc    |  2 +-
+ 3 files changed, 11 insertions(+), 11 deletions(-)
 
-commit e3d9eef71fe29f658d1376a215b02cfddc7a68bc
+commit b92236a8ab960fa892f86d41cff3a8957b971b77
 Author: Anthony G. Basile <blueness@gentoo.org>
 Date:   Mon Feb 29 18:28:22 2016 +0100
 
@@ -235,11 +620,12 @@ Date:   Mon Feb 29 18:28:22 2016 +0100
     On some non-GCC/GLIBC systems, NULL may not be a suitable 0 pointer constant.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=762863
+    (cherry picked from commit e3d9eef71fe29f658d1376a215b02cfddc7a68bc)
 
  src/vte.cc | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit a17b9e3a968e72e327db25e4d64c109cf560fb5e
+commit a9fa01991ab7fb068af6d2a81691f32b44b91a9c
 Author: Anthony G. Basile <blueness@gentoo.org>
 Date:   Mon Feb 29 18:20:27 2016 +0100
 
@@ -248,26 +634,24 @@ Date:   Mon Feb 29 18:20:27 2016 +0100
     On some non-GCC/GLIBC systems, NULL may not be a suitable 0 pointer constant.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=762863
-    (cherry picked from commit a9fa01991ab7fb068af6d2a81691f32b44b91a9c)
 
  src/pty.cc     | 2 +-
  src/vte.cc     | 6 +++---
  src/vtedraw.cc | 2 +-
  3 files changed, 5 insertions(+), 5 deletions(-)
 
-commit a768840384d570bfded988384bdf8e50516a7995
+commit 5351f75712fa62dc0016d0cece4b212b5dd43ece
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Feb 29 18:20:27 2016 +0100
 
     build: Add -Wstrict-null-sentinel to CXXFLAGS
     
     https://bugzilla.gnome.org/show_bug.cgi?id=762863
-    (cherry picked from commit 5351f75712fa62dc0016d0cece4b212b5dd43ece)
 
  configure.ac | 1 +
  1 file changed, 1 insertion(+)
 
-commit 288068ee0ee9202f696d120e75340fa12774a26e
+commit cf72edc15a73cdaa21a459fa2b5e8f470334e3ea
 Author: Christian Persch <chpe@gnome.org>
 Date:   Thu Feb 25 18:42:00 2016 +0100
 
@@ -284,44 +668,102 @@ Date:   Thu Feb 25 18:42:00 2016 +0100
     bail out early if we're updating the clipboard from within vte.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=762446
-    (cherry picked from commit cf72edc15a73cdaa21a459fa2b5e8f470334e3ea)
 
  src/vte.cc         | 9 ++++++++-
  src/vteinternal.hh | 1 +
  2 files changed, 9 insertions(+), 1 deletion(-)
 
-commit a143cedadb1f934c547868afc654b34465ab3315
+commit b2ee030f02b49ce44a3999d58d1bd3d486a38bd1
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sat Feb 20 12:17:28 2016 +0100
 
     lib: Neuter _VTE_GNUC_NONNULL when compiling libvte
-    
-    (cherry picked from commit b2ee030f02b49ce44a3999d58d1bd3d486a38bd1)
 
  src/vte/vtemacros.h | 4 ++++
  1 file changed, 4 insertions(+)
 
-commit d65d10809b7813a779b83be9c8cc63f6f48f39d3
+commit d0a2e72476ca052a7623ea4ef65794ab19b5215c
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Feb 14 21:19:02 2016 +0100
 
     docs: Remove leftovers
     
     https://bugzilla.gnome.org/show_bug.cgi?id=762043
-    (cherry picked from commit d0a2e72476ca052a7623ea4ef65794ab19b5215c)
 
  doc/Makefile.am  |  1 -
  doc/utmpwtmp.txt | 31 -------------------------------
  2 files changed, 32 deletions(-)
 
-commit 8ebb4837baacc994831d637fdc8cb6fab20422b9
+commit c1a1ab3882dc79cab0fb9b7c4d0425f556df08b0
 Author: Christian Persch <chpe@gnome.org>
-Date:   Sat Feb 13 20:00:15 2016 +0100
+Date:   Sat Feb 13 20:19:04 2016 +0100
 
-    build: Don't export internal API
+    Revert "build: libtoolectomy"
+    
+    This reverts commit d604a3d9a7ba29717ab479af927fecc71bf4c47b.
+    
+    This needs some more work to be functional.
 
- src/vte/vteregex.h | 6 ------
- 1 file changed, 6 deletions(-)
+ configure.ac              | 23 +++++++++++++----------
+ doc/reference/Makefile.am |  2 +-
+ src/Makefile.am           | 45 +++++++++++++++------------------------------
+ 3 files changed, 29 insertions(+), 41 deletions(-)
+
+commit d604a3d9a7ba29717ab479af927fecc71bf4c47b
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sat Feb 13 19:59:50 2016 +0100
+
+    build: libtoolectomy
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=761444
+
+ configure.ac              | 23 ++++++++++-------------
+ doc/reference/Makefile.am |  2 +-
+ src/Makefile.am           | 45 ++++++++++++++++++++++++++++++---------------
+ 3 files changed, 41 insertions(+), 29 deletions(-)
+
+commit 30f7bdddd30a6265804c6a82023732415ad3f6e5
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sat Feb 13 14:19:34 2016 +0100
+
+    Revert "regex: Disable PCRE2 for 0.44"
+    
+    This reverts commit ce94be5ea7f68be90849a1147e13747227adf5ee.
+
+ configure.ac                   |  6 +++++-
+ doc/reference/vte-docs.xml     |  3 +++
+ doc/reference/vte-sections.txt | 12 ++++++++----
+ src/Makefile.am                |  7 ++++---
+ src/vte/vte.h                  |  1 +
+ src/vte/vtedeprecated.h        | 25 +++++++++++++++++++++++++
+ src/vte/vteenums.h             | 20 ++++++++++++++++++++
+ src/vte/vteterminal.h          | 28 ++++++++++++++--------------
+ src/vteapp.c                   |  1 -
+ src/vtegtk.cc                  | 28 +++++++++-------------------
+ src/vteinternal.hh             |  2 --
+ src/vteregexinternal.hh        |  8 --------
+ 12 files changed, 89 insertions(+), 52 deletions(-)
+
+commit 110f9ef6f49b90f690c666f260bb094ba2835eb9
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sat Feb 13 14:19:33 2016 +0100
+
+    Revert "docs: Fix the build"
+    
+    This reverts commit ea0fe4fcb65345775be4359ea2015b3454a07478.
+
+ doc/reference/vte-sections.txt | 16 ++++++++++++++++
+ doc/reference/vte.types        |  2 ++
+ 2 files changed, 18 insertions(+)
+
+commit acf6a497b23abed25847e7e8a6881e83bb25b92b
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sat Feb 13 14:19:20 2016 +0100
+
+    Post branch version bump
+
+ configure.ac | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
 
 commit ea0fe4fcb65345775be4359ea2015b3454a07478
 Author: Christian Persch <chpe@gnome.org>
