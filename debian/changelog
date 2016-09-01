@@ -1,3 +1,9 @@
+vte2.91 (0.45.90-2) unstable; urgency=medium
+
+  * Upload to unstable.
+
+ -- Michael Biebl <biebl@debian.org>  Thu, 01 Sep 2016 15:22:33 +0200
+
 vte2.91 (0.45.90-1) experimental; urgency=medium
 
   * New upstream beta release.
