@@ -105,18 +105,45 @@
 <a name="vte-get-major-version"></a><h3>vte_get_major_version ()</h3>
 <pre class="programlisting"><a href="https://developer.gnome.org/glib/unstable/glib-Basic-Types.html#guint"><span class="returnvalue">guint</span></a>
 vte_get_major_version (<em class="parameter"><code><span class="type">void</span></code></em>);</pre>
+<p>Returns the major version of the VTE library at runtime.
+Contrast this with <a class="link" href="vte-Version-Information.html#VTE-MAJOR-VERSION:CAPS" title="VTE_MAJOR_VERSION"><code class="literal">VTE_MAJOR_VERSION</code></a> which represents
+the version of the VTE library that the code was compiled
+with.</p>
+<div class="refsect3">
+<a name="vte-get-major-version.returns"></a><h4>Returns</h4>
+<p> the major version</p>
+</div>
+<p class="since">Since: <a class="link" href="api-index-0-40.html#api-index-0.40">0.40</a></p>
 </div>
 <hr>
 <div class="refsect2">
 <a name="vte-get-minor-version"></a><h3>vte_get_minor_version ()</h3>
 <pre class="programlisting"><a href="https://developer.gnome.org/glib/unstable/glib-Basic-Types.html#guint"><span class="returnvalue">guint</span></a>
 vte_get_minor_version (<em class="parameter"><code><span class="type">void</span></code></em>);</pre>
+<p>Returns the minor version of the VTE library at runtime.
+Contrast this with <a class="link" href="vte-Version-Information.html#VTE-MINOR-VERSION:CAPS" title="VTE_MINOR_VERSION"><code class="literal">VTE_MINOR_VERSION</code></a> which represents
+the version of the VTE library that the code was compiled
+with.</p>
+<div class="refsect3">
+<a name="vte-get-minor-version.returns"></a><h4>Returns</h4>
+<p> the minor version</p>
+</div>
+<p class="since">Since: <a class="link" href="api-index-0-40.html#api-index-0.40">0.40</a></p>
 </div>
 <hr>
 <div class="refsect2">
 <a name="vte-get-micro-version"></a><h3>vte_get_micro_version ()</h3>
 <pre class="programlisting"><a href="https://developer.gnome.org/glib/unstable/glib-Basic-Types.html#guint"><span class="returnvalue">guint</span></a>
 vte_get_micro_version (<em class="parameter"><code><span class="type">void</span></code></em>);</pre>
+<p>Returns the micro version of the VTE library at runtime.
+Contrast this with <a class="link" href="vte-Version-Information.html#VTE-MICRO-VERSION:CAPS" title="VTE_MICRO_VERSION"><code class="literal">VTE_MICRO_VERSION</code></a> which represents
+the version of the VTE library that the code was compiled
+with.</p>
+<div class="refsect3">
+<a name="vte-get-micro-version.returns"></a><h4>Returns</h4>
+<p> the micro version</p>
+</div>
+<p class="since">Since: <a class="link" href="api-index-0-40.html#api-index-0.40">0.40</a></p>
 </div>
 <hr>
 <div class="refsect2">
@@ -174,7 +201,7 @@ equal to the required one, and <code class="literal">0</code> otherwise.</p>
 <hr>
 <div class="refsect2">
 <a name="VTE-MICRO-VERSION:CAPS"></a><h3>VTE_MICRO_VERSION</h3>
-<pre class="programlisting">#define VTE_MICRO_VERSION (90)
+<pre class="programlisting">#define VTE_MICRO_VERSION (92)
 </pre>
 <p>The micro version number of the VTE library
 (e.g. in version 3.1.4 this is 4).</p>
