@@ -213,7 +213,8 @@ _vte_regex_new_gregex(VteRegexPurpose purpose,
                 { G_REGEX_DUPNAMES,        PCRE2_DUPNAMES        }
         };
 
-        guint32 gflags = g_regex_get_compile_flags(gregex);
+        /* Always add the MULTILINE option */
+        guint32 gflags = g_regex_get_compile_flags(gregex) | G_REGEX_MULTILINE;
         translate_flags(table, G_N_ELEMENTS(table), &gflags, &pflags);
 
         if (gflags != 0) {
@@ -406,4 +407,20 @@ _vte_regex_get_jited(VteRegex *regex)
         r = pcre2_pattern_info_8(regex->code, PCRE2_INFO_JITSIZE, &s);
 
         return r == 0 && s != 0;
+}
+
+/*
+ * _vte_regex_get_compile_flags:
+ *
+ * Returns: the PCRE2 flags used to compile @regex
+ */
+guint32
+_vte_regex_get_compile_flags(VteRegex *regex)
+{
+        g_return_val_if_fail(regex != nullptr, 0);
+
+        uint32_t v;
+        int r = pcre2_pattern_info_8(regex->code, PCRE2_INFO_ARGOPTIONS, &v);
+
+        return r == 0 ? v : 0u;
 }
