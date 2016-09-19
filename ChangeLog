@@ -1,3 +1,48 @@
+commit c17999a8df0bbc80a7c69b529bc8dc1e86519755
+Author: David King <amigadave@amigadave.com>
+Date:   Sun Sep 18 10:26:17 2016 +0200
+
+    Update British English translation
+
+ po/en_GB.po | 95 ++++++++++++++++++++++++++++---------------------------------
+ 1 file changed, 43 insertions(+), 52 deletions(-)
+
+commit 6725adabc464654f0f225f6251116bdbadf0cbc6
+Author: Stas Solovey <whats_up@tut.by>
+Date:   Fri Sep 16 09:26:37 2016 +0000
+
+    Updated Russian translation
+
+ po/ru.po | 134 ++++++++++++++++++++++++++++++---------------------------------
+ 1 file changed, 64 insertions(+), 70 deletions(-)
+
+commit 46f698b6d54bb42923f85d2b32e1149f78fdc3c0
+Author: Arash Mousavi <mousavi.arash@gmail.com>
+Date:   Tue Sep 13 14:55:58 2016 +0430
+
+    [l10n] update Persian translations
+
+ po/fa.po | 96 +++++++++++++++++++++++++++++++---------------------------------
+ 1 file changed, 47 insertions(+), 49 deletions(-)
+
+commit 2e9d56251a7b4ce95efcdfbf422a50d4ffba9eae
+Author: Ask Hjorth Larsen <asklarsen@gmail.com>
+Date:   Tue Sep 13 02:01:48 2016 +0200
+
+    Updated Danish translation
+
+ po/da.po | 115 ++++++++++++++++++++++++++++++---------------------------------
+ 1 file changed, 54 insertions(+), 61 deletions(-)
+
+commit 202427f931b30f0c41583edbf2dd94831e5278f2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Sep 12 21:06:17 2016 +0200
+
+    Post release version bump
+
+ configure.ac | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
 commit 534fbf28fc6fc988959489ac1da635945dd63c6d
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 12 21:05:10 2016 +0200
