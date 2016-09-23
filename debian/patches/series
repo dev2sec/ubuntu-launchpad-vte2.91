@@ -3,3 +3,4 @@
 fix-out-of-tree-build.patch
 91_keep_fds.patch
 pthread-vs-nostdlib.patch
+fix-reverse-search.patch
