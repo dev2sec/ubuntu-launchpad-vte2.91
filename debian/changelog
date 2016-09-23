@@ -1,3 +1,11 @@
+vte2.91 (0.44.2-1ubuntu3) yakkety; urgency=medium
+
+  * Add fix-reverse-search.patch:
+    - Backport commit from 0.44 branch to fix regression in 0.44.0 that broke
+      reverse search (LP: #1627007)
+
+ -- Vlad Orlov <monsta@inbox.ru>  Fri, 23 Sep 2016 14:49:51 +0300
+
 vte2.91 (0.44.2-1ubuntu2) yakkety; urgency=medium
 
   * debian/control{,.in}: Remove libpcre2-dev BDs and Ds; this has been

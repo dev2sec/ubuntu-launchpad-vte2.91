@@ -1,0 +1,38 @@
+From 6301abbbbe3f1293952fdd62f9abcbb2a0dc4ae8 Mon Sep 17 00:00:00 2001
+From: Christian Persch <chpe@src.gnome.org>
+Date: Sat, 17 Sep 2016 20:33:47 +0200
+Subject: widget: Fix backward search
+
+Search was getting two lines of text at once, breaking backward search.
+Problem was introduced in commit d046ae112f5ca93378c2146c1ea239bc63778364.
+
+https://bugzilla.gnome.org/show_bug.cgi?id=769400
+(cherry picked from commit d4d201f80ca1f401e39daab4c8e6bd0836e02696)
+---
+ src/vte.cc | 5 ++---
+ 1 file changed, 2 insertions(+), 3 deletions(-)
+
+Index: vte2.91-0.44.2/src/vte.cc
+===================================================================
+--- vte2.91-0.44.2.orig/src/vte.cc
++++ vte2.91-0.44.2/src/vte.cc
+@@ -11044,9 +11044,8 @@ VteTerminalPrivate::search_rows(
+ 	GArray *attrs;
+ 	gdouble value, page_size;
+ 
+-
+ 	row_text = get_text(start_row, 0,
+-                            end_row + 1, -1,
++                            end_row, -1,
+                             false /* block */,
+                             true /* wrap */,
+                             false /* include trailing whitespace */, /* FIXMEchpe maybe do include it since the match may depend on it? */
+@@ -11127,7 +11126,7 @@ VteTerminalPrivate::search_rows(
+ 		m_search_attrs = g_array_new (FALSE, TRUE, sizeof (VteCharAttributes));
+ 	attrs = m_search_attrs;
+ 	row_text = get_text(start_row, 0,
+-                            end_row + 1, -1,
++                            end_row, -1,
+                             false /* block */,
+                             true /* wrap */,
+                             false /* include trailing whitespace */, /* FIXMEchpe maybe true? */
