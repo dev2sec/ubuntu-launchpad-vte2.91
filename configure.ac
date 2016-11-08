@@ -1,6 +1,6 @@
 m4_define([version_major],0)
 m4_define([version_minor],46)
-m4_define([version_micro],0)
+m4_define([version_micro],1)
 m4_define([version_triplet],version_major.version_minor.version_micro)
 
 AC_PREREQ([2.63])
@@ -355,7 +355,7 @@ AC_ARG_ENABLE([test-application],
         [],[enable_test_application=$enable_vala])
 AC_MSG_RESULT([$enable_test_application])
 
-AM_PROG_VALAC([0.18.0],[],[
+AM_PROG_VALAC([0.24.0],[],[
   if test "$enable_test_application" != "no"; then
     AC_MSG_ERROR([vala support enabled by vala compiler not found])
   fi])
