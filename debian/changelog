@@ -1,3 +1,9 @@
+vte2.91 (0.48.2-0ubuntu2) artful; urgency=medium
+
+  * Don't depend or build-depend on libpcre2-dev
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Tue, 02 May 2017 14:28:14 -0400
+
 vte2.91 (0.48.2-0ubuntu1) artful; urgency=medium
 
   * Merge with Debian (LP: #1666264). Remaining changes:
