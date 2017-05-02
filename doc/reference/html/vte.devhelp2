@@ -21,6 +21,7 @@
     <sub name="Index of new symbols in 0.40" link="api-index-0-40.html"/>
     <sub name="Index of new symbols in 0.44" link="api-index-0-44.html"/>
     <sub name="Index of new symbols in 0.46" link="api-index-0-46.html"/>
+    <sub name="Index of new symbols in 0.48" link="api-index-0-48.html"/>
     <sub name="Annotation Glossary" link="annotation-glossary.html"/>
     <sub name="Licence" link="licence.html"/>
   </chapters>
@@ -96,7 +97,8 @@
     <keyword type="function" name="vte_terminal_event_check_regex_simple ()" link="VteTerminal.html#vte-terminal-event-check-regex-simple" since="0.46"/>
     <keyword type="function" name="vte_get_user_shell ()" link="VteTerminal.html#vte-get-user-shell"/>
     <keyword type="function" name="vte_get_features ()" link="VteTerminal.html#vte-get-features" since="0.40"/>
-    <keyword type="function" name="vte_terminal_spawn_sync ()" link="VteTerminal.html#vte-terminal-spawn-sync"/>
+    <keyword type="function" name="VteTerminalSpawnAsyncCallback ()" link="VteTerminal.html#VteTerminalSpawnAsyncCallback" since="0.48"/>
+    <keyword type="function" name="vte_terminal_spawn_async ()" link="VteTerminal.html#vte-terminal-spawn-async" since="0.48"/>
     <keyword type="function" name="vte_terminal_get_pty ()" link="VteTerminal.html#vte-terminal-get-pty"/>
     <keyword type="function" name="vte_terminal_set_pty ()" link="VteTerminal.html#vte-terminal-set-pty"/>
     <keyword type="function" name="vte_terminal_pty_new_sync ()" link="VteTerminal.html#vte-terminal-pty-new-sync"/>
@@ -116,6 +118,7 @@
     <keyword type="function" name="vte_terminal_search_get_gregex ()" link="VteTerminal.html#vte-terminal-search-get-gregex" deprecated="0.46: use vte_terminal_search_get_regex() instead."/>
     <keyword type="function" name="vte_terminal_search_set_gregex ()" link="VteTerminal.html#vte-terminal-search-set-gregex" deprecated="0.46: use vte_terminal_search_set_regex() instead."/>
     <keyword type="function" name="vte_terminal_event_check_gregex_simple ()" link="VteTerminal.html#vte-terminal-event-check-gregex-simple" deprecated="0.46: Use vte_terminal_event_check_regex_simple() instead." since="0.44"/>
+    <keyword type="function" name="vte_terminal_spawn_sync ()" link="VteTerminal.html#vte-terminal-spawn-sync" deprecated="0.48: Use vte_terminal_spawn_async() instead."/>
     <keyword type="struct" name="struct VteTerminal" link="VteTerminal.html#VteTerminal-struct"/>
     <keyword type="enum" name="enum VteCursorBlinkMode" link="VteTerminal.html#VteCursorBlinkMode"/>
     <keyword type="enum" name="enum VteCursorShape" link="VteTerminal.html#VteCursorShape"/>
@@ -186,6 +189,8 @@
     <keyword type="function" name="vte_pty_set_size ()" link="vte-Vte-PTY.html#vte-pty-set-size"/>
     <keyword type="function" name="vte_pty_get_size ()" link="vte-Vte-PTY.html#vte-pty-get-size"/>
     <keyword type="function" name="vte_pty_set_utf8 ()" link="vte-Vte-PTY.html#vte-pty-set-utf8"/>
+    <keyword type="function" name="vte_pty_spawn_async ()" link="vte-Vte-PTY.html#vte-pty-spawn-async" since="0.48"/>
+    <keyword type="function" name="vte_pty_spawn_finish ()" link="vte-Vte-PTY.html#vte-pty-spawn-finish" since="0.48"/>
     <keyword type="function" name="vte_pty_close ()" link="vte-Vte-PTY.html#vte-pty-close" deprecated="0.42"/>
     <keyword type="enum" name="enum VtePtyFlags" link="vte-Vte-PTY.html#VtePtyFlags"/>
     <keyword type="enum" name="enum VtePtyError" link="vte-Vte-PTY.html#VtePtyError"/>

@@ -192,7 +192,7 @@ am__define_uniq_tagged_files = \
 ETAGS = etags
 CTAGS = ctags
 CSCOPE = cscope
-DIST_SUBDIRS = src po doc perf glade
+DIST_SUBDIRS = src bindings po doc perf glade
 am__DIST_COMMON = $(srcdir)/Makefile.in $(srcdir)/config.h.in \
 	$(srcdir)/vte.pc.in $(top_srcdir)/src/vte/vteversion.h.in \
 	AUTHORS COPYING ChangeLog NEWS README compile config.guess \
@@ -290,6 +290,7 @@ GMOFILES = @GMOFILES@
 GMSGFMT = @GMSGFMT@
 GOBJECT_CFLAGS = @GOBJECT_CFLAGS@
 GOBJECT_LIBS = @GOBJECT_LIBS@
+GPERF = @GPERF@
 GREP = @GREP@
 GTKDOC_CHECK = @GTKDOC_CHECK@
 GTKDOC_CHECK_PATH = @GTKDOC_CHECK_PATH@
@@ -299,6 +300,8 @@ GTKDOC_MKPDF = @GTKDOC_MKPDF@
 GTKDOC_REBASE = @GTKDOC_REBASE@
 GTK_3_16_CFLAGS = @GTK_3_16_CFLAGS@
 GTK_3_16_LIBS = @GTK_3_16_LIBS@
+GTK_API_MAJOR_VERSION = @GTK_API_MAJOR_VERSION@
+GTK_API_MINOR_VERSION = @GTK_API_MINOR_VERSION@
 GTK_API_VERSION = @GTK_API_VERSION@
 GTK_CFLAGS = @GTK_CFLAGS@
 GTK_LIBS = @GTK_LIBS@
@@ -449,7 +452,7 @@ top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 NULL = 
 ACLOCAL_AMFLAGS = -I m4
-SUBDIRS = src po doc perf $(am__append_1)
+SUBDIRS = src bindings po doc perf $(am__append_1)
 EXTRA_DIST = \
 	HACKING \
 	autogen.sh \
@@ -462,10 +465,10 @@ pkgconfig_DATA = vte-$(VTE_API_VERSION).pc
 DISTCHECK_CONFIGURE_FLAGS = \
 	--enable-gtk-doc \
 	--enable-introspection \
-	--enable-vala \
-	--enable-test-application \
+	--disable-vala \
+	--disable-test-application \
 	--disable-silent-rules \
-	--with-gtk=3.0
+	--with-gtk=$(GTK_API_VERSION)
 
 MAINTAINERCLEANFILES = \
 	$(GITIGNORE_MAINTAINERCLEANFILES_TOPLEVEL) \
