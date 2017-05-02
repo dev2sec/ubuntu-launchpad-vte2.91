@@ -1,3 +1,22 @@
+vte2.91 (0.48.2-0ubuntu1) artful; urgency=medium
+
+  * Merge with Debian (LP: #1666264). Remaining changes:
+    - 0001-Add-the-style-context-proovider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+    - 91_keep_fds.patch:
+      + Keep file descriptors open on vte_fork_pty()
+  * New upstream release
+  * debian/libvte-2.91-0.symbols: Add new symbols
+  * debian/control.in:
+    - Build-depend on gperf
+  * debian/rules:
+    - Use --without-pcre2
+  * Add revert-pcre2.patch:
+    - Revert changes that require PCRE2 since it's not in main
+      (see MIR #163666)
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Tue, 02 May 2017 12:36:27 -0400
+
 vte2.91 (0.46.1-1) unstable; urgency=medium
 
   * New upstream release.

@@ -33,7 +33,9 @@
 #undef VTE_DISABLE_DEPRECATED
 #include <vte/vte.h>
 
+#ifdef WITH_PCRE2
 #include "vtepcre2.h"
+#endif
 
 #include <glib/gi18n.h>
 
@@ -46,7 +48,9 @@ static const char *builtin_dingus[] = {
   NULL
 };
 
+#ifdef WITH_PCRE2
 static gboolean use_gregex = FALSE;
+#endif
 
 static void
 window_title_changed(GtkWidget *widget, gpointer win)
@@ -165,15 +169,18 @@ button_pressed(GtkWidget *widget, GdkEventButton *event, gpointer data)
 				vte_terminal_match_remove(terminal, tag);
 			}
 		}
+#ifdef WITH_PCRE2
                 if (!use_gregex) {
-                        VteRegex *regex = vte_regex_new_for_match("\\d+", -1, PCRE2_UTF | PCRE2_NO_UTF_CHECK | PCRE2_MULTILINE, NULL);
+                        VteRegex *regex = vte_regex_new_for_match("\\d+", -1, PCRE2_UTF, NULL);
                         has_extra_match = vte_terminal_event_check_regex_simple(terminal,
                                                                                 (GdkEvent*)event,
                                                                                 &regex, 1,
                                                                                 0,
                                                                                 &extra_match);
                         vte_regex_unref(regex);
-                } else {
+                } else
+#endif
+                {
                         GRegex *regex = g_regex_new("\\d+", 0, 0, NULL);
                         has_extra_match = vte_terminal_event_check_gregex_simple(terminal,
                                                                                  (GdkEvent*)event,
@@ -558,13 +565,15 @@ add_dingus (VteTerminal *terminal,
         for (i = 0; dingus[i]; ++i) {
                 GRegex *gregex = NULL;
                 GError *error = NULL;
+#ifdef WITH_PCRE2
                 VteRegex *regex = NULL;
 
                 if (!use_gregex)
                         regex = vte_regex_new_for_match(dingus[i], -1,
-                                                        PCRE2_UTF | PCRE2_NO_UTF_CHECK | PCRE2_MULTILINE,
+                                                        PCRE2_UTF | PCRE2_NO_UTF_CHECK,
                                                         &error);
                 else
+#endif
                         gregex = g_regex_new(dingus[i], G_REGEX_OPTIMIZE | G_REGEX_MULTILINE, 0, &error);
 
                 if (error) {
@@ -574,19 +583,37 @@ add_dingus (VteTerminal *terminal,
                         continue;
                 }
 
+#ifdef WITH_PCRE2
                 if (!use_gregex)
                         id = vte_terminal_match_add_regex(terminal, regex, 0);
                 else
+#endif
                         id = vte_terminal_match_add_gregex(terminal, gregex, 0);
 
+#ifdef WITH_PCRE2
                 if (regex)
                         vte_regex_unref(regex);
+#endif
                 if (gregex)
                         g_regex_unref (gregex);
 
                 vte_terminal_match_set_cursor_type(terminal, id,
                                                    cursors[i % G_N_ELEMENTS(cursors)]);
         }
+}
+
+static void
+spawn_cb (VteTerminal *terminal,
+          GPid pid,
+          GError *error,
+          gpointer user_data)
+{
+        if (pid == -1) {
+                g_printerr("Spawning failed: %s\n", error->message);
+                return;
+        }
+
+        g_printerr("Spawning succeded, PID %ld\n", (long)pid);
 }
 
 int
@@ -646,11 +673,13 @@ main(int argc, char **argv)
 			G_OPTION_ARG_STRING_ARRAY, &dingus,
 			"Add regex highlight", NULL
 		},
+#ifdef WITH_PCRE2
 		{
 			"gregex", 0, 0,
 			G_OPTION_ARG_NONE, &use_gregex,
 			"Use GRegex instead of PCRE2", NULL
 		},
+#endif
 		{
 			"no-rewrap", 'R', G_OPTION_FLAG_REVERSE,
 			G_OPTION_ARG_NONE, &rewrap,
@@ -1109,7 +1138,6 @@ main(int argc, char **argv)
 			GError *err = NULL;
 			char **command_argv = NULL;
 			int command_argc;
-			GPid pid = -1;
                         char *free_me = NULL;
 
 			_VTE_DEBUG_IF(VTE_DEBUG_MISC)
@@ -1124,23 +1152,21 @@ main(int argc, char **argv)
 			if (command == NULL || *command == '\0')
 				command = "/bin/sh";
 
-			if (!g_shell_parse_argv(command, &command_argc, &command_argv, &err) ||
-			    !vte_terminal_spawn_sync(terminal,
-							    pty_flags,
-							    NULL,
-							    command_argv,
-							    env_add,
-							    G_SPAWN_SEARCH_PATH,
-							    NULL, NULL,
-							    &pid,
-                                                            NULL /* cancellable */,
-							    &err)) {
-				g_warning("Failed to fork: %s\n", err->message);
+			if (!g_shell_parse_argv(command, &command_argc, &command_argv, &err)) {
+				g_warning("Failed to parse argv: %s\n", err->message);
 				g_error_free(err);
-			} else {
-				g_print("Fork succeeded, PID %d\n", pid);
-			}
+                        }
 
+                        vte_terminal_spawn_async(terminal,
+                                                 pty_flags,
+                                                 working_directory,
+                                                 command_argv,
+                                                 env_add,
+                                                 G_SPAWN_SEARCH_PATH_FROM_ENVP,
+                                                 NULL, NULL, NULL,
+                                                 30 * 1000 /* 30s */,
+                                                 NULL /* cancellable */,
+                                                 spawn_cb, NULL);
                         g_free (free_me);
 			g_strfreev(command_argv);
 		} else {

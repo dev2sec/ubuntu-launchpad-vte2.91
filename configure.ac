@@ -1,6 +1,6 @@
 m4_define([version_major],0)
-m4_define([version_minor],46)
-m4_define([version_micro],1)
+m4_define([version_minor],48)
+m4_define([version_micro],2)
 m4_define([version_triplet],version_major.version_minor.version_micro)
 
 AC_PREREQ([2.63])
@@ -23,6 +23,60 @@ fi
 AM_MAINTAINER_MODE([enable])
 
 ################################################################################
+# GTK+
+################################################################################
+
+AC_MSG_CHECKING([which gtk+ version to compile against])
+AC_ARG_WITH([gtk],
+  [AS_HELP_STRING([--with-gtk=3.0|3.90],[which gtk+ version to compile against (default: 3.0)])],
+  [case "$with_gtk" in
+     3.0) ;;
+     3.9[02468]) ;;
+     2.0) AC_MSG_ERROR([unsupported gtk version $with_gtk specified]) ;;
+     *) AC_MSG_ERROR([invalid gtk version $with_gtk specified]) ;;
+   esac],
+  [with_gtk=3.0])
+AC_MSG_RESULT([$with_gtk])
+
+case "$with_gtk" in
+  3.0) GTK_API_VERSION=3.0
+       GTK_API_MAJOR_VERSION=3
+       GTK_API_MINOR_VERSION=0
+       GTK_REQUIRED=3.8.0
+       GTK_MIN_REQUIRED=3.8
+       GTK_MAX_ALLOWED=3.20
+       VTE_API_MAJOR_VERSION=2
+       VTE_API_MINOR_VERSION=91
+       GLADE_API_VERSION=2.0
+       ;;
+  3.9[02468]) GTK_API_VERSION=4.0
+              GTK_API_MAJOR_VERSION=4
+              GTK_API_MINOR_VERSION=0
+              GTK_REQUIRED=3.89.0
+              GTK_MIN_REQUIRED=3.8
+              GTK_MAX_ALLOWED=3.20
+              VTE_API_MAJOR_VERSION=3
+              VTE_API_MINOR_VERSION=91
+              # GLADE_API_VERSION=4.0 ?
+              # remove the following when they're ready
+              enable_glade_catalogue=no
+              enable_introspection=no
+              enable_vala=no
+              enable_test_application=no
+             ;;
+esac
+
+VTE_API_VERSION=$VTE_API_MAJOR_VERSION.$VTE_API_MINOR_VERSION
+
+AC_SUBST([VTE_API_VERSION])
+AC_SUBST([VTE_API_VERSION_U],[AS_TR_SH([$VTE_API_VERSION])])
+AC_SUBST([VTE_API_MAJOR_VERSION])
+AC_SUBST([VTE_API_MINOR_VERSION])
+AC_SUBST([GTK_API_VERSION])
+AC_SUBST([GTK_API_MAJOR_VERSION])
+AC_SUBST([GTK_API_MINOR_VERSION])
+
+################################################################################
 # Libtool versioning
 ################################################################################
 m4_define([lt_revision], m4_if(m4_eval(version_minor%2),1,0,version_micro))
@@ -32,23 +86,6 @@ m4_define([lt_triplet],lt_current:lt_revision:lt_age)
 
 LT_VERSION_INFO="lt_triplet()"
 AC_SUBST([LT_VERSION_INFO])
-
-################################################################################
-# GTK+
-################################################################################
-
-VTE_API_MAJOR_VERSION=2
-VTE_API_MINOR_VERSION=91
-VTE_API_VERSION=$VTE_API_MAJOR_VERSION.$VTE_API_MINOR_VERSION
-GTK_API_VERSION=3.0
-GTK_REQUIRED=3.8.0
-GLADE_API_VERSION=2.0
-
-AC_SUBST([VTE_API_VERSION])
-AC_SUBST([VTE_API_VERSION_U],[AS_TR_SH([$VTE_API_VERSION])])
-AC_SUBST([VTE_API_MAJOR_VERSION])
-AC_SUBST([VTE_API_MINOR_VERSION])
-AC_SUBST([GTK_API_VERSION])
 
 ################################################################################
 
@@ -247,6 +284,26 @@ fi
 
 AM_CONDITIONAL([WITH_GNUTLS],[test "$with_gnutls" = "yes"])
 
+# PCRE2
+
+AC_MSG_CHECKING([whether PCRE2 support is requested])
+AC_ARG_WITH([pcre2],
+  [AS_HELP_STRING([--without-pcre2],[Disable pcre2 support])],
+  [],[with_pcre2=yes])
+AC_MSG_RESULT([$with_pcre2])
+
+PCRE2_PKGS=
+if test "$with_pcre2" = "yes"; then
+  PCRE2_PKGS="libpcre2-8 >= $PCRE2_REQUIRED"
+
+  PKG_CHECK_MODULES([PCRE2],[$PCRE2_PKGS],,
+    [AC_MSG_ERROR([libpcre2-8 version $PCRE2_REQUIRED requested but not found. Use --without-pcre2 to disable PCRE2])])
+
+  AC_DEFINE([WITH_PCRE2],[1],[Define to 1 to enable pcre2 support])
+fi
+
+AM_CONDITIONAL([WITH_PCRE2],[test "$with_pcre2" = "yes"])
+
 # GLIB tools
 
 AC_PATH_PROG([GLIB_GENMARSHAL],[glib-genmarshal])
@@ -269,13 +326,19 @@ AC_CHECK_FUNCS([cfmakeraw fork setsid setpgid getpgid tcgetattr tcsetattr])
 
 # Misc I/O routines.
 AC_CHECK_FUNCS([pread pwrite])
+AC_CHECK_FUNCS([explicit_bzero])
 
+# for vtespawn
+AC_CHECK_HEADERS([sys/resource.h])
+AC_CHECK_FUNCS([fdwalk])
+
+# Math functions
 AC_CHECK_FUNC(floor,,AC_CHECK_LIB(m,floor,LIBS=["$LIBS -lm"]))
 AC_CHECK_FUNCS([ceil floor round])
 
 # Search for the required modules.
 
-VTE_PKGS="glib-2.0 >= $GLIB_REQUIRED gobject-2.0 pango >= $PANGO_REQUIRED gtk+-$GTK_API_VERSION >= $GTK_REQUIRED gobject-2.0 gio-2.0 gio-unix-2.0 zlib libpcre2-8 >= $PCRE2_REQUIRED $GNUTLS_PKGS"
+VTE_PKGS="glib-2.0 >= $GLIB_REQUIRED gobject-2.0 pango >= $PANGO_REQUIRED gtk+-$GTK_API_VERSION >= $GTK_REQUIRED gobject-2.0 gio-2.0 gio-unix-2.0 zlib $GNUTLS_PKGS $PCRE2_PKGS"
 PKG_CHECK_MODULES([VTE],[$VTE_PKGS])
 AC_SUBST([VTE_PKGS])
 
@@ -336,14 +399,24 @@ if test -z "$enable_introspection"; then
   enable_introspection=yes
 fi
 
-GOBJECT_INTROSPECTION_CHECK([0.9.0])
+m4_ifdef([GOBJECT_INTROSPECTION_CHECK],
+  [GOBJECT_INTROSPECTION_CHECK([0.9.0])],
+  [if test "$enable_introspection" = "yes"; then
+    AC_MSG_ERROR([[Introspection requested but M4 macros not installed. Try --disable-introspection]])
+   fi
+   AM_CONDITIONAL([HAVE_INTROSPECTION],[false])])
 
 # No automagic please!
 if test -z "$enable_vala"; then
   enable_vala=yes
 fi
 
-VAPIGEN_CHECK([0.18])
+m4_ifdef([VAPIGEN_CHECK],
+  [VAPIGEN_CHECK([0.18])],
+  [if test "$enable_vala" = "yes"; then
+     AC_MSG_ERROR([[Vala requested but M4 macros not installed. Try --disable-vala]])
+   fi
+   AM_CONDITIONAL([ENABLE_VAPIGEN],[false])])
 
 # ****************
 # Test Application
@@ -361,7 +434,7 @@ AM_PROG_VALAC([0.24.0],[],[
   fi])
 
 if test "$enable_test_application" = "yes"; then
-  PKG_CHECK_MODULES([GTK_3_16],[gtk+-3.0 >= 3.16],[have_gtk_3_16=yes],[have_gtk_3_16=no])
+  PKG_CHECK_MODULES([GTK_3_16],[gtk+-$GTK_API_VERSION >= 3.16],[have_gtk_3_16=yes],[have_gtk_3_16=no])
   AM_PROG_VALAC([0.31.1],[have_vala_0_31=yes],[have_vala_0_31=no])
 else
   have_gtk_3_16=no
@@ -381,6 +454,14 @@ if test -z "$GLIB_COMPILE_RESOURCES"; then
   AC_PATH_PROG([GLIB_COMPILE_RESOURCES],[glib-compile-resources],[])
   if test -z "$GLIB_COMPILE_RESOURCES"; then
     AC_MSG_ERROR([glib-compile-resources not found])
+  fi
+fi
+
+AC_ARG_VAR([GPERF],[the gperf programme])
+if test -z "$GPERF"; then
+  AC_PATH_PROG([GPERF],[gperf],[])
+  if test -z "$GPERF"; then
+    AC_MSG_ERROR([gperf not found])
   fi
 fi
 
@@ -417,6 +498,9 @@ Makefile
 src/Makefile
 src/vte.gresource.xml
 src/vte/vteversion.h
+bindings/Makefile
+bindings/gir/Makefile
+bindings/vala/Makefile
 perf/Makefile
 po/Makefile.in
 doc/Makefile
@@ -442,6 +526,7 @@ cat <<EOF | tee -a config.log
 
 Configuration for libvte $VERSION for gtk+-$GTK_API_VERSION
 	GNUTLS: $with_gnutls
+        PCRE2: $with_pcre2
 	Installing Glade catalogue: $enable_glade_catalogue
 	Debugging: $enable_debug
 	Introspection: $enable_introspection
