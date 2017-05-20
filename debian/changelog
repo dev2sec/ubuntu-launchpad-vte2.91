@@ -1,3 +1,10 @@
+vte2.91 (0.48.3-0ubuntu1) artful; urgency=medium
+
+  * New upstream release
+  * debian/control.in: Add version depends on valac 0.31.1
+
+ -- Tim Lunn <tim@feathertop.org>  Sat, 20 May 2017 22:37:48 +1000
+
 vte2.91 (0.48.2-0ubuntu2) artful; urgency=medium
 
   * Don't depend or build-depend on libpcre2-dev
