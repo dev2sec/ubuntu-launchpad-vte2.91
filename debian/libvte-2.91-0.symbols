@@ -20,6 +20,8 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_pty_new_sync@Base 0
  vte_pty_set_size@Base 0
  vte_pty_set_utf8@Base 0
+ vte_pty_spawn_async@Base 0.47.90
+ vte_pty_spawn_finish@Base 0.47.90
  vte_regex_error_get_type@Base 0.45.90
  vte_regex_error_quark@Base 0.45.90
  vte_regex_get_type@Base 0.45.90
@@ -115,6 +117,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_scrollback_lines@Base 0
  vte_terminal_set_size@Base 0
  vte_terminal_set_word_char_exceptions@Base 0.40.2
+ vte_terminal_spawn_async@Base 0.47.90
  vte_terminal_spawn_sync@Base 0
  vte_terminal_unselect_all@Base 0
  vte_terminal_watch_child@Base 0

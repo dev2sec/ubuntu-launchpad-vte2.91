@@ -40,6 +40,7 @@
 #include "debug.h"
 #include "vteconv.h"
 #include "vtedraw.hh"
+#include "reaper.hh"
 #include "ring.h"
 #include "caps.h"
 
@@ -2769,7 +2770,7 @@ VteTerminalPrivate::cleanup_fragments(long start,
 
 /* Cursor down, with scrolling. */
 void
-VteTerminalPrivate::cursor_down()
+VteTerminalPrivate::cursor_down(bool explicit_sequence)
 {
 	long start, end;
 
@@ -2818,13 +2819,14 @@ VteTerminalPrivate::cursor_down()
 			update_insert_delta();
 		}
 
-		/* Match xterm and fill the new row when scrolling. */
-#if 0           /* Disable for now: see bug 754596. */
-                if (m_fill_defaults.attr.back != VTE_DEFAULT_BG) {
+                /* Handle bce (background color erase), however, diverge from xterm:
+                 * only fill the new row with the background color if scrolling
+                 * happens due to an explicit escape sequence, not due to autowrapping.
+                 * See bug 754596 for details. */
+                if (explicit_sequence && m_fill_defaults.attr.back != VTE_DEFAULT_BG) {
 			VteRowData *rowdata = ensure_row();
                         _vte_row_data_fill (rowdata, &m_fill_defaults, m_column_count);
 		}
-#endif
 	} else {
 		/* Otherwise, just move the cursor down. */
                 m_screen->cursor.row++;
@@ -2961,7 +2963,7 @@ VteTerminalPrivate::insert_char(gunichar c,
 			/* Mark this line as soft-wrapped. */
 			row = ensure_row();
 			row->attr.soft_wrapped = 1;
-			cursor_down();
+                        cursor_down(false);
 		} else {
 			/* Don't wrap, stay at the rightmost column. */
                         col = m_screen->cursor.col =
@@ -3104,15 +3106,12 @@ not_inserted:
 }
 
 static void
-child_watch_cb(GPid pid,
-               int status,
-               VteTerminalPrivate *that)
+reaper_child_exited_cb(VteReaper *reaper,
+                       int ipid,
+                       int status,
+                       VteTerminalPrivate *that)
 {
-	if (that == NULL) {
-		/* The child outlived us. Do nothing, we're happy that Glib
-		 * read its exit data and hence it's no longer there as zombie. */
-		return;
-	}
+        GPid pid = GPid(ipid);
 
         auto terminal = that->m_terminal;
         /* keep the VteTerminalPrivate in a death grip */
@@ -3146,7 +3145,15 @@ VteTerminalPrivate::child_watch_done(GPid pid,
 #endif
         }
 
-        m_child_watch_source = 0;
+        /* Disconnect from the reaper */
+        if (m_reaper) {
+                g_signal_handlers_disconnect_by_func(m_reaper,
+                                                     (gpointer)reaper_child_exited_cb,
+                                                     this);
+                g_object_unref(m_reaper);
+                m_reaper = nullptr;
+        }
+
         m_pty_pid = -1;
 
         /* Close out the PTY. */
@@ -3304,14 +3311,22 @@ VteTerminalPrivate::watch_child (GPid child_pid)
         m_pty_pid = child_pid;
 
         /* Catch a child-exited signal from the child pid. */
-        if (m_child_watch_source != 0) {
-                g_source_remove (m_child_watch_source);
+        auto reaper = vte_reaper_ref();
+        vte_reaper_add_child(child_pid);
+        if (reaper != m_reaper) {
+                if (m_reaper) {
+                        g_signal_handlers_disconnect_by_func(m_reaper,
+                                                             (gpointer)reaper_child_exited_cb,
+                                                             this);
+                        g_object_unref(m_reaper);
+                }
+                m_reaper = reaper; /* adopts */
+                g_signal_connect(m_reaper, "child-exited",
+                                 G_CALLBACK(reaper_child_exited_cb),
+                                 this);
+        } else {
+                g_object_unref(reaper);
         }
-        m_child_watch_source =
-                g_child_watch_add_full(G_PRIORITY_HIGH,
-                                       child_pid,
-                                       (GChildWatchFunc)child_watch_cb,
-                                       this, nullptr);
 
         /* FIXMEchpe: call set_size() here? */
 
@@ -3369,9 +3384,6 @@ VteTerminalPrivate::spawn_sync(VtePtyFlags pty_flags,
         if (new_pty == nullptr)
                 return false;
 
-        /* FIXMEchpe: is this flag needed */
-        spawn_flags |= G_SPAWN_CHILD_INHERITS_STDIN;
-
         /* We do NOT support this flag. If you want to have some FD open in the child
          * process, simply use a child setup function that unsets the CLOEXEC flag
          * on that FD.
@@ -3385,6 +3397,7 @@ VteTerminalPrivate::spawn_sync(VtePtyFlags pty_flags,
                              (GSpawnFlags)spawn_flags,
                              child_setup, child_setup_data,
                              &pid,
+                             -1 /* no timeout */, cancellable,
                              error)) {
                 g_object_unref(new_pty);
                 return false;
@@ -8241,14 +8254,12 @@ VteTerminalPrivate::~VteTerminalPrivate()
 		m_outgoing_conv = VTE_INVALID_CONV;
 	}
 
-	/* Start listening for child-exited signals and ignore them, so that no zombie child is left behind. */
-        if (m_child_watch_source != 0) {
-                g_source_remove (m_child_watch_source);
-                m_child_watch_source = 0;
-                g_child_watch_add_full(G_PRIORITY_HIGH,
-                                       m_pty_pid,
-                                       (GChildWatchFunc)child_watch_cb,
-                                       NULL, NULL);
+        /* Stop listening for child-exited signals. */
+        if (m_reaper) {
+                g_signal_handlers_disconnect_by_func(m_reaper,
+                                                     (gpointer)reaper_child_exited_cb,
+                                                     this);
+                g_object_unref(m_reaper);
         }
 
 	/* Stop processing input. */
