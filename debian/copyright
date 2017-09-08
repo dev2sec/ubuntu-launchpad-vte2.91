@@ -27,12 +27,13 @@ Files: src/box_drawing_generate.sh
 Copyright: 2014 Egmont Koblinger
 License: GPL-2+
 
-Files: src/test/test-vte-sh.sh
+Files: src/test-vte-sh.sh
 Copyright: 2013 Christian Persch
 License: GPL-2+
 
-Files: src/app.vala
-       src/app.gresource.xml
+Files: bindings/vala/app.vala
+       bindings/vala/app.c
+       bindings/vala/app.gresource.xml
 Copyright: 2001,2002 Red Hat, Inc.
            2014 Christian Persch
 License: GPL-2+
