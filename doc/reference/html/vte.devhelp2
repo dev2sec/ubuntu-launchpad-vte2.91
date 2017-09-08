@@ -22,6 +22,7 @@
     <sub name="Index of new symbols in 0.44" link="api-index-0-44.html"/>
     <sub name="Index of new symbols in 0.46" link="api-index-0-46.html"/>
     <sub name="Index of new symbols in 0.48" link="api-index-0-48.html"/>
+    <sub name="Index of new symbols in 0.50" link="api-index-0-50.html"/>
     <sub name="Annotation Glossary" link="annotation-glossary.html"/>
     <sub name="Licence" link="licence.html"/>
   </chapters>
@@ -33,7 +34,7 @@
     <keyword type="function" name="vte_terminal_feed_child_binary ()" link="VteTerminal.html#vte-terminal-feed-child-binary"/>
     <keyword type="function" name="vte_terminal_select_all ()" link="VteTerminal.html#vte-terminal-select-all"/>
     <keyword type="function" name="vte_terminal_unselect_all ()" link="VteTerminal.html#vte-terminal-unselect-all"/>
-    <keyword type="function" name="vte_terminal_copy_clipboard ()" link="VteTerminal.html#vte-terminal-copy-clipboard"/>
+    <keyword type="function" name="vte_terminal_copy_clipboard_format ()" link="VteTerminal.html#vte-terminal-copy-clipboard-format" since="0.50"/>
     <keyword type="function" name="vte_terminal_paste_clipboard ()" link="VteTerminal.html#vte-terminal-paste-clipboard"/>
     <keyword type="function" name="vte_terminal_copy_primary ()" link="VteTerminal.html#vte-terminal-copy-primary"/>
     <keyword type="function" name="vte_terminal_paste_primary ()" link="VteTerminal.html#vte-terminal-paste-primary"/>
@@ -44,6 +45,8 @@
     <keyword type="function" name="vte_terminal_get_audible_bell ()" link="VteTerminal.html#vte-terminal-get-audible-bell"/>
     <keyword type="function" name="vte_terminal_set_allow_bold ()" link="VteTerminal.html#vte-terminal-set-allow-bold"/>
     <keyword type="function" name="vte_terminal_get_allow_bold ()" link="VteTerminal.html#vte-terminal-get-allow-bold"/>
+    <keyword type="function" name="vte_terminal_set_allow_hyperlink ()" link="VteTerminal.html#vte-terminal-set-allow-hyperlink" since="0.50"/>
+    <keyword type="function" name="vte_terminal_get_allow_hyperlink ()" link="VteTerminal.html#vte-terminal-get-allow-hyperlink" since="0.50"/>
     <keyword type="function" name="vte_terminal_set_scroll_on_output ()" link="VteTerminal.html#vte-terminal-set-scroll-on-output"/>
     <keyword type="function" name="vte_terminal_set_scroll_on_keystroke ()" link="VteTerminal.html#vte-terminal-set-scroll-on-keystroke"/>
     <keyword type="function" name="vte_terminal_set_rewrap_on_resize ()" link="VteTerminal.html#vte-terminal-set-rewrap-on-resize"/>
@@ -74,6 +77,7 @@
     <keyword type="function" name="vte_terminal_get_text_include_trailing_spaces ()" link="VteTerminal.html#vte-terminal-get-text-include-trailing-spaces"/>
     <keyword type="function" name="vte_terminal_get_text_range ()" link="VteTerminal.html#vte-terminal-get-text-range"/>
     <keyword type="function" name="vte_terminal_get_cursor_position ()" link="VteTerminal.html#vte-terminal-get-cursor-position"/>
+    <keyword type="function" name="vte_terminal_hyperlink_check_event ()" link="VteTerminal.html#vte-terminal-hyperlink-check-event" since="0.50"/>
     <keyword type="function" name="vte_terminal_match_add_regex ()" link="VteTerminal.html#vte-terminal-match-add-regex" since="0.46"/>
     <keyword type="function" name="vte_terminal_match_remove ()" link="VteTerminal.html#vte-terminal-match-remove"/>
     <keyword type="function" name="vte_terminal_match_remove_all ()" link="VteTerminal.html#vte-terminal-match-remove-all"/>
@@ -113,6 +117,7 @@
     <keyword type="function" name="vte_terminal_get_window_title ()" link="VteTerminal.html#vte-terminal-get-window-title"/>
     <keyword type="function" name="vte_terminal_get_current_directory_uri ()" link="VteTerminal.html#vte-terminal-get-current-directory-uri"/>
     <keyword type="function" name="vte_terminal_get_current_file_uri ()" link="VteTerminal.html#vte-terminal-get-current-file-uri"/>
+    <keyword type="function" name="vte_terminal_copy_clipboard ()" link="VteTerminal.html#vte-terminal-copy-clipboard" deprecated=""/>
     <keyword type="function" name="vte_terminal_match_set_cursor ()" link="VteTerminal.html#vte-terminal-match-set-cursor" deprecated="0.40: Use vte_terminal_match_set_cursor_type() or vte_terminal_match_set_cursor_named() instead."/>
     <keyword type="function" name="vte_terminal_match_add_gregex ()" link="VteTerminal.html#vte-terminal-match-add-gregex" deprecated="0.46: Use vte_terminal_match_add_regex() or vte_terminal_match_add_regex_full() instead."/>
     <keyword type="function" name="vte_terminal_search_get_gregex ()" link="VteTerminal.html#vte-terminal-search-get-gregex" deprecated="0.46: use vte_terminal_search_get_regex() instead."/>
@@ -123,8 +128,10 @@
     <keyword type="enum" name="enum VteCursorBlinkMode" link="VteTerminal.html#VteCursorBlinkMode"/>
     <keyword type="enum" name="enum VteCursorShape" link="VteTerminal.html#VteCursorShape"/>
     <keyword type="enum" name="enum VteEraseBinding" link="VteTerminal.html#VteEraseBinding"/>
+    <keyword type="enum" name="enum VteFormat" link="VteTerminal.html#VteFormat" since="0.50"/>
     <keyword type="enum" name="enum VteWriteFlags" link="VteTerminal.html#VteWriteFlags"/>
     <keyword type="property" name="The “allow-bold” property" link="VteTerminal.html#VteTerminal--allow-bold"/>
+    <keyword type="property" name="The “allow-hyperlink” property" link="VteTerminal.html#VteTerminal--allow-hyperlink"/>
     <keyword type="property" name="The “audible-bell” property" link="VteTerminal.html#VteTerminal--audible-bell"/>
     <keyword type="property" name="The “backspace-binding” property" link="VteTerminal.html#VteTerminal--backspace-binding"/>
     <keyword type="property" name="The “cjk-ambiguous-width” property" link="VteTerminal.html#VteTerminal--cjk-ambiguous-width"/>
@@ -136,6 +143,7 @@
     <keyword type="property" name="The “encoding” property" link="VteTerminal.html#VteTerminal--encoding"/>
     <keyword type="property" name="The “font-desc” property" link="VteTerminal.html#VteTerminal--font-desc"/>
     <keyword type="property" name="The “font-scale” property" link="VteTerminal.html#VteTerminal--font-scale"/>
+    <keyword type="property" name="The “hyperlink-hover-uri” property" link="VteTerminal.html#VteTerminal--hyperlink-hover-uri"/>
     <keyword type="property" name="The “icon-title” property" link="VteTerminal.html#VteTerminal--icon-title"/>
     <keyword type="property" name="The “input-enabled” property" link="VteTerminal.html#VteTerminal--input-enabled"/>
     <keyword type="property" name="The “pointer-autohide” property" link="VteTerminal.html#VteTerminal--pointer-autohide"/>
@@ -159,6 +167,7 @@
     <keyword type="signal" name="The “deiconify-window” signal" link="VteTerminal.html#VteTerminal-deiconify-window"/>
     <keyword type="signal" name="The “encoding-changed” signal" link="VteTerminal.html#VteTerminal-encoding-changed"/>
     <keyword type="signal" name="The “eof” signal" link="VteTerminal.html#VteTerminal-eof"/>
+    <keyword type="signal" name="The “hyperlink-hover-uri-changed” signal" link="VteTerminal.html#VteTerminal-hyperlink-hover-uri-changed"/>
     <keyword type="signal" name="The “icon-title-changed” signal" link="VteTerminal.html#VteTerminal-icon-title-changed"/>
     <keyword type="signal" name="The “iconify-window” signal" link="VteTerminal.html#VteTerminal-iconify-window"/>
     <keyword type="signal" name="The “increase-font-size” signal" link="VteTerminal.html#VteTerminal-increase-font-size"/>
@@ -215,6 +224,8 @@
     <keyword type="constant" name="VTE_ERASE_ASCII_DELETE" link="VteTerminal.html#VTE-ERASE-ASCII-DELETE:CAPS"/>
     <keyword type="constant" name="VTE_ERASE_DELETE_SEQUENCE" link="VteTerminal.html#VTE-ERASE-DELETE-SEQUENCE:CAPS"/>
     <keyword type="constant" name="VTE_ERASE_TTY" link="VteTerminal.html#VTE-ERASE-TTY:CAPS"/>
+    <keyword type="constant" name="VTE_FORMAT_TEXT" link="VteTerminal.html#VTE-FORMAT-TEXT:CAPS"/>
+    <keyword type="constant" name="VTE_FORMAT_HTML" link="VteTerminal.html#VTE-FORMAT-HTML:CAPS"/>
     <keyword type="constant" name="VTE_WRITE_DEFAULT" link="VteTerminal.html#VTE-WRITE-DEFAULT:CAPS"/>
     <keyword type="constant" name="VTE_PTY_NO_LASTLOG" link="vte-Vte-PTY.html#VTE-PTY-NO-LASTLOG:CAPS"/>
     <keyword type="constant" name="VTE_PTY_NO_UTMP" link="vte-Vte-PTY.html#VTE-PTY-NO-UTMP:CAPS"/>
