@@ -3144,6 +3144,7 @@ VteTerminalPrivate::insert_char(gunichar c,
 	long col;
 	int columns, i;
 	bool line_wrapped = false; /* cursor moved before char inserted */
+        gunichar c_unmapped = c;
 
         /* DEC Special Character and Line Drawing Set.  VT100 and higher (per XTerm docs). */
         static gunichar line_drawing_map[31] = {
@@ -3290,6 +3291,8 @@ VteTerminalPrivate::insert_char(gunichar c,
 				      row_num, 1);
 
 		goto done;
+        } else {
+                m_last_graphic_character = c_unmapped;
 	}
 
 	/* Make sure we have enough rows to hold this data. */
@@ -3832,6 +3835,7 @@ skip_chunk:
 			/* Call the right sequence handler for the requested
 			 * behavior. */
 			handle_sequence(seq_match, params);
+                        m_last_graphic_character = 0;
 
 			/* Skip over the proper number of unicode chars. */
 			start = (next - wbuf);
@@ -8066,6 +8070,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	m_conv_buffer = _vte_byte_array_new();
 	set_encoding(nullptr /* UTF-8 */);
 	g_assert_cmpstr(m_encoding, ==, "UTF-8");
+        m_last_graphic_character = 0;
 
         /* Set up the emulation. */
 	m_keypad_mode = VTE_KEYMODE_NORMAL;
@@ -8170,6 +8175,16 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         feed(buf, len);
  }
 #endif
+}
+
+void
+VteTerminalPrivate::widget_constructed()
+{
+        /* Set the style as early as possible, before GTK+ starts
+         * invoking various callbacks. This is needed in order to
+         * compute the initial geometry correctly in presence of
+         * non-default padding, see bug 787710. */
+        widget_style_updated();
 }
 
 void
@@ -8659,9 +8674,6 @@ VteTerminalPrivate::widget_realize()
 
 	/* Clear modifiers. */
 	m_modifiers = 0;
-
-        /* Make sure the style is set, bug 727614. */
-        widget_style_updated();
 
 	ensure_font();
 }
@@ -10256,6 +10268,7 @@ VteTerminalPrivate::reset(bool clear_tabstops,
         m_iso2022 = _vte_iso2022_state_new(nullptr);
 	_vte_iso2022_state_set_codeset(m_iso2022,
 				       m_encoding);
+        m_last_graphic_character = 0;
 	/* Reset keypad/cursor key modes. */
 	m_keypad_mode = VTE_KEYMODE_NORMAL;
 	m_cursor_mode = VTE_KEYMODE_NORMAL;

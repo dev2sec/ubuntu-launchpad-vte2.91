@@ -1572,6 +1572,24 @@ vte_sequence_handler_insert_blank_characters (VteTerminalPrivate *that, GValueAr
         vte_sequence_handler_multiple_r(that, params, _vte_sequence_handler_insert_character);
 }
 
+/* Repeat the last graphic character once. */
+static void
+vte_sequence_handler_repeat_internal (VteTerminalPrivate *that, GValueArray *params)
+{
+        if (that->m_last_graphic_character != 0)
+                that->insert_char (that->m_last_graphic_character, false, true);
+}
+
+/* REP: Repeat the last graphic character n times. */
+static void
+vte_sequence_handler_repeat (VteTerminalPrivate *that, GValueArray *params)
+{
+        vte_sequence_handler_multiple_limited (that,
+                                               params,
+                                               vte_sequence_handler_repeat_internal,
+                                               65535);
+}
+
 /* Cursor down 1 line, with scrolling. */
 static void
 vte_sequence_handler_index (VteTerminalPrivate *that, GValueArray *params)
@@ -3398,7 +3416,16 @@ vte_sequence_handler_urxvt_777(VteTerminalPrivate *that, GValueArray *params)
         /* Accept but ignore this for compatibility with downstream-patched vte (bug #711059)*/
 }
 
-/* iterm2 OSC 1337 */
+/* iterm2 OSC 133 & 1337 */
+
+static void
+vte_sequence_handler_iterm2_133(VteTerminalPrivate *that, GValueArray *params)
+{
+        /* Accept but ignore this for compatibility when sshing to an osx host
+         * where the iterm2 integration is loaded even when not actually using
+         * iterm2.
+         */
+}
 
 static void
 vte_sequence_handler_iterm2_1337(VteTerminalPrivate *that, GValueArray *params)
@@ -3408,7 +3435,6 @@ vte_sequence_handler_iterm2_1337(VteTerminalPrivate *that, GValueArray *params)
          * iterm2.
          */
 }
-
 
 /* Lookup tables */
 
