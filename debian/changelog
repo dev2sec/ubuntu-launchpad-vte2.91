@@ -1,3 +1,9 @@
+vte2.91 (0.48.4-0ubuntu1) artful; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Tue, 03 Oct 2017 10:43:17 -0400
+
 vte2.91 (0.48.3-0ubuntu1) artful; urgency=medium
 
   * New upstream release
