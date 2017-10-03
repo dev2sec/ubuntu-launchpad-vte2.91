@@ -3,7 +3,7 @@
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <title>VteTerminal: VTE Reference Manual</title>
-<meta name="generator" content="DocBook XSL Stylesheets Vsnapshot">
+<meta name="generator" content="DocBook XSL Stylesheets V1.79.1">
 <link rel="home" href="index.html" title="VTE Reference Manual">
 <link rel="up" href="ch01.html" title="">
 <link rel="prev" href="ch01.html" title="">
@@ -1179,6 +1179,11 @@ VteTerminal implements
 <div class="refsect1">
 <a name="VteTerminal.description"></a><h2>Description</h2>
 <p>A VteTerminal is a terminal emulator implemented as a GTK3 widget.</p>
+<p>Note that altough <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> implements the <a href="/usr/share/gtk-doc/html/gtk3GtkScrollable.html#GtkScrollable-struct"><span class="type">GtkScrollable</span></a> interface,
+you should not place a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> inside a <a href="/usr/share/gtk-doc/html/gtk3GtkScrolledWindow.html#GtkScrolledWindow-struct"><span class="type">GtkScrolledWindow</span></a>
+container, since they are incompatible. Instead, pack the terminal in
+a horizontal <a href="/usr/share/gtk-doc/html/gtk3GtkBox.html#GtkBox-struct"><span class="type">GtkBox</span></a> together with a <a href="/usr/share/gtk-doc/html/gtk3GtkScrollbar.html#GtkScrollbar-struct"><span class="type">GtkScrollbar</span></a> which uses the
+<a href="/usr/share/gtk-doc/html/gtk3GtkAdjustment.html#GtkAdjustment-struct"><span class="type">GtkAdjustment</span></a> returned from <a href="/usr/share/gtk-doc/html/gtk3GtkScrollable.html#gtk-scrollable-get-vadjustment"><code class="function">gtk_scrollable_get_vadjustment()</code></a>.</p>
 </div>
 <div class="refsect1">
 <a name="VteTerminal.functions_details"></a><h2>Functions</h2>

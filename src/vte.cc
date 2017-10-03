@@ -2947,6 +2947,7 @@ VteTerminalPrivate::insert_char(gunichar c,
 	long col;
 	int columns, i;
 	bool line_wrapped = false; /* cursor moved before char inserted */
+        gunichar c_unmapped = c;
 
         /* DEC Special Character and Line Drawing Set.  VT100 and higher (per XTerm docs). */
         static gunichar line_drawing_map[31] = {
@@ -3093,6 +3094,8 @@ VteTerminalPrivate::insert_char(gunichar c,
 				      row_num, 1);
 
 		goto done;
+        } else {
+                m_last_graphic_character = c_unmapped;
 	}
 
 	/* Make sure we have enough rows to hold this data. */
@@ -3635,6 +3638,7 @@ skip_chunk:
 			/* Call the right sequence handler for the requested
 			 * behavior. */
 			handle_sequence(seq_match, params);
+                        m_last_graphic_character = 0;
 
 			/* Skip over the proper number of unicode chars. */
 			start = (next - wbuf);
@@ -5595,6 +5599,8 @@ void
 VteTerminalPrivate::hyperlink_hilite_update(vte::view::coords const& pos)
 {
         const VteRowData *rowdata;
+        bool coords_visible;
+        vte::grid::coords rowcol;
         hyperlink_idx_t new_hyperlink_hover_idx = 0;
         GdkRectangle bbox;
         const char *separator;
@@ -5602,16 +5608,18 @@ VteTerminalPrivate::hyperlink_hilite_update(vte::view::coords const& pos)
         if (!m_allow_hyperlink)
                 return;
 
-        glong col = pos.x / m_char_width;
-        glong row = pixel_to_row(pos.y);
-
         _vte_debug_print (VTE_DEBUG_HYPERLINK,
                          "hyperlink_hilite_update\n");
 
-        rowdata = find_row_data(row);
-        if (rowdata && col < rowdata->len) {
-                new_hyperlink_hover_idx = rowdata->cells[col].attr.hyperlink_idx;
+        coords_visible = view_coords_visible(pos);
+        if (coords_visible) {
+                rowcol = grid_coords_from_view_coords(pos);
+                rowdata = find_row_data(rowcol.row());
+                if (rowdata && rowcol.column() < rowdata->len) {
+                        new_hyperlink_hover_idx = rowdata->cells[rowcol.column()].attr.hyperlink_idx;
+                }
         }
+
         if (new_hyperlink_hover_idx == m_hyperlink_hover_idx) {
                 _vte_debug_print (VTE_DEBUG_HYPERLINK,
                                   "hyperlink did not change\n");
@@ -5626,8 +5634,8 @@ VteTerminalPrivate::hyperlink_hilite_update(vte::view::coords const& pos)
         /* This might be different from new_hyperlink_hover_idx. If in the stream, that one contains
          * the pseudo idx VTE_HYPERLINK_IDX_TARGET_IN_STREAM and now a real idx is allocated.
          * Plus, the ring's internal belief of the hovered hyperlink is also updated. */
-        if (view_coords_visible(pos))
-                m_hyperlink_hover_idx = _vte_ring_get_hyperlink_at_position(m_screen->row_data, row, col, true, &m_hyperlink_hover_uri);
+        if (coords_visible)
+                m_hyperlink_hover_idx = _vte_ring_get_hyperlink_at_position(m_screen->row_data, rowcol.row(), rowcol.column(), true, &m_hyperlink_hover_uri);
         else
                 m_hyperlink_hover_idx = 0;
 
@@ -8046,6 +8054,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	m_conv_buffer = _vte_byte_array_new();
 	set_encoding(nullptr /* UTF-8 */);
 	g_assert_cmpstr(m_encoding, ==, "UTF-8");
+        m_last_graphic_character = 0;
 
         /* Set up the emulation. */
 	m_keypad_mode = VTE_KEYMODE_NORMAL;
@@ -8153,6 +8162,16 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         feed(buf, len);
  }
 #endif
+}
+
+void
+VteTerminalPrivate::widget_constructed()
+{
+        /* Set the style as early as possible, before GTK+ starts
+         * invoking various callbacks. This is needed in order to
+         * compute the initial geometry correctly in presence of
+         * non-default padding, see bug 787710. */
+        widget_style_updated();
 }
 
 void
@@ -8649,9 +8668,6 @@ VteTerminalPrivate::widget_realize()
 
 	/* Clear modifiers. */
 	m_modifiers = 0;
-
-        /* Make sure the style is set, bug 727614. */
-        widget_style_updated();
 
 	ensure_font();
 }
@@ -10293,6 +10309,7 @@ VteTerminalPrivate::reset(bool clear_tabstops,
         m_iso2022 = _vte_iso2022_state_new(nullptr);
 	_vte_iso2022_state_set_codeset(m_iso2022,
 				       m_encoding);
+        m_last_graphic_character = 0;
 	/* Reset keypad/cursor key modes. */
 	m_keypad_mode = VTE_KEYMODE_NORMAL;
 	m_cursor_mode = VTE_KEYMODE_NORMAL;
