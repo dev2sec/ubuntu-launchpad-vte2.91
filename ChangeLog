@@ -1,3 +1,53 @@
+commit cc49215999c81430efd35ebef6182cf761ff2822
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Oct 2 19:20:42 2017 +0200
+
+    widget: Fix a crash with hyperlinks if the mouse is over the padding
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=788426
+    (cherry picked from commit 291b36519dc94de2c35bfba63c2af2e48663e786)
+
+ src/vte.cc | 20 ++++++++++++--------
+ 1 file changed, 12 insertions(+), 8 deletions(-)
+
+commit 86796c17430b7bde42467884849627e990a91af6
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Fri Sep 29 14:26:40 2017 +0200
+
+    widget: Fix initial size in presence of non-default padding
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=787710
+    (cherry picked from commit 41f55bc1c2a978491b3fa3d23cb4aeb0c900e2b1)
+
+ src/vte.cc         | 13 ++++++++++---
+ src/vtegtk.cc      | 11 +++++++++++
+ src/vteinternal.hh |  1 +
+ 3 files changed, 22 insertions(+), 3 deletions(-)
+
+commit ada28e50cf53532bf810ec686ae0134b0aac8124
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Thu Sep 28 16:03:04 2017 +0200
+
+    emulation: Add support for REP (repeat preceding graphic character)
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=787701
+    (cherry picked from commit 0656a5794c8d075c8e7c4b56b3b6142068433981)
+
+ src/vte.cc         |  6 ++++++
+ src/vteinternal.hh |  1 +
+ src/vteseq-n.gperf |  2 +-
+ src/vteseq.cc      | 19 ++++++++++++++++++-
+ 4 files changed, 26 insertions(+), 2 deletions(-)
+
+commit 2041dfeb1bdf76aad14eb3aa74654443907096ac
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Sep 11 21:08:47 2017 +0200
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 commit 9032a81295fa48b088e6e5ceb366ab0676a5b6df
 Author: Daniel Șerbănescu <daniel@serbanescu.dk>
 Date:   Wed Sep 6 17:16:43 2017 +0000
