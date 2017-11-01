@@ -3,9 +3,11 @@ Subject: Fix FTBFS with -pthread vs. -nostdlib vs. -Wl,-z,defs
 
 https://bugzilla.gnome.org/show_bug.cgi?id=761444
 
+Index: b/configure.ac
+===================================================================
 --- a/configure.ac
 +++ b/configure.ac
-@@ -206,6 +206,20 @@
+@@ -243,6 +243,20 @@
  AC_SUBST([VTE_LDFLAGS])
  AC_SUBST([VTE_CXXLDFLAGS])
  

@@ -8,11 +8,9 @@ Priority: optional
 Maintainer: Debian GNOME Maintainers <pkg-gnome-maintainers@lists.alioth.debian.org>
 Uploaders: Jeremy Bicha <jbicha@debian.org>, Michael Biebl <biebl@debian.org>
 Standards-Version: 4.1.1
-Build-Depends: cdbs (>= 0.4.93~),
-               debhelper (>= 9),
+Build-Depends: debhelper (>= 10),
                gnome-pkg-tools (>= 0.10),
                gperf,
-               dh-autoreconf,
                libglib2.0-dev (>= 2.40.0),
                libpango1.0-dev (>= 1.22.0),
                libpcre2-dev (>= 10.21),
@@ -50,7 +48,7 @@ Description: Terminal emulator widget for GTK+ 3.0 - runtime files
 Package: libvte-2.91-0-udeb
 Package-Type: udeb
 Section: debian-installer
-Priority: extra
+Priority: optional
 Architecture: any
 Depends: ${misc:Depends},
          ${shlibs:Depends}
