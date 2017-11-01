@@ -1,3 +1,15 @@
+vte2.91 (0.50.2-1) unstable; urgency=medium
+
+  * New upstream release
+  * Convert from cdbs to dh
+  * Bump debhelper compat level to 10 for automatic dh-autoreconf
+  * Use dh_missing to list uninstalled files
+  * Change priority of libvte-2.91-0-udeb from extra to optional.
+    The priority extra has been deprecated.
+  * Refresh patches
+
+ -- Michael Biebl <biebl@debian.org>  Wed, 01 Nov 2017 19:34:21 +0100
+
 vte2.91 (0.50.1-1) unstable; urgency=medium
 
   * New upstream release
