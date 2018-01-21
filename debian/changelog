@@ -1,3 +1,9 @@
+vte2.91 (0.50.2-4ubuntu2) bionic; urgency=medium
+
+  * Don't have libvte-2.91-dev depend on libpcre2-dev
+
+ -- Jeremy Bicha <jbicha@debian.org>  Sat, 20 Jan 2018 20:59:24 -0500
+
 vte2.91 (0.50.2-4ubuntu1) bionic; urgency=medium
 
   [ Jeremy Bicha ]
