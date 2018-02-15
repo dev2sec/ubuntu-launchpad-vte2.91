@@ -78,15 +78,16 @@ EXTRA_HFILES =
 IGNORE_HFILES = \
 	config.h \
 	buffer.h \
-	caps.h \
+	caps.hh \
+	caps-list.hh \
 	debug.h \
 	iso2022.h \
 	keymap.h \
 	marshal.h \
-	matcher.h \
+	matcher.hh \
 	ring.h \
 	stamp-vtetypebuiltins.h \
-	table.h \
+	table.hh \
 	trie.h \
 	vteconv.h \
 	vtedraw.h \
@@ -97,7 +98,6 @@ IGNORE_HFILES = \
 	vtestream-file.h \
 	vtestream.h \
 	vtetc.h \
-	vtetree.h \
 	vteunistr.h \
 	vteunistr.h
 

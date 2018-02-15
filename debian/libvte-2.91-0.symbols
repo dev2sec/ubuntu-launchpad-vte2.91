@@ -42,6 +42,9 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_get_allow_bold@Base 0
  vte_terminal_get_allow_hyperlink@Base 0.49.92
  vte_terminal_get_audible_bell@Base 0
+ vte_terminal_get_bold_is_bright@Base 0.51.90
+ vte_terminal_get_cell_height_scale@Base 0.51.90
+ vte_terminal_get_cell_width_scale@Base 0.51.90
  vte_terminal_get_char_height@Base 0
  vte_terminal_get_char_width@Base 0
  vte_terminal_get_cjk_ambiguous_width@Base 0
@@ -62,7 +65,11 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_get_pty@Base 0
  vte_terminal_get_rewrap_on_resize@Base 0
  vte_terminal_get_row_count@Base 0
+ vte_terminal_get_scroll_on_keystroke@Base 0.51.90
+ vte_terminal_get_scroll_on_output@Base 0.51.90
+ vte_terminal_get_scrollback_lines@Base 0.51.90
  vte_terminal_get_text@Base 0
+ vte_terminal_get_text_blink_mode@Base 0.51.90
  vte_terminal_get_text_include_trailing_spaces@Base 0
  vte_terminal_get_text_range@Base 0
  vte_terminal_get_type@Base 0
@@ -96,7 +103,11 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_allow_hyperlink@Base 0.49.92
  vte_terminal_set_audible_bell@Base 0
  vte_terminal_set_backspace_binding@Base 0
+ vte_terminal_set_bold_is_bright@Base 0.51.90
+ vte_terminal_set_cell_height_scale@Base 0.51.90
+ vte_terminal_set_cell_width_scale@Base 0.51.90
  vte_terminal_set_cjk_ambiguous_width@Base 0
+ vte_terminal_set_clear_background@Base 0.51.90
  vte_terminal_set_color_background@Base 0
  vte_terminal_set_color_bold@Base 0
  vte_terminal_set_color_cursor@Base 0
@@ -121,10 +132,12 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_scroll_on_output@Base 0
  vte_terminal_set_scrollback_lines@Base 0
  vte_terminal_set_size@Base 0
+ vte_terminal_set_text_blink_mode@Base 0.51.90
  vte_terminal_set_word_char_exceptions@Base 0.40.2
  vte_terminal_spawn_async@Base 0.47.90
  vte_terminal_spawn_sync@Base 0
  vte_terminal_unselect_all@Base 0
  vte_terminal_watch_child@Base 0
  vte_terminal_write_contents_sync@Base 0
+ vte_text_blink_mode_get_type@Base 0.51.90
  vte_write_flags_get_type@Base 0

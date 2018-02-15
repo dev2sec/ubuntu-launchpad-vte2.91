@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2004 Benjamin Otte <otte@gnome.org>
+ * Copyright (C) 2001,2002 Red Hat, Inc.
  *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -18,33 +18,13 @@
 
 /* The interfaces in this file are subject to change at any time. */
 
-#ifndef vte_tree_h_included
-#define vte_tree_h_included
+#pragma once
 
-
-#include <glib.h>
-
-G_BEGIN_DECLS
-
-/* This is an optimiziation for GTrees we use with unicode characters. Since
- * most characters are in the range [0-128], we store that range in an array
- * for faster access.
- * We match the API for GTree here.
- */
-#define VTE_TREE_ARRAY_SIZE (128)
-
-typedef struct _VteTree VteTree;
-struct _VteTree {
-  GTree *tree;
-  gpointer array[VTE_TREE_ARRAY_SIZE];
-};
-
-VteTree *_vte_tree_new(GCompareFunc key_compare_func);
-void _vte_tree_destroy(VteTree *tree);
-void _vte_tree_insert(VteTree *tree, gpointer key, gpointer value);
-gpointer _vte_tree_lookup(VteTree *tree, gconstpointer key);
-/* extend as needed */
-
-G_END_DECLS
-
-#endif
+#define _VTE_CAP_ESC "\033"		/* Escape */
+#define _VTE_CAP_CSI _VTE_CAP_ESC "["	/* Control Sequence Introducer */
+#define _VTE_CAP_ST  _VTE_CAP_ESC "\\"	/* String Terminator */
+#define _VTE_CAP_OSC _VTE_CAP_ESC "]"	/* Operating System Command */
+#define _VTE_CAP_PM  _VTE_CAP_ESC "^"	/* Privacy Message */
+#define _VTE_CAP_APC _VTE_CAP_ESC "_"	/* Application Program Command */
+#define _VTE_CAP_SS2 _VTE_CAP_ESC "N"	/* Single-shift to G2 */
+#define _VTE_CAP_SS3 _VTE_CAP_ESC "O"	/* Single-shift to G3 */
