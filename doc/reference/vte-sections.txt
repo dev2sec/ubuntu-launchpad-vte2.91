@@ -5,6 +5,7 @@ VteTerminal
 VteCursorBlinkMode
 VteCursorShape
 VteEraseBinding
+VteTextBlinkMode
 VteFormat
 VteWriteFlags
 VteSelectionFunc
@@ -25,12 +26,20 @@ vte_terminal_set_audible_bell
 vte_terminal_get_audible_bell
 vte_terminal_set_allow_bold
 vte_terminal_get_allow_bold
+vte_terminal_set_bold_is_bright
+vte_terminal_get_bold_is_bright
 vte_terminal_set_allow_hyperlink
 vte_terminal_get_allow_hyperlink
 vte_terminal_set_scroll_on_output
+vte_terminal_get_scroll_on_output
 vte_terminal_set_scroll_on_keystroke
+vte_terminal_get_scroll_on_keystroke
 vte_terminal_set_rewrap_on_resize
 vte_terminal_get_rewrap_on_resize
+vte_terminal_set_cell_height_scale
+vte_terminal_get_cell_height_scale
+vte_terminal_set_cell_width_scale
+vte_terminal_get_cell_width_scale
 vte_terminal_set_color_bold
 vte_terminal_set_color_foreground
 vte_terminal_set_color_background
@@ -44,7 +53,10 @@ vte_terminal_set_cursor_shape
 vte_terminal_get_cursor_shape
 vte_terminal_get_cursor_blink_mode
 vte_terminal_set_cursor_blink_mode
+vte_terminal_get_text_blink_mode
+vte_terminal_set_text_blink_mode
 vte_terminal_set_scrollback_lines
+vte_terminal_get_scrollback_lines
 vte_terminal_set_font
 vte_terminal_get_font
 vte_terminal_get_has_selection
@@ -71,6 +83,8 @@ vte_terminal_set_encoding
 vte_terminal_get_encoding
 vte_terminal_set_word_char_exceptions
 vte_terminal_get_word_char_exceptions
+vte_terminal_set_input_enabled
+vte_terminal_get_input_enabled
 vte_terminal_write_contents_sync
 vte_terminal_search_find_next
 vte_terminal_search_find_previous
@@ -93,8 +107,7 @@ vte_terminal_pty_new_sync
 vte_terminal_watch_child
 
 <SUBSECTION>
-vte_terminal_get_geometry_hints
-vte_terminal_set_geometry_hints_for_window
+vte_terminal_set_clear_background
 
 <SUBSECTION Standard>
 VTE_TYPE_CURSOR_BLINK_MODE
@@ -103,6 +116,8 @@ VTE_TYPE_CURSOR_SHAPE
 vte_cursor_shape_get_type
 VTE_TYPE_ERASE_BINDING
 vte_erase_binding_get_type
+VTE_TYPE_TEXT_BLINK_MODE
+vte_text_blink_mode_get_type
 VTE_TYPE_FORMAT
 vte_format_get_type
 VTE_TYPE_WRITE_FLAGS
@@ -133,6 +148,8 @@ vte_terminal_search_get_gregex
 vte_terminal_search_set_gregex
 vte_terminal_event_check_gregex_simple
 vte_terminal_spawn_sync
+vte_terminal_get_geometry_hints
+vte_terminal_set_geometry_hints_for_window
 
 <SUBSECTION Private>
 VteCharAttributes

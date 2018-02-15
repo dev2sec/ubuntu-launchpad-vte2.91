@@ -49,6 +49,9 @@ override_dh_clean:
 	dh_clean
 	rm -f src/app.c
 
+override_dh_auto_test:
+	dh_auto_test --builddirectory=build-deb
+
 override_dh_makeshlibs:
 	dh_makeshlibs -p$(LIB_PKG) --add-udeb=$(UDEB_PKG) -V -- -c4
 	dh_makeshlibs --remaining-packages

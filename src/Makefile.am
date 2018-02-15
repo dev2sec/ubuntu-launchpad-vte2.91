@@ -1,5 +1,7 @@
+SUBDIRS = . app
+
 bin_PROGRAMS =
-noinst_PROGRAMS = testvte
+noinst_PROGRAMS =
 
 CLEANFILES =
 DISTCLEANFILES =
@@ -30,8 +32,6 @@ lib_LTLIBRARIES = libvte-@VTE_API_MAJOR_VERSION@.@VTE_API_MINOR_VERSION@.la
 EXTRA_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	box_drawing_generate.sh \
 	marshal.list \
-	vteseq-n.gperf \
-	vteseq-n.cc \
 	vtetypebuiltins.cc.template \
 	vtetypebuiltins.h.template \
 	$(NULL)
@@ -45,9 +45,11 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	vte/vtepty.h \
 	vte/vteregex.h \
 	vte/vteterminal.h \
+	attr.hh \
 	buffer.h \
-	caps.cc \
-	caps.h \
+	caps.hh \
+	caps-list.hh \
+	color-triple.hh \
 	debug.cc \
 	debug.h \
 	iso2022.cc \
@@ -55,14 +57,14 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	keymap.cc \
 	keymap.h \
 	matcher.cc \
-	matcher.h \
+	matcher.hh \
 	pty.cc \
 	reaper.cc \
 	reaper.hh \
 	ring.cc \
 	ring.h \
 	table.cc \
-	table.h \
+	table.hh \
 	vte.cc \
 	vteaccess.cc \
 	vteaccess.h \
@@ -83,13 +85,11 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	vtespawn.cc \
 	vtespawn.hh \
 	vteseq.cc \
-	vteseq-list.h \
+	vteseq-list.hh \
 	vtestream.cc \
 	vtestream.h \
 	vtestream-base.h \
 	vtestream-file.h \
-	vtetree.cc \
-	vtetree.h \
 	vtetypes.cc \
 	vtetypes.hh \
 	vteunistr.cc \
@@ -141,8 +141,6 @@ BUILT_SOURCES = \
 	vtetypebuiltins.cc \
 	vte/vtetypebuiltins.h \
 	vteresources.cc \
-	vteseq-list.h \
-	vteseq-n.cc \
 	$(NULL)
 EXTRA_DIST += box_drawing.txt box_drawing_generate.sh iso2022.txt
 CLEANFILES += $(BUILT_SOURCES) stamp-vtetypebuiltins.h
@@ -170,41 +168,8 @@ vtetypebuiltins.cc: vtetypebuiltins.cc.template vte/vteenums.h vte/vtedeprecated
 	&& (cmp -s xgen-vtbc vtetypebuiltins.cc || cp xgen-vtbc vtetypebuiltins.cc ) \
 	&& rm -f xgen-vtbc
 
-vteseq-n.cc: vteseq-n.gperf
-	$(AM_V_GEN) $(top_srcdir)/missing --run $(GPERF) -m 100 $< > $@.tmp && \
-	mv -f $@.tmp $@
-
-vteseq-list.h: vteseq-n.gperf
-	$(AM_V_GEN) echo '/* Generated file.  Do not edit */' > $@.tmp && \
-	cat $^ | grep -v '^#' | grep '\<VTE_SEQUENCE_HANDLER\>'| sed 's/.*, //' | LANG=C sort -u >> $@.tmp && \
-	mv -f $@.tmp $@
-
 vteresources.cc: vte.gresource.xml Makefile $(shell $(GLIB_COMPILE_RESOURCES) --generate-dependencies vte.gresource.xml)
 	$(AM_V_GEN)$(GLIB_COMPILE_RESOURCES) --target $@ --sourcedir . --generate-source --c-name _vte $<
-
-# C Test application
-
-testvte_SOURCES = \
-	vteapp.c \
-	vtepcre2.h \
-	debug.c \
-	debug.h \
-	$(NULL)
-
-testvte_CPPFLAGS = \
-	-DGLIB_DISABLE_DEPRECATION_WARNINGS \
-	-DGDK_DISABLE_DEPRECATION_WARNINGS \
-	-I$(builddir)/vte \
-	-I$(srcdir)/vte \
-	$(AM_CPPFLAGS)
-
-testvte_CFLAGS = \
-	$(VTE_CFLAGS) \
-	$(AM_CFLAGS)
-
-testvte_LDADD = \
-	libvte-$(VTE_API_VERSION).la \
-	$(VTE_LIBS)
 
 # Misc unit tests and utilities
 
@@ -217,7 +182,6 @@ check_PROGRAMS = \
 	reaper \
 	reflect-text-view \
 	reflect-vte mev \
-	table \
 	xticker \
 	vteconv \
 	vtestream-file \
@@ -231,7 +195,6 @@ dist_check_SCRIPTS = \
 
 TESTS = \
 	reaper \
-	table \
 	test-vtetypes \
 	vteconv \
 	vtestream-file \
@@ -266,21 +229,19 @@ reflect_vte_LDADD = libvte-$(VTE_API_VERSION).la $(VTE_LIBS)
 
 interpret_SOURCES = \
 	buffer.h \
-	caps.cc \
-	caps.h \
+	caps.hh \
+	caps-list.hh \
 	debug.cc \
 	debug.h \
 	iso2022.cc \
 	iso2022.h \
 	matcher.cc \
-	matcher.h \
+	matcher.hh \
 	table.cc \
-	table.h \
+	table.hh \
 	vteconv.cc \
 	vteconv.h \
-	vtetree.cc \
-	vtetree.h \
-	interpret.c
+	interpret.cc
 interpret_CPPFLAGS = \
 	-DINTERPRET_MAIN \
 	-DVTE_API_VERSION=\"$(VTE_API_VERSION)\" \
@@ -307,31 +268,6 @@ slowcat_SOURCES = \
 slowcat_CPPFLAGS = -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
 slowcat_CFLAGS = $(GLIB_CFLAGS) $(AM_CFLAGS)
 slowcat_LDADD = $(GLIB_LIBS)
-
-table_SOURCES = \
-	buffer.h \
-	caps.cc \
-	caps.h \
-	debug.cc \
-	debug.h \
-	matcher.cc \
-	matcher.h \
-	table.cc \
-	table.h \
-	vteconv.cc \
-	vteconv.h \
-	$(NULL)
-table_CPPFLAGS = \
-	-DTABLE_MAIN \
-	-I$(builddir) \
-	-I$(srcdir) \
-	$(AM_CPPFLAGS)
-table_CXXFLAGS = \
-	$(GLIB_CFLAGS) \
-	$(AM_CXXFLAGS)
-table_LDADD = \
-	$(GLIB_LIBS) \
-	$(GOBJECT_LIBS)
 
 test_vtetypes_SOURCES = \
 	vtetypes.cc \

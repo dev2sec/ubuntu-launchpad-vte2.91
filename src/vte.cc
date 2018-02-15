@@ -43,7 +43,7 @@
 #include "vtedraw.hh"
 #include "reaper.hh"
 #include "ring.h"
-#include "caps.h"
+#include "caps.hh"
 
 #ifdef HAVE_WCHAR_H
 #include <wchar.h>
@@ -55,7 +55,6 @@
 #include <sys/wait.h>
 #endif
 #include <glib.h>
-#include <glib/gstdio.h>
 #include <glib-object.h>
 #include <gdk/gdk.h>
 #include <gtk/gtk.h>
@@ -63,7 +62,7 @@
 #include "iso2022.h"
 #include "keymap.h"
 #include "marshal.h"
-#include "matcher.h"
+#include "matcher.hh"
 #include "vteaccess.h"
 #include "vtepty.h"
 #include "vtepty-private.h"
@@ -85,10 +84,6 @@ static inline double round(double x) {
 		return ceil(x);
 	}
 }
-#endif
-
-#ifndef HAVE_WINT_T
-typedef gunichar wint_t;
 #endif
 
 #define WORD_CHAR_EXCEPTIONS_DEFAULT "-#%&+,./=?@\\_~\302\267"
@@ -237,13 +232,15 @@ VteTerminalPrivate::ring_insert(vte::grid::row_t position,
 {
 	VteRowData *row;
 	VteRing *ring = m_screen->row_data;
+        bool const not_default_bg = (m_fill_defaults.attr.back() != VTE_DEFAULT_BG);
+
 	while (G_UNLIKELY (_vte_ring_next (ring) < position)) {
 		row = _vte_ring_append (ring);
-                if (m_fill_defaults.attr.back != VTE_DEFAULT_BG)
+                if (not_default_bg)
                         _vte_row_data_fill (row, &m_fill_defaults, m_column_count);
 	}
 	row = _vte_ring_insert (ring, position);
-        if (fill && m_fill_defaults.attr.back != VTE_DEFAULT_BG)
+        if (fill && not_default_bg)
                 _vte_row_data_fill (row, &m_fill_defaults, m_column_count);
 	return row;
 }
@@ -276,7 +273,7 @@ VteTerminalPrivate::reset_default_attributes(bool reset_hyperlink)
 inline vte::view::coord_t
 VteTerminalPrivate::scroll_delta_pixel() const
 {
-        return round(m_screen->scroll_delta * m_char_height);
+        return round(m_screen->scroll_delta * m_cell_height);
 }
 
 /*
@@ -288,7 +285,7 @@ VteTerminalPrivate::scroll_delta_pixel() const
 inline vte::grid::row_t
 VteTerminalPrivate::pixel_to_row(vte::view::coord_t y) const
 {
-        return (scroll_delta_pixel() + y) / m_char_height;
+        return (scroll_delta_pixel() + y) / m_cell_height;
 }
 
 /*
@@ -302,7 +299,7 @@ inline vte::view::coord_t
 VteTerminalPrivate::row_to_pixel(vte::grid::row_t row) const
 {
         // FIXMEchpe this is bad!
-        return row * m_char_height - (glong)round(m_screen->scroll_delta * m_char_height);
+        return row * m_cell_height - (glong)round(m_screen->scroll_delta * m_cell_height);
 }
 
 inline vte::grid::row_t
@@ -363,9 +360,9 @@ VteTerminalPrivate::invalidate_cells(vte::grid::column_t column_start,
 	 * by multiplying by the size of a character cell.
 	 * Always include the extra pixel border and overlap pixel.
 	 */
-        rect.x = column_start * m_char_width - 1;
+        rect.x = column_start * m_cell_width - 1;
         /* The extra + 1 is for the faux-bold overdraw */
-        int xend = (column_start + n_columns) * m_char_width + 1 + 1;
+        int xend = (column_start + n_columns) * m_cell_width + 1 + 1;
         rect.width = xend - rect.x;
 
         rect.y = row_to_pixel(row_start) - 1;
@@ -537,7 +534,7 @@ VteTerminalPrivate::find_start_column(vte::grid::column_t col,
 		return col;
 	if (row_data != nullptr) {
 		const VteCell *cell = _vte_row_data_get (row_data, col);
-		while (col > 0 && cell != NULL && cell->attr.fragment) {
+		while (col > 0 && cell != NULL && cell->attr.fragment()) {
 			cell = _vte_row_data_get (row_data, --col);
 		}
 	}
@@ -555,11 +552,11 @@ VteTerminalPrivate::find_end_column(vte::grid::column_t col,
 		return col;
 	if (row_data != NULL) {
 		const VteCell *cell = _vte_row_data_get (row_data, col);
-		while (col > 0 && cell != NULL && cell->attr.fragment) {
+		while (col > 0 && cell != NULL && cell->attr.fragment()) {
 			cell = _vte_row_data_get (row_data, --col);
 		}
 		if (cell) {
-			columns = cell->attr.columns - 1;
+			columns = cell->attr.columns() - 1;
 		}
 	}
         // FIXMEchp m__column_count - 1 ?
@@ -635,17 +632,15 @@ VteTerminalPrivate::invalidate_cell(vte::grid::column_t col,
 		const VteCell *cell;
 		cell = _vte_row_data_get (row_data, col);
 		if (cell != NULL) {
-			while (cell->attr.fragment && col> 0) {
+			while (cell->attr.fragment() && col> 0) {
 				cell = _vte_row_data_get (row_data, --col);
 			}
-			columns = cell->attr.columns;
-			style = _vte_draw_get_style(cell->attr.bold, cell->attr.italic);
-			if (cell->c != 0 &&
-					_vte_draw_get_char_width (
-                                                                  m_draw,
-						cell->c, columns, style) >
-					m_char_width * columns) {
-				columns++;
+			columns = cell->attr.columns();
+			style = _vte_draw_get_style(cell->attr.bold(), cell->attr.italic());
+                        if (cell->c != 0) {
+                                int right;
+                                _vte_draw_get_char_edges(m_draw, cell->c, columns, style, NULL, &right);
+                                columns = MAX(columns, howmany(right, m_cell_width));
 			}
 		}
 	}
@@ -682,15 +677,12 @@ VteTerminalPrivate::invalidate_cursor_once(bool periodic)
 
 		auto cell = find_charcell(column, row);
 		if (cell != NULL) {
-			columns = cell->attr.columns;
-			auto style = _vte_draw_get_style(cell->attr.bold, cell->attr.italic);
-			if (cell->c != 0 &&
-					_vte_draw_get_char_width (
-						m_draw,
-						cell->c,
-						columns, style) >
-			    m_char_width * columns) {
-				columns++;
+			columns = cell->attr.columns();
+			auto style = _vte_draw_get_style(cell->attr.bold(), cell->attr.italic());
+                        if (cell->c != 0) {
+                                int right;
+                                _vte_draw_get_char_edges(m_draw, cell->c, columns, style, NULL, &right);
+                                columns = MAX(columns, howmany(right, m_cell_width));
 			}
 		}
 		columns = MAX(columns, preedit_width);
@@ -1282,8 +1274,7 @@ VteTerminalPrivate::match_rowcol_to_offset(vte::grid::column_t column,
 			eattr = offset;
 		}
 		if (row == attr->row &&
-		    column == attr->column &&
-		    m_match_contents[offset] != ' ') {
+		    column == attr->column) {
 			break;
 		}
 	}
@@ -1308,10 +1299,9 @@ VteTerminalPrivate::match_rowcol_to_offset(vte::grid::column_t column,
 	}
 
 	/* If the pointer is on a newline, bug out. */
-	if ((g_ascii_isspace(m_match_contents[offset])) ||
-	    (m_match_contents[offset] == '\0')) {
+	if (m_match_contents[offset] == '\0') {
 		_vte_debug_print(VTE_DEBUG_EVENTS,
-                                 "Cursor is on whitespace.\n");
+                                 "Cursor is on newline.\n");
 		return false;
 	}
 
@@ -1732,7 +1722,7 @@ VteTerminalPrivate::grid_coords_from_view_coords(vte::view::coords const& pos) c
 {
         vte::grid::column_t col;
         if (pos.x >= 0 && pos.x < m_view_usable_extents.width())
-                col = pos.x / m_char_width;
+                col = pos.x / m_cell_width;
         else if (pos.x < 0)
                 col = -1;
         else
@@ -1769,7 +1759,7 @@ VteTerminalPrivate::confined_grid_coords_from_view_coords(vte::view::coords cons
 vte::view::coords
 VteTerminalPrivate::view_coords_from_grid_coords(vte::grid::coords const& rowcol) const
 {
-        return vte::view::coords(rowcol.column() * m_char_width,
+        return vte::view::coords(rowcol.column() * m_cell_width,
                                  row_to_pixel(rowcol.row()));
 }
 
@@ -1926,7 +1916,7 @@ VteTerminalPrivate::emit_adjustment_changed()
 
 		v = _vte_ring_delta (m_screen->row_data);
 		current = gtk_adjustment_get_lower(m_vadjustment);
-		if (current != v) {
+		if (!_vte_double_equal(current, v)) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
 					"Changing lower bound from %.0f to %ld\n",
 					 current, v);
@@ -1936,7 +1926,7 @@ VteTerminalPrivate::emit_adjustment_changed()
 
 		v = m_screen->insert_delta + m_row_count;
 		current = gtk_adjustment_get_upper(m_vadjustment);
-		if (current != v) {
+		if (!_vte_double_equal(current, v)) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
 					"Changing upper bound from %.0f to %ld\n",
 					 current, v);
@@ -1957,7 +1947,7 @@ VteTerminalPrivate::emit_adjustment_changed()
 				"Emitting adjustment_value_changed.\n");
 		m_adjustment_value_changed_pending = FALSE;
 		v = gtk_adjustment_get_value(m_vadjustment);
-		if (v != m_screen->scroll_delta) {
+		if (!_vte_double_equal(v, m_screen->scroll_delta)) {
 			/* this little dance is so that the scroll_delta is
 			 * updated immediately, but we still handled scrolling
 			 * via the adjustment - e.g. user interaction with the
@@ -1982,7 +1972,7 @@ VteTerminalPrivate::queue_adjustment_changed()
 void
 VteTerminalPrivate::queue_adjustment_value_changed(double v)
 {
-	if (v != m_screen->scroll_delta) {
+	if (!_vte_double_equal(v, m_screen->scroll_delta)) {
                 _vte_debug_print(VTE_DEBUG_ADJ,
                                  "Adjustment value changed to %f\n",
                                  v);
@@ -2041,7 +2031,7 @@ VteTerminalPrivate::adjust_adjustments_full()
 
 	/* The step increment should always be one. */
 	double v = gtk_adjustment_get_step_increment(m_vadjustment);
-	if (v != 1) {
+	if (!_vte_double_equal(v, 1)) {
 		_vte_debug_print(VTE_DEBUG_ADJ,
 				"Changing step increment from %.0lf to 1\n", v);
 		gtk_adjustment_set_step_increment(m_vadjustment, 1);
@@ -2051,7 +2041,7 @@ VteTerminalPrivate::adjust_adjustments_full()
 	/* Set the number of rows the user sees to the number of rows the
 	 * user sees. */
 	v = gtk_adjustment_get_page_size(m_vadjustment);
-	if (v != m_row_count) {
+	if (!_vte_double_equal(v, m_row_count)) {
 		_vte_debug_print(VTE_DEBUG_ADJ,
 				"Changing page size from %.0f to %ld\n",
 				 v, m_row_count);
@@ -2063,7 +2053,7 @@ VteTerminalPrivate::adjust_adjustments_full()
 	/* Clicking in the empty area should scroll one screen, so set the
 	 * page size to the number of visible rows. */
 	v = gtk_adjustment_get_page_increment(m_vadjustment);
-	if (v != m_row_count) {
+	if (!_vte_double_equal(v, m_row_count)) {
 		_vte_debug_print(VTE_DEBUG_ADJ,
 				"Changing page increment from "
 				"%.0f to %ld\n",
@@ -2749,35 +2739,35 @@ VteTerminalPrivate::cleanup_fragments(long start,
          * handling the left hand side, but handling the right hand side first might
          * overwrite it if start == end (inserting to the middle of a character). */
         cell_start = _vte_row_data_get (row, start);
-        cell_start_is_fragment = cell_start != NULL && cell_start->attr.fragment;
+        cell_start_is_fragment = cell_start != NULL && cell_start->attr.fragment();
 
         /* On the right hand side, try to replace a TAB by a shorter TAB if we can.
          * This requires that the TAB on the left (which might be the same TAB) is
          * not yet converted to spaces, so start on the right hand side. */
         cell_end = _vte_row_data_get_writable (row, end);
-        if (G_UNLIKELY (cell_end != NULL && cell_end->attr.fragment)) {
+        if (G_UNLIKELY (cell_end != NULL && cell_end->attr.fragment())) {
                 col = end;
                 do {
                         col--;
                         g_assert(col >= 0);  /* The first cell can't be a fragment. */
                         cell_col = _vte_row_data_get_writable (row, col);
-                } while (cell_col->attr.fragment);
+                } while (cell_col->attr.fragment());
                 if (cell_col->c == '\t') {
                         _vte_debug_print(VTE_DEBUG_MISC,
                                          "Replacing right part of TAB with a shorter one at %ld (%ld cells) => %ld (%ld cells)\n",
-                                         col, (long) cell_col->attr.columns, end, (long) cell_col->attr.columns - (end - col));
+                                         col, (long) cell_col->attr.columns(), end, (long) cell_col->attr.columns() - (end - col));
                         cell_end->c = '\t';
-                        cell_end->attr.fragment = 0;
-                        g_assert(cell_col->attr.columns > end - col);
-                        cell_end->attr.columns = cell_col->attr.columns - (end - col);
+                        cell_end->attr.set_fragment(false);
+                        g_assert(cell_col->attr.columns() > end - col);
+                        cell_end->attr.set_columns(cell_col->attr.columns() - (end - col));
                 } else {
                         _vte_debug_print(VTE_DEBUG_MISC,
                                          "Cleaning CJK right half at %ld\n",
                                          end);
-                        g_assert(end - col == 1 && cell_col->attr.columns == 2);
+                        g_assert(end - col == 1 && cell_col->attr.columns() == 2);
                         cell_end->c = ' ';
-                        cell_end->attr.fragment = 0;
-                        cell_end->attr.columns = 1;
+                        cell_end->attr.set_fragment(false);
+                        cell_end->attr.set_columns(1);
                         invalidate_cells(
                                               end, 1,
                                               m_screen->cursor.row, 1);
@@ -2793,11 +2783,11 @@ VteTerminalPrivate::cleanup_fragments(long start,
                         col--;
                         g_assert(col >= 0);  /* The first cell can't be a fragment. */
                         cell_col = _vte_row_data_get_writable (row, col);
-                        if (!cell_col->attr.fragment) {
+                        if (!cell_col->attr.fragment()) {
                                 if (cell_col->c == '\t') {
                                         _vte_debug_print(VTE_DEBUG_MISC,
                                                          "Replacing left part of TAB with spaces at %ld (%ld => %ld cells)\n",
-                                                         col, (long)cell_col->attr.columns, start - col);
+                                                         col, (long)cell_col->attr.columns(), start - col);
                                         /* nothing to do here */
                                 } else {
                                         _vte_debug_print(VTE_DEBUG_MISC,
@@ -2811,8 +2801,8 @@ VteTerminalPrivate::cleanup_fragments(long start,
                                 keep_going = FALSE;
                         }
                         cell_col->c = ' ';
-                        cell_col->attr.fragment = 0;
-                        cell_col->attr.columns = 1;
+                        cell_col->attr.set_fragment(false);
+                        cell_col->attr.set_columns(1);
                 } while (keep_going);
         }
 }
@@ -2872,7 +2862,9 @@ VteTerminalPrivate::cursor_down(bool explicit_sequence)
                  * only fill the new row with the background color if scrolling
                  * happens due to an explicit escape sequence, not due to autowrapping.
                  * See bug 754596 for details. */
-                if (explicit_sequence && m_fill_defaults.attr.back != VTE_DEFAULT_BG) {
+                bool const not_default_bg = (m_fill_defaults.attr.back() != VTE_DEFAULT_BG);
+
+                if (explicit_sequence && not_default_bg) {
 			VteRowData *rowdata = ensure_row();
                         _vte_row_data_fill (rowdata, &m_fill_defaults, m_column_count);
 		}
@@ -3023,10 +3015,9 @@ VteTerminalPrivate::insert_char(gunichar c,
 	}
 
 	_vte_debug_print(VTE_DEBUG_PARSE,
-			"Inserting %ld '%c' (%d/%d) (%ld+%d, %ld), delta = %ld; ",
+			"Inserting %ld '%c' (colors %" G_GUINT64_FORMAT ") (%ld+%d, %ld), delta = %ld; ",
 			(long)c, c < 256 ? c : ' ',
-                         (int)m_color_defaults.attr.fore,
-                         (int)m_color_defaults.attr.back,
+                         m_color_defaults.attr.colors(),
                         col, columns, (long)m_screen->cursor.row,
 			(long)m_screen->insert_delta);
 
@@ -3072,7 +3063,7 @@ VteTerminalPrivate::insert_char(gunichar c,
 			goto not_inserted;
 
 		/* Find the previous cell */
-		while (cell && cell->attr.fragment && col > 0)
+		while (cell && cell->attr.fragment() && col > 0)
 			cell = _vte_row_data_get_writable (row, --col);
 		if (G_UNLIKELY (!cell || cell->c == '\t'))
 			goto not_inserted;
@@ -3081,7 +3072,7 @@ VteTerminalPrivate::insert_char(gunichar c,
 		c = _vte_unistr_append_unichar (cell->c, c);
 
 		/* And set it */
-		columns = cell->attr.columns;
+		columns = cell->attr.columns();
 		for (i = 0; i < columns; i++) {
 			cell = _vte_row_data_get_writable (row, col++);
 			cell->c = c;
@@ -3113,9 +3104,8 @@ VteTerminalPrivate::insert_char(gunichar c,
 	}
 
         attr = m_defaults.attr;
-        attr.fore = m_color_defaults.attr.fore;
-        attr.back = m_color_defaults.attr.back;
-	attr.columns = columns;
+        attr.copy_colors(m_color_defaults.attr);
+	attr.set_columns(columns);
 
 	{
 		VteCell *pcell = _vte_row_data_get_writable (row, col);
@@ -3125,7 +3115,7 @@ VteTerminalPrivate::insert_char(gunichar c,
 	}
 
 	/* insert wide-char fragments */
-	attr.fragment = 1;
+	attr.set_fragment(true);
 	for (i = 1; i < columns; i++) {
 		VteCell *pcell = _vte_row_data_get_writable (row, col);
 		pcell->c = c;
@@ -3618,27 +3608,29 @@ skip_chunk:
 	bbox_topleft.x = bbox_topleft.y = G_MAXINT;
 
 	while (start < wcount && !leftovers) {
-		const char *seq_match;
 		const gunichar *next;
-		GValueArray *params = NULL;
+                vte::parser::Params params{nullptr};
 
 		/* Try to match any control sequences. */
-		_vte_matcher_match(m_matcher,
-				   &wbuf[start],
-				   wcount - start,
-				   &seq_match,
-				   &next,
-				   &params);
+                sequence_handler_t handler = nullptr;
+                auto match_result = _vte_matcher_match(m_matcher,
+                                                       &wbuf[start],
+                                                       wcount - start,
+                                                       &handler,
+                                                       &next,
+                                                       &params.m_values);
+                switch (match_result) {
 		/* We're in one of three possible situations now.
-		 * First, the match string is a non-empty string and next
+		 * First, the match returned a handler, and next
 		 * points to the first character which isn't part of this
 		 * sequence. */
-		if ((seq_match != NULL) && (seq_match[0] != '\0')) {
-			gboolean new_in_scroll_region;
+                case VTE_MATCHER_RESULT_MATCH: {
+                        _VTE_DEBUG_IF(VTE_DEBUG_PARSE)
+                                params.print();
 
-			/* Call the right sequence handler for the requested
-			 * behavior. */
-			handle_sequence(seq_match, params);
+			/* Call the sequence handler */
+                        (this->*handler)(params);
+
                         m_last_graphic_character = 0;
 
 			/* Skip over the proper number of unicode chars. */
@@ -3647,7 +3639,7 @@ skip_chunk:
 
                         // FIXME m_screen may be != previous_screen, check for that!
 
-                        new_in_scroll_region = m_scrolling_restricted
+                        gboolean new_in_scroll_region = m_scrolling_restricted
                             && (m_screen->cursor.row >= (m_screen->insert_delta + m_scrolling_region.start))
                             && (m_screen->cursor.row <= (m_screen->insert_delta + m_scrolling_region.end));
 
@@ -3685,27 +3677,30 @@ skip_chunk:
 			}
 
 			in_scroll_region = new_in_scroll_region;
-		} else
-		/* Second, we have a NULL match, and next points to the very
+
+                        break;
+		}
+		/* Second, we have no match, and next points to the very
 		 * next character in the buffer.  Insert the character which
 		 * we're currently examining into the screen. */
-		if (seq_match == NULL) {
+		case VTE_MATCHER_RESULT_NO_MATCH: {
 			c = wbuf[start];
 			/* If it's a control character, permute the order, per
 			 * vttest. */
 			if ((c != *next) &&
 			    ((*next & 0x1f) == *next) &&
+                            //FIXMEchpe what about C1 controls
 			    (start + 1 < next - wbuf)) {
 				const gunichar *tnext = NULL;
-				const char *tmatch = NULL;
 				gunichar ctrl;
 				int i;
 				/* We don't want to permute it if it's another
 				 * control sequence, so check if it is. */
+                                sequence_handler_t thandler;
 				_vte_matcher_match(m_matcher,
 						   next,
 						   wcount - (next - wbuf),
-						   &tmatch,
+                                                   &thandler,
 						   &tnext,
 						   NULL);
 				/* We only do this for non-control-sequence
@@ -3715,6 +3710,7 @@ skip_chunk:
 					ctrl = *next;
 					/* Move everything before it up a
 					 * slot.  */
+                                        // FIXMEchpe memmove!
 					for (i = next - wbuf; i > start; i--) {
 						wbuf[i] = wbuf[i - 1];
 					}
@@ -3733,11 +3729,9 @@ skip_chunk:
                                                                 (long) c);
 					}
                                         if (c < 32) {
-						g_printerr("^%lc\n",
-                                                                (wint_t)c + 64);
+						g_printerr("^%c\n", c + 64);
 					} else {
-						g_printerr("`%lc'\n",
-                                                                (wint_t)c);
+						g_printerr("`%c'\n", c);
 					}
 				}
 			}
@@ -3790,7 +3784,10 @@ skip_chunk:
 			/* We *don't* emit flush pending signals here. */
 			modified = TRUE;
 			start++;
-		} else {
+
+                        break;
+		}
+                case VTE_MATCHER_RESULT_PARTIAL: {
 			/* Case three: the read broke in the middle of a
 			 * control sequence, so we're undecided with no more
 			 * data to consult. If we have data following the
@@ -3809,7 +3806,10 @@ skip_chunk:
 				 * data before continuing. */
 				leftovers = TRUE;
 			}
+
+                        break;
 		}
+                }
 
 #ifdef VTE_DEBUG
 		/* Some safety checks: ensure the visible parts of the buffer
@@ -3822,11 +3822,8 @@ skip_chunk:
 #endif
 
 next_match:
-		if (G_LIKELY(params != NULL)) {
-			/* Free any parameters we don't care about any more. */
-			_vte_matcher_free_params_array(m_matcher,
-					params);
-		}
+                /* Free any parameters we don't care about any more. */
+                params.recycle(m_matcher);
 	}
 
 	/* Remove most of the processed characters. */
@@ -4502,11 +4499,11 @@ VteTerminalPrivate::im_update_cursor()
                 return;
 
         cairo_rectangle_int_t rect;
-        rect.x = m_screen->cursor.col * m_char_width + m_padding.left +
-                 get_preedit_width(false) * m_char_width;
-        rect.width = m_char_width; // FIXMEchpe: if columns > 1 ?
+        rect.x = m_screen->cursor.col * m_cell_width + m_padding.left +
+                 get_preedit_width(false) * m_cell_width;
+        rect.width = m_cell_width; // FIXMEchpe: if columns > 1 ?
         rect.y = row_to_pixel(m_screen->cursor.row) + m_padding.top;
-        rect.height = m_char_height;
+        rect.height = m_cell_height;
         gtk_im_context_set_cursor_location(m_im_context, &rect);
 }
 
@@ -4520,7 +4517,7 @@ VteTerminalPrivate::widget_style_updated()
         gtk_style_context_get_padding(context, gtk_style_context_get_state(context),
                                       &new_padding);
         if (memcmp(&new_padding, &m_padding, sizeof(GtkBorder)) != 0) {
-                _vte_debug_print(VTE_DEBUG_MISC,
+                _vte_debug_print(VTE_DEBUG_MISC | VTE_DEBUG_WIDGET_SIZE,
                                  "Setting padding to (%d,%d,%d,%d)\n",
                                  new_padding.left, new_padding.right,
                                  new_padding.top, new_padding.bottom);
@@ -4528,6 +4525,12 @@ VteTerminalPrivate::widget_style_updated()
                 m_padding = new_padding;
                 update_view_extents();
                 gtk_widget_queue_resize(m_widget);
+        } else {
+                _vte_debug_print(VTE_DEBUG_MISC | VTE_DEBUG_WIDGET_SIZE,
+                                 "Keeping padding the same at (%d,%d,%d,%d)\n",
+                                 new_padding.left, new_padding.right,
+                                 new_padding.top, new_padding.bottom);
+
         }
 
         float aspect;
@@ -4577,6 +4580,16 @@ VteTerminalPrivate::check_cursor_blink()
 		add_cursor_timeout();
 	else
 		remove_cursor_timeout();
+}
+
+void
+VteTerminalPrivate::remove_text_blink_timeout()
+{
+        if (m_text_blink_tag == 0)
+                return;
+
+        g_source_remove (m_text_blink_tag);
+        m_text_blink_tag = 0;
 }
 
 void
@@ -4664,15 +4677,6 @@ VteTerminalPrivate::widget_key_press(GdkEventKey *event)
 		/* Store a copy of the key. */
 		keyval = event->keyval;
 		read_modifiers((GdkEvent*)event);
-
-		/* If we're in margin bell mode and on the border of the
-		 * margin, bell. */
-		if (m_margin_bell) {
-                        if ((m_screen->cursor.col +
-			     (glong) m_bell_margin) == m_column_count) {
-				beep();
-			}
-		}
 
                 // FIXMEchpe?
 		if (m_cursor_blink_tag != 0) {
@@ -5435,6 +5439,9 @@ VteTerminalPrivate::feed_focus_event(bool in)
 void
 VteTerminalPrivate::feed_focus_event_initial()
 {
+        /* We immediately send the terminal a focus event, since otherwise
+         * it has no way to know the current status.
+         */
         feed_focus_event(gtk_widget_has_focus(m_widget));
 }
 
@@ -5581,10 +5588,10 @@ VteTerminalPrivate::hyperlink_invalidate_and_get_bbox(hyperlink_idx_t idx, GdkRe
         g_assert (top != LONG_MAX && bottom != -1 && left != LONG_MAX && right != -1);
 
         auto allocation = get_allocated_rect();
-        bbox->x = allocation.x + m_padding.left + left * m_char_width;
+        bbox->x = allocation.x + m_padding.left + left * m_cell_width;
         bbox->y = allocation.y + m_padding.top + row_to_pixel(top);
-        bbox->width = (right - left + 1) * m_char_width;
-        bbox->height = (bottom - top + 1) * m_char_height;
+        bbox->width = (right - left + 1) * m_cell_width;
+        bbox->height = (bottom - top + 1) * m_cell_height;
         _vte_debug_print (VTE_DEBUG_HYPERLINK,
                           "Hyperlink bounding box: x=%d y=%d w=%d h=%d\n",
                           bbox->x, bbox->y, bbox->width, bbox->height);
@@ -5710,7 +5717,7 @@ VteTerminalPrivate::match_hilite_clear()
 bool
 VteTerminalPrivate::cursor_inside_match(vte::view::coords const& pos)
 {
-	glong col = pos.x / m_char_width;
+	glong col = pos.x / m_cell_width;
 	glong row = pixel_to_row(pos.y);
 
         return m_match_span.contains(row, col);
@@ -5776,7 +5783,7 @@ VteTerminalPrivate::match_hilite_update(vte::view::coords const& pos)
 	_vte_debug_print(VTE_DEBUG_EVENTS,
                          "Match hilite update (%ld, %ld) -> %ld, %ld\n",
 			x, y,
-                         x / m_char_width,
+                         x / m_cell_width,
                          pixel_to_row(y));
 
         /* Reset match variables and invalidate the old match region if highlighted */
@@ -5784,7 +5791,7 @@ VteTerminalPrivate::match_hilite_update(vte::view::coords const& pos)
 
 	gsize start, end;
 	auto new_match = match_check_internal(
-                                                  x / m_char_width,
+                                                  x / m_cell_width,
                                                   pixel_to_row(y),
 						  &m_match_tag,
 						  &start,
@@ -5946,12 +5953,15 @@ VteTerminalPrivate::widget_clipboard_requested(GtkClipboard *target_clipboard,
 }
 
 /* Convert the internal color code (either index or RGB) into RGB. */
+template <unsigned int redbits,
+          unsigned int greenbits,
+          unsigned int bluebits>
 void
 VteTerminalPrivate::rgb_from_index(guint index,
                                    vte::color::rgb& color) const
 {
         bool dim = false;
-        if (!(index & VTE_RGB_COLOR) && (index & VTE_DIM_COLOR)) {
+        if (!(index & VTE_RGB_COLOR_MASK(redbits, greenbits, bluebits)) && (index & VTE_DIM_COLOR)) {
                 index &= ~VTE_DIM_COLOR;
                 dim = true;
         }
@@ -5966,10 +5976,10 @@ VteTerminalPrivate::rgb_from_index(guint index,
                         color.green = color.green * 2 / 3;
                         color.blue = color.blue * 2 / 3;
                 }
-	} else if (index & VTE_RGB_COLOR) {
-		color.red = ((index >> 16) & 0xFF) * 257;
-		color.green = ((index >> 8) & 0xFF) * 257;
-		color.blue = (index & 0xFF) * 257;
+	} else if (index & VTE_RGB_COLOR_MASK(redbits, greenbits, bluebits)) {
+                color.red   = VTE_RGB_COLOR_GET_COMPONENT(index, greenbits + bluebits, redbits) * 0x101U;
+                color.green = VTE_RGB_COLOR_GET_COMPONENT(index, bluebits, greenbits) * 0x101U;
+                color.blue  = VTE_RGB_COLOR_GET_COMPONENT(index, 0, bluebits) * 0x101U;
 	} else {
 		g_assert_not_reached();
 	}
@@ -6023,18 +6033,21 @@ VteTerminalPrivate::get_text(vte::grid::row_t start_row,
 				/* If it's not part of a multi-column character,
 				 * and passes the selection criterion, add it to
 				 * the selection. */
-				if (!pcell->attr.fragment) {
+				if (!pcell->attr.fragment()) {
 					/* Store the attributes of this character. */
-					rgb_from_index(pcell->attr.fore, fore);
-					rgb_from_index(pcell->attr.back, back);
+                                        // FIXMEchpe shouldn't this use determine_colors?
+                                        uint32_t fg, bg, dc;
+                                        vte_color_triple_get(pcell->attr.colors(), &fg, &bg, &dc);
+                                        rgb_from_index<8, 8, 8>(fg, fore);
+                                        rgb_from_index<8, 8, 8>(bg, back);
 					attr.fore.red = fore.red;
 					attr.fore.green = fore.green;
 					attr.fore.blue = fore.blue;
 					attr.back.red = back.red;
 					attr.back.green = back.green;
 					attr.back.blue = back.blue;
-					attr.underline = pcell->attr.underline;
-					attr.strikethrough = pcell->attr.strikethrough;
+					attr.underline = (pcell->attr.underline() == 1);
+					attr.strikethrough = pcell->attr.strikethrough();
 
 					/* Store the cell string */
 					if (pcell->c == 0) {
@@ -6070,7 +6083,7 @@ VteTerminalPrivate::get_text(vte::grid::row_t start_row,
 				while ((pcell = _vte_row_data_get (row_data, col))) {
 					col++;
 
-					if (pcell->attr.fragment)
+					if (pcell->attr.fragment())
 						continue;
 
 					if (pcell->c != 0)
@@ -6161,18 +6174,12 @@ VteTerminalPrivate::get_selected_text(GArray *attributes)
  */
 // FIXMEchpe: make VteCellAttr a class with operator==
 static bool
-vte_terminal_cellattr_equal(VteCellAttr const *attr1,
+vte_terminal_cellattr_equal(VteCellAttr const* attr1,
                             VteCellAttr const* attr2)
 {
-	return (attr1->bold          == attr2->bold      &&
-	        attr1->italic        == attr2->italic    &&
-	        attr1->fore          == attr2->fore      &&
-	        attr1->back          == attr2->back      &&
-	        attr1->underline     == attr2->underline &&
-	        attr1->strikethrough == attr2->strikethrough &&
-	        attr1->reverse       == attr2->reverse   &&
-	        attr1->blink         == attr2->blink     &&
-                attr1->invisible     == attr2->invisible &&
+        //FIXMEchpe why exclude DIM here?
+	return (((attr1->attr ^ attr2->attr) & VTE_ATTR_ALL_MASK) == 0 &&
+                attr1->colors()       == attr2->colors()   &&
                 attr1->hyperlink_idx  == attr2->hyperlink_idx);
 }
 
@@ -6186,25 +6193,50 @@ VteTerminalPrivate::cellattr_to_html(VteCellAttr const* attr,
                                      char const* text) const
 {
 	GString *string;
-	guint fore, back;
+        guint fore, back, deco;
 
 	string = g_string_new(text);
 
-	determine_colors(attr, false, false, &fore, &back);
+        determine_colors(attr, false, false, &fore, &back, &deco);
 
-	if (attr->bold) {
+	if (attr->bold()) {
 		g_string_prepend(string, "<b>");
 		g_string_append(string, "</b>");
 	}
-	if (attr->italic) {
+	if (attr->italic()) {
 		g_string_prepend(string, "<i>");
 		g_string_append(string, "</i>");
 	}
-	if (attr->fore != VTE_DEFAULT_FG || attr->reverse) {
+        /* <u> should be inside <font> so that it inherits its color by default */
+        if (attr->underline() != 0) {
+                static const char styles[][7] = {"", "single", "double", "wavy"};
+                char *tag, *colorattr;
+
+                if (deco != VTE_DEFAULT_FG) {
+                        vte::color::rgb color;
+
+                        rgb_from_index<4, 5, 4>(deco, color);
+                        colorattr = g_strdup_printf(";text-decoration-color:#%02X%02X%02X",
+                                                    color.red >> 8,
+                                                    color.green >> 8,
+                                                    color.blue >> 8);
+                } else {
+                        colorattr = g_strdup("");
+                }
+
+                tag = g_strdup_printf("<u style=\"text-decoration-style:%s%s\">",
+                                      styles[attr->underline()],
+                                      colorattr);
+                g_string_prepend(string, tag);
+                g_free(tag);
+                g_free(colorattr);
+                g_string_append(string, "</u>");
+        }
+	if (fore != VTE_DEFAULT_FG || attr->reverse()) {
 		vte::color::rgb color;
                 char *tag;
 
-                rgb_from_index(attr->fore, color);
+                rgb_from_index<8, 8, 8>(fore, color);
 		tag = g_strdup_printf("<font color=\"#%02X%02X%02X\">",
                                       color.red >> 8,
                                       color.green >> 8,
@@ -6213,11 +6245,11 @@ VteTerminalPrivate::cellattr_to_html(VteCellAttr const* attr,
 		g_free(tag);
 		g_string_append(string, "</font>");
 	}
-	if (attr->back != VTE_DEFAULT_BG || attr->reverse) {
+	if (back != VTE_DEFAULT_BG || attr->reverse()) {
 		vte::color::rgb color;
                 char *tag;
 
-                rgb_from_index(attr->back, color);
+                rgb_from_index<8, 8, 8>(back, color);
 		tag = g_strdup_printf("<span style=\"background-color:#%02X%02X%02X\">",
                                       color.red >> 8,
                                       color.green >> 8,
@@ -6226,15 +6258,15 @@ VteTerminalPrivate::cellattr_to_html(VteCellAttr const* attr,
 		g_free(tag);
 		g_string_append(string, "</span>");
 	}
-	if (attr->underline) {
-		g_string_prepend(string, "<u>");
-		g_string_append(string, "</u>");
-	}
-	if (attr->strikethrough) {
+	if (attr->strikethrough()) {
 		g_string_prepend(string, "<strike>");
 		g_string_append(string, "</strike>");
 	}
-	if (attr->blink) {
+	if (attr->overline()) {
+		g_string_prepend(string, "<span style=\"text-decoration-line:overline\">");
+		g_string_append(string, "</span>");
+	}
+	if (attr->blink()) {
 		g_string_prepend(string, "<blink>");
 		g_string_append(string, "</blink>");
 	}
@@ -6468,12 +6500,12 @@ VteTerminalPrivate::confine_coordinates(long *xp,
         } else if (y >= y_stop) {
                 y = y_stop - 1;
 		if (!m_selection_block_mode)
-			x = m_column_count * m_char_width - 1;
+			x = m_column_count * m_cell_width - 1;
 	}
 	if (x < 0) {
 		x = 0;
-	} else if (x >= m_column_count * m_char_width) {
-		x = m_column_count * m_char_width - 1;
+	} else if (x >= m_column_count * m_cell_width) {
+		x = m_column_count * m_cell_width - 1;
 	}
 
 	*xp = x;
@@ -6591,7 +6623,7 @@ VteTerminalPrivate::extend_selection_expand()
 		/* Find the last non-empty character on the first line. */
 		for (i = _vte_row_data_length (rowdata); i > 0; i--) {
 			cell = _vte_row_data_get (rowdata, i - 1);
-			if (cell->attr.fragment || cell->c != 0)
+			if (cell->attr.fragment() || cell->c != 0)
 				break;
 		}
 	} else {
@@ -6617,7 +6649,7 @@ VteTerminalPrivate::extend_selection_expand()
 		/* Find the last non-empty character on the last line. */
 		for (i = _vte_row_data_length (rowdata); i > 0; i--) {
 			cell = _vte_row_data_get (rowdata, i - 1);
-			if (cell->attr.fragment || cell->c != 0)
+			if (cell->attr.fragment() || cell->c != 0)
 				break;
 		}
 		/* If the end point is to its right, then extend the
@@ -6795,8 +6827,8 @@ VteTerminalPrivate::extend_selection(long x,
 		invalidate_selected = TRUE;
 		_vte_debug_print(VTE_DEBUG_SELECTION,
 				"Selection delayed start at (%ld,%ld).\n",
-				m_selection_origin.x / m_char_width,
-				m_selection_origin.y / m_char_height);
+				m_selection_origin.x / m_cell_width,
+				m_selection_origin.y / m_cell_height);
 	}
 
 	/* Recognize that we've got a selected block. */
@@ -6834,9 +6866,9 @@ VteTerminalPrivate::extend_selection(long x,
 			last->y = scroll_delta_pixel() + y;
 		}
 
-		if ((origin->y / m_char_height < last->y / m_char_height) ||
-		    ((origin->y / m_char_height == last->y / m_char_height) &&
-		     (origin->x / m_char_width < last->x / m_char_width ))) {
+		if ((origin->y / m_cell_height < last->y / m_cell_height) ||
+		    ((origin->y / m_cell_height == last->y / m_cell_height) &&
+		     (origin->x / m_cell_width < last->x / m_cell_width ))) {
 			/* The origin point is "before" the last point. */
 			start = origin;
 			end = last;
@@ -6851,9 +6883,9 @@ VteTerminalPrivate::extend_selection(long x,
 		if (always_grow) {
 			/* New endpoint is before existing selection. */
                         row = pixel_to_row(y);
-			if ((row < start->y / m_char_height) ||
-			    ((row == start->y / m_char_height) &&
-			     (x / m_char_width < start->x / m_char_width))) {
+			if ((row < start->y / m_cell_height) ||
+			    ((row == start->y / m_cell_height) &&
+			     (x / m_cell_width < start->x / m_cell_width))) {
 				start->x = x;
 				start->y = scroll_delta_pixel() + y;
 			} else {
@@ -6875,8 +6907,8 @@ VteTerminalPrivate::extend_selection(long x,
 	sc = &m_selection_start;
 	ec = &m_selection_end;
 
-	sc->row = MAX (0, start->y / m_char_height);
-	ec->row = MAX (0, end->y   / m_char_height);
+	sc->row = MAX (0, start->y / m_cell_height);
+	ec->row = MAX (0, end->y   / m_cell_height);
 
 	/* Sort x using row cell coordinates */
 	if ((m_selection_block_mode || sc->row == ec->row) && (start->x > end->x)) {
@@ -6895,9 +6927,9 @@ VteTerminalPrivate::extend_selection(long x,
 	 * math_div and no MAX, to allow selecting no cells in the line,
 	 * ie. ec->col = -1, which is essentially equal to copying the
 	 * newline from previous line but no chars from current line. */
-	residual = (m_char_width + 1) / 3;
-	sc->col = math_div (start->x + residual, m_char_width);
-	ec->col = math_div (end->x - residual, m_char_width);
+	residual = (m_cell_width + 1) / 3;
+	sc->col = math_div (start->x + residual, m_cell_width);
+	ec->col = math_div (end->x - residual, m_cell_width);
 
 	extend_selection_expand();
 
@@ -7060,8 +7092,8 @@ VteTerminalPrivate::autoscroll()
 	if (extend) {
                 // FIXMEchpe use confine_view_coords here
 		/* Don't select off-screen areas.  That just confuses people. */
-		xmax = m_column_count * m_char_width;
-		ymax = m_row_count * m_char_height;
+		xmax = m_column_count * m_cell_width;
+		ymax = m_row_count * m_cell_height;
 
 		x = CLAMP(m_mouse_last_position.x, 0, xmax);
 		y = CLAMP(m_mouse_last_position.y, 0, ymax);
@@ -7071,7 +7103,7 @@ VteTerminalPrivate::autoscroll()
 			x = 0;
 		}
 		if (m_mouse_last_position.y >= ymax && !m_selection_block_mode) {
-			x = m_column_count * m_char_width;
+			x = m_column_count * m_cell_width;
 		}
 		/* Extend selection to cover the newly-scrolled area. */
                 extend_selection(x, y, false, true);
@@ -7399,6 +7431,14 @@ VteTerminalPrivate::widget_focus_in(GdkEventFocus *event)
 		m_cursor_blink_state = TRUE;
 		m_has_focus = TRUE;
 
+                /* If blinking gets enabled now, do a full repaint.
+                 * If blinking gets disabled, only repaint if there's blinking stuff present
+                 * (we could further optimize by checking its current phase). */
+                if (m_text_blink_mode == VTE_TEXT_BLINK_FOCUSED ||
+                    (m_text_blink_mode == VTE_TEXT_BLINK_UNFOCUSED && m_text_blink_tag != 0)) {
+                        invalidate_all();
+                }
+
 		check_cursor_blink();
 
 		gtk_im_context_focus_in(m_im_context);
@@ -7421,6 +7461,14 @@ VteTerminalPrivate::widget_focus_out(GdkEventFocus *event)
                 maybe_feed_focus_event(false);
 
 		maybe_end_selection();
+
+                /* If blinking gets enabled now, do a full repaint.
+                 * If blinking gets disabled, only repaint if there's blinking stuff present
+                 * (we could further optimize by checking its current phase). */
+                if (m_text_blink_mode == VTE_TEXT_BLINK_UNFOCUSED ||
+                    (m_text_blink_mode == VTE_TEXT_BLINK_FOCUSED && m_text_blink_tag != 0)) {
+                        invalidate_all();
+                }
 
 		gtk_im_context_focus_out(m_im_context);
 		invalidate_cursor_once();
@@ -7515,41 +7563,71 @@ VteTerminalPrivate::widget_visibility_notify(GdkEventVisibility *event)
 	}
 }
 
-/* Apply the changed metrics, and queue a resize if need be. */
+/* Apply the changed metrics, and queue a resize if need be.
+ *
+ * The cell's height consists of 4 parts, from top to bottom:
+ * - char_spacing.top: half of the extra line spacing,
+ * - char_ascent: the font's ascent,
+ * - char_descent: the font's descent,
+ * - char_spacing.bottom: the other half of the extra line spacing.
+ * Extra line spacing is typically 0, beef up cell_height_scale to get actual pixels
+ * here. Similarly, increase cell_width_scale to get nonzero char_spacing.{left,right}.
+ */
 void
-VteTerminalPrivate::apply_font_metrics(int width,
-                                       int height,
-                                       int ascent,
-                                       int descent)
+VteTerminalPrivate::apply_font_metrics(int cell_width,
+                                       int cell_height,
+                                       int char_ascent,
+                                       int char_descent,
+                                       GtkBorder char_spacing)
 {
+        int char_height;
 	bool resize = false, cresize = false;
 
 	/* Sanity check for broken font changes. */
-	width = MAX(width, 1);
-	height = MAX(height, 2);
-	ascent = MAX(ascent, 1);
-	descent = MAX(descent, 1);
+        cell_width = MAX(cell_width, 1);
+        cell_height = MAX(cell_height, 2);
+        char_ascent = MAX(char_ascent, 1);
+        char_descent = MAX(char_descent, 1);
+
+        /* For convenience only. */
+        char_height = char_ascent + char_descent;
 
 	/* Change settings, and keep track of when we've changed anything. */
-	if (width != m_char_width) {
+        if (cell_width != m_cell_width) {
 		resize = cresize = true;
-		m_char_width = width;
+                m_cell_width = cell_width;
 	}
-	if (height != m_char_height) {
+        if (cell_height != m_cell_height) {
 		resize = cresize = true;
-		m_char_height = height;
+                m_cell_height = cell_height;
 	}
-	if (ascent != m_char_ascent) {
+        if (char_ascent != m_char_ascent) {
 		resize = true;
-		m_char_ascent = ascent;
+                m_char_ascent = char_ascent;
 	}
-	if (descent != m_char_descent) {
+        if (char_descent != m_char_descent) {
 		resize = true;
-		m_char_descent = descent;
+                m_char_descent = char_descent;
 	}
-	m_line_thickness = MAX (MIN ((height - ascent) / 2, height / 14), 1);
-	m_underline_position = MIN (ascent + m_line_thickness, height - m_line_thickness);
-	m_strikethrough_position =  ascent - height / 4;
+        if (memcmp(&char_spacing, &m_char_padding, sizeof(GtkBorder)) != 0) {
+                resize = true;
+                m_char_padding = char_spacing;
+        }
+        m_line_thickness = MAX (MIN (char_descent / 2, char_height / 14), 1);
+        /* FIXME take these from pango_font_metrics_get_{underline,strikethrough}_{position,thickness} */
+        m_underline_thickness = m_line_thickness;
+        m_underline_position = MIN (char_spacing.top + char_ascent + m_line_thickness, cell_height - m_underline_thickness);
+        m_double_underline_thickness = m_line_thickness;
+        /* FIXME make sure this doesn't reach the baseline (switch to thinner lines, or one thicker line in that case) */
+        m_double_underline_position = MIN (char_spacing.top + char_ascent + m_line_thickness, cell_height - 3 * m_double_underline_thickness);
+        m_undercurl_thickness = m_line_thickness;
+        m_undercurl_position = MIN (char_spacing.top + char_ascent + m_line_thickness, cell_height - _vte_draw_get_undercurl_height(cell_width, m_undercurl_thickness));
+        m_strikethrough_thickness = m_line_thickness;
+        m_strikethrough_position = char_spacing.top + char_ascent - char_height / 4;
+        m_overline_thickness = m_line_thickness;
+        m_overline_position = char_spacing.top;  /* FIXME */
+        m_regex_underline_thickness = 1;  /* FIXME */
+        m_regex_underline_position = char_spacing.top + char_height - m_regex_underline_thickness;  /* FIXME */
 
 	/* Queue a resize if anything's changed. */
 	if (resize) {
@@ -7559,7 +7637,7 @@ VteTerminalPrivate::apply_font_metrics(int width,
 	}
 	/* Emit a signal that the font changed. */
 	if (cresize) {
-		emit_char_size_changed(m_char_width, m_char_height);
+		emit_char_size_changed(m_cell_width, m_cell_height);
 	}
 	/* Repaint. */
 	invalidate_all();
@@ -7574,14 +7652,22 @@ VteTerminalPrivate::ensure_font()
 			set_font_desc(m_unscaled_font_desc);
 		}
 		if (m_fontdirty) {
-			gint width, height, ascent;
+                        int cell_width, cell_height;
+                        int char_ascent, char_descent;
+                        GtkBorder char_spacing;
 			m_fontdirty = FALSE;
 			_vte_draw_set_text_font (m_draw,
                                                  m_widget,
-					m_fontdesc);
+                                                 m_fontdesc,
+                                                 m_cell_width_scale,
+                                                 m_cell_height_scale);
 			_vte_draw_get_text_metrics (m_draw,
-						    &width, &height, &ascent);
-			apply_font_metrics(width, height, ascent, height - ascent);
+                                                    &cell_width, &cell_height,
+                                                    &char_ascent, &char_descent,
+                                                    &char_spacing);
+                        apply_font_metrics(cell_width, cell_height,
+                                           char_ascent, char_descent,
+                                           char_spacing);
 		}
 	}
 }
@@ -7684,6 +7770,40 @@ VteTerminalPrivate::set_font_scale(gdouble scale)
 
         m_font_scale = scale;
         update_font();
+
+        return true;
+}
+
+bool
+VteTerminalPrivate::set_cell_width_scale(double scale)
+{
+        /* FIXME: compare old and new scale in pixel space */
+        if (_vte_double_equal(scale, m_cell_width_scale))
+                return false;
+
+        m_cell_width_scale = scale;
+        /* Set the drawing font. */
+        m_fontdirty = TRUE;
+        if (widget_realized()) {
+                ensure_font();
+        }
+
+        return true;
+}
+
+bool
+VteTerminalPrivate::set_cell_height_scale(double scale)
+{
+        /* FIXME: compare old and new scale in pixel space */
+        if (_vte_double_equal(scale, m_cell_height_scale))
+                return false;
+
+        m_cell_height_scale = scale;
+        /* Set the drawing font. */
+        m_fontdirty = TRUE;
+        if (widget_realized()) {
+                ensure_font();
+        }
 
         return true;
 }
@@ -7921,7 +8041,7 @@ VteTerminalPrivate::vadjustment_value_changed()
 		return;
 
         /* FIXME: do this check in pixel space */
-	if (dy != 0) {
+	if (!_vte_double_equal(dy, 0)) {
 		_vte_debug_print(VTE_DEBUG_ADJ,
 			    "Scrolling by %f\n", dy);
                 invalidate_all();
@@ -8014,13 +8134,24 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	widget_set_vadjustment(nullptr);
 
 	/* Set up dummy metrics, value != 0 to avoid division by 0 */
-	m_char_width = 1;
-	m_char_height = 1;
+	m_cell_width = 1;
+	m_cell_height = 1;
 	m_char_ascent = 1;
 	m_char_descent = 1;
+	m_char_padding = {0, 0, 0, 0};
 	m_line_thickness = 1;
 	m_underline_position = 1;
+        m_underline_thickness = 1;
+        m_double_underline_position = 1;
+        m_double_underline_thickness = 1;
+        m_undercurl_position = 1.;
+        m_undercurl_thickness = 1.;
 	m_strikethrough_position = 1;
+        m_strikethrough_thickness = 1;
+        m_overline_position = 1;
+        m_overline_thickness = 1;
+        m_regex_underline_position = 1;
+        m_regex_underline_thickness = 1;
 
         m_row_count = VTE_ROWS;
         m_column_count = VTE_COLUMNS;
@@ -8050,6 +8181,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	m_pending = g_array_new(FALSE, TRUE, sizeof(gunichar));
 	m_max_input_bytes = VTE_MAX_INPUT_READ;
 	m_cursor_blink_tag = 0;
+        m_text_blink_tag = 0;
 	m_outgoing = _vte_byte_array_new();
 	m_outgoing_conv = VTE_INVALID_CONV;
 	m_conv_buffer = _vte_byte_array_new();
@@ -8091,8 +8223,9 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	set_delete_binding(VTE_ERASE_AUTO);
 	m_meta_sends_escape = TRUE;
 	m_audible_bell = TRUE;
-	m_bell_margin = 10;
+        m_text_blink_mode = VTE_TEXT_BLINK_ALWAYS;
 	m_allow_bold = TRUE;
+        m_bold_is_bright = TRUE;
         m_deccolm_mode = FALSE;
         m_rewrap_on_resize = TRUE;
 	set_default_tabstops();
@@ -8142,6 +8275,8 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         m_unscaled_font_desc = nullptr;
         m_fontdesc = nullptr;
         m_font_scale = 1.;
+        m_cell_width_scale = 1.;
+        m_cell_height_scale = 1.;
 	m_has_fonts = FALSE;
 
         m_allow_hyperlink = FALSE;
@@ -8185,8 +8320,8 @@ VteTerminalPrivate::widget_get_preferred_width(int *minimum_width,
 
         refresh_size();
 
-	*minimum_width = m_char_width * 1;
-        *natural_width = m_char_width * m_column_count;
+	*minimum_width = m_cell_width * 1;
+        *natural_width = m_cell_width * m_column_count;
 
 	*minimum_width += m_padding.left +
                           m_padding.right;
@@ -8194,11 +8329,12 @@ VteTerminalPrivate::widget_get_preferred_width(int *minimum_width,
                           m_padding.right;
 
 	_vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
-			"[Terminal %p] minimum_width=%d, natural_width=%d for %ldx%ld cells.\n",
+			"[Terminal %p] minimum_width=%d, natural_width=%d for %ldx%ld cells (padding %d,%d;%d,%d).\n",
                         m_terminal,
 			*minimum_width, *natural_width,
 			m_column_count,
-			m_row_count);
+                         m_row_count,
+                         m_padding.left, m_padding.right, m_padding.top, m_padding.bottom);
 }
 
 void
@@ -8211,8 +8347,8 @@ VteTerminalPrivate::widget_get_preferred_height(int *minimum_height,
 
         refresh_size();
 
-	*minimum_height = m_char_height * 1;
-        *natural_height = m_char_height * m_row_count;
+	*minimum_height = m_cell_height * 1;
+        *natural_height = m_cell_height * m_row_count;
 
 	*minimum_height += m_padding.top +
 			   m_padding.bottom;
@@ -8220,11 +8356,12 @@ VteTerminalPrivate::widget_get_preferred_height(int *minimum_height,
 			   m_padding.bottom;
 
 	_vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
-			"[Terminal %p] minimum_height=%d, natural_height=%d for %ldx%ld cells.\n",
+			"[Terminal %p] minimum_height=%d, natural_height=%d for %ldx%ld cells (padding %d,%d;%d,%d).\n",
                         m_terminal,
 			*minimum_height, *natural_height,
 			m_column_count,
-			m_row_count);
+                         m_row_count,
+                         m_padding.left, m_padding.right, m_padding.top, m_padding.bottom);
 }
 
 void
@@ -8237,17 +8374,18 @@ VteTerminalPrivate::widget_size_allocate(GtkAllocation *allocation)
 			"vte_terminal_size_allocate()\n");
 
 	width = (allocation->width - (m_padding.left + m_padding.right)) /
-		m_char_width;
+		m_cell_width;
 	height = (allocation->height - (m_padding.top + m_padding.bottom)) /
-		 m_char_height;
+		 m_cell_height;
 	width = MAX(width, 1);
 	height = MAX(height, 1);
 
 	_vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
-			"[Terminal %p] Sizing window to %dx%d (%ldx%ld).\n",
+			"[Terminal %p] Sizing window to %dx%d (%ldx%ld, padding %d,%d;%d,%d).\n",
                         m_terminal,
 			allocation->width, allocation->height,
-			width, height);
+                         width, height,
+                         m_padding.left, m_padding.right, m_padding.top, m_padding.bottom);
 
         auto current_allocation = get_allocated_rect();
 
@@ -8338,8 +8476,11 @@ VteTerminalPrivate::widget_unrealize()
 		gtk_widget_unmap(m_widget);
 	}
 
-	/* Remove the blink timeout function. */
+        /* Remove the cursor blink timeout function. */
 	remove_cursor_timeout();
+
+        /* Remove the contents blink timeout function. */
+        remove_text_blink_timeout();
 
 	/* Cancel any pending redraws. */
 	remove_update_timeout(this);
@@ -8389,6 +8530,16 @@ VteTerminalPrivate::widget_settings_notify()
         m_cursor_blink_timeout = blink_timeout;
 
         update_cursor_blinks();
+
+        /* Misuse gtk-cursor-blink-time for text blinking as well. This might change in the future. */
+        m_text_blink_cycle = m_cursor_blink_cycle;
+        if (m_text_blink_tag != 0) {
+                /* The current phase might have changed, and an already installed
+                 * timer to blink might fire too late. So remove the timer and
+                 * repaint the contents (which will install a correct new timer). */
+                remove_text_blink_timeout();
+                invalidate_all();
+        }
 }
 
 void
@@ -8700,15 +8851,15 @@ VteTerminalPrivate::determine_colors(VteCellAttr const* attr,
                                      bool is_selected,
                                      bool is_cursor,
                                      guint *pfore,
-                                     guint *pback) const
+                                     guint *pback,
+                                     guint *pdeco) const
 {
-	guint fore, back;
+        guint fore, back, deco;
 
         g_assert(attr);
 
 	/* Start with cell colors */
-	fore = attr->fore;
-	back = attr->back;
+        vte_color_triple_get(attr->colors(), &fore, &back, &deco);
 
 	/* Reverse-mode switches default fore and back colors */
         if (G_UNLIKELY (m_reverse_mode)) {
@@ -8719,10 +8870,12 @@ VteTerminalPrivate::determine_colors(VteCellAttr const* attr,
 	}
 
 	/* Handle bold by using set bold color or brightening */
-	if (attr->bold) {
-		if (fore == VTE_DEFAULT_FG)
+        if (attr->bold()) {
+                if (fore == VTE_DEFAULT_FG) {
 			fore = VTE_BOLD_FG;
-		else if (fore >= VTE_LEGACY_COLORS_OFFSET && fore < VTE_LEGACY_COLORS_OFFSET + VTE_LEGACY_COLOR_SET_SIZE) {
+                } else if (m_bold_is_bright &&
+                           fore >= VTE_LEGACY_COLORS_OFFSET &&
+                           fore < VTE_LEGACY_COLORS_OFFSET + VTE_LEGACY_COLOR_SET_SIZE) {
 			fore += VTE_COLOR_BRIGHT_OFFSET;
 		}
 	}
@@ -8730,12 +8883,12 @@ VteTerminalPrivate::determine_colors(VteCellAttr const* attr,
         /* Handle dim colors.  Only apply to palette colors, dimming direct RGB wouldn't make sense.
          * Apply to the foreground color only, but do this before handling reverse/highlight so that
          * those can be used to dim the background instead. */
-        if (attr->dim && !(fore & VTE_RGB_COLOR)) {
+        if (attr->dim() && !(fore & VTE_RGB_COLOR_MASK(8, 8, 8))) {
 	        fore |= VTE_DIM_COLOR;
         }
 
 	/* Reverse cell? */
-	if (attr->reverse) {
+	if (attr->reverse()) {
 		swap (&fore, &back);
 	}
 
@@ -8772,59 +8925,72 @@ VteTerminalPrivate::determine_colors(VteCellAttr const* attr,
 	}
 
 	/* Invisible? */
-	if (attr->invisible) {
-		fore = back;
+        /* FIXME: This is dead code, this is not where we actually handle invisibile.
+         * Instead, draw_cells() is not called from draw_rows().
+         * That is required for the foreground to be transparent if so is the background. */
+        if (attr->invisible()) {
+                fore = back;
+                deco = VTE_DEFAULT_FG;
 	}
 
 	*pfore = fore;
 	*pback = back;
+        *pdeco = deco;
 }
 
 void
 VteTerminalPrivate::determine_colors(VteCell const* cell,
                                      bool highlight,
                                      guint *fore,
-                                     guint *back) const
+                                     guint *back,
+                                     guint *deco) const
 {
 	determine_colors(cell ? &cell->attr : &basic_cell.attr,
                          highlight, false /* not cursor */,
-                         fore, back);
+                         fore, back, deco);
 }
 
 void
 VteTerminalPrivate::determine_cursor_colors(VteCell const* cell,
                                             bool highlight,
                                             guint *fore,
-                                            guint *back) const
+                                            guint *back,
+                                            guint *deco) const
 {
 	determine_colors(cell ? &cell->attr : &basic_cell.attr,
                          highlight, true /* cursor */,
-                         fore, back);
+                         fore, back, deco);
+}
+
+static gboolean
+invalidate_text_blink_cb(VteTerminalPrivate *that)
+{
+        that->m_text_blink_tag = 0;
+        that->invalidate_all();
+        return G_SOURCE_REMOVE;
 }
 
 /* Draw a string of characters with similar attributes. */
 void
 VteTerminalPrivate::draw_cells(struct _vte_draw_text_request *items,
                                gssize n,
-                               guint fore,
-                               guint back,
+                               uint32_t fore,
+                               uint32_t back,
+                               uint32_t deco,
                                bool clear,
                                bool draw_default_bg,
-                               bool bold,
-                               bool italic,
-                               bool underline,
-                               bool strikethrough,
+                               uint32_t attr,
                                bool hyperlink,
                                bool hilite,
-                               bool boxed,
                                int column_width,
                                int row_height)
 {
 	int i, x, y;
 	gint columns = 0;
-	vte::color::rgb fg, bg;
+        vte::color::rgb fg, bg, dc;
 
 	g_assert(n > 0);
+#if 0
 	_VTE_DEBUG_IF(VTE_DEBUG_CELLS) {
 		GString *str = g_string_new (NULL);
 		gchar *tmp;
@@ -8832,18 +8998,24 @@ VteTerminalPrivate::draw_cells(struct _vte_draw_text_request *items,
 			g_string_append_unichar (str, items[i].c);
 		}
 		tmp = g_string_free (str, FALSE);
-		g_printerr ("draw_cells('%s', fore=%d, back=%d, bold=%d,"
-                                " ul=%d, strike=%d,"
+                g_printerr ("draw_cells('%s', fore=%d, back=%d, deco=%d, bold=%d,"
+                                " ul=%d, strike=%d, ol=%d, blink=%d,"
                                 " hyperlink=%d, hilite=%d, boxed=%d)\n",
-				tmp, fore, back, bold,
-                                underline, strikethrough,
+                                tmp, fore, back, deco, bold,
+                                underline, strikethrough, overline, blink,
                                 hyperlink, hilite, boxed);
 		g_free (tmp);
 	}
+#endif
 
-	bold = bold && m_allow_bold;
-	rgb_from_index(fore, fg);
-	rgb_from_index(back, bg);
+	auto bold = (attr & VTE_ATTR_BOLD) && m_allow_bold;
+        rgb_from_index<8, 8, 8>(fore, fg);
+        rgb_from_index<8, 8, 8>(back, bg);
+        // FIXMEchpe defer resolving deco color until we actually need to draw an underline?
+        if (deco == VTE_DEFAULT_FG)
+                dc = fg;
+        else
+                rgb_from_index<4, 5, 4>(deco, dc);
 
 	i = 0;
 	do {
@@ -8864,13 +9036,30 @@ VteTerminalPrivate::draw_cells(struct _vte_draw_text_request *items,
 		}
 	} while (i < n);
 
-	_vte_draw_text(m_draw,
-			items, n,
-			&fg, VTE_DRAW_OPAQUE,
-			_vte_draw_get_style(bold, italic));
+        if (attr & VTE_ATTR_BLINK) {
+                /* Notify the caller that cells with the "blink" attribute were encountered (regardless of
+                 * whether they're actually painted or skipped now), so that the caller can set up a timer
+                 * to make them blink if it wishes to. */
+                m_text_to_blink = true;
 
-	/* Draw whatever SFX are required. */
-        if (underline | strikethrough | hyperlink | hilite | boxed) {
+                /* This is for the "off" state of blinking text. Invisible text could also be handled here,
+                 * but it's not, it's handled outside by not even calling this method.
+                 * Setting fg = bg and painting the text would not work for two reasons: it'd be opaque
+                 * even if the background is translucent, and this method can be called with a continuous
+                 * run of identical fg, yet different bg colored cells. So we simply bail out. */
+                if (!m_text_blink_state)
+                        return;
+        }
+
+        /* Draw whatever SFX are required. Do this before drawing the letters,
+         * so that if the descent of a letter crosses an underline of a different color,
+         * it's the letter's color that wins. Other kinds of decorations always have the
+         * same color as the text, so the order is irrelevant there. */
+        if ((attr & (VTE_ATTR_UNDERLINE_MASK |
+                     VTE_ATTR_STRIKETHROUGH_MASK |
+                     VTE_ATTR_OVERLINE_MASK |
+                     VTE_ATTR_BOXED_MASK)) |
+            hyperlink | hilite) {
 		i = 0;
 		do {
 			x = items[i].x;
@@ -8878,51 +9067,92 @@ VteTerminalPrivate::draw_cells(struct _vte_draw_text_request *items,
 			for (columns = 0; i < n && items[i].y == y; i++) {
 				columns += items[i].columns;
 			}
-			if (underline) {
+                        switch (vte_attr_get_value(attr, VTE_ATTR_UNDERLINE_VALUE_MASK, VTE_ATTR_UNDERLINE_SHIFT)) {
+                        case 1:
                                 _vte_draw_draw_line(m_draw,
-						x,
-						y + m_underline_position,
-						x + (columns * column_width) - 1,
-                                                    y + m_underline_position + m_line_thickness - 1,
+                                                    x,
+                                                    y + m_underline_position,
+                                                    x + (columns * column_width) - 1,
+                                                    y + m_underline_position + m_underline_thickness - 1,
+                                                    VTE_LINE_WIDTH,
+                                                    &dc, VTE_DRAW_OPAQUE);
+                                break;
+                        case 2:
+                                _vte_draw_draw_line(m_draw,
+                                                    x,
+                                                    y + m_double_underline_position,
+                                                    x + (columns * column_width) - 1,
+                                                    y + m_double_underline_position + m_double_underline_thickness - 1,
+                                                    VTE_LINE_WIDTH,
+                                                    &dc, VTE_DRAW_OPAQUE);
+                                _vte_draw_draw_line(m_draw,
+                                                    x,
+                                                    y + m_double_underline_position + 2 * m_double_underline_thickness,
+                                                    x + (columns * column_width) - 1,
+                                                    y + m_double_underline_position + 3 * m_double_underline_thickness - 1,
+                                                    VTE_LINE_WIDTH,
+                                                    &dc, VTE_DRAW_OPAQUE);
+                                break;
+                        case 3:
+                                _vte_draw_draw_undercurl(m_draw,
+                                                         x,
+                                                         y + m_undercurl_position,
+                                                         m_undercurl_thickness,
+                                                         columns,
+                                                         &dc, VTE_DRAW_OPAQUE);
+                                break;
+			}
+			if (attr & VTE_ATTR_STRIKETHROUGH) {
+                                _vte_draw_draw_line(m_draw,
+                                                    x,
+                                                    y + m_strikethrough_position,
+                                                    x + (columns * column_width) - 1,
+                                                    y + m_strikethrough_position + m_strikethrough_thickness - 1,
                                                     VTE_LINE_WIDTH,
                                                     &fg, VTE_DRAW_OPAQUE);
 			}
-			if (strikethrough) {
+                        if (attr & VTE_ATTR_OVERLINE) {
                                 _vte_draw_draw_line(m_draw,
-						x,
-						y + m_strikethrough_position,
-						x + (columns * column_width) - 1,
-                                                       y + m_strikethrough_position + m_line_thickness - 1,
-                                                       VTE_LINE_WIDTH,
-                                                       &fg, VTE_DRAW_OPAQUE);
-			}
+                                                    x,
+                                                    y + m_overline_position,
+                                                    x + (columns * column_width) - 1,
+                                                    y + m_overline_position + m_overline_thickness - 1,
+                                                    VTE_LINE_WIDTH,
+                                                    &fg, VTE_DRAW_OPAQUE);
+                        }
 			if (hilite) {
                                 _vte_draw_draw_line(m_draw,
-						x,
-						y + row_height - 1,
-						x + (columns * column_width) - 1,
-                                                       y + row_height - 1,
-                                                       VTE_LINE_WIDTH,
-                                                       &fg, VTE_DRAW_OPAQUE);
+                                                    x,
+                                                    y + m_regex_underline_position,
+                                                    x + (columns * column_width) - 1,
+                                                    y + m_regex_underline_position + m_regex_underline_thickness - 1,
+                                                    VTE_LINE_WIDTH,
+                                                    &fg, VTE_DRAW_OPAQUE);
                         } else if (hyperlink) {
                                 for (double j = 1.0 / 6.0; j < columns; j += 0.5) {
                                         _vte_draw_fill_rectangle(m_draw,
                                                                  x + j * column_width,
-                                                                 y + row_height - 1,
+                                                                 y + m_regex_underline_position,
                                                                  MAX(column_width / 6.0, 1.0),
-                                                                 1,
+                                                                 m_regex_underline_thickness,
                                                                  &fg, VTE_DRAW_OPAQUE);
                                 }
                         }
-			if (boxed) {
+			if (attr & VTE_ATTR_BOXED) {
                                 _vte_draw_draw_rectangle(m_draw,
 						x, y,
 						MAX(0, (columns * column_width)),
                                                          MAX(0, row_height),
                                                          &fg, VTE_DRAW_OPAQUE);
 			}
-		}while (i < n);
+                } while (i < n);
 	}
+
+        _vte_draw_text(m_draw,
+                       items, n,
+                       &fg, VTE_DRAW_OPAQUE,
+                       _vte_draw_get_style(attr & VTE_ATTR_BOLD,
+                                           attr & VTE_ATTR_ITALIC));
 }
 
 /* FIXME: we don't have a way to tell GTK+ what the default text attributes
@@ -8994,9 +9224,8 @@ VteTerminalPrivate::fudge_pango_colors(GSList *attributes,
 				(props[i].bg.red == 0) &&
 				(props[i].bg.green == 0) &&
 				(props[i].bg.blue == 0)) {
-                        cells[i].attr.fore = m_color_defaults.attr.fore;
-                        cells[i].attr.back = m_color_defaults.attr.back;
-			cells[i].attr.reverse = TRUE;
+                        cells[i].attr.copy_colors(m_color_defaults.attr);
+			cells[i].attr.set_reverse(true);
 		}
 	}
 }
@@ -9015,18 +9244,32 @@ VteTerminalPrivate::apply_pango_attr(PangoAttribute *attr,
 	case PANGO_ATTR_FOREGROUND:
 	case PANGO_ATTR_BACKGROUND:
 		attrcolor = (PangoAttrColor*) attr;
-		ival = VTE_RGB_COLOR |
-		       ((attrcolor->color.red & 0xFF00) << 8) |
-		       ((attrcolor->color.green & 0xFF00)) |
-		       ((attrcolor->color.blue & 0xFF00) >> 8);
+                ival = VTE_RGB_COLOR(8, 8, 8,
+                                     ((attrcolor->color.red & 0xFF00) >> 8),
+                                     ((attrcolor->color.green & 0xFF00) >> 8),
+                                     ((attrcolor->color.blue & 0xFF00) >> 8));
 		for (i = attr->start_index;
 		     i < attr->end_index && i < n_cells;
 		     i++) {
 			if (attr->klass->type == PANGO_ATTR_FOREGROUND) {
-				cells[i].attr.fore = ival;
+                                cells[i].attr.set_fore(ival);
 			}
 			if (attr->klass->type == PANGO_ATTR_BACKGROUND) {
-				cells[i].attr.back = ival;
+                                cells[i].attr.set_back(ival);
+			}
+		}
+		break;
+	case PANGO_ATTR_UNDERLINE_COLOR:
+		attrcolor = (PangoAttrColor*) attr;
+                ival = VTE_RGB_COLOR(4, 5, 4,
+                                     ((attrcolor->color.red & 0xFF00) >> 8),
+                                     ((attrcolor->color.green & 0xFF00) >> 8),
+                                     ((attrcolor->color.blue & 0xFF00) >> 8));
+		for (i = attr->start_index;
+		     i < attr->end_index && i < n_cells;
+		     i++) {
+			if (attr->klass->type == PANGO_ATTR_UNDERLINE) {
+                                cells[i].attr.set_deco(ival);
 			}
 		}
 		break;
@@ -9036,7 +9279,7 @@ VteTerminalPrivate::apply_pango_attr(PangoAttribute *attr,
 		for (i = attr->start_index;
 		     (i < attr->end_index) && (i < n_cells);
 		     i++) {
-			cells[i].attr.strikethrough = (ival != FALSE);
+			cells[i].attr.set_strikethrough(ival != FALSE);
 		}
 		break;
 	case PANGO_ATTR_UNDERLINE:
@@ -9045,7 +9288,23 @@ VteTerminalPrivate::apply_pango_attr(PangoAttribute *attr,
 		for (i = attr->start_index;
 		     (i < attr->end_index) && (i < n_cells);
 		     i++) {
-			cells[i].attr.underline = (ival != PANGO_UNDERLINE_NONE);
+                        unsigned int underline = 0;
+                        switch (ival) {
+                        case PANGO_UNDERLINE_SINGLE:
+                                underline = 1;
+                                break;
+                        case PANGO_UNDERLINE_DOUBLE:
+                                underline = 2;
+                                break;
+                        case PANGO_UNDERLINE_ERROR:
+                                underline = 3; /* wavy */
+                                break;
+                        case PANGO_UNDERLINE_NONE:
+                        case PANGO_UNDERLINE_LOW: /* FIXME */
+                                underline = 0;
+                                break;
+                        }
+			cells[i].attr.set_underline(underline);
 		}
 		break;
 	case PANGO_ATTR_WEIGHT:
@@ -9054,7 +9313,16 @@ VteTerminalPrivate::apply_pango_attr(PangoAttribute *attr,
 		for (i = attr->start_index;
 		     (i < attr->end_index) && (i < n_cells);
 		     i++) {
-			cells[i].attr.bold = (ival >= PANGO_WEIGHT_BOLD);
+			cells[i].attr.set_bold(ival >= PANGO_WEIGHT_BOLD);
+		}
+		break;
+	case PANGO_ATTR_STYLE:
+		attrint = (PangoAttrInt*) attr;
+		ival = attrint->value;
+		for (i = attr->start_index;
+		     (i < attr->end_index) && (i < n_cells);
+		     i++) {
+			cells[i].attr.set_italic(ival != PANGO_STYLE_NORMAL);
 		}
 		break;
 	default:
@@ -9123,7 +9391,7 @@ VteTerminalPrivate::draw_cells_with_attributes(struct _vte_draw_text_request *it
         int i, j, cell_count;
 	VteCell *cells;
 	char scratch_buf[VTE_UTF8_BPC];
-	guint fore, back;
+        guint fore, back, deco;
 
 	/* Note: since this function is only called with the pre-edit text,
 	 * all the items contain gunichar only, not vteunistr. */
@@ -9135,17 +9403,15 @@ VteTerminalPrivate::draw_cells_with_attributes(struct _vte_draw_text_request *it
 	cells = g_new(VteCell, cell_count);
 	translate_pango_cells(attrs, cells, cell_count);
 	for (i = 0, j = 0; i < n; i++) {
-		determine_colors(&cells[j], false, &fore, &back);
+                determine_colors(&cells[j], false, &fore, &back, &deco);
 		draw_cells(items + i, 1,
 					fore,
 					back,
+                                        deco,
 					TRUE, draw_default_bg,
-					cells[j].attr.bold,
-					cells[j].attr.italic,
-					cells[j].attr.underline,
-					cells[j].attr.strikethrough,
+					cells[j].attr.attr,
                                         m_allow_hyperlink && cells[j].attr.hyperlink_idx != 0,
-					FALSE, FALSE, column_width, height);
+					FALSE, column_width, height);
 		j += g_unichar_to_utf8(items[i].c, scratch_buf);
 	}
 	g_free(cells);
@@ -9170,10 +9436,9 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
         vte::grid::row_t row, rows;
         vte::grid::column_t i, j;
         long x, y;
-	guint fore, nfore, back, nback;
-        gboolean underline, nunderline, bold, nbold, italic, nitalic,
-                 hyperlink, nhyperlink, hilite, nhilite,
-		 selected, nselected, strikethrough, nstrikethrough;
+        guint fore, nfore, back, nback, deco, ndeco;
+        gboolean hyperlink, nhyperlink, hilite, nhilite,
+                selected, nselected;
 	guint item_count;
 	const VteCell *cell;
 	VteRowData const* row_data;
@@ -9194,7 +9459,7 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 		if (row_data != NULL) {
 			cell = _vte_row_data_get (row_data, i);
 			if (cell != NULL) {
-				while (cell->attr.fragment && i > 0) {
+				while (cell->attr.fragment() && i > 0) {
 					cell = _vte_row_data_get (row_data, --i);
 				}
 			}
@@ -9204,10 +9469,10 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 				cell = _vte_row_data_get (row_data, i);
 				/* Find the colors for this cell. */
 				selected = cell_is_selected(i, row);
-				determine_colors(cell, selected, &fore, &back);
+                                determine_colors(cell, selected, &fore, &back, &deco);
 
-				bold = cell && cell->attr.bold;
-				j = i + (cell ? cell->attr.columns : 1);
+				bool bold = cell && cell->attr.bold();
+				j = i + (cell ? cell->attr.columns() : 1);
 
 				while (j < end_column){
 					/* Retrieve the cell. */
@@ -9215,7 +9480,7 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 					/* Don't render fragments of multicolumn characters
 					 * which have the same attributes as the initial
 					 * portions. */
-					if (cell != NULL && cell->attr.fragment) {
+					if (cell != NULL && cell->attr.fragment()) {
 						j++;
 						continue;
 					}
@@ -9223,18 +9488,18 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 					 * compare visual attributes to the first character
 					 * in this chunk. */
 					selected = cell_is_selected(j, row);
-					determine_colors(cell, selected, &nfore, &nback);
+                                        determine_colors(cell, selected, &nfore, &nback, &ndeco);
 					if (nback != back) {
 						break;
 					}
-					bold = cell && cell->attr.bold;
-					j += cell ? cell->attr.columns : 1;
+					bold = cell && cell->attr.bold();
+					j += cell ? cell->attr.columns() : 1;
 				}
 				if (back != VTE_DEFAULT_BG) {
 					vte::color::rgb bg;
 					gint bold_offset = _vte_draw_has_bold(m_draw,
 											VTE_DRAW_BOLD) ? 0 : bold;
-					rgb_from_index(back, bg);
+                                        rgb_from_index<8, 8, 8>(back, bg);
 					_vte_draw_fill_rectangle (
 							m_draw,
 							x + i * column_width,
@@ -9258,10 +9523,10 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 					}
 					j++;
 				}
-				determine_colors(nullptr, selected, &fore, &back);
+                                determine_colors(nullptr, selected, &fore, &back, &deco);
 				if (back != VTE_DEFAULT_BG) {
 					vte::color::rgb bg;
-					rgb_from_index(back, bg);
+                                        rgb_from_index<8, 8, 8>(back, bg);
 					_vte_draw_fill_rectangle (m_draw,
 								  x + i *column_width,
 								  y,
@@ -9294,7 +9559,7 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 		if (cell == NULL) {
 			goto fg_skip_row;
 		}
-		while (cell->attr.fragment && i > 0)
+		while (cell->attr.fragment() && i > 0)
 			cell = _vte_row_data_get (row_data, --i);
 
 		/* Walk the line. */
@@ -9304,12 +9569,13 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 			if (cell == NULL) {
 				goto fg_skip_row;
 			}
-			while (cell->c == 0 || cell->attr.invisible ||
+			while (cell->c == 0 || cell->attr.invisible() ||
 					(cell->c == ' ' &&
-					 !cell->attr.underline &&
-                                         !cell->attr.strikethrough &&
+                                         cell->attr.has_none(VTE_ATTR_UNDERLINE_MASK |
+                                                             VTE_ATTR_STRIKETHROUGH_MASK |
+                                                             VTE_ATTR_OVERLINE_MASK) &&
                                          (!m_allow_hyperlink || cell->attr.hyperlink_idx == 0)) ||
-					cell->attr.fragment) {
+                               cell->attr.fragment()) {
 				if (++i >= end_column) {
 					goto fg_skip_row;
 				}
@@ -9320,12 +9586,11 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 			}
 			/* Find the colors for this cell. */
 			selected = cell_is_selected(i, row);
-			determine_colors(cell, selected, &fore, &back);
-			underline = cell->attr.underline;
-			strikethrough = cell->attr.strikethrough;
+                        determine_colors(cell, selected, &fore, &back, &deco);
+
+                        uint32_t const attr = cell->attr.attr;
+
                         hyperlink = (m_allow_hyperlink && cell->attr.hyperlink_idx != 0);
-			bold = cell->attr.bold;
-			italic = cell->attr.italic;
                         if (cell->attr.hyperlink_idx != 0 && cell->attr.hyperlink_idx == m_hyperlink_hover_idx) {
                                 hilite = true;
                         } else if (m_hyperlink_hover_idx == 0 && m_show_match) {
@@ -9335,7 +9600,7 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 			}
 
 			items[0].c = cell->c;
-			items[0].columns = cell->attr.columns;
+			items[0].columns = cell->attr.columns();
 			items[0].x = start_x + i * column_width;
 			items[0].y = y;
 			j = i + items[0].columns;
@@ -9349,10 +9614,9 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 					if (cell == NULL) {
 						goto fg_next_row;
 					}
-					/* Don't render blank cells or fragments of multicolumn characters
-					 * which have the same attributes as the initial
-					 * portions.  Don't render invisible cells */
-					if (cell->attr.fragment || cell->attr.invisible) {
+                                        /* Ignore the attributes on a fragment, the attributes
+                                         * of the preceding character cell should apply. */
+                                        if (cell->attr.fragment()) {
 						j++;
 						continue;
 					}
@@ -9360,7 +9624,10 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 						/* only break the run if we
 						 * are drawing attributes
 						 */
-                                                if (underline || strikethrough || hyperlink || hilite) {
+                                                if ((attr & (VTE_ATTR_UNDERLINE_MASK |
+                                                             VTE_ATTR_STRIKETHROUGH_MASK |
+                                                             VTE_ATTR_OVERLINE_MASK)) |
+                                                    hyperlink | hilite) {
 							break;
 						} else {
 							j++;
@@ -9371,27 +9638,27 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 					 * compare visual attributes to the first character
 					 * in this chunk. */
 					selected = cell_is_selected(j, row);
-					determine_colors(cell, selected, &nfore, &nback);
+                                        determine_colors(cell, selected, &nfore, &nback, &ndeco);
 					if (nfore != fore) {
 						break;
 					}
-					nbold = cell->attr.bold;
-					if (nbold != bold) {
-						break;
-					}
-					nitalic = cell->attr.italic;
-					if (nitalic != italic) {
-						break;
-					}
-					/* Break up underlined/not-underlined text. */
-					nunderline = cell->attr.underline;
-					if (nunderline != underline) {
-						break;
-					}
-					nstrikethrough = cell->attr.strikethrough;
-					if (nstrikethrough != strikethrough) {
-						break;
-					}
+                                        if (ndeco != deco) {
+                                                break;
+                                        }
+
+                                        /* Bold, italic, underline, strikethrough,
+                                         * overline, blink, or invisible differ;
+                                         * break the run.
+                                         */
+                                        if ((cell->attr.attr ^ attr) & (VTE_ATTR_BOLD_MASK |
+                                                                        VTE_ATTR_ITALIC_MASK |
+                                                                        VTE_ATTR_UNDERLINE_MASK |
+                                                                        VTE_ATTR_STRIKETHROUGH_MASK |
+                                                                        VTE_ATTR_OVERLINE_MASK |
+                                                                        VTE_ATTR_BLINK_MASK |
+                                                                        VTE_ATTR_INVISIBLE_MASK))
+                                                break;
+
                                         nhyperlink = (m_allow_hyperlink && cell->attr.hyperlink_idx != 0);
                                         if (nhyperlink != hyperlink) {
                                                 break;
@@ -9408,7 +9675,7 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 					}
 					/* Add this cell to the draw list. */
 					items[item_count].c = cell->c;
-					items[item_count].columns = cell->attr.columns;
+					items[item_count].columns = cell->attr.columns();
 					items[item_count].x = start_x + j * column_width;
 					items[item_count].y = y;
 					j +=  items[item_count].columns;
@@ -9438,7 +9705,7 @@ fg_next_row:
 					j = start_column;
 					cell = _vte_row_data_get (row_data, j);
 				} while (cell == NULL);
-				while (cell->attr.fragment && j > 0) {
+				while (cell->attr.fragment() && j > 0) {
 					cell = _vte_row_data_get (row_data, --j);
 				}
 			} while (TRUE);
@@ -9447,9 +9714,9 @@ fg_draw:
 			draw_cells(
 					items,
 					item_count,
-					fore, back, FALSE, FALSE,
-					bold, italic, underline,
-                                        strikethrough, hyperlink, hilite, FALSE,
+                                        fore, back, deco, FALSE, FALSE,
+                                        attr /* & VTE_ATTR_ALL_MASK */,
+                                        hyperlink, hilite,
 					column_width, row_height);
 			item_count = 1;
 			/* We'll need to continue at the first cell which didn't
@@ -9480,16 +9747,16 @@ VteTerminalPrivate::expand_rectangle(cairo_rectangle_int_t& rect) const
         if (row_stop <= row)
                 return;
 
-        vte::grid::column_t col = MAX(0, (rect.x - 1) / m_char_width);
-        vte::grid::column_t col_stop = MIN(howmany(rect.width + rect.x + 1, m_char_width), m_column_count);
+        vte::grid::column_t col = MAX(0, (rect.x - 1) / m_cell_width);
+        vte::grid::column_t col_stop = MIN(howmany(rect.width + rect.x + 1, m_cell_width), m_column_count);
         if (col_stop <= col)
                 return;
 
         cairo_rectangle_int_t old_rect = rect;
-        rect.x = col * m_char_width;
-        rect.width = (col_stop - col) * m_char_width;
+        rect.x = col * m_cell_width;
+        rect.width = (col_stop - col) * m_cell_width;
         rect.y = row_to_pixel(row);
-        rect.height = (row_stop - row) * m_char_height;
+        rect.height = (row_stop - row) * m_cell_height;
 
         _vte_debug_print (VTE_DEBUG_UPDATES,
                           "expand_rectangle"
@@ -9516,8 +9783,8 @@ VteTerminalPrivate::paint_area(GdkRectangle const* area)
 	if (row_stop <= row) {
 		return;
 	}
-	col = MAX(0, area->x / m_char_width);
-	col_stop = MIN((area->width + area->x) / m_char_width,
+	col = MAX(0, area->x / m_cell_width);
+	col_stop = MIN((area->width + area->x) / m_cell_width,
 		       m_column_count);
 	if (col_stop <= col) {
 		return;
@@ -9529,20 +9796,20 @@ VteTerminalPrivate::paint_area(GdkRectangle const* area)
 			" [(%ld,%ld)x(%ld,%ld) pixels]\n",
 			area->x, area->y, area->width, area->height,
 			col, row, col_stop - col, row_stop - row,
-			col * m_char_width,
-			row * m_char_height,
-			(col_stop - col) * m_char_width,
-			(row_stop - row) * m_char_height);
+			col * m_cell_width,
+			row * m_cell_height,
+			(col_stop - col) * m_cell_width,
+			(row_stop - row) * m_cell_height);
 
 	/* Now we're ready to draw the text.  Iterate over the rows we
 	 * need to draw. */
 	draw_rows(m_screen,
 			      row, row_stop,
 			      col, col_stop,
-			      col * m_char_width,
+			      col * m_cell_width,
 			      row_to_pixel(row),
-			      m_char_width,
-			      m_char_height);
+			      m_cell_width,
+			      m_cell_height);
 }
 
 void
@@ -9551,8 +9818,9 @@ VteTerminalPrivate::paint_cursor()
 	struct _vte_draw_text_request item;
         vte::grid::row_t drow;
         vte::grid::column_t col;
-	long width, height, cursor_width;
-	guint fore, back;
+        int width, height, cursor_width;
+        guint style = 0;
+        guint fore, back, deco;
 	vte::color::rgb bg;
 	int x, y;
 	gboolean blink, selected, focus;
@@ -9565,8 +9833,8 @@ VteTerminalPrivate::paint_cursor()
 
         col = m_screen->cursor.col;
         drow = m_screen->cursor.row;
-	width = m_char_width;
-	height = m_char_height;
+	width = m_cell_width;
+	height = m_cell_height;
 
         /* TODOegmont: clamp on rows? tricky... */
 	if (CLAMP(col, 0, m_column_count - 1) != col)
@@ -9581,29 +9849,23 @@ VteTerminalPrivate::paint_cursor()
         /* Find the first cell of the character "under" the cursor.
          * This is for CJK.  For TAB, paint the cursor where it really is. */
 	auto cell = find_charcell(col, drow);
-        while (cell != NULL && cell->attr.fragment && cell->c != '\t' && col > 0) {
+        while (cell != NULL && cell->attr.fragment() && cell->c != '\t' && col > 0) {
 		col--;
 		cell = find_charcell(col, drow);
 	}
 
 	/* Draw the cursor. */
 	item.c = (cell && cell->c) ? cell->c : ' ';
-	item.columns = item.c == '\t' ? 1 : cell ? cell->attr.columns : 1;
+	item.columns = item.c == '\t' ? 1 : cell ? cell->attr.columns() : 1;
 	item.x = col * width;
 	item.y = row_to_pixel(drow);
-	cursor_width = item.columns * width;
 	if (cell && cell->c != 0) {
-		guint style;
-		gint cw;
-		style = _vte_draw_get_style(cell->attr.bold, cell->attr.italic);
-		cw = _vte_draw_get_char_width (m_draw, cell->c,
-					cell->attr.columns, style);
-		cursor_width = MAX(cursor_width, cw);
+		style = _vte_draw_get_style(cell->attr.bold(), cell->attr.italic());
 	}
 
 	selected = cell_is_selected(col, drow);
-	determine_cursor_colors(cell, selected, &fore, &back);
-	rgb_from_index(back, bg);
+        determine_cursor_colors(cell, selected, &fore, &back, &deco);
+        rgb_from_index<8, 8, 8>(back, bg);
 
 	x = item.x;
 	y = item.y;
@@ -9611,33 +9873,65 @@ VteTerminalPrivate::paint_cursor()
         switch (decscusr_cursor_shape()) {
 
 		case VTE_CURSOR_SHAPE_IBEAM: {
+                        /* Draw at the very left of the cell (before the spacing), even in case of CJK.
+                         * IMO (egmont) not overrunning the letter improves readability, vertical movement
+                         * looks good (no zigzag even when a somewhat wider glyph that starts filling up
+                         * the left spacing, or CJK that begins further to the right is encountered),
+                         * and also this is where it looks good if background colors change, including
+                         * Shift+arrows highlighting experience in some editors. As per the behavior of
+                         * word processors, don't increase the height by the line spacing. */
                         int stem_width;
 
-                        stem_width = (int) (((float) height) * m_cursor_aspect_ratio + 0.5);
-                        stem_width = CLAMP (stem_width, VTE_LINE_WIDTH, cursor_width);
+                        stem_width = (int) (((float) (m_char_ascent + m_char_descent)) * m_cursor_aspect_ratio + 0.5);
+                        stem_width = CLAMP (stem_width, VTE_LINE_WIDTH, m_cell_width);
 
                         _vte_draw_fill_rectangle(m_draw,
-                                                    x, y, stem_width, height,
+                                                 x, y + m_char_padding.top, stem_width, m_char_ascent + m_char_descent,
                                                  &bg, VTE_DRAW_OPAQUE);
 			break;
                 }
 
 		case VTE_CURSOR_SHAPE_UNDERLINE: {
-                        int line_height;
+                        /* The width is at least the overall width of the cell (or two cells) minus the two
+                         * half spacings on the two edges. That is, underlines under a CJK are more than twice
+                         * as wide as narrow characters in case of letter spacing. Plus, if necessary, the width
+                         * is increased to span under the entire glyph. Vertical position is not affected by
+                         * line spacing. */
+
+                        int line_height, left, right;
 
 			/* use height (not width) so underline and ibeam will
 			 * be equally visible */
-                        line_height = (int) (((float) height) * m_cursor_aspect_ratio + 0.5);
-                        line_height = CLAMP (line_height, VTE_LINE_WIDTH, height);
+                        line_height = (int) (((float) (m_char_ascent + m_char_descent)) * m_cursor_aspect_ratio + 0.5);
+                        line_height = CLAMP (line_height, VTE_LINE_WIDTH, m_char_ascent + m_char_descent);
+
+                        left = m_char_padding.left;
+                        right = item.columns * m_cell_width - m_char_padding.right;
+
+                        if (cell && cell->c != 0 && cell->c != ' ' && cell->c != '\t') {
+                                int l, r;
+                                _vte_draw_get_char_edges (m_draw, cell->c, cell->attr.columns(), style, &l, &r);
+                                left = MIN(left, l);
+                                right = MAX(right, r);
+                        }
 
                         _vte_draw_fill_rectangle(m_draw,
-						     x, y + height - line_height,
-                                                 cursor_width, line_height,
+                                                 x + left, y + m_cell_height - m_char_padding.bottom - line_height,
+                                                 right - left, line_height,
                                                  &bg, VTE_DRAW_OPAQUE);
 			break;
                 }
 
 		case VTE_CURSOR_SHAPE_BLOCK:
+                        /* Include the spacings in the cursor, see bug 781479 comments 39-44.
+                         * Make the cursor even wider if the glyph is wider. */
+
+                        cursor_width = item.columns * width;
+                        if (cell && cell->c != 0 && cell->c != ' ' && cell->c != '\t') {
+                                int r;
+                                _vte_draw_get_char_edges (m_draw, cell->c, cell->attr.columns(), style, NULL, &r);
+                                cursor_width = MAX(cursor_width, r);
+			}
 
 			if (focus) {
 				/* just reverse the character under the cursor */
@@ -9646,16 +9940,12 @@ VteTerminalPrivate::paint_cursor()
                                                          cursor_width, height,
                                                          &bg, VTE_DRAW_OPAQUE);
 
-                                if (cell && cell->c != 0 && cell->c != ' ') {
+                                if (cell && cell->c != 0 && cell->c != ' ' && cell->c != '\t') {
                                         draw_cells(
                                                         &item, 1,
-                                                        fore, back, TRUE, FALSE,
-                                                        cell->attr.bold,
-                                                        cell->attr.italic,
-                                                        cell->attr.underline,
-                                                        cell->attr.strikethrough,
+                                                        fore, back, deco, TRUE, FALSE,
+                                                        cell->attr.attr,
                                                         m_allow_hyperlink && cell->attr.hyperlink_idx != 0,
-                                                        FALSE,
                                                         FALSE,
                                                         width,
                                                         height);
@@ -9681,14 +9971,13 @@ VteTerminalPrivate::paint_im_preedit_string()
 	int col, columns;
 	long width, height;
 	int i, len;
-	guint fore, back;
 
 	if (!m_im_preedit)
 		return;
 
 	/* Keep local copies of rendering information. */
-	width = m_char_width;
-	height = m_char_height;
+	width = m_cell_width;
+	height = m_cell_height;
 
 	/* Find out how many columns the pre-edit string takes up. */
 	columns = get_preedit_width(false);
@@ -9717,32 +10006,34 @@ VteTerminalPrivate::paint_im_preedit_string()
 			columns += items[i].columns;
 			preedit = g_utf8_next_char(preedit);
 		}
-		_vte_draw_clear(m_draw,
-				col * width,
-				row_to_pixel(m_screen->cursor.row),
-				width * columns,
-				height,
-                                get_color(VTE_DEFAULT_BG), m_background_alpha);
-                fore = m_color_defaults.attr.fore;
-                back = m_color_defaults.attr.back;
+                if (G_LIKELY(m_clear_background)) {
+                        _vte_draw_clear(m_draw,
+                                        col * width,
+                                        row_to_pixel(m_screen->cursor.row),
+                                        width * columns,
+                                        height,
+                                        get_color(VTE_DEFAULT_BG), m_background_alpha);
+                }
 		draw_cells_with_attributes(
 							items, len,
 							m_im_preedit_attrs,
 							TRUE,
 							width, height);
 		preedit_cursor = m_im_preedit_cursor;
+
 		if (preedit_cursor >= 0 && preedit_cursor < len) {
+                        uint32_t fore, back, deco;
+                        vte_color_triple_get(m_color_defaults.attr.colors(), &fore, &back, &deco);
+
 			/* Cursored letter in reverse. */
 			draw_cells(
 						&items[preedit_cursor], 1,
-						back, fore, TRUE, TRUE,
-						FALSE,
-						FALSE,
-						FALSE,
-						FALSE,
-                                                FALSE,
-						FALSE,
-						TRUE,
+                                                fore, back, deco,
+                                                TRUE,  /* clear */
+                                                TRUE,  /* draw_default_bg */
+                                                VTE_ATTR_NONE | VTE_ATTR_BOXED,
+                                                FALSE, /* hyperlink */
+                                                FALSE, /* hilite */
 						width, height);
 		}
 		g_free(items);
@@ -9756,6 +10047,8 @@ VteTerminalPrivate::widget_draw(cairo_t *cr)
         cairo_region_t *region;
         int allocated_width, allocated_height;
         int extra_area_for_cursor;
+        bool text_blink_enabled_now;
+        gint64 now = 0;
 
         if (!gdk_cairo_get_clip_rectangle (cr, &clip_rect))
                 return;
@@ -9776,9 +10069,11 @@ VteTerminalPrivate::widget_draw(cairo_t *cr)
 	/* Designate the start of the drawing operation and clear the area. */
 	_vte_draw_set_cairo(m_draw, cr);
 
-	_vte_draw_clear (m_draw, 0, 0,
-			 allocated_width, allocated_height,
-                         get_color(VTE_DEFAULT_BG), m_background_alpha);
+        if (G_LIKELY(m_clear_background)) {
+                _vte_draw_clear (m_draw, 0, 0,
+                                 allocated_width, allocated_height,
+                                 get_color(VTE_DEFAULT_BG), m_background_alpha);
+        }
 
         /* Clip vertically, for the sake of smooth scrolling. We want the top and bottom paddings to be unused.
          * Don't clip horizontally so that antialiasing can legally overflow to the right padding. */
@@ -9821,6 +10116,17 @@ VteTerminalPrivate::widget_draw(cairo_t *cr)
                 cairo_region_destroy(rr);
         }
 
+        /* Whether blinking text should be visible now */
+        m_text_blink_state = true;
+        text_blink_enabled_now = m_text_blink_mode & (m_has_focus ? VTE_TEXT_BLINK_FOCUSED : VTE_TEXT_BLINK_UNFOCUSED);
+        if (text_blink_enabled_now) {
+                now = g_get_monotonic_time() / 1000;
+                if (now % (m_text_blink_cycle * 2) >= m_text_blink_cycle)
+                        m_text_blink_state = false;
+        }
+        /* Painting will flip this if it encounters any cell with blink attribute */
+        m_text_to_blink = false;
+
         /* and now paint them */
         for (n = 0; n < n_rectangles; n++) {
                 paint_area(&rectangles[n]);
@@ -9848,6 +10154,19 @@ VteTerminalPrivate::widget_draw(cairo_t *cr)
 	_vte_draw_set_cairo(m_draw, NULL);
 
         cairo_region_destroy (region);
+
+        /* If painting encountered any cell with blink attribute, we might need to set up a timer.
+         * Blinking is implemented using a one-shot (not repeating) timer that keeps getting reinstalled
+         * here as long as blinking cells are encountered during (re)painting. This way there's no need
+         * for an explicit step to stop the timer when blinking cells are no longer present, this happens
+         * implicitly by the timer not getting reinstalled anymore (often after a final unnecessary but
+         * harmless repaint). */
+        if (G_UNLIKELY (m_text_to_blink && text_blink_enabled_now && m_text_blink_tag == 0))
+                m_text_blink_tag = g_timeout_add_full(G_PRIORITY_LOW,
+                                                      m_text_blink_cycle - now % m_text_blink_cycle,
+                                                      (GSourceFunc)invalidate_text_blink_cb,
+                                                      this,
+                                                      NULL);
 
         m_invalidated_all = FALSE;
 }
@@ -10009,12 +10328,36 @@ VteTerminalPrivate::set_audible_bell(bool setting)
 }
 
 bool
+VteTerminalPrivate::set_text_blink_mode(VteTextBlinkMode setting)
+{
+        if (setting == m_text_blink_mode)
+                return false;
+
+        m_text_blink_mode = setting;
+        invalidate_all();
+
+        return true;
+}
+
+bool
 VteTerminalPrivate::set_allow_bold(bool setting)
 {
         if (setting == m_allow_bold)
                 return false;
 
 	m_allow_bold = setting;
+	invalidate_all();
+
+        return true;
+}
+
+bool
+VteTerminalPrivate::set_bold_is_bright(bool setting)
+{
+        if (setting == m_bold_is_bright)
+                return false;
+
+	m_bold_is_bright = setting;
 	invalidate_all();
 
         return true;
@@ -10318,8 +10661,6 @@ VteTerminalPrivate::reset(bool clear_tabstops,
         m_autowrap = TRUE;
 	/* Enable meta-sends-escape. */
 	m_meta_sends_escape = TRUE;
-	/* Disable margin bell. */
-	m_margin_bell = FALSE;
         /* Disable DECCOLM mode. */
         m_deccolm_mode = FALSE;
 	/* Reset saved settings. */
@@ -10356,7 +10697,7 @@ VteTerminalPrivate::reset(bool clear_tabstops,
 		adjust_adjustments_full();
 	}
         /* DECSCUSR cursor style */
-        m_cursor_style = VTE_CURSOR_STYLE_TERMINAL_DEFAULT;
+        set_cursor_style(VTE_CURSOR_STYLE_TERMINAL_DEFAULT);
 	/* Do more stuff we refer to as a "full" reset. */
 	if (clear_tabstops) {
 		set_default_tabstops();
@@ -10878,10 +11219,6 @@ VteTerminalPrivate::invalidate_dirty_rects_and_process_updates()
         gtk_widget_queue_draw_region(m_widget, region);
 	cairo_region_destroy (region);
 
-	gdk_window_process_updates(gtk_widget_get_window(m_widget), FALSE);
-
-	_vte_debug_print (VTE_DEBUG_WORK, "-");
-
 	return true;
 }
 
@@ -10917,14 +11254,6 @@ update_repeat_timeout (gpointer data)
 		if (!again) {
                         remove_from_active_list(that);
 		}
-	}
-
-
-	if (g_active_terminals != nullptr) {
-		/* remove the idle source, and draw non-Terminals
-		 * (except for gdk/{directfb,quartz}!)
-		 */
-		gdk_window_process_all_updates ();
 	}
 
 	_vte_debug_print (VTE_DEBUG_WORK, "]");
@@ -10971,7 +11300,6 @@ static gboolean
 update_timeout (gpointer data)
 {
 	GList *l, *next;
-	gboolean redraw = FALSE;
 
         G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
 	gdk_threads_enter();
@@ -10997,14 +11325,7 @@ update_timeout (gpointer data)
 
                 that->process(true);
 
-		redraw |= that->invalidate_dirty_rects_and_process_updates();
-	}
-
-	if (redraw) {
-		/* remove the idle source, and draw non-Terminals
-		 * (except for gdk/{directfb,quartz}!)
-		 */
-		gdk_window_process_all_updates ();
+                that->invalidate_dirty_rects_and_process_updates();
 	}
 
 	_vte_debug_print (VTE_DEBUG_WORK, "}");
@@ -11122,17 +11443,23 @@ VteTerminalPrivate::search_rows(pcre2_match_context_8 *match_context,
                      match_data,
                      match_context);
 
-        if (r == PCRE2_ERROR_NOMATCH)
+        if (r == PCRE2_ERROR_NOMATCH) {
+                g_string_free (row_text, TRUE);
                 return false;
+        }
         // FIXME: handle partial matches (PCRE2_ERROR_PARTIAL)
-        if (r < 0)
+        if (r < 0) {
+                g_string_free (row_text, TRUE);
                 return false;
+        }
 
         ovector = pcre2_get_ovector_pointer_8(match_data);
         so = ovector[0];
         eo = ovector[1];
-        if (G_UNLIKELY(so == PCRE2_UNSET || eo == PCRE2_UNSET))
+        if (G_UNLIKELY(so == PCRE2_UNSET || eo == PCRE2_UNSET)) {
+                g_string_free (row_text, TRUE);
                 return false;
+        }
 
         start = so;
         end = eo;
@@ -11433,4 +11760,14 @@ VteTerminalPrivate::set_word_char_exceptions(char const* exceptions)
         m_word_char_exceptions_len = len;
 
         return true;
+}
+
+void
+VteTerminalPrivate::set_clear_background(bool setting)
+{
+        if (m_clear_background == setting)
+                return;
+
+        m_clear_background = setting;
+        invalidate_all();
 }

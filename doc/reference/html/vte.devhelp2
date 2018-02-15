@@ -23,6 +23,7 @@
     <sub name="Index of new symbols in 0.46" link="api-index-0-46.html"/>
     <sub name="Index of new symbols in 0.48" link="api-index-0-48.html"/>
     <sub name="Index of new symbols in 0.50" link="api-index-0-50.html"/>
+    <sub name="Index of new symbols in 0.52" link="api-index-0-52.html"/>
     <sub name="Annotation Glossary" link="annotation-glossary.html"/>
     <sub name="Licence" link="licence.html"/>
   </chapters>
@@ -45,12 +46,20 @@
     <keyword type="function" name="vte_terminal_get_audible_bell ()" link="VteTerminal.html#vte-terminal-get-audible-bell"/>
     <keyword type="function" name="vte_terminal_set_allow_bold ()" link="VteTerminal.html#vte-terminal-set-allow-bold"/>
     <keyword type="function" name="vte_terminal_get_allow_bold ()" link="VteTerminal.html#vte-terminal-get-allow-bold"/>
+    <keyword type="function" name="vte_terminal_set_bold_is_bright ()" link="VteTerminal.html#vte-terminal-set-bold-is-bright" since="0.52"/>
+    <keyword type="function" name="vte_terminal_get_bold_is_bright ()" link="VteTerminal.html#vte-terminal-get-bold-is-bright" since="0.52"/>
     <keyword type="function" name="vte_terminal_set_allow_hyperlink ()" link="VteTerminal.html#vte-terminal-set-allow-hyperlink" since="0.50"/>
     <keyword type="function" name="vte_terminal_get_allow_hyperlink ()" link="VteTerminal.html#vte-terminal-get-allow-hyperlink" since="0.50"/>
     <keyword type="function" name="vte_terminal_set_scroll_on_output ()" link="VteTerminal.html#vte-terminal-set-scroll-on-output"/>
+    <keyword type="function" name="vte_terminal_get_scroll_on_output ()" link="VteTerminal.html#vte-terminal-get-scroll-on-output" since="0.52"/>
     <keyword type="function" name="vte_terminal_set_scroll_on_keystroke ()" link="VteTerminal.html#vte-terminal-set-scroll-on-keystroke"/>
+    <keyword type="function" name="vte_terminal_get_scroll_on_keystroke ()" link="VteTerminal.html#vte-terminal-get-scroll-on-keystroke" since="0.52"/>
     <keyword type="function" name="vte_terminal_set_rewrap_on_resize ()" link="VteTerminal.html#vte-terminal-set-rewrap-on-resize"/>
     <keyword type="function" name="vte_terminal_get_rewrap_on_resize ()" link="VteTerminal.html#vte-terminal-get-rewrap-on-resize"/>
+    <keyword type="function" name="vte_terminal_set_cell_height_scale ()" link="VteTerminal.html#vte-terminal-set-cell-height-scale" since="0.52"/>
+    <keyword type="function" name="vte_terminal_get_cell_height_scale ()" link="VteTerminal.html#vte-terminal-get-cell-height-scale" since="0.52"/>
+    <keyword type="function" name="vte_terminal_set_cell_width_scale ()" link="VteTerminal.html#vte-terminal-set-cell-width-scale" since="0.52"/>
+    <keyword type="function" name="vte_terminal_get_cell_width_scale ()" link="VteTerminal.html#vte-terminal-get-cell-width-scale" since="0.52"/>
     <keyword type="function" name="vte_terminal_set_color_bold ()" link="VteTerminal.html#vte-terminal-set-color-bold"/>
     <keyword type="function" name="vte_terminal_set_color_foreground ()" link="VteTerminal.html#vte-terminal-set-color-foreground"/>
     <keyword type="function" name="vte_terminal_set_color_background ()" link="VteTerminal.html#vte-terminal-set-color-background"/>
@@ -64,7 +73,10 @@
     <keyword type="function" name="vte_terminal_get_cursor_shape ()" link="VteTerminal.html#vte-terminal-get-cursor-shape"/>
     <keyword type="function" name="vte_terminal_get_cursor_blink_mode ()" link="VteTerminal.html#vte-terminal-get-cursor-blink-mode"/>
     <keyword type="function" name="vte_terminal_set_cursor_blink_mode ()" link="VteTerminal.html#vte-terminal-set-cursor-blink-mode"/>
+    <keyword type="function" name="vte_terminal_get_text_blink_mode ()" link="VteTerminal.html#vte-terminal-get-text-blink-mode" since="0.52"/>
+    <keyword type="function" name="vte_terminal_set_text_blink_mode ()" link="VteTerminal.html#vte-terminal-set-text-blink-mode" since="0.52"/>
     <keyword type="function" name="vte_terminal_set_scrollback_lines ()" link="VteTerminal.html#vte-terminal-set-scrollback-lines"/>
+    <keyword type="function" name="vte_terminal_get_scrollback_lines ()" link="VteTerminal.html#vte-terminal-get-scrollback-lines" since="0.52"/>
     <keyword type="function" name="vte_terminal_set_font ()" link="VteTerminal.html#vte-terminal-set-font"/>
     <keyword type="function" name="vte_terminal_get_font ()" link="VteTerminal.html#vte-terminal-get-font"/>
     <keyword type="function" name="vte_terminal_get_has_selection ()" link="VteTerminal.html#vte-terminal-get-has-selection"/>
@@ -91,6 +103,8 @@
     <keyword type="function" name="vte_terminal_get_encoding ()" link="VteTerminal.html#vte-terminal-get-encoding"/>
     <keyword type="function" name="vte_terminal_set_word_char_exceptions ()" link="VteTerminal.html#vte-terminal-set-word-char-exceptions" since="0.40"/>
     <keyword type="function" name="vte_terminal_get_word_char_exceptions ()" link="VteTerminal.html#vte-terminal-get-word-char-exceptions" since="0.40"/>
+    <keyword type="function" name="vte_terminal_set_input_enabled ()" link="VteTerminal.html#vte-terminal-set-input-enabled"/>
+    <keyword type="function" name="vte_terminal_get_input_enabled ()" link="VteTerminal.html#vte-terminal-get-input-enabled"/>
     <keyword type="function" name="vte_terminal_write_contents_sync ()" link="VteTerminal.html#vte-terminal-write-contents-sync"/>
     <keyword type="function" name="vte_terminal_search_find_next ()" link="VteTerminal.html#vte-terminal-search-find-next"/>
     <keyword type="function" name="vte_terminal_search_find_previous ()" link="VteTerminal.html#vte-terminal-search-find-previous"/>
@@ -107,8 +121,7 @@
     <keyword type="function" name="vte_terminal_set_pty ()" link="VteTerminal.html#vte-terminal-set-pty"/>
     <keyword type="function" name="vte_terminal_pty_new_sync ()" link="VteTerminal.html#vte-terminal-pty-new-sync"/>
     <keyword type="function" name="vte_terminal_watch_child ()" link="VteTerminal.html#vte-terminal-watch-child"/>
-    <keyword type="function" name="vte_terminal_get_geometry_hints ()" link="VteTerminal.html#vte-terminal-get-geometry-hints"/>
-    <keyword type="function" name="vte_terminal_set_geometry_hints_for_window ()" link="VteTerminal.html#vte-terminal-set-geometry-hints-for-window"/>
+    <keyword type="function" name="vte_terminal_set_clear_background ()" link="VteTerminal.html#vte-terminal-set-clear-background" since="0.52"/>
     <keyword type="function" name="vte_terminal_get_char_height ()" link="VteTerminal.html#vte-terminal-get-char-height"/>
     <keyword type="function" name="vte_terminal_get_char_width ()" link="VteTerminal.html#vte-terminal-get-char-width"/>
     <keyword type="function" name="vte_terminal_get_column_count ()" link="VteTerminal.html#vte-terminal-get-column-count"/>
@@ -124,16 +137,22 @@
     <keyword type="function" name="vte_terminal_search_set_gregex ()" link="VteTerminal.html#vte-terminal-search-set-gregex" deprecated="0.46: use vte_terminal_search_set_regex() instead."/>
     <keyword type="function" name="vte_terminal_event_check_gregex_simple ()" link="VteTerminal.html#vte-terminal-event-check-gregex-simple" deprecated="0.46: Use vte_terminal_event_check_regex_simple() instead." since="0.44"/>
     <keyword type="function" name="vte_terminal_spawn_sync ()" link="VteTerminal.html#vte-terminal-spawn-sync" deprecated="0.48: Use vte_terminal_spawn_async() instead."/>
+    <keyword type="function" name="vte_terminal_get_geometry_hints ()" link="VteTerminal.html#vte-terminal-get-geometry-hints" deprecated="0.52"/>
+    <keyword type="function" name="vte_terminal_set_geometry_hints_for_window ()" link="VteTerminal.html#vte-terminal-set-geometry-hints-for-window" deprecated="0.52"/>
     <keyword type="struct" name="struct VteTerminal" link="VteTerminal.html#VteTerminal-struct"/>
     <keyword type="enum" name="enum VteCursorBlinkMode" link="VteTerminal.html#VteCursorBlinkMode"/>
     <keyword type="enum" name="enum VteCursorShape" link="VteTerminal.html#VteCursorShape"/>
     <keyword type="enum" name="enum VteEraseBinding" link="VteTerminal.html#VteEraseBinding"/>
+    <keyword type="enum" name="enum VteTextBlinkMode" link="VteTerminal.html#VteTextBlinkMode" since="0.52"/>
     <keyword type="enum" name="enum VteFormat" link="VteTerminal.html#VteFormat" since="0.50"/>
     <keyword type="enum" name="enum VteWriteFlags" link="VteTerminal.html#VteWriteFlags"/>
     <keyword type="property" name="The “allow-bold” property" link="VteTerminal.html#VteTerminal--allow-bold"/>
     <keyword type="property" name="The “allow-hyperlink” property" link="VteTerminal.html#VteTerminal--allow-hyperlink"/>
     <keyword type="property" name="The “audible-bell” property" link="VteTerminal.html#VteTerminal--audible-bell"/>
     <keyword type="property" name="The “backspace-binding” property" link="VteTerminal.html#VteTerminal--backspace-binding"/>
+    <keyword type="property" name="The “bold-is-bright” property" link="VteTerminal.html#VteTerminal--bold-is-bright"/>
+    <keyword type="property" name="The “cell-height-scale” property" link="VteTerminal.html#VteTerminal--cell-height-scale"/>
+    <keyword type="property" name="The “cell-width-scale” property" link="VteTerminal.html#VteTerminal--cell-width-scale"/>
     <keyword type="property" name="The “cjk-ambiguous-width” property" link="VteTerminal.html#VteTerminal--cjk-ambiguous-width"/>
     <keyword type="property" name="The “current-directory-uri” property" link="VteTerminal.html#VteTerminal--current-directory-uri"/>
     <keyword type="property" name="The “current-file-uri” property" link="VteTerminal.html#VteTerminal--current-file-uri"/>
@@ -152,6 +171,7 @@
     <keyword type="property" name="The “scroll-on-keystroke” property" link="VteTerminal.html#VteTerminal--scroll-on-keystroke"/>
     <keyword type="property" name="The “scroll-on-output” property" link="VteTerminal.html#VteTerminal--scroll-on-output"/>
     <keyword type="property" name="The “scrollback-lines” property" link="VteTerminal.html#VteTerminal--scrollback-lines"/>
+    <keyword type="property" name="The “text-blink-mode” property" link="VteTerminal.html#VteTerminal--text-blink-mode"/>
     <keyword type="property" name="The “window-title” property" link="VteTerminal.html#VteTerminal--window-title"/>
     <keyword type="property" name="The “word-char-exceptions” property" link="VteTerminal.html#VteTerminal--word-char-exceptions"/>
     <keyword type="signal" name="The “bell” signal" link="VteTerminal.html#VteTerminal-bell"/>
@@ -224,6 +244,10 @@
     <keyword type="constant" name="VTE_ERASE_ASCII_DELETE" link="VteTerminal.html#VTE-ERASE-ASCII-DELETE:CAPS"/>
     <keyword type="constant" name="VTE_ERASE_DELETE_SEQUENCE" link="VteTerminal.html#VTE-ERASE-DELETE-SEQUENCE:CAPS"/>
     <keyword type="constant" name="VTE_ERASE_TTY" link="VteTerminal.html#VTE-ERASE-TTY:CAPS"/>
+    <keyword type="constant" name="VTE_TEXT_BLINK_NEVER" link="VteTerminal.html#VTE-TEXT-BLINK-NEVER:CAPS"/>
+    <keyword type="constant" name="VTE_TEXT_BLINK_FOCUSED" link="VteTerminal.html#VTE-TEXT-BLINK-FOCUSED:CAPS"/>
+    <keyword type="constant" name="VTE_TEXT_BLINK_UNFOCUSED" link="VteTerminal.html#VTE-TEXT-BLINK-UNFOCUSED:CAPS"/>
+    <keyword type="constant" name="VTE_TEXT_BLINK_ALWAYS" link="VteTerminal.html#VTE-TEXT-BLINK-ALWAYS:CAPS"/>
     <keyword type="constant" name="VTE_FORMAT_TEXT" link="VteTerminal.html#VTE-FORMAT-TEXT:CAPS"/>
     <keyword type="constant" name="VTE_FORMAT_HTML" link="VteTerminal.html#VTE-FORMAT-HTML:CAPS"/>
     <keyword type="constant" name="VTE_WRITE_DEFAULT" link="VteTerminal.html#VTE-WRITE-DEFAULT:CAPS"/>

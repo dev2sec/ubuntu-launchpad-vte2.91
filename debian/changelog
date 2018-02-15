@@ -1,3 +1,11 @@
+vte2.91 (0.51.90-1) experimental; urgency=medium
+
+  * New upstream development release
+  * Drop obsolete Build-Depends on gperf
+  * debian/libvte-2.91-0.symbols: Add new symbols
+
+ -- Jeremy Bicha <jbicha@debian.org>  Thu, 15 Feb 2018 12:32:07 -0500
+
 vte2.91 (0.50.2-4) unstable; urgency=medium
 
   * Update Vcs fields for migration to https://salsa.debian.org/
