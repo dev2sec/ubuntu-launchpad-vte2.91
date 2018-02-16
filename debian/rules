@@ -19,10 +19,12 @@ CONFFLAGS_deb = \
 	--enable-glade-catalogue \
 	--enable-gtk-doc \
 	--enable-introspection \
+	--without-pcre2 \
 	--with-gnutls
 
 CONFFLAGS_udeb = \
 	--disable-gtk-doc \
+	--without-pcre2 \
 	--without-gnutls
 
 override_dh_auto_configure:
