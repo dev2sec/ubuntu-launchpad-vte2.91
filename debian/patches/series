@@ -1,2 +1,4 @@
 01_scroll_notebook.patch
+0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch
 pthread-vs-nostdlib.patch
+revert-pcre2.patch
