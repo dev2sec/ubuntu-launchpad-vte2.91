@@ -1,12 +1,22 @@
-From 08bbf3a8f7876955235368fc677e1a31dbd15b5b Mon Sep 17 00:00:00 2001
 From: Egmont Koblinger <egmont@gmail.com>
-Date: Sat, 20 Feb 2017 17:49:25 -0500
+Date: Mon, 20 Feb 2017 17:49:25 -0500
 Subject: Revert changes that require PCRE2
 
 Bug-Ubuntu: https://launchpad.net/bugs/1636666
+---
+ bindings/vala/Makefile.am |   4 +
+ bindings/vala/app.vala    |  51 +++--
+ configure.ac              |  23 ++-
+ src/app/app.cc            |  38 +++-
+ src/vte.cc                | 478 +++++++++++++++++++++++++++++++++++++++-------
+ src/vtegtk.cc             |  89 +++++----
+ src/vteinternal.hh        |  59 +++++-
+ src/vteregex.cc           | 158 +++++----------
+ src/vteregexinternal.hh   |  10 +-
+ 9 files changed, 669 insertions(+), 241 deletions(-)
 
 diff --git a/bindings/vala/Makefile.am b/bindings/vala/Makefile.am
-index 208d1188..07ef3049 100644
+index 208d118..07ef304 100644
 --- a/bindings/vala/Makefile.am
 +++ b/bindings/vala/Makefile.am
 @@ -73,6 +73,10 @@ if HAVE_GTK_3_16
@@ -21,7 +31,7 @@ index 208d1188..07ef3049 100644
  	app.c \
  	appresources.c \
 diff --git a/bindings/vala/app.vala b/bindings/vala/app.vala
-index 8663d63c..c522d605 100644
+index 8663d63..c522d60 100644
 --- a/bindings/vala/app.vala
 +++ b/bindings/vala/app.vala
 @@ -36,8 +36,12 @@ class SearchPopover : Gtk.Popover
@@ -170,10 +180,10 @@ index 8663d63c..c522d605 100644
  
            regex = new GLib.Regex(dingus[i],
 diff --git a/configure.ac b/configure.ac
-index b24e71c4..ac82b28f 100644
+index 9ce10e6..14926c5 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -269,6 +269,26 @@ fi
+@@ -283,6 +283,26 @@ fi
  
  AM_CONDITIONAL([WITH_GNUTLS],[test "$with_gnutls" = "yes"])
  
@@ -200,7 +210,7 @@ index b24e71c4..ac82b28f 100644
  # GLIB tools
  
  AC_PATH_PROG([GLIB_GENMARSHAL],[glib-genmarshal])
-@@ -306,7 +326,7 @@ AC_CHECK_FUNCS([ceil floor round])
+@@ -320,7 +340,7 @@ AC_CHECK_FUNCS([ceil floor round])
  
  # Search for the required modules.
  
@@ -209,7 +219,7 @@ index b24e71c4..ac82b28f 100644
  PKG_CHECK_MODULES([VTE],[$VTE_PKGS])
  AC_SUBST([VTE_PKGS])
  
-@@ -461,6 +481,7 @@ cat <<EOF | tee -a config.log
+@@ -475,6 +495,7 @@ cat <<EOF | tee -a config.log
  
  Configuration for libvte $VERSION for gtk+-$GTK_API_VERSION
  	GNUTLS: $with_gnutls
@@ -218,7 +228,7 @@ index b24e71c4..ac82b28f 100644
  	Debugging: $enable_debug
  	Introspection: $enable_introspection
 diff --git a/src/app/app.cc b/src/app/app.cc
-index d63adb6b..30632baa 100644
+index d424064..53cd14a 100644
 --- a/src/app/app.cc
 +++ b/src/app/app.cc
 @@ -30,7 +30,9 @@
@@ -231,17 +241,17 @@ index d63adb6b..30632baa 100644
  
  #include <algorithm>
  
-@@ -55,7 +57,9 @@ public:
-         gboolean no_shell{false};
+@@ -57,7 +59,9 @@ public:
          gboolean object_notifications{false};
          gboolean reverse{false};
+         gboolean test_mode{false};
 +#ifdef WITH_PCRE2
          gboolean use_gregex{false};
 +#endif
          gboolean version{false};
          gboolean whole_window_transparent{false};
          bool bg_color_set{false};
-@@ -383,8 +387,10 @@ public:
+@@ -363,8 +367,10 @@ public:
                            "Specify a font to use", nullptr },
                          { "foreground-color", 0, 0, G_OPTION_ARG_CALLBACK, (void*)parse_fg_color,
                            "Set default foreground color", nullptr },
@@ -252,7 +262,7 @@ index d63adb6b..30632baa 100644
                          { "geometry", 'g', 0, G_OPTION_ARG_STRING, &geometry,
                            "Set the size (in characters) and position", "GEOMETRY" },
                          { "highlight-background-color", 0, 0, G_OPTION_ARG_CALLBACK, (void*)parse_hl_bg_color,
-@@ -533,6 +539,7 @@ compile_gregex(char const* pattern,
+@@ -513,6 +519,7 @@ compile_gregex(char const* pattern,
          return g_regex_new(pattern, flags, GRegexMatchFlags(0), error);
  }
  
@@ -260,7 +270,7 @@ index d63adb6b..30632baa 100644
  static void
  jit_regex(VteRegex* regex,
            char const* pattern)
-@@ -577,6 +584,7 @@ compile_regex_for_match(char const* pattern,
+@@ -557,6 +564,7 @@ compile_regex_for_match(char const* pattern,
  
          return regex;
  }
@@ -268,7 +278,7 @@ index d63adb6b..30632baa 100644
  
  /* search popover */
  
-@@ -664,17 +672,23 @@ vteapp_search_popover_update_regex(VteappSearchPopover* popover)
+@@ -644,17 +652,23 @@ vteapp_search_popover_update_regex(VteappSearchPopover* popover)
          if (search_text[0] != '\0') {
                  GError* error = nullptr;
  
@@ -294,7 +304,7 @@ index d63adb6b..30632baa 100644
  
                  if (error == nullptr) {
                          popover->has_regex = true;
-@@ -991,20 +1005,26 @@ vteapp_window_add_dingus(VteappWindow* window,
+@@ -970,20 +984,26 @@ vteapp_window_add_dingus(VteappWindow* window,
          for (auto i = 0; dingus[i] != nullptr; i++) {
                  int tag = -1;
                  GError* error = nullptr;
@@ -323,7 +333,7 @@ index d63adb6b..30632baa 100644
  
                  if (error != nullptr) {
                          verbose_printerr("Failed to compile regex \"%s\": %s\n", dingus[i], error->message);
-@@ -1452,20 +1472,26 @@ vteapp_window_show_context_menu(VteappWindow* window,
+@@ -1431,20 +1451,26 @@ vteapp_window_show_context_menu(VteappWindow* window,
  
                  /* Test extra match API */
                  char* extra_match = nullptr;
@@ -353,7 +363,7 @@ index d63adb6b..30632baa 100644
                  if (extra_match != nullptr) {
                          verbose_print("\\d+ match: %s\n", extra_match);
 diff --git a/src/vte.cc b/src/vte.cc
-index 0526c53a..8da32f44 100644
+index aa41095..f2138b8 100644
 --- a/src/vte.cc
 +++ b/src/vte.cc
 @@ -1057,10 +1057,14 @@ regex_match_clear_cursor (struct vte_match_regex *regex)
@@ -384,7 +394,7 @@ index 0526c53a..8da32f44 100644
          /* Search for a hole. */
          len = m_match_regexes->len;
          for (ret = 0; ret < len; ret++) {
-@@ -1370,6 +1377,8 @@ VteTerminalPrivate::match_rowcol_to_offset(vte::grid::column_t column,
+@@ -1368,6 +1375,8 @@ VteTerminalPrivate::match_rowcol_to_offset(vte::grid::column_t column,
          return true;
  }
  
@@ -393,7 +403,7 @@ index 0526c53a..8da32f44 100644
  /* creates a pcre match context with appropriate limits */
  pcre2_match_context_8 *
  VteTerminalPrivate::create_match_context()
-@@ -1541,9 +1550,11 @@ VteTerminalPrivate::match_check_internal_pcre(vte::grid::column_t column,
+@@ -1539,9 +1548,11 @@ VteTerminalPrivate::match_check_internal_pcre(vte::grid::column_t column,
  			continue;
  		}
  
@@ -407,7 +417,7 @@ index 0526c53a..8da32f44 100644
                                       sattr, eattr, offset,
                                       &dingu_match,
                                       start, end,
-@@ -1588,6 +1599,180 @@ VteTerminalPrivate::match_check_internal_pcre(vte::grid::column_t column,
+@@ -1586,6 +1597,180 @@ VteTerminalPrivate::match_check_internal_pcre(vte::grid::column_t column,
  	return dingu_match;
  }
  
@@ -588,7 +598,7 @@ index 0526c53a..8da32f44 100644
  /*
   * vte_terminal_match_check_internal:
   * @terminal:
-@@ -1623,7 +1808,14 @@ VteTerminalPrivate::match_check_internal(vte::grid::column_t column,
+@@ -1621,7 +1806,14 @@ VteTerminalPrivate::match_check_internal(vte::grid::column_t column,
          *start = 0;
          *end = 0;
  
@@ -604,7 +614,7 @@ index 0526c53a..8da32f44 100644
  }
  
  char *
-@@ -1854,6 +2046,7 @@ VteTerminalPrivate::regex_match_check_extra(GdkEvent *event,
+@@ -1852,6 +2044,7 @@ VteTerminalPrivate::regex_match_check_extra(GdkEvent *event,
                                              guint32 match_flags,
                                              char **matches)
  {
@@ -612,7 +622,7 @@ index 0526c53a..8da32f44 100644
  	gsize offset, sattr, eattr;
          pcre2_match_data_8 *match_data;
          pcre2_match_context_8 *match_context;
-@@ -1902,6 +2095,58 @@ VteTerminalPrivate::regex_match_check_extra(GdkEvent *event,
+@@ -1900,6 +2093,58 @@ VteTerminalPrivate::regex_match_check_extra(GdkEvent *event,
          pcre2_match_data_free_8(match_data);
          pcre2_match_context_free_8(match_context);
  
@@ -671,7 +681,7 @@ index 0526c53a..8da32f44 100644
          return any_matches;
  }
  
-@@ -8253,6 +8498,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
+@@ -8200,6 +8445,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
          save_cursor(&m_alternate_screen);
  
  	/* Matching data. */
@@ -679,7 +689,7 @@ index 0526c53a..8da32f44 100644
  	m_match_regexes = g_array_new(FALSE, TRUE,
  					 sizeof(struct vte_match_regex));
          m_match_tag = -1;
-@@ -8260,8 +8506,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
+@@ -8207,8 +8453,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
  	match_hilite_clear(); // FIXMEchpe unnecessary
  
          /* Search data */
@@ -689,7 +699,7 @@ index 0526c53a..8da32f44 100644
  
  	/* Rendering data */
  	m_draw = _vte_draw_new();
-@@ -11376,6 +11621,8 @@ VteTerminalPrivate::write_contents_sync (GOutputStream *stream,
+@@ -11328,6 +11573,8 @@ VteTerminalPrivate::write_contents_sync (GOutputStream *stream,
  
  /* TODO Add properties & signals */
  
@@ -698,7 +708,7 @@ index 0526c53a..8da32f44 100644
  /*
   * VteTerminalPrivate::search_set_regex:
   * @regex: (allow-none): a #VteRegex, or %nullptr
-@@ -11391,15 +11638,50 @@ VteTerminalPrivate::search_set_regex (VteRegex *regex,
+@@ -11343,15 +11590,50 @@ VteTerminalPrivate::search_set_regex (VteRegex *regex,
  
          rx = &m_search_regex;
  
@@ -754,7 +764,7 @@ index 0526c53a..8da32f44 100644
          }
  
  	invalidate_all();
-@@ -11418,8 +11700,11 @@ VteTerminalPrivate::search_set_wrap_around(bool wrap)
+@@ -11370,8 +11652,11 @@ VteTerminalPrivate::search_set_wrap_around(bool wrap)
  }
  
  bool
@@ -767,7 +777,7 @@ index 0526c53a..8da32f44 100644
                                  vte::grid::row_t start_row,
                                  vte::grid::row_t end_row,
                                  bool backward)
-@@ -11437,45 +11722,71 @@ VteTerminalPrivate::search_rows(pcre2_match_context_8 *match_context,
+@@ -11389,45 +11674,71 @@ VteTerminalPrivate::search_rows(pcre2_match_context_8 *match_context,
                                   false /* include trailing whitespace */, /* FIXMEchpe maybe do include it since the match may depend on it? */
                                   nullptr);
  
@@ -873,7 +883,7 @@ index 0526c53a..8da32f44 100644
  
  	/* Fetch text again, with attributes */
  	g_string_free(row_text, TRUE);
-@@ -11514,8 +11825,11 @@ VteTerminalPrivate::search_rows(pcre2_match_context_8 *match_context,
+@@ -11466,8 +11777,11 @@ VteTerminalPrivate::search_rows(pcre2_match_context_8 *match_context,
  }
  
  bool
@@ -886,7 +896,7 @@ index 0526c53a..8da32f44 100644
                                       vte::grid::row_t start_row,
                                       vte::grid::row_t end_row,
                                       bool backward)
-@@ -11533,8 +11847,11 @@ VteTerminalPrivate::search_rows_iter(pcre2_match_context_8 *match_context,
+@@ -11485,8 +11799,11 @@ VteTerminalPrivate::search_rows_iter(pcre2_match_context_8 *match_context,
  				row = find_row_data(iter_start_row);
  			} while (row && row->attr.soft_wrapped);
  
@@ -900,7 +910,7 @@ index 0526c53a..8da32f44 100644
  				return true;
  		}
  	} else {
-@@ -11547,8 +11864,11 @@ VteTerminalPrivate::search_rows_iter(pcre2_match_context_8 *match_context,
+@@ -11499,8 +11816,11 @@ VteTerminalPrivate::search_rows_iter(pcre2_match_context_8 *match_context,
  				iter_end_row++;
  			} while (row && row->attr.soft_wrapped);
  
@@ -914,7 +924,7 @@ index 0526c53a..8da32f44 100644
  				return true;
  		}
  	}
-@@ -11562,17 +11882,25 @@ VteTerminalPrivate::search_find (bool backward)
+@@ -11514,17 +11834,25 @@ VteTerminalPrivate::search_find (bool backward)
          vte::grid::row_t buffer_start_row, buffer_end_row;
          vte::grid::row_t last_start_row, last_end_row;
          bool match_found = true;
@@ -944,7 +954,7 @@ index 0526c53a..8da32f44 100644
  
  	buffer_start_row = _vte_ring_delta (m_screen->row_data);
  	buffer_end_row = _vte_ring_next (m_screen->row_data);
-@@ -11590,12 +11918,18 @@ VteTerminalPrivate::search_find (bool backward)
+@@ -11542,12 +11870,18 @@ VteTerminalPrivate::search_find (bool backward)
  	/* If search fails, we make an empty selection at the last searched
  	 * position... */
  	if (backward) {
@@ -967,7 +977,7 @@ index 0526c53a..8da32f44 100644
  			goto found;
  		if (m_has_selection) {
  			if (m_search_wrap_around)
-@@ -11605,12 +11939,18 @@ VteTerminalPrivate::search_find (bool backward)
+@@ -11557,12 +11891,18 @@ VteTerminalPrivate::search_find (bool backward)
  		}
                  match_found = false;
  	} else {
@@ -990,7 +1000,7 @@ index 0526c53a..8da32f44 100644
  			goto found;
  		if (m_has_selection) {
  			if (m_search_wrap_around)
-@@ -11623,8 +11963,12 @@ VteTerminalPrivate::search_find (bool backward)
+@@ -11575,8 +11915,12 @@ VteTerminalPrivate::search_find (bool backward)
  
   found:
  
@@ -1006,10 +1016,10 @@ index 0526c53a..8da32f44 100644
  	return match_found;
  }
 diff --git a/src/vtegtk.cc b/src/vtegtk.cc
-index 83fdfc8a..913bb2d4 100644
+index fd3ea2b..8708d55 100644
 --- a/src/vtegtk.cc
 +++ b/src/vtegtk.cc
-@@ -1670,6 +1670,12 @@ vte_get_features (void)
+@@ -1687,6 +1687,12 @@ vte_get_features (void)
                  "+GNUTLS"
  #else
                  "-GNUTLS"
@@ -1022,7 +1032,7 @@ index 83fdfc8a..913bb2d4 100644
  #endif
                  ;
  }
-@@ -1871,7 +1877,7 @@ vte_terminal_paste_primary(VteTerminal *terminal)
+@@ -1888,7 +1894,7 @@ vte_terminal_paste_primary(VteTerminal *terminal)
   * this expression, the text will be highlighted.
   *
   * Returns: an integer associated with this expression, or -1 if @gregex could not be
@@ -1031,7 +1041,7 @@ index 83fdfc8a..913bb2d4 100644
   *
   * Deprecated: 0.46: Use vte_terminal_match_add_regex() or vte_terminal_match_add_regex_full() instead.
   */
-@@ -1880,16 +1886,24 @@ vte_terminal_match_add_gregex(VteTerminal *terminal,
+@@ -1897,16 +1903,24 @@ vte_terminal_match_add_gregex(VteTerminal *terminal,
                                GRegex *gregex,
                                GRegexMatchFlags gflags)
  {
@@ -1063,7 +1073,7 @@ index 83fdfc8a..913bb2d4 100644
  }
  
  /**
-@@ -1916,12 +1930,14 @@ vte_terminal_match_add_regex(VteTerminal *terminal,
+@@ -1933,12 +1947,14 @@ vte_terminal_match_add_regex(VteTerminal *terminal,
  	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), -1);
  	g_return_val_if_fail(regex != NULL, -1);
          g_return_val_if_fail(_vte_regex_has_purpose(regex, VteRegexPurpose::match), -1);
@@ -1081,7 +1091,7 @@ index 83fdfc8a..913bb2d4 100644
          new_regex_match.cursor_mode = VTE_REGEX_CURSOR_GDKCURSORTYPE;
          new_regex_match.cursor.cursor_type = VTE_DEFAULT_CURSOR;
  
-@@ -2040,10 +2056,8 @@ vte_terminal_event_check_regex_simple(VteTerminal *terminal,
+@@ -2057,10 +2073,8 @@ vte_terminal_event_check_regex_simple(VteTerminal *terminal,
          g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
          g_return_val_if_fail(event != NULL, FALSE);
          g_return_val_if_fail(regexes != NULL || n_regexes == 0, FALSE);
@@ -1093,7 +1103,7 @@ index 83fdfc8a..913bb2d4 100644
          g_return_val_if_fail(matches != NULL, FALSE);
  
          return IMPL(terminal)->regex_match_check_extra(event, regexes, n_regexes, match_flags, matches);
-@@ -2058,9 +2072,12 @@ vte_terminal_event_check_regex_simple(VteTerminal *terminal,
+@@ -2075,9 +2089,12 @@ vte_terminal_event_check_regex_simple(VteTerminal *terminal,
   * @match_flags: the #GRegexMatchFlags to use when matching the regexes
   * @matches: (out caller-allocates) (array length=n_regexes): a location to store the matches
   *
@@ -1108,7 +1118,7 @@ index 83fdfc8a..913bb2d4 100644
   *
   * Since: 0.44
   * Deprecated: 0.46: Use vte_terminal_event_check_regex_simple() instead.
-@@ -2078,7 +2095,7 @@ vte_terminal_event_check_gregex_simple(VteTerminal *terminal,
+@@ -2095,7 +2112,7 @@ vte_terminal_event_check_gregex_simple(VteTerminal *terminal,
          g_return_val_if_fail(regexes != NULL || n_regexes == 0, FALSE);
          g_return_val_if_fail(matches != NULL, FALSE);
  
@@ -1117,7 +1127,7 @@ index 83fdfc8a..913bb2d4 100644
  }
  
  /**
-@@ -2175,7 +2192,7 @@ vte_terminal_match_remove_all(VteTerminal *terminal)
+@@ -2192,7 +2209,7 @@ vte_terminal_match_remove_all(VteTerminal *terminal)
   * @terminal: a #VteTerminal
   *
   * Searches the previous string matching the search regex set with
@@ -1126,7 +1136,7 @@ index 83fdfc8a..913bb2d4 100644
   *
   * Returns: %TRUE if a match was found
   */
-@@ -2191,7 +2208,7 @@ vte_terminal_search_find_previous (VteTerminal *terminal)
+@@ -2208,7 +2225,7 @@ vte_terminal_search_find_previous (VteTerminal *terminal)
   * @terminal: a #VteTerminal
   *
   * Searches the next string matching the search regex set with
@@ -1135,7 +1145,7 @@ index 83fdfc8a..913bb2d4 100644
   *
   * Returns: %TRUE if a match was found
   */
-@@ -2217,11 +2234,12 @@ vte_terminal_search_set_regex (VteTerminal *terminal,
+@@ -2234,11 +2251,12 @@ vte_terminal_search_set_regex (VteTerminal *terminal,
                                 VteRegex    *regex,
                                 guint32      flags)
  {
@@ -1150,7 +1160,7 @@ index 83fdfc8a..913bb2d4 100644
  }
  
  /**
-@@ -2238,7 +2256,10 @@ vte_terminal_search_get_regex(VteTerminal *terminal)
+@@ -2255,7 +2273,10 @@ vte_terminal_search_get_regex(VteTerminal *terminal)
  	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
  
          auto impl = IMPL(terminal);
@@ -1162,7 +1172,7 @@ index 83fdfc8a..913bb2d4 100644
  }
  
  /**
-@@ -2256,22 +2277,16 @@ vte_terminal_search_set_gregex (VteTerminal *terminal,
+@@ -2273,22 +2294,16 @@ vte_terminal_search_set_gregex (VteTerminal *terminal,
  				GRegex      *gregex,
                                  GRegexMatchFlags gflags)
  {
@@ -1188,7 +1198,7 @@ index 83fdfc8a..913bb2d4 100644
   *
   * Deprecated: 0.46: use vte_terminal_search_get_regex() instead.
   */
-@@ -2280,7 +2295,11 @@ vte_terminal_search_get_gregex (VteTerminal *terminal)
+@@ -2297,7 +2312,11 @@ vte_terminal_search_get_gregex (VteTerminal *terminal)
  {
  	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
  
@@ -1201,7 +1211,7 @@ index 83fdfc8a..913bb2d4 100644
  }
  
  /**
-@@ -2687,7 +2706,7 @@ vte_terminal_spawn_async(VteTerminal *terminal,
+@@ -2712,7 +2731,7 @@ vte_terminal_spawn_async(VteTerminal *terminal,
  /**
   * vte_terminal_feed:
   * @terminal: a #VteTerminal
@@ -1210,16 +1220,16 @@ index 83fdfc8a..913bb2d4 100644
   * @length: the length of the string, or -1 to use the full length or a nul-terminated string
   *
   * Interprets @data as if it were data received from a child process.  This
-@@ -2708,7 +2727,7 @@ vte_terminal_feed(VteTerminal *terminal,
+@@ -2733,7 +2752,7 @@ vte_terminal_feed(VteTerminal *terminal,
  /**
   * vte_terminal_feed_child:
   * @terminal: a #VteTerminal
-- * @text: (element-type utf8) (allow-none): data to send to the child
+- * @text: (array length=length) (element-type gchar) (allow-none): data to send to the child
 + * @text: data to send to the child
   * @length: length of @text in bytes, or -1 if @text is NUL-terminated
   *
   * Sends a block of UTF-8 text to the child as if it were entered by the user
-@@ -2728,7 +2747,7 @@ vte_terminal_feed_child(VteTerminal *terminal,
+@@ -2753,7 +2772,7 @@ vte_terminal_feed_child(VteTerminal *terminal,
  /**
   * vte_terminal_feed_child_binary:
   * @terminal: a #VteTerminal
@@ -1229,7 +1239,7 @@ index 83fdfc8a..913bb2d4 100644
   *
   * Sends a block of binary data to the child.
 diff --git a/src/vteinternal.hh b/src/vteinternal.hh
-index f25c87ec..2d61a421 100644
+index ec43466..8572562 100644
 --- a/src/vteinternal.hh
 +++ b/src/vteinternal.hh
 @@ -28,8 +28,16 @@
@@ -1269,7 +1279,7 @@ index f25c87ec..2d61a421 100644
  };
  
  /* A match regex, with a tag. */
-@@ -554,6 +571,7 @@ public:
+@@ -553,6 +570,7 @@ public:
  	/* State variables for handling match checks. */
          char* m_match_contents;
          GArray* m_match_attributes;
@@ -1277,7 +1287,7 @@ index f25c87ec..2d61a421 100644
          GArray* m_match_regexes;
          char* m_match;
          int m_match_tag;
-@@ -1132,6 +1150,11 @@ public:
+@@ -1127,6 +1145,11 @@ public:
                                       gsize n_regexes,
                                       guint32 match_flags,
                                       char **matches);
@@ -1289,7 +1299,7 @@ index f25c87ec..2d61a421 100644
  
          int regex_match_add(struct vte_match_regex *new_regex_match);
          struct vte_match_regex *regex_match_get(int tag);
-@@ -1153,7 +1176,7 @@ public:
+@@ -1148,7 +1171,7 @@ public:
                                      gsize *offset_ptr,
                                      gsize *sattr_ptr,
                                      gsize *eattr_ptr);
@@ -1298,7 +1308,7 @@ index f25c87ec..2d61a421 100644
          pcre2_match_context_8 *create_match_context();
          bool match_check_pcre(pcre2_match_data_8 *match_data,
                                pcre2_match_context_8 *match_context,
-@@ -1172,6 +1195,22 @@ public:
+@@ -1167,6 +1190,22 @@ public:
                                          int *tag,
                                          gsize *start,
                                          gsize *end);
@@ -1321,7 +1331,7 @@ index f25c87ec..2d61a421 100644
  
          char *match_check_internal(vte::grid::column_t column,
                                     vte::grid::row_t row,
-@@ -1193,16 +1232,26 @@ public:
+@@ -1188,16 +1227,26 @@ public:
          void feed_focus_event_initial();
          void maybe_feed_focus_event(bool in);
  
@@ -1351,7 +1361,7 @@ index f25c87ec..2d61a421 100644
                                vte::grid::row_t end_row,
                                bool backward);
 diff --git a/src/vteregex.cc b/src/vteregex.cc
-index d9c48418..672bf023 100644
+index d9c4841..672bf02 100644
 --- a/src/vteregex.cc
 +++ b/src/vteregex.cc
 @@ -27,48 +27,32 @@
@@ -1630,7 +1640,7 @@ index d9c48418..672bf023 100644
 +#endif
  }
 diff --git a/src/vteregexinternal.hh b/src/vteregexinternal.hh
-index 21f43f8f..88fb848c 100644
+index 21f43f8..88fb848 100644
 --- a/src/vteregexinternal.hh
 +++ b/src/vteregexinternal.hh
 @@ -27,12 +27,6 @@ gboolean _vte_regex_has_purpose(VteRegex *regex,

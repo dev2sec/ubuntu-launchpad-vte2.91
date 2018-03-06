@@ -1,3 +1,24 @@
+vte2.91 (0.51.92-1ubuntu1) bionic; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #163666)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Refresh patches
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Tue, 06 Mar 2018 12:03:12 -0500
+
+vte2.91 (0.51.92-1) unstable; urgency=medium
+
+  * New upstream release candidate
+  * Release to unstable
+
+ -- Jeremy Bicha <jbicha@debian.org>  Tue, 06 Mar 2018 09:43:13 -0500
+
 vte2.91 (0.51.90-1ubuntu1) bionic; urgency=medium
 
   [ Jeremy Bicha ]
@@ -259,10 +280,10 @@ vte2.91 (0.38.3-1) experimental; urgency=medium
 vte2.91 (0.38.1-2) unstable; urgency=medium
 
   * Bug fixes from upstream git:
-    + 10_check_cursor_display.patch: check the cursor’s display before 
+    + 10_check_cursor_display.patch: check the cursor’s display before
       using it.
     + 11_cjk_ambiguous_width.patch: copy-paste bug in properties.
-    + 12_zombies.patch, 13_zombies.patch: don’t leave zombie processes 
+    + 12_zombies.patch, 13_zombies.patch: don’t leave zombie processes
       around. Closes: #770596.
 
  -- Josselin Mouette <joss@debian.org>  Fri, 05 Dec 2014 14:49:32 +0100
@@ -484,7 +505,7 @@ vte3 (1:0.30.1-3) unstable; urgency=low
 vte3 (1:0.30.1-2) unstable; urgency=low
 
   * libvte-2.90-9.symbols: add correct Build-Depends-Package.
-  * 02_meta.patch: workaround for Meta key being broken since the GTK+ 
+  * 02_meta.patch: workaround for Meta key being broken since the GTK+
     3.2.2 upgrade. Closes: #648975.
 
  -- Josselin Mouette <joss@debian.org>  Sat, 19 Nov 2011 14:02:12 +0100
@@ -518,7 +539,7 @@ vte (1:0.28.2-1) unstable; urgency=low
 vte (1:0.28.1-2) unstable; urgency=low
 
   * libvte-doc.links: dropped. Closes: #631881.
-  * libvte-common.postinst: do the symlink dance for 
+  * libvte-common.postinst: do the symlink dance for
     /usr/share/vte/termcap. Closes: #611826, #631824, #631801.
 
  -- Josselin Mouette <joss@debian.org>  Tue, 28 Jun 2011 18:52:26 +0200
@@ -527,7 +548,7 @@ vte (1:0.28.1-1) unstable; urgency=low
 
   * Tighten dependencies on libvte-common.
   * New upstream release.
-    + CVE-2011-2198: fix memory exhaustion by using special character 
+    + CVE-2011-2198: fix memory exhaustion by using special character
       sequences. Closes: #629688.
   * Drop check-dist include.
 
@@ -540,7 +561,7 @@ vte (1:0.28.0-2) experimental; urgency=low
   * libvte-common Breaks libvte9 < 1:0.28. Closes: #616394, #611826.
   * python-vte Breaks python-apt << 0.8.0~exp2. Closes: #621483.
   * Fix udeb sourcedir, thanks Colin Watson. Closes: #627555.
-  * 01_scroll_notebook.patch: new patch. Allow to switch tabs with 
+  * 01_scroll_notebook.patch: new patch. Allow to switch tabs with
     Alt+wheel with the latest gtk+3.0.
 
  -- Josselin Mouette <joss@debian.org>  Sun, 05 Jun 2011 02:06:40 +0200
@@ -570,7 +591,7 @@ vte (1:0.27.90-1) experimental; urgency=low
   * Force the upgrade of libvte-common for the new termcap definitions.
   * New upstream pre-release.
   * Use dh-autoreconf; drop 90_autoreconf.patch.
-  * Pass PYTHON= as configure argument instead of environment, so that 
+  * Pass PYTHON= as configure argument instead of environment, so that
     it doesn’t get lost when dh-autoreconf goes mad.
   * Bump shlibs version.
   * There’s no longer gsettings stuff to isntall.
@@ -653,8 +674,8 @@ vte (1:0.24.0-3) unstable; urgency=low
 
 vte (1:0.24.0-2) unstable; urgency=low
 
-  * 01_transparent_crash.patch: patch by Tetralet to fix a crash when 
-    the background file is missing, or when the transparent background 
+  * 01_transparent_crash.patch: patch by Tetralet to fix a crash when
+    the background file is missing, or when the transparent background
     has no root window. Closes: #576624.
 
  -- Josselin Mouette <joss@debian.org>  Fri, 09 Apr 2010 18:23:02 +0200
@@ -774,7 +795,7 @@ vte (1:0.22.1-1) unstable; urgency=low
 
 vte (1:0.22.0-2) unstable; urgency=low
 
-  * 01_background_ncurses.patch: stolen upstream. Fix background color 
+  * 01_background_ncurses.patch: stolen upstream. Fix background color
     in ncurses applications. Closes: #548241.
 
  -- Josselin Mouette <joss@debian.org>  Thu, 24 Sep 2009 22:49:17 +0200
@@ -804,7 +825,7 @@ vte (1:0.20.5-1) unstable; urgency=low
 vte (1:0.20.4-1) unstable; urgency=low
 
   [ Josselin Mouette ]
-  * Add libglib2.0-doc, libgtk2.0-doc and libatk1.0-doc to b-d-i to 
+  * Add libglib2.0-doc, libgtk2.0-doc and libatk1.0-doc to b-d-i to
     ensure proper xrefs.
   * 01_bashisms.patch: fix bashims in provided scripts. Closes: #530123.
 
@@ -858,7 +879,7 @@ vte (1:0.20.1-1) unstable; urgency=low
 
   [ Josselin Mouette ]
   * New upstream release.
-  * Install the Python development files in libvte-dev and make this 
+  * Install the Python development files in libvte-dev and make this
     package provide python-vte-dev, just in case.
   * Fix dh_pysupport invocation.
   * Bump shlibs to version 1:0.19.4.
@@ -909,7 +930,7 @@ vte (1:0.16.14-4) unstable; urgency=low
   * Don't overwrite DEB_FIXPERMS_EXCLUDE and DEB_DH_MAKESHLIBS_ARGS_ALL.
 
   [ Josselin Mouette ]
-  * 01_anjuta_hang.patch: new patch, stolen from upstream. Fix hangs in 
+  * 01_anjuta_hang.patch: new patch, stolen from upstream. Fix hangs in
     Geany and Anjuta. Closes: #498295.
 
  -- Josselin Mouette <joss@debian.org>  Fri, 24 Oct 2008 18:53:48 +0200
@@ -1462,7 +1483,7 @@ vte (1:0.11.12-1) unstable; urgency=low
   * debian/patches :
     - Merged patches :
         05_performance_boost.patch
-        10_redraw_vte_screen.patch 
+        10_redraw_vte_screen.patch
         12_fix_display_corrption_in_utf8.patch
     - Splitted 02_path_xtra.patch into to patches :
         02_path_xtra.patch contains the configure.in patch

@@ -1,14 +1,21 @@
-With the addition of 043_notebook_scroll.patch in gtk+3.0, it is 
-possible to switch tabs with Alt+mouse wheel from anywhere on the 
+From: Josselin Mouette <joss@debian.org>
+Date: Sun, 5 Jun 2011 00:26:59 +0000
+Subject: _scroll_notebook
+
+With the addition of 043_notebook_scroll.patch in gtk+3.0, it is
+possible to switch tabs with Alt+mouse wheel from anywhere on the
 notebook. This patch prevents vte from interecepting the signal.
 
 Corresponding GTK+ bug: GNOME #145244
+---
+ src/vte.cc | 7 +++++++
+ 1 file changed, 7 insertions(+)
 
-Index: b/src/vte.cc
-===================================================================
+diff --git a/src/vte.cc b/src/vte.cc
+index bc7ff14..aa41095 100644
 --- a/src/vte.cc
 +++ b/src/vte.cc
-@@ -9906,6 +9906,13 @@
+@@ -10180,6 +10180,13 @@ VteTerminalPrivate::widget_scroll(GdkEventScroll *event)
  
  	read_modifiers(base_event);
  
