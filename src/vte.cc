@@ -1909,8 +1909,7 @@ VteTerminalPrivate::emit_adjustment_changed()
 {
 	if (m_adjustment_changed_pending) {
 		bool changed = false;
-		glong v;
-		gdouble current;
+		gdouble current, v;
 
 		g_object_freeze_notify (G_OBJECT(m_vadjustment));
 
@@ -1918,7 +1917,7 @@ VteTerminalPrivate::emit_adjustment_changed()
 		current = gtk_adjustment_get_lower(m_vadjustment);
 		if (!_vte_double_equal(current, v)) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
-					"Changing lower bound from %.0f to %ld\n",
+					"Changing lower bound from %.0f to %f\n",
 					 current, v);
 			gtk_adjustment_set_lower(m_vadjustment, v);
 			changed = true;
@@ -1928,9 +1927,43 @@ VteTerminalPrivate::emit_adjustment_changed()
 		current = gtk_adjustment_get_upper(m_vadjustment);
 		if (!_vte_double_equal(current, v)) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
-					"Changing upper bound from %.0f to %ld\n",
+					"Changing upper bound from %.0f to %f\n",
 					 current, v);
 			gtk_adjustment_set_upper(m_vadjustment, v);
+			changed = true;
+		}
+
+		/* The step increment should always be one. */
+		v = gtk_adjustment_get_step_increment(m_vadjustment);
+		if (!_vte_double_equal(v, 1)) {
+			_vte_debug_print(VTE_DEBUG_ADJ,
+					"Changing step increment from %.0lf to 1\n", v);
+			gtk_adjustment_set_step_increment(m_vadjustment, 1);
+			changed = true;
+		}
+
+		/* Set the number of rows the user sees to the number of rows the
+		 * user sees. */
+		v = gtk_adjustment_get_page_size(m_vadjustment);
+		if (!_vte_double_equal(v, m_row_count)) {
+			_vte_debug_print(VTE_DEBUG_ADJ,
+					"Changing page size from %.0f to %ld\n",
+					 v, m_row_count);
+			gtk_adjustment_set_page_size(m_vadjustment,
+						     m_row_count);
+			changed = true;
+		}
+
+		/* Clicking in the empty area should scroll one screen, so set the
+		 * page size to the number of visible rows. */
+		v = gtk_adjustment_get_page_increment(m_vadjustment);
+		if (!_vte_double_equal(v, m_row_count)) {
+			_vte_debug_print(VTE_DEBUG_ADJ,
+					"Changing page increment from "
+					"%.0f to %ld\n",
+					v, m_row_count);
+			gtk_adjustment_set_page_increment(m_vadjustment,
+							  m_row_count);
 			changed = true;
 		}
 
@@ -2020,54 +2053,11 @@ VteTerminalPrivate::adjust_adjustments()
 void
 VteTerminalPrivate::adjust_adjustments_full()
 {
-	bool changed = false;
-
 	g_assert(m_screen != NULL);
 	g_assert(m_screen->row_data != NULL);
 
 	adjust_adjustments();
-
-        g_object_freeze_notify(G_OBJECT(m_vadjustment));
-
-	/* The step increment should always be one. */
-	double v = gtk_adjustment_get_step_increment(m_vadjustment);
-	if (!_vte_double_equal(v, 1)) {
-		_vte_debug_print(VTE_DEBUG_ADJ,
-				"Changing step increment from %.0lf to 1\n", v);
-		gtk_adjustment_set_step_increment(m_vadjustment, 1);
-		changed = true;
-	}
-
-	/* Set the number of rows the user sees to the number of rows the
-	 * user sees. */
-	v = gtk_adjustment_get_page_size(m_vadjustment);
-	if (!_vte_double_equal(v, m_row_count)) {
-		_vte_debug_print(VTE_DEBUG_ADJ,
-				"Changing page size from %.0f to %ld\n",
-				 v, m_row_count);
-		gtk_adjustment_set_page_size(m_vadjustment,
-					     m_row_count);
-		changed = true;
-	}
-
-	/* Clicking in the empty area should scroll one screen, so set the
-	 * page size to the number of visible rows. */
-	v = gtk_adjustment_get_page_increment(m_vadjustment);
-	if (!_vte_double_equal(v, m_row_count)) {
-		_vte_debug_print(VTE_DEBUG_ADJ,
-				"Changing page increment from "
-				"%.0f to %ld\n",
-				v, m_row_count);
-		gtk_adjustment_set_page_increment(m_vadjustment,
-						  m_row_count);
-		changed = true;
-	}
-
-	g_object_thaw_notify(G_OBJECT(m_vadjustment));
-
-	if (changed)
-		_vte_debug_print(VTE_DEBUG_SIGNALS,
-				"Emitting adjustment_changed.\n");
+	queue_adjustment_changed();
 }
 
 /* Scroll a fixed number of lines up or down in the current screen. */
@@ -2283,13 +2273,15 @@ VteTerminalPrivate::update_insert_delta()
 void
 VteTerminalPrivate::apply_mouse_cursor()
 {
-        /* See bug 789390 for the m_mouse_cursor_over_widget condition. */
-        m_mouse_cursor_visible = !(m_mouse_autohide && m_mouse_cursor_autohidden && m_mouse_cursor_over_widget);
-
         if (!widget_realized())
                 return;
 
-        if (m_mouse_cursor_visible) {
+        /* Show the cursor if over the widget and not autohidden, this is obvious.
+         * Also show the cursor if outside the widget regardless of the autohidden state, so that if a popover is opened
+         * and then the cursor returns (which doesn't trigger enter/motion events), it is visible.
+         * That is, only hide the cursor if it's over the widget and is autohidden.
+         * See bug 789390 and bug 789536 comment 6 for details. */
+        if (!(m_mouse_autohide && m_mouse_cursor_autohidden && m_mouse_cursor_over_widget)) {
                 if (m_hyperlink_hover_idx != 0) {
                         _vte_debug_print(VTE_DEBUG_CURSOR,
                                         "Setting hyperlink mouse cursor.\n");
@@ -2320,8 +2312,16 @@ VteTerminalPrivate::apply_mouse_cursor()
 void
 VteTerminalPrivate::set_pointer_autohidden(bool autohidden)
 {
+        if (autohidden == m_mouse_cursor_autohidden)
+                return;
+
         m_mouse_cursor_autohidden = autohidden;
-        apply_mouse_cursor();
+
+        if (m_mouse_autohide) {
+                hyperlink_hilite_update();
+                match_hilite_update();
+                apply_mouse_cursor();
+        }
 }
 
 /*
@@ -2511,10 +2511,8 @@ VteTerminalPrivate::set_colors(vte::color::rgb const* foreground,
 				}
 				break;
 			case VTE_BOLD_FG:
-                                color = vte::color::rgb(get_color(VTE_DEFAULT_FG),
-                                                        get_color(VTE_DEFAULT_BG),
-                                                        1.8);
-				break;
+                                unset = true;
+                                break;
 			case VTE_HIGHLIGHT_BG:
 				unset = true;
 				break;
@@ -2563,10 +2561,7 @@ VteTerminalPrivate::reset_color_bold()
 {
         _vte_debug_print(VTE_DEBUG_MISC,
                          "Reset %s color.\n", "bold");
-        set_color(VTE_BOLD_FG, VTE_COLOR_SOURCE_API,
-                  vte::color::rgb(get_color(VTE_DEFAULT_FG),
-                                  get_color(VTE_DEFAULT_BG),
-                                  1.8));
+        reset_color(VTE_BOLD_FG, VTE_COLOR_SOURCE_API);
 }
 
 /*
@@ -4105,7 +4100,8 @@ out:
  */
 void
 VteTerminalPrivate::feed(char const* data,
-                         gssize length)
+                         gssize length,
+                         bool start_processing_)
 {
         g_assert(length == 0 || data != nullptr);
 
@@ -4137,7 +4133,8 @@ VteTerminalPrivate::feed(char const* data,
 			feed_chunks(chunk);
 		} while (1);
 
-		start_processing();
+                if (start_processing_)
+                        start_processing();
 	}
 }
 
@@ -5604,10 +5601,10 @@ VteTerminalPrivate::hyperlink_invalidate_and_get_bbox(hyperlink_idx_t idx, GdkRe
  * and m_hyperlink_hover_uri, and schedules to update the highlighting.
  */
 void
-VteTerminalPrivate::hyperlink_hilite_update(vte::view::coords const& pos)
+VteTerminalPrivate::hyperlink_hilite_update()
 {
         const VteRowData *rowdata;
-        bool coords_visible;
+        bool do_check_hilite;
         vte::grid::coords rowcol;
         hyperlink_idx_t new_hyperlink_hover_idx = 0;
         GdkRectangle bbox;
@@ -5619,8 +5616,15 @@ VteTerminalPrivate::hyperlink_hilite_update(vte::view::coords const& pos)
         _vte_debug_print (VTE_DEBUG_HYPERLINK,
                          "hyperlink_hilite_update\n");
 
-        coords_visible = view_coords_visible(pos);
-        if (coords_visible) {
+        /* m_mouse_last_position contains the current position, see bug 789536 comment 24. */
+        auto pos = m_mouse_last_position;
+
+        /* Whether there's any chance we'd highlight something */
+        do_check_hilite = view_coords_visible(pos) &&
+                          m_mouse_cursor_over_widget &&
+                          !(m_mouse_autohide && m_mouse_cursor_autohidden) &&
+                          !m_selecting;
+        if (do_check_hilite) {
                 rowcol = grid_coords_from_view_coords(pos);
                 rowdata = find_row_data(rowcol.row());
                 if (rowdata && rowcol.column() < rowdata->len) {
@@ -5642,10 +5646,12 @@ VteTerminalPrivate::hyperlink_hilite_update(vte::view::coords const& pos)
         /* This might be different from new_hyperlink_hover_idx. If in the stream, that one contains
          * the pseudo idx VTE_HYPERLINK_IDX_TARGET_IN_STREAM and now a real idx is allocated.
          * Plus, the ring's internal belief of the hovered hyperlink is also updated. */
-        if (coords_visible)
+        if (do_check_hilite) {
                 m_hyperlink_hover_idx = _vte_ring_get_hyperlink_at_position(m_screen->row_data, rowcol.row(), rowcol.column(), true, &m_hyperlink_hover_uri);
-        else
+        } else {
                 m_hyperlink_hover_idx = 0;
+                m_hyperlink_hover_uri = nullptr;
+        }
 
         /* Invalidate cells of the new hyperlink. Get the bounding box. */
         if (m_hyperlink_hover_idx != 0) {
@@ -5672,29 +5678,6 @@ VteTerminalPrivate::hyperlink_hilite_update(vte::view::coords const& pos)
 }
 
 /*
- * VteTerminalPrivate::hyperlink_hilite:
- *
- * If the mouse moved to a new cell, updates the hyperlinks via hyperlink_hilite_update().
- */
-void
-VteTerminalPrivate::hyperlink_hilite(vte::view::coords const& pos)
-{
-        /* if the cursor is not above a cell, skip */
-        if (!view_coords_visible(pos))
-                return;
-
-        /* If the pointer hasn't moved to another character cell, then we
-         * need do nothing. Note: Don't use mouse_last_row as that's relative
-         * to insert_delta, and we care about the absolute row number. */
-        if (grid_coords_from_view_coords(pos) ==
-             confined_grid_coords_from_view_coords(m_mouse_last_position)) {
-                return;
-        }
-
-       hyperlink_hilite_update(pos);
-}
-
-/*
  * VteTerminalPrivate::match_hilite_clear:
  *
  * Reset match variables and invalidate the old match region if highlighted.
@@ -5702,9 +5685,8 @@ VteTerminalPrivate::hyperlink_hilite(vte::view::coords const& pos)
 void
 VteTerminalPrivate::match_hilite_clear()
 {
-        match_hilite_hide();
+        invalidate_match_span();
 
-        m_show_match = false;
         m_match_span.clear();
         m_match_tag = -1;
 
@@ -5712,15 +5694,6 @@ VteTerminalPrivate::match_hilite_clear()
 		g_free (m_match);
 		m_match = nullptr;
 	}
-}
-
-bool
-VteTerminalPrivate::cursor_inside_match(vte::view::coords const& pos)
-{
-	glong col = pos.x / m_cell_width;
-	glong row = pixel_to_row(pos.y);
-
-        return m_match_span.contains(row, col);
 }
 
 void
@@ -5732,40 +5705,6 @@ VteTerminalPrivate::invalidate_match_span()
 }
 
 /*
- * VteTerminalPrivate::match_hilite_show:
- *
- * Sets the match to display highlighted, if there is a match, and
- * the coordinates are in the match area m_match_span.
- */
-void
-VteTerminalPrivate::match_hilite_show(vte::view::coords const& pos)
-{
-	if (!m_match || m_show_match)
-                return;
-
-        if (!cursor_inside_match(pos))
-                return;
-
-        invalidate_match_span();
-        m_show_match = true;
-}
-
-/*
- * VteTerminalPrivate::match_hilite_hide:
- *
- * If there is a match, hide the display highlight.
- */
-void
-VteTerminalPrivate::match_hilite_hide()
-{
-        if (!m_match || !m_show_match)
-                return;
-
-        invalidate_match_span();
-        m_show_match = false;
-}
-
-/*
  * VteTerminalPrivate::match_hilite_update:
  *
  * Checks the coordinates for dingu matches, setting m_match_span to
@@ -5773,29 +5712,44 @@ VteTerminalPrivate::match_hilite_hide()
  * sets it to display highlighted.
  */
 void
-VteTerminalPrivate::match_hilite_update(vte::view::coords const& pos)
+VteTerminalPrivate::match_hilite_update()
 {
-        auto x = pos.x;
-        auto y = pos.y;
+        /* m_mouse_last_position contains the current position, see bug 789536 comment 24. */
+        auto pos = m_mouse_last_position;
 
-	/* Check for matches. */
+        glong col = pos.x / m_cell_width;
+        glong row = pixel_to_row(pos.y);
 
 	_vte_debug_print(VTE_DEBUG_EVENTS,
                          "Match hilite update (%ld, %ld) -> %ld, %ld\n",
-			x, y,
-                         x / m_cell_width,
-                         pixel_to_row(y));
+                         pos.x, pos.y, col, row);
+
+        /* Whether there's any chance we'd highlight something */
+        bool do_check_hilite = view_coords_visible(pos) &&
+                               m_mouse_cursor_over_widget &&
+                               !(m_mouse_autohide && m_mouse_cursor_autohidden) &&
+                               !m_selecting;
+        if (!do_check_hilite) {
+                if (m_match != nullptr)
+                         match_hilite_clear();
+                return;
+        }
+
+        if (m_match_span.contains(row, col)) {
+                /* Already highlighted. */
+                return;
+        }
 
         /* Reset match variables and invalidate the old match region if highlighted */
         match_hilite_clear();
 
+        /* Check for matches. */
 	gsize start, end;
-	auto new_match = match_check_internal(
-                                                  x / m_cell_width,
-                                                  pixel_to_row(y),
-						  &m_match_tag,
-						  &start,
-						  &end);
+        auto new_match = match_check_internal(col,
+                                              row,
+                                              &m_match_tag,
+                                              &start,
+                                              &end);
 
 	/* Read the new locations. */
 	if (start < m_match_attributes->len &&
@@ -5818,41 +5772,12 @@ VteTerminalPrivate::match_hilite_update(vte::view::coords const& pos)
 		_vte_debug_print(VTE_DEBUG_EVENTS,
 				"Matched %s.\n", m_match_span.to_string());
                 invalidate_match_span();
-                m_show_match = true;
         } else {
 		_vte_debug_print(VTE_DEBUG_EVENTS,
                                  "No matches %s.\n", m_match_span.to_string());
 	}
 
         apply_mouse_cursor();
-}
-
-/*
- * VteTerminalPrivate::match_hilite:
- *
- * Checks if the coordinates are in the match or no-matches region
- * (m_match_span) and if so, updates the match highlighting.
- * If the coordinates are outside that region, does full match checking
- * with match_hilite_update().
- */
-void
-VteTerminalPrivate::match_hilite(vte::view::coords const& pos)
-{
-	/* if the cursor is not above a cell, skip */
-        if (!view_coords_visible(pos))
-		return;
-
-	/* If the pointer hasn't moved to another character cell, then we
-	 * need do nothing. Note: Don't use mouse_last_row as that's relative
-	 * to insert_delta, and we care about the absolute row number. */
-	if (grid_coords_from_view_coords(pos) ==
-            confined_grid_coords_from_view_coords(m_mouse_last_position) ||
-            cursor_inside_match(pos)) {
-		m_show_match = m_match != nullptr;
-		return;
-	}
-
-	match_hilite_update(pos);
 }
 
 /* Note that the clipboard has cleared. */
@@ -6166,6 +6091,35 @@ VteTerminalPrivate::get_selected_text(GArray *attributes)
                         false /* include trailing whitespace */,
                         attributes);
 }
+
+#ifdef VTE_DEBUG
+unsigned int
+VteTerminalPrivate::checksum_area(vte::grid::row_t start_row,
+                                  vte::grid::column_t start_col,
+                                  vte::grid::row_t end_row,
+                                  vte::grid::column_t end_col)
+{
+        unsigned int checksum = 0;
+
+        auto text = get_text(start_row, start_col, end_row, end_col,
+                             true /* block */, false /* wrap */,
+                             true /* trailing whitespace */,
+                             nullptr /* not interested in attributes */);
+        if (text == nullptr)
+                return checksum;
+
+        char const* end = (char const*)text->str + text->len;
+        for (char const *p = text->str; p < end; p = g_utf8_next_char(p)) {
+                auto const c = g_utf8_get_char(p);
+                if (c == '\n')
+                        continue;
+                checksum += c;
+        }
+        g_string_free(text, true);
+
+        return checksum & 0xffff;
+}
+#endif /* VTE_DEBUG */
 
 /*
  * Compares the visual attributes of a VteCellAttr for equality, but ignores
@@ -7155,16 +7109,6 @@ VteTerminalPrivate::widget_motion_notify(GdkEventMotion *event)
 
 	read_modifiers(base_event);
 
-        if (m_mouse_pressed_buttons != 0) {
-		match_hilite_hide();
-	} else if (pos != m_mouse_last_position) {
-		/* Hilite any matches. */
-                hyperlink_hilite(pos);
-		match_hilite(pos);
-		/* Show the cursor. */
-                set_pointer_autohidden(false);
-	}
-
 	switch (event->type) {
 	case GDK_MOTION_NOTIFY:
 		if (m_selecting_after_threshold) {
@@ -7204,8 +7148,13 @@ VteTerminalPrivate::widget_motion_notify(GdkEventMotion *event)
 		break;
 	}
 
-	/* Save the pointer coordinates for later use. */
-	m_mouse_last_position = pos;
+        if (pos != m_mouse_last_position) {
+                m_mouse_last_position = pos;
+
+                set_pointer_autohidden(false);
+                hyperlink_hilite_update();
+                match_hilite_update();
+        }
 
 	return handled;
 }
@@ -7219,11 +7168,6 @@ VteTerminalPrivate::widget_button_press(GdkEventButton *event)
         GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
         auto pos = view_coords_from_event(base_event);
         auto rowcol = grid_coords_from_view_coords(pos);
-
-        hyperlink_hilite(pos);
-	match_hilite(pos);
-
-        set_pointer_autohidden(false);
 
 	read_modifiers(base_event);
 
@@ -7357,7 +7301,12 @@ VteTerminalPrivate::widget_button_press(GdkEventButton *event)
 	/* Save the pointer state for later use. */
         if (event->button >= 1 && event->button <= 3)
                 m_mouse_pressed_buttons |= (1 << (event->button - 1));
+
 	m_mouse_last_position = pos;
+
+        set_pointer_autohidden(false);
+        hyperlink_hilite_update();
+        match_hilite_update();
 
 	return handled;
 }
@@ -7370,11 +7319,6 @@ VteTerminalPrivate::widget_button_release(GdkEventButton *event)
         GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
         auto pos = view_coords_from_event(base_event);
         auto rowcol = grid_coords_from_view_coords(pos);
-
-        hyperlink_hilite(pos);
-	match_hilite(pos);
-
-        set_pointer_autohidden(false);
 
 	stop_autoscroll();
 
@@ -7409,8 +7353,13 @@ VteTerminalPrivate::widget_button_release(GdkEventButton *event)
 	/* Save the pointer state for later use. */
         if (event->button >= 1 && event->button <= 3)
                 m_mouse_pressed_buttons &= ~(1 << (event->button - 1));
+
 	m_mouse_last_position = pos;
 	m_selecting_after_threshold = false;
+
+        set_pointer_autohidden(false);
+        hyperlink_hilite_update();
+        match_hilite_update();
 
 	return handled;
 }
@@ -7489,10 +7438,12 @@ VteTerminalPrivate::widget_enter(GdkEventCrossing *event)
 
 	_vte_debug_print(VTE_DEBUG_EVENTS, "Enter at %s\n", pos.to_string());
 
-        /* Hilite any matches. */
-        match_hilite_show(pos);
-
         m_mouse_cursor_over_widget = TRUE;
+        m_mouse_last_position = pos;
+
+        set_pointer_autohidden(false);
+        hyperlink_hilite_update();
+        match_hilite_update();
         apply_mouse_cursor();
 }
 
@@ -7504,13 +7455,11 @@ VteTerminalPrivate::widget_leave(GdkEventCrossing *event)
 
 	_vte_debug_print(VTE_DEBUG_EVENTS, "Leave at %s\n", pos.to_string());
 
-        match_hilite_hide();
-
-        /* Mark the cursor as invisible to disable hilite updating,
-         * whilst the cursor is absent (otherwise we copy the entire
-         * buffer after each update for nothing...)
-         */
         m_mouse_cursor_over_widget = FALSE;
+        m_mouse_last_position = pos;
+
+        hyperlink_hilite_update();
+        match_hilite_update();
         apply_mouse_cursor();
 }
 
@@ -8279,8 +8228,12 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         m_cell_height_scale = 1.;
 	m_has_fonts = FALSE;
 
+        /* Hyperlink */
         m_allow_hyperlink = FALSE;
         m_hyperlink_auto_id = 0;
+
+        /* Mouse */
+        m_mouse_last_position = vte::view::coords(-1, -1);
 
 	/* Not all backends generate GdkVisibilityNotify, so mark the
 	 * window as unobscured initially. */
@@ -8289,13 +8242,20 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         m_padding = default_padding;
         update_view_extents();
 
+#ifdef VTE_DEBUG
+        if (g_test_mode) {
+                static char const warning[] = "\e[1m\e[31mWARNING:\e[39m Test mode enabled.\e[0m\n\e[G";
+                feed(warning, strlen(warning), false);
+        }
+#endif
+
 #ifndef WITH_GNUTLS
 {
         char buf[1024];
-        auto len = g_snprintf(buf, sizeof(buf), "\e[1m\e[31m%s:\e[39m %s\e[0m\n",
+        auto len = g_snprintf(buf, sizeof(buf), "\e[1m\e[31m%s:\e[39m %s\e[0m\n\e[G",
                               _("WARNING"),
                               _("GNUTLS not enabled; data will be written to disk unencrypted!"));
-        feed(buf, len);
+        feed(buf, len, false);
  }
 #endif
 }
@@ -8743,7 +8703,7 @@ VteTerminalPrivate::widget_realize()
         auto allocation = get_allocated_rect();
 
 	/* Create the stock cursors. */
-        m_mouse_cursor_over_widget = TRUE;  /* FIXME figure out the actual value, although it's safe to err in this direction */
+        m_mouse_cursor_over_widget = FALSE;  /* We'll receive an enter_notify_event if the window appears under the cursor. */
 	m_mouse_default_cursor = widget_cursor_new(VTE_DEFAULT_CURSOR);
 	m_mouse_mousing_cursor = widget_cursor_new(VTE_MOUSING_CURSOR);
         if (_vte_debug_on(VTE_DEBUG_HYPERLINK))
@@ -8871,7 +8831,7 @@ VteTerminalPrivate::determine_colors(VteCellAttr const* attr,
 
 	/* Handle bold by using set bold color or brightening */
         if (attr->bold()) {
-                if (fore == VTE_DEFAULT_FG) {
+                if (fore == VTE_DEFAULT_FG && get_color(VTE_BOLD_FG) != NULL) {
 			fore = VTE_BOLD_FG;
                 } else if (m_bold_is_bright &&
                            fore >= VTE_LEGACY_COLORS_OFFSET &&
@@ -9008,7 +8968,7 @@ VteTerminalPrivate::draw_cells(struct _vte_draw_text_request *items,
 	}
 #endif
 
-	auto bold = (attr & VTE_ATTR_BOLD) && m_allow_bold;
+	auto bold = (attr & VTE_ATTR_BOLD) != 0;
         rgb_from_index<8, 8, 8>(fore, fg);
         rgb_from_index<8, 8, 8>(back, bg);
         // FIXMEchpe defer resolving deco color until we actually need to draw an underline?
@@ -9026,8 +8986,7 @@ VteTerminalPrivate::draw_cells(struct _vte_draw_text_request *items,
 			columns += items[i].columns;
 		}
 		if (clear && (draw_default_bg || back != VTE_DEFAULT_BG)) {
-			gint bold_offset = _vte_draw_has_bold(m_draw,
-									VTE_DRAW_BOLD) ? 0 : bold;
+                        gint bold_offset = (bold && !_vte_draw_has_bold(m_draw, VTE_DRAW_BOLD)) ? 1 : 0;
 			_vte_draw_fill_rectangle(m_draw,
 					x,
                                         y,
@@ -9365,7 +9324,7 @@ VteTerminalPrivate::translate_pango_cells(PangoAttrList *attrs,
 								 list,
 								 cells +
 								 attr->start_index,
-								 attr->end_index -
+								 MIN(n_cells, attr->end_index) -
 								 attr->start_index);
 				g_slist_foreach(list,
                                                 (GFunc)pango_attribute_destroy,
@@ -9397,6 +9356,8 @@ VteTerminalPrivate::draw_cells_with_attributes(struct _vte_draw_text_request *it
 	 * all the items contain gunichar only, not vteunistr. */
         // FIXMEchpe is that really true for all input methods?
 
+        uint32_t const attr_mask = m_allow_bold ? ~0 : ~VTE_ATTR_BOLD_MASK;
+
 	for (i = 0, cell_count = 0; i < n; i++) {
 		cell_count += g_unichar_to_utf8(items[i].c, scratch_buf);
 	}
@@ -9409,7 +9370,7 @@ VteTerminalPrivate::draw_cells_with_attributes(struct _vte_draw_text_request *it
 					back,
                                         deco,
 					TRUE, draw_default_bg,
-					cells[j].attr.attr,
+					cells[j].attr.attr & attr_mask,
                                         m_allow_hyperlink && cells[j].attr.hyperlink_idx != 0,
 					FALSE, column_width, height);
 		j += g_unichar_to_utf8(items[i].c, scratch_buf);
@@ -9442,6 +9403,8 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 	guint item_count;
 	const VteCell *cell;
 	VteRowData const* row_data;
+
+        uint32_t const attr_mask = m_allow_bold ? ~0 : ~VTE_ATTR_BOLD_MASK;
 
 	/* adjust for the absolute start of row */
 	start_x -= start_column * column_width;
@@ -9497,8 +9460,7 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 				}
 				if (back != VTE_DEFAULT_BG) {
 					vte::color::rgb bg;
-					gint bold_offset = _vte_draw_has_bold(m_draw,
-											VTE_DRAW_BOLD) ? 0 : bold;
+                                        gint bold_offset = (bold && !_vte_draw_has_bold(m_draw, VTE_DRAW_BOLD)) ? 1 : 0;
                                         rgb_from_index<8, 8, 8>(back, bg);
 					_vte_draw_fill_rectangle (
 							m_draw,
@@ -9591,13 +9553,8 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
                         uint32_t const attr = cell->attr.attr;
 
                         hyperlink = (m_allow_hyperlink && cell->attr.hyperlink_idx != 0);
-                        if (cell->attr.hyperlink_idx != 0 && cell->attr.hyperlink_idx == m_hyperlink_hover_idx) {
-                                hilite = true;
-                        } else if (m_hyperlink_hover_idx == 0 && m_show_match) {
-				hilite = m_match_span.contains(row, i);
-			} else {
-				hilite = false;
-			}
+                        hilite = (cell->attr.hyperlink_idx != 0 && cell->attr.hyperlink_idx == m_hyperlink_hover_idx) ||
+                                 (m_hyperlink_hover_idx == 0 && m_match != nullptr && m_match_span.contains(row, i));
 
 			items[0].c = cell->c;
 			items[0].columns = cell->attr.columns();
@@ -9664,12 +9621,8 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
                                                 break;
                                         }
 					/* Break up matched/not-matched text. */
-					nhilite = false;
-                                        if (cell->attr.hyperlink_idx != 0 && cell->attr.hyperlink_idx == m_hyperlink_hover_idx) {
-                                                nhilite = true;
-                                        } else if (m_hyperlink_hover_idx == 0 && m_show_match) {
-						nhilite = m_match_span.contains(row, j);
-					}
+                                        nhilite = (cell->attr.hyperlink_idx != 0 && cell->attr.hyperlink_idx == m_hyperlink_hover_idx) ||
+                                                  (m_hyperlink_hover_idx == 0 && m_match != nullptr && m_match_span.contains(row, j));
 					if (nhilite != hilite) {
 						break;
 					}
@@ -9715,7 +9668,7 @@ fg_draw:
 					items,
 					item_count,
                                         fore, back, deco, FALSE, FALSE,
-                                        attr /* & VTE_ATTR_ALL_MASK */,
+                                        attr & attr_mask,
                                         hyperlink, hilite,
 					column_width, row_height);
 			item_count = 1;
@@ -9933,6 +9886,8 @@ VteTerminalPrivate::paint_cursor()
                                 cursor_width = MAX(cursor_width, r);
 			}
 
+                        uint32_t const attr_mask = m_allow_bold ? ~0 : ~VTE_ATTR_BOLD_MASK;
+
 			if (focus) {
 				/* just reverse the character under the cursor */
                                 _vte_draw_fill_rectangle(m_draw,
@@ -9944,7 +9899,7 @@ VteTerminalPrivate::paint_cursor()
                                         draw_cells(
                                                         &item, 1,
                                                         fore, back, deco, TRUE, FALSE,
-                                                        cell->attr.attr,
+                                                        cell->attr.attr & attr_mask,
                                                         m_allow_hyperlink && cell->attr.hyperlink_idx != 0,
                                                         FALSE,
                                                         width,
@@ -10620,7 +10575,12 @@ VteTerminalPrivate::set_mouse_autohide(bool autohide)
                 return false;
 
 	m_mouse_autohide = autohide;
-        apply_mouse_cursor();
+
+        if (m_mouse_cursor_autohidden) {
+                hyperlink_hilite_update();
+                match_hilite_update();
+                apply_mouse_cursor();
+        }
         return true;
 }
 
@@ -10645,6 +10605,8 @@ VteTerminalPrivate::reset(bool clear_tabstops,
 
         GObject *object = G_OBJECT(m_terminal);
         g_object_freeze_notify(object);
+
+        m_bell_pending = false;
 
 	/* Clear the output buffer. */
 	_vte_byte_array_clear(m_outgoing);
@@ -10713,34 +10675,28 @@ VteTerminalPrivate::reset(bool clear_tabstops,
 	m_cursor_visible = TRUE;
         /* For some reason, xterm doesn't reset alternateScroll, but we do. */
         m_alternate_screen_scroll = TRUE;
-	/* Reset selection. */
-	deselect_all();
-	m_has_selection = FALSE;
-	m_selecting = FALSE;
-	m_selecting_restart = FALSE;
-	m_selecting_had_delta = FALSE;
-	for (int sel = VTE_SELECTION_PRIMARY; sel < LAST_VTE_SELECTION; sel++) {
-		if (m_selection[sel] != nullptr) {
-			g_string_free(m_selection[sel], TRUE);
-			m_selection[sel] = nullptr;
-		}
-                m_selection_owned[sel] = false;
-	}
-        memset(&m_selection_origin, 0,
-               sizeof(m_selection_origin));
-        memset(&m_selection_last, 0,
-               sizeof(m_selection_last));
-        memset(&m_selection_start, 0,
-               sizeof(m_selection_start));
-        memset(&m_selection_end, 0,
-               sizeof(m_selection_end));
+        /* Reset the visual bits of selection on hard reset, see bug 789954. */
+        if (clear_history) {
+                deselect_all();
+                m_has_selection = FALSE;
+                m_selecting = FALSE;
+                m_selecting_restart = FALSE;
+                m_selecting_had_delta = FALSE;
+                memset(&m_selection_origin, 0,
+                       sizeof(m_selection_origin));
+                memset(&m_selection_last, 0,
+                       sizeof(m_selection_last));
+                memset(&m_selection_start, 0,
+                       sizeof(m_selection_start));
+                memset(&m_selection_end, 0,
+                       sizeof(m_selection_end));
+        }
 
 	/* Reset mouse motion events. */
 	m_mouse_tracking_mode = MOUSE_TRACKING_NONE;
         apply_mouse_cursor();
         m_mouse_pressed_buttons = 0;
         m_mouse_handled_buttons = 0;
-	m_mouse_last_position = vte::view::coords(-1, -1);
 	m_mouse_xterm_extension = FALSE;
 	m_mouse_urxvt_extension = FALSE;
 	m_mouse_smooth_scroll_delta = 0.;
@@ -10754,8 +10710,6 @@ VteTerminalPrivate::reset(bool clear_tabstops,
         save_cursor(&m_normal_screen);
         save_cursor(&m_alternate_screen);
 	/* Cause everything to be redrawn (or cleared). */
-	maybe_scroll_to_bottom();
-
 	invalidate_all();
 
         g_object_thaw_notify(object);
@@ -11068,8 +11022,8 @@ VteTerminalPrivate::emit_pending_signals()
                 /* Update hyperlink and dingus match set. */
 		match_contents_clear();
 		if (m_mouse_cursor_over_widget) {
-                        hyperlink_hilite_update(m_mouse_last_position);
-			match_hilite_update(m_mouse_last_position);
+                        hyperlink_hilite_update();
+                        match_hilite_update();
 		}
 
 		_vte_debug_print(VTE_DEBUG_SIGNALS,
@@ -11077,6 +11031,17 @@ VteTerminalPrivate::emit_pending_signals()
 		g_signal_emit(m_terminal, signals[SIGNAL_CONTENTS_CHANGED], 0);
 		m_contents_changed_pending = false;
 	}
+        if (m_bell_pending) {
+                auto const timestamp = g_get_monotonic_time();
+                if ((timestamp - m_bell_timestamp) >= VTE_BELL_MINIMUM_TIME_DIFFERENCE) {
+                        beep();
+                        emit_bell();
+
+                        m_bell_timestamp = timestamp;
+                 }
+
+                m_bell_pending = false;
+        }
 
         g_object_thaw_notify(object);
 }
