@@ -1,3 +1,12 @@
+commit b4b2eb2ceeeb1625fd1f689dc2b4cceff68e4bd6
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Mar 5 21:58:12 2018 +0100
+
+    build: Post release version bump
+
+ configure.ac | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
 commit a793a6eb93cab42bf24d691c778d6ecc545be5a0
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Mar 5 21:53:25 2018 +0100

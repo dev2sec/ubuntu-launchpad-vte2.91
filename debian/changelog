@@ -1,3 +1,9 @@
+vte2.91 (0.52.0-1) unstable; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bicha <jbicha@debian.org>  Mon, 12 Mar 2018 17:59:23 -0400
+
 vte2.91 (0.51.92-1) unstable; urgency=medium
 
   * New upstream release candidate
