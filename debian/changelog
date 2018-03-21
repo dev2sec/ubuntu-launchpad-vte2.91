@@ -1,3 +1,17 @@
+vte2.91 (0.52.0-1ubuntu1) bionic; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #163666)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Drop obsolete debian/xterm. Thanks Egmont Koblinger! (Closes: #889898)
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 21 Mar 2018 10:08:58 -0400
+
 vte2.91 (0.52.0-1) unstable; urgency=medium
 
   * New upstream release
@@ -10,6 +24,47 @@ vte2.91 (0.51.92-1) unstable; urgency=medium
   * Release to unstable
 
  -- Jeremy Bicha <jbicha@debian.org>  Tue, 06 Mar 2018 09:43:13 -0500
+
+vte2.91 (0.51.92-1ubuntu1) bionic; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #163666)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Refresh patches
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Tue, 06 Mar 2018 12:03:12 -0500
+
+vte2.91 (0.51.92-1) unstable; urgency=medium
+
+  * New upstream release candidate
+  * Release to unstable
+
+ -- Jeremy Bicha <jbicha@debian.org>  Tue, 06 Mar 2018 09:43:13 -0500
+
+vte2.91 (0.51.90-1ubuntu1) bionic; urgency=medium
+
+  [ Jeremy Bicha ]
+  * Merge with Debian (LP: #1744711). Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #163666)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Dropped change, apparently hasn't been needed for years:
+    - Add 91_keep_fds.patch:
+      + Keep file descriptors open on vte_fork_pty()
+
+   [ Egmont Koblinger ]
+   * Update revert-pcre2.patch to apply against vte2.91 0.51.90
+
+ -- Egmont Koblinger <egmont@gmail.com>  Fri, 16 Feb 2018 13:48:13 -0500
 
 vte2.91 (0.51.90-1) experimental; urgency=medium
 
