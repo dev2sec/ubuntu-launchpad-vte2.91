@@ -1,3 +1,11 @@
+vte2.91 (0.52.1-1) unstable; urgency=medium
+
+  * New upstream release
+  * Drop obsolete debian/xterm. Thanks Egmont Koblinger! (Closes: #889898)
+  * Bump Standards-Version to 4.1.4
+
+ -- Jeremy Bicha <jbicha@debian.org>  Mon, 09 Apr 2018 18:05:22 -0400
+
 vte2.91 (0.52.0-1) unstable; urgency=medium
 
   * New upstream release
