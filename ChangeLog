@@ -1,3 +1,39 @@
+commit 7322c27fee05bb6dd10289d05b79f53ac386799f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon May 21 20:37:54 2018 +0200
+
+    all: Fix spelling
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=795278
+    (cherry picked from commit 961927a8115c82f35deafe09c1d68689ff069905)
+
+ configure.ac | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+commit 5966e8bfbaa99dc778367e8433efeca6d50ebcf9
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun May 13 15:27:17 2018 +0200
+
+    ring: Proper boundary checking for hyperlink position
+    
+    This fixes a rare crash around hyperlinks in a non grid aligned
+    VTE widget when the mouse enters the extra padding at the bottom.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=795826
+    (cherry picked from commit d7df8276158dd448cf6813fb1039e7b5c464a1c2)
+
+ src/ring.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 629cda75f2e664badc24477a0288424ca60307e4
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 9 21:48:28 2018 +0200
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 commit d00c15afcd4f50cc57d6bf3bcc87bd6cedf25529
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Apr 9 10:55:04 2018 +0200
