@@ -1,3 +1,10 @@
+vte2.91 (0.52.2-1ubuntu1~18.04.1) bionic; urgency=medium
+
+  * debian/{gbp.conf,control{,.in}}: Update for bionic.
+  * Backport from cosmic to bionic.
+
+ -- Iain Lane <laney@debian.org>  Wed, 30 May 2018 13:19:02 +0100
+
 vte2.91 (0.52.2-1ubuntu1) cosmic; urgency=medium
 
   [ Iain Lane ]
