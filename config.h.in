@@ -214,7 +214,7 @@
 /* The default value $TERM is set to. */
 #undef VTE_DEFAULT_TERM
 
-/* Define to 1 to enable gnutls support */
+/* Define to 1 to enable GnuTLS support */
 #undef WITH_GNUTLS
 
 /* Enable large inode numbers on Mac OS X 10.5.  */
