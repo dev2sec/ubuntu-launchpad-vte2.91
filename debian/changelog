@@ -1,3 +1,14 @@
+vte2.91 (0.52.2-1) unstable; urgency=medium
+
+  [ Iain Lane ]
+  * New upstream release 0.52.2 (LP: #1774167):
+    + [5966e8b] ring: Proper boundary checking for hyperlink position.
+      This fixes a rare crash around hyperlinks in a non grid aligned VTE
+      widget when the mouse enters the extra padding at the bottom.
+    + [7322c27] all: Fix spelling
+
+ -- Iain Lane <laney@debian.org>  Wed, 30 May 2018 11:57:52 +0100
+
 vte2.91 (0.52.1-1) unstable; urgency=medium
 
   * New upstream release
