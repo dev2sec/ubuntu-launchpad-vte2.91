@@ -1,3 +1,10 @@
+vte2.91 (0.52.2-1ubuntu1~18.04.2) bionic; urgency=medium
+
+  * Revert the changes to revert-pcre2.patch in the previous SRU since they
+    introduced API incompatibilies which aren't OK in an SRU (LP: #1780501).
+
+ -- Iain Lane <iain@orangesquash.org.uk>  Mon, 16 Jul 2018 18:37:09 +0100
+
 vte2.91 (0.52.2-1ubuntu1~18.04.1) bionic; urgency=medium
 
   * debian/{gbp.conf,control{,.in}}: Update for bionic.
