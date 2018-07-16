@@ -2722,7 +2722,7 @@ vte_terminal_spawn_async(VteTerminal *terminal,
 /**
  * vte_terminal_feed:
  * @terminal: a #VteTerminal
- * @data: (array length=length) (element-type guint8) (allow-none): a string in the terminal's current encoding
+ * @data: (array length=length) (element-type guint8): a string in the terminal's current encoding
  * @length: the length of the string, or -1 to use the full length or a nul-terminated string
  *
  * Interprets @data as if it were data received from a child process.  This
@@ -2743,7 +2743,7 @@ vte_terminal_feed(VteTerminal *terminal,
 /**
  * vte_terminal_feed_child:
  * @terminal: a #VteTerminal
- * @text: (array length=length) (element-type gchar) (allow-none): data to send to the child
+ * @text: data to send to the child
  * @length: length of @text in bytes, or -1 if @text is NUL-terminated
  *
  * Sends a block of UTF-8 text to the child as if it were entered by the user
@@ -2763,7 +2763,7 @@ vte_terminal_feed_child(VteTerminal *terminal,
 /**
  * vte_terminal_feed_child_binary:
  * @terminal: a #VteTerminal
- * @data: (array length=length) (element-type guint8) (allow-none): data to send to the child
+ * @data: data to send to the child
  * @length: length of @data
  *
  * Sends a block of binary data to the child.
