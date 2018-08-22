@@ -252,7 +252,7 @@ GTK_API_VERSION = @GTK_API_VERSION@
 GTK_CFLAGS = @GTK_CFLAGS@
 GTK_LIBS = @GTK_LIBS@
 GTK_PREFIX = @GTK_PREFIX@
-HAVE_CXX11 = @HAVE_CXX11@
+HAVE_CXX14 = @HAVE_CXX14@
 HTML_DIR = @HTML_DIR@
 INSTALL = @INSTALL@
 INSTALL_DATA = @INSTALL_DATA@
@@ -399,11 +399,10 @@ top_build_prefix = @top_build_prefix@
 top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 NULL = 
-SUBDIRS = reference openi18n
+SUBDIRS = reference
 EXTRA_DIST = \
 	ambiguous.txt \
         boxes.txt \
-	readme.txt \
         rewrap.txt \
 	$(NULL)
 

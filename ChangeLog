@@ -1,16 +1,16 @@
-commit 7322c27fee05bb6dd10289d05b79f53ac386799f
+commit 961927a8115c82f35deafe09c1d68689ff069905
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon May 21 20:37:54 2018 +0200
 
     all: Fix spelling
     
     https://bugzilla.gnome.org/show_bug.cgi?id=795278
-    (cherry picked from commit 961927a8115c82f35deafe09c1d68689ff069905)
 
  configure.ac | 8 ++++----
- 1 file changed, 4 insertions(+), 4 deletions(-)
+ src/vte.cc   | 2 +-
+ 2 files changed, 5 insertions(+), 5 deletions(-)
 
-commit 5966e8bfbaa99dc778367e8433efeca6d50ebcf9
+commit d7df8276158dd448cf6813fb1039e7b5c464a1c2
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Sun May 13 15:27:17 2018 +0200
 
@@ -20,33 +20,211 @@ Date:   Sun May 13 15:27:17 2018 +0200
     VTE widget when the mouse enters the extra padding at the bottom.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=795826
-    (cherry picked from commit d7df8276158dd448cf6813fb1039e7b5c464a1c2)
 
  src/ring.cc | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 629cda75f2e664badc24477a0288424ca60307e4
+commit fd1956fb96e229d4176cc118274f325696f46e8e
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Mon Apr 9 21:48:28 2018 +0200
+Date:   Mon Apr 23 20:51:18 2018 +0200
 
-    Post release version bump
+    parser: Update copyright notice
 
- configure.ac | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
+ src/parser.hh | 1 +
+ 1 file changed, 1 insertion(+)
 
-commit d00c15afcd4f50cc57d6bf3bcc87bd6cedf25529
+commit 8b72b407f01055a7780d5b6e48c4e6fd15502e66
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    widget: Use RefPtr for the cursors
+
+ src/vte.cc         | 22 +++++++++-------------
+ src/vteinternal.hh |  9 +++++----
+ 2 files changed, 14 insertions(+), 17 deletions(-)
+
+commit d282b59690df3edf164274a082792d4b1a87bae6
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    lib: Add RefPtr type for holding a GObject
+
+ src/Makefile.am    |  19 +++++++-
+ src/refptr-test.cc | 135 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/refptr.hh      |  38 +++++++++++++++
+ src/vteinternal.hh |   1 +
+ src/vtetypes.hh    |   1 +
+ 5 files changed, 193 insertions(+), 1 deletion(-)
+
+commit 71a3550e5372b6636fc276dab1f48fd9418179d4
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    widget: Deprecate vte_terminal_match_set_cursor_type
+    
+    GdkCursorType is gone from gtk4, so deprecate its use here
+    also on gtk3 already.
+
+ doc/reference/vte-sections.txt | 2 +-
+ src/vte/vtedeprecated.h        | 6 ++++++
+ src/vte/vteterminal.h          | 4 ----
+ src/vtegtk.cc                  | 4 +++-
+ 4 files changed, 10 insertions(+), 6 deletions(-)
+
+commit 12b024c83830147434c3daa5011d7f251843ed67
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    lib: Store preedit string in a string
+    
+    Avoid manual memory management.
+
+ src/vte.cc         | 57 ++++++++++++++++++++++++------------------------------
+ src/vteinternal.hh |  2 +-
+ 2 files changed, 26 insertions(+), 33 deletions(-)
+
+commit 38daca643c2aedf0606fde5ec9dce23b501566ce
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    lib: Store word char exceptions in a string
+    
+    Avoid manual memory management.
+
+ src/vte.cc         | 69 ++++++++++++++++++++----------------------------------
+ src/vtegtk.cc      |  3 ++-
+ src/vteinternal.hh |  8 +++----
+ 3 files changed, 30 insertions(+), 50 deletions(-)
+
+commit 33a64ff18ea36e2c946678a60ff013f17763ae69
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    ring: Replace some assertions with static_assert
+
+ src/cell.hh       | 8 ++++----
+ src/vterowdata.hh | 2 +-
+ 2 files changed, 5 insertions(+), 5 deletions(-)
+
+commit 20c47ad8f28b7b25c4cc8f4839d0d7ce632bb45e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    ring: Split cell and rowdata headers
+
+ doc/reference/Makefile.am |   1 +
+ src/Makefile.am           |   1 +
+ src/cell.hh               | 187 ++++++++++++++++++++++++++++++++++++++++++++++
+ src/vterowdata.hh         | 159 +--------------------------------------
+ 4 files changed, 190 insertions(+), 158 deletions(-)
+
+commit 9da1685123387d5c59e455dd5fb278e97514e9ed
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    cxx: ring: Move to C++
+    
+    Straight port; improvements will come later.
+
+ src/ring.cc        | 1038 +++++++++++++++++++++++++---------------------------
+ src/ring.hh        |  253 ++++++++++---
+ src/vte.cc         |   27 +-
+ src/vteinternal.hh |   27 +-
+ src/vterowdata.cc  |    8 +-
+ src/vterowdata.hh  |    9 -
+ 6 files changed, 726 insertions(+), 636 deletions(-)
+
+commit 838150fbdc2ffff1b18e739d1deb19d9bef00afc
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    ring: Add some static assertions
+    
+    Just to make sure nothing breaks during refactoring.
+
+ src/vterowdata.cc | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+commit c3755f9a9dcc8a41b1bf9a90e11f0f69ca768d98
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    ring: Move some types to ring.cc
+    
+    These types are only used internally by the ring and only in
+    this one file, so there is no need to put them into the header.
+
+ src/ring.cc | 5 +++++
+ src/ring.hh | 6 ------
+ src/vte.cc  | 1 +
+ 3 files changed, 6 insertions(+), 6 deletions(-)
+
+commit 728684cd7db14960ba8cc9aa631163dea1c512c2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 23 20:51:18 2018 +0200
+
+    cxx: Move some headers to .hh
+
+ doc/reference/Makefile.am           | 4 ++--
+ src/Makefile.am                     | 4 ++--
+ src/ring.cc                         | 2 +-
+ src/{ring.h => ring.hh}             | 7 ++-----
+ src/vte.cc                          | 3 +--
+ src/vteinternal.hh                  | 2 +-
+ src/vterowdata.cc                   | 2 +-
+ src/{vterowdata.h => vterowdata.hh} | 5 +----
+ 8 files changed, 11 insertions(+), 18 deletions(-)
+
+commit dff76fa217f8c6e1909e46e715416f01c0df397e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Apr 14 23:49:27 2018 +0200
+
+    parser: glue: StringTokeniser must not be used with a temporary
+    
+    StringTokeniser requires the string to be kept alive
+    while iterating over its tokens.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=795269
+
+ src/parser-glue.hh | 2 +-
+ src/vteseq.cc      | 5 +++--
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+commit 691db2070ead5894947c7db7c87568aa494fbcfd
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Apr 9 10:55:04 2018 +0200
 
     lib: Filter out BS and DEL from paste
     
     https://bugzilla.gnome.org/show_bug.cgi?id=794653
-    (cherry picked from commit 691db2070ead5894947c7db7c87568aa494fbcfd)
 
  src/vte.cc | 7 ++++---
  1 file changed, 4 insertions(+), 3 deletions(-)
 
-commit 9058e0eaa19e982a83724fdd24d6badf891d02fa
+commit 88239d9fca8365397bd1f069eabf24bc74de95d3
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Apr 6 10:01:08 2018 +0200
+
+    parser: Fix warning with GCC < 7
+    
+    The -Wimplicit-fallthrough option is a GCC 7 addition,
+    so don't try ignoring it on GCC < 7.
+
+ src/parser-glue.hh | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit 346ada29f448ade931ee1febeda5218433c76970
+Author: Debarshi Ray <debarshir@gnome.org>
+Date:   Tue Apr 3 12:07:59 2018 +0200
+
+    parser: Ignore -Wimplicit-fallthrough
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=789778
+
+ src/parser-glue.hh | 3 +++
+ 1 file changed, 3 insertions(+)
+
+commit b54395869c408656f31493a25f9e9fe89cd56bb7
 Author: Debarshi Ray <debarshir@gnome.org>
 Date:   Fri Mar 9 19:51:03 2018 +0100
 
@@ -60,14 +238,1249 @@ Date:   Fri Mar 9 19:51:03 2018 +0100
     optimization often manage to survive undetected.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=794214
-    (cherry picked from commit b54395869c408656f31493a25f9e9fe89cd56bb7)
 
  src/vte.cc         | 53 +----------------------------------------------------
  src/vtegtk.cc      |  9 ---------
  src/vteinternal.hh |  4 ----
  3 files changed, 1 insertion(+), 65 deletions(-)
 
-commit 30d951d243e526a7cdbc7e958cf5aa0723283fb6
+commit 513220cd80272947ccdcb6b13d7b48ba9bd1d601
+Author: Debarshi Ray <debarshir@gnome.org>
+Date:   Wed Mar 14 12:36:38 2018 +0100
+
+    ring: Silence -Wunsafe-loop-optimizations
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=789778
+
+ src/ring.cc | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+commit 43cd3d176264656956febf4f6f29c120e5c73df9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Mar 31 22:22:12 2018 +0200
+
+    all: Cleanup some cruft
+
+ AUTHORS                  |   2 +-
+ HACKING                  |  11 ---------
+ Makefile.am              |   1 -
+ README                   |  10 ---------
+ configure.ac             |   1 -
+ doc/Makefile.am          |   3 +--
+ doc/openi18n/Makefile.am |   7 ------
+ doc/openi18n/UTF-8.txt   |  18 ---------------
+ doc/openi18n/cursor.c    |  57 -----------------------------------------------
+ doc/openi18n/wrap.txt    |   1 -
+ doc/readme.txt           |  10 ---------
+ doc/vttest.tar.gz        | Bin 100593 -> 0 bytes
+ src/Makefile.am          |   2 +-
+ src/iso2022.txt          |  15 -------------
+ 14 files changed, 3 insertions(+), 135 deletions(-)
+
+commit 073a5600c11025660893a6558ae7db7bc9ecf874
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    build: Update macros from autoconf-archive
+
+ m4/ax_cxx_compile_stdcxx.m4 | 4 +---
+ 1 file changed, 1 insertion(+), 3 deletions(-)
+
+commit 8c8ac7c7b0e65525a11f5ccb8eb570639672d017
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Remove excessive clearing of sequence fields
+    
+    seq.command is set when the sequence is executed,
+    seq.terminator is set when the final character is received,
+    and seq.introducer is set when the introducer is received,
+    and all this happens before the sequence is dispatched.
+    
+    Therefore these fiedls need not be cleared in any case.
+
+ src/parser.cc | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+commit ac5a03b0246ffdf3aa986c6254f5736a26eec246
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Only clear the intermediates and params when necessary
+    
+    The intermediates need only be cleared when entering ESCAPE,
+    CSI or DCS sequence states, and the params only be cleared for
+    CSI and DCS sequence states, since in all other sequence types,
+    there are no intermediates/parameters, and thus handlers must
+    not access these fields.
+
+ src/parser-glue.hh | 16 ++++++++------
+ src/parser.cc      | 61 ++++++++++++++++++++++++++++++++++++------------------
+ 2 files changed, 51 insertions(+), 26 deletions(-)
+
+commit 64db63956b9e3a1861f593d4249897880db9964a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: No need to clear the charset
+    
+    seq.charset is only allowed to be accessed if the command
+    is GnDm, GnDMm, CnD or DOCS; so there is no need to clear
+    this field for all other commands and sequence types.
+
+ src/parser.cc | 6 ------
+ 1 file changed, 6 deletions(-)
+
+commit f7d39f6d130a871b14eaea2ec42e29823346f5a3
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: No need to clear for GRAPHIC sequence
+    
+    On GRAPHIC, the only field allowed to access are the type,
+    command, and final character; so there's no need to clear
+    the other data.
+
+ src/parser.cc | 2 --
+ 1 file changed, 2 deletions(-)
+
+commit 0c2f5bb95d8feda694f2d73dc3a741af9119af82
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: No need to clear for IGNORE sequence
+    
+    On IGNORE, the only field allowed to access are the type,
+    command, and final character; so there's no need to clear
+    the other data.
+
+ src/parser.cc | 2 --
+ 1 file changed, 2 deletions(-)
+
+commit 50457ebadacfc2cf503d210052e1604f55f28614
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    docs: Update list of ignored files
+
+ doc/reference/Makefile.am | 20 ++++++++++++++------
+ 1 file changed, 14 insertions(+), 6 deletions(-)
+
+commit e934d70d8bcf61a0e0e518caa8da40c52c79fd1c
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Increase maximum number of parameters
+    
+    16 parameters is a bit tight for SGR, considering we allow
+    specifying 3 colours ([345]8:2:id:r:g:b), each taking 6
+    parameters, and then other attributes too, in the same call.
+    
+    Increase the maximum to 32, which should be enough.
+
+ src/parser.hh | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 1ae56290c08acd59626387bc3b0914c6bb24d66e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Clear only used parameters
+    
+    At most n_args + 1 parameters have been touched, and
+    therefore only clear these.
+    
+    This provides an almost ⅓ speedup on the pure parsing time.
+
+ src/parser.cc | 21 +++++++++++++++------
+ 1 file changed, 15 insertions(+), 6 deletions(-)
+
+commit a7385b19423cd33d723715bbc039561a85e5e616
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Remove redundant assignment
+    
+    Don't clear seq.command first and then immediately overwrite
+    the value again.
+
+ src/parser.cc | 3 ---
+ 1 file changed, 3 deletions(-)
+
+commit e2bd1889ec229e718a2ad4ccd7c3e2fecfe3d1c8
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Ignore sequence with too many parameters
+    
+    Also ignore sequences with too many default parameters.
+
+ src/parser-test.cc | 4 ++--
+ src/parser.cc      | 9 +++++++--
+ 2 files changed, 9 insertions(+), 4 deletions(-)
+
+commit 100df735dce712f2512723ed943f7c7260438cf8
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Ignore sequence with too many parameters
+
+ src/parser-test.cc |  50 +++++++++++++++
+ src/parser.cc      | 181 ++++++++++++++++++++++++++++++++---------------------
+ 2 files changed, 159 insertions(+), 72 deletions(-)
+
+commit d89930ed35031f9b009f9f5f60befe36ba8aa186
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: test: Check parameter clearing
+
+ src/parser-glue.hh |  2 +-
+ src/parser-test.cc | 36 ++++++++++++++++++++++++++++++++++++
+ 2 files changed, 37 insertions(+), 1 deletion(-)
+
+commit 3596fa22cfeff920c025380ed532c11003a3dcc2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Annotate unlikely conditionals
+
+ src/parser.cc | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 23bf9277df7109467031daa88a08bf3e905ac952
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    emulation: Limit window title length
+    
+    Same as xterm does.
+
+ src/vtedefines.hh | 3 +++
+ src/vteseq.cc     | 3 ++-
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+commit 45949df16692ac56bb4ab86e1fef3732e1e4d601
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    widget: Remove extraneous refresh-window emissions
+    
+    Palette changes are already doing an invalidate_all(), no
+    need to emit refresh-window too.
+
+ src/vteinternal.hh |  2 +-
+ src/vteseq.cc      | 35 +++--------------------------------
+ 2 files changed, 4 insertions(+), 33 deletions(-)
+
+commit 32243017bc520c512eaca79d7664ef5654c9f180
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    emulation: Implement OSC 5
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=722751
+
+ src/vteinternal.hh |  18 ++++++-
+ src/vteseq.cc      | 155 ++++++++++++++++++++++++++++++++++++-----------------
+ src/vtetypes.hh    |   4 ++
+ 3 files changed, 127 insertions(+), 50 deletions(-)
+
+commit a64a06f4753573010951f6b23206ffa742a93267
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    emulation: Implement SUB
+
+ src/vteseq.cc | 9 +--------
+ 1 file changed, 1 insertion(+), 8 deletions(-)
+
+commit 38f09c5ec29a0d00cfbf12aa0d7acf67d1d226f4
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    emulation: Implement DECSR
+
+ src/vteseq.cc | 13 +++++++------
+ 1 file changed, 7 insertions(+), 6 deletions(-)
+
+commit 774d43cdda268fc89e39c36b616cd409622bb36e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Add more functions
+    
+    ...and mark them as implemented / unimplemented accordingly.
+
+ src/Makefile.am      |    6 +
+ src/modes-ecma.hh    |  145 ++-
+ src/modes-private.hh |  603 +++++++++-
+ src/parser-c01.hh    |   73 ++
+ src/parser-cat.cc    |    9 +-
+ src/parser-cmd.hh    |  482 +++++---
+ src/parser-csi.hh    |  202 ++--
+ src/parser-dcs.hh    |   40 +-
+ src/parser-esc.hh    |   47 +-
+ src/parser-reply.hh  |    7 +-
+ src/parser-test.cc   |   79 +-
+ src/parser.cc        |   90 +-
+ src/parser.hh        |    5 +-
+ src/vte.cc           |   15 +
+ src/vteinternal.hh   |    8 +
+ src/vteseq.cc        | 3258 +++++++++++++++++++++++++++++++++++++++++++++-----
+ 16 files changed, 4308 insertions(+), 761 deletions(-)
+
+commit 33e84644162ac3b5deea493433ac0e40f68738a0
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    emulation: Update DA1 response
+    
+    Use 65 to indicate VT5xx.
+
+ src/vteseq.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 181752d26586c050204a56616255ac1473abff91
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Reject mixed-control OSC and DCS sequences
+    
+    Only accept OSC/DCS sequences where the introducer (OSC or DCS)
+    and the string terminator (ST) are either both C1 or C0.
+    
+    Note that this doesn't regress bug 730154; we still parse the
+    sequences but return VTE_SEQ_IGNORE.
+
+ src/parser-test.cc | 50 +++++++++++++++++++++++++++++++++++++-------------
+ src/parser.cc      | 36 ++++++++++++++++++++++++++++++++++++
+ src/parser.hh      |  1 +
+ 3 files changed, 74 insertions(+), 13 deletions(-)
+
+commit 771e9f7f20270936ab3a99402626ad9c41c0aa4a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: test: Use SequenceBuilder
+
+ src/parser-glue.hh |  44 ++++-
+ src/parser-test.cc | 476 +++++++++++++++--------------------------------------
+ 2 files changed, 174 insertions(+), 346 deletions(-)
+
+commit a7c9e797fecf9ea1bbad1c076564ca6ea13c4572
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    lib: Use an enum for the SGR codes
+
+ src/vteinternal.hh | 41 +++++++++++++++++++++++++++++++++
+ src/vteseq.cc      | 66 +++++++++++++++++++++++++++---------------------------
+ 2 files changed, 74 insertions(+), 33 deletions(-)
+
+commit 5288de355453232bb0c18e6d0a65885fb8204155
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: test: Test DCS sequences without intermediates
+
+ src/parser-test.cc | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+commit 7686ffe760f184a92898e9ff5191c0d6a9fc9d03
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Ignore overflowing OSC and DCS sequences
+    
+    When the length of the data string exceeds the limit,
+    ignore these sequences.
+
+ src/parser-test.cc | 44 +++++++++++++++++++++++++++++++-------------
+ src/parser.cc      |  6 ++++--
+ 2 files changed, 35 insertions(+), 15 deletions(-)
+
+commit c38cfbf5b7dedfe8eeaa2c6abefd13ca840a636e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    emulation: Implement DECRQSS
+    
+    For now, only DECSCUSR and DECSTBM requests are supported.
+
+ src/parser-glue.hh  | 32 ++++++++++++++++++--
+ src/parser-reply.hh | 62 +++++++++++++++++++++-----------------
+ src/vte.cc          | 21 +++++++++++--
+ src/vteinternal.hh  |  5 ++++
+ src/vteseq.cc       | 86 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 174 insertions(+), 32 deletions(-)
+
+commit f2fb1f76b838d842b0b0d547aaeb3bb4e7bbdd8b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: glue: Add wrapper class for struct vte_parser
+
+ src/parser-cat.cc  | 12 +++----
+ src/parser-glue.hh | 45 ++++++++++++++++++++++++++
+ src/parser-test.cc | 17 +++++-----
+ src/parser.cc      | 95 ++++++++++++++----------------------------------------
+ src/parser.hh      | 10 ++++--
+ src/vte.cc         | 15 ++-------
+ src/vteinternal.hh |  3 +-
+ 7 files changed, 95 insertions(+), 102 deletions(-)
+
+commit 3c35e09be098206beb586f18d67a0f6f44856011
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Remove leftover from initial import
+    
+    These bits are unused.
+
+ src/parser.hh | 33 ---------------------------------
+ 1 file changed, 33 deletions(-)
+
+commit 418350bdbd129ea8ff1da6c4fbd9ee6ef687ac11
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Distinguish between state changes and actions
+
+ src/parser.cc | 391 ++++++++++++++++++++++++++++------------------------------
+ 1 file changed, 188 insertions(+), 203 deletions(-)
+
+commit ff66c7352b27c087f419e0ccbc74086c8f388a1f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Simplify parameter parsing
+    
+    The state machine already knows if it's processing
+    a character '0'..'9', or the parameter delimiters ':'
+    and ';'. Split parameter collection into 3 different
+    actions: collecting the value, and finishing a parameter
+    or subparameter.
+
+ src/parser.cc | 73 ++++++++++++++++++++++++++++++++++++++++-------------------
+ 1 file changed, 50 insertions(+), 23 deletions(-)
+
+commit e25a901cf561a3b884f6ab83884309632e56e533
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Record intermediates in order
+    
+    Previously the parser would store intermediates as
+    a bit mask, which loses the order and, when matching,
+    makes any permutation of the intermediates match the
+    same sequence.
+    
+    This commit changes that to record the intermediates in
+    the order they are used.
+    
+    Store the intermediate (and, for CSI and DCS sequences,
+    the optional parameter character at the beginning of the
+    parameters) in one unsigned int, packed as much as possible.
+    
+    Simplify the ESC, CSI and DCS matchers by using a combined
+    code of final character and intermediates.
+
+ src/Makefile.am    |   11 +-
+ src/parser-cat.cc  |   67 ++--
+ src/parser-cmd.hh  |    2 +
+ src/parser-csi.hh  |  143 +++++++
+ src/parser-dcs.hh  |   36 ++
+ src/parser-esc.hh  |   49 +++
+ src/parser-glue.hh |   24 +-
+ src/parser-test.cc |  164 ++++++--
+ src/parser.cc      | 1052 ++++++++++++++++------------------------------------
+ src/parser.hh      |  121 +++---
+ src/vteseq.cc      |   51 ++-
+ 11 files changed, 851 insertions(+), 869 deletions(-)
+
+commit 887f744b6e8c84204fa9bd66167ada88a9e7293a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Don't collect invalid characters in escape sequences
+    
+    Intermediates must be 2/0..2/15, and finals must be 3/0..7/14.
+    Characters outside of that range shouldn't be silently ignored,
+    but instead abort the sequence.
+
+ src/parser.cc | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+commit 6d7e27736203c9210a3e4fec2cc44efcf9890d84
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    app: Fix option output in help
+
+ src/app/app.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 039d85213be271c91b2609369a2cf87dc21e8a3a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Ignore most C0 controls in OSC string
+    
+    Instead of clearing the sequence, just drop the character,
+    except for CAN, SUB and ESC.
+    
+    Note that this differs from xterm's behaviour.
+
+ src/parser.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 8306373fd374bc203e9ae515c67e31fc97146ca6
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Speed up no-op strings
+    
+    Perform no action while dropping DCS IGNORE, APC, PM, SOS.
+
+ src/parser.cc | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+commit c21e714b44fccdd9374483bbf46767638a902cdd
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Ignore DEL in all states
+    
+    DEL does not change state or performs any action.
+
+ src/parser-test.cc | 21 ++++++++++-----------
+ src/parser.cc      | 41 ++++++-----------------------------------
+ 2 files changed, 16 insertions(+), 46 deletions(-)
+
+commit ada093ad1f965d90688ef05f33b87f0810570684
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    parser: Accept C0 ST to terminate OSC, DCS
+    
+    ... as well as the ignored APC, PM, SOS.
+
+ src/parser-test.cc |  57 ++++++++++++-------------
+ src/parser.cc      | 119 ++++++++++++++++++++++++++++++++++++++++++-----------
+ 2 files changed, 124 insertions(+), 52 deletions(-)
+
+commit 6c8fbbe2698ca8f374b63c047e3bf571f0f45fe7
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    emulation: Implement DECRQCRA
+    
+    This will be used in the test suite later.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=745045
+
+ src/vte.cc         | 43 ++++++++++++++++++--------
+ src/vteinternal.hh |  8 ++++-
+ src/vteseq.cc      | 89 +++++++++++++++++++++++++++++++++++++++++++++++++-----
+ 3 files changed, 119 insertions(+), 21 deletions(-)
+
+commit 02521cba6add9374f716b1e774a4943cccc626ad
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:13 2018 +0200
+
+    emulation: Fix DECSTBM parameters
+    
+    The comment about requiring 2 lines was inaccurate;
+    xterm does not actually work like that.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=791451
+
+ src/vteseq.cc | 13 +++++--------
+ 1 file changed, 5 insertions(+), 8 deletions(-)
+
+commit fcdd6958e49571ed51c7b6f342047319d1caf85f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Fix typo
+    
+    DEL is 7/15.
+
+ src/parser.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit ef0a81b2cf08c5514772ee818316c094dda7d64e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Refactor tabstop handling
+    
+    Use a bitmask to store the tabstops instead of a hash table,
+    and add tests.
+
+ src/Makefile.am      |  18 ++-
+ src/parser-cmd.hh    |   5 +
+ src/parser.cc        |  10 ++
+ src/tabstops-test.cc | 234 +++++++++++++++++++++++++++++++++++++++
+ src/tabstops.hh      | 222 +++++++++++++++++++++++++++++++++++++
+ src/vte.cc           |  84 +++-----------
+ src/vteinternal.hh   |  16 ++-
+ src/vteseq.cc        | 306 +++++++++++++++++++++++++++------------------------
+ 8 files changed, 675 insertions(+), 220 deletions(-)
+
+commit db9ca29cfb593468bfabe8f4ac036e1521732692
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Implement SCI parsing
+
+ src/parser-cat.cc  |  1 +
+ src/parser-cmd.hh  |  1 -
+ src/parser-glue.hh |  5 ++++-
+ src/parser-test.cc | 51 +++++++++++++++++++++++++++++++++++++++++++++--
+ src/parser.cc      | 58 ++++++++++++++++++++++++++++++++++++++++++++++--------
+ src/parser.hh      |  2 +-
+ src/vteseq.cc      | 11 -----------
+ 7 files changed, 105 insertions(+), 24 deletions(-)
+
+commit 23c44f1f18b7985d9fba3205500d8873ecde51aa
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Implement the window title stack
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=699819
+
+ src/vte.cc         |  5 +++++
+ src/vtedefines.hh  |  3 +++
+ src/vteinternal.hh |  5 +++++
+ src/vteseq.cc      | 39 +++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 52 insertions(+)
+
+commit d17321a21c37369bd1383611d245b0ccb80c8cac
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Remove icon title support
+    
+    Remove OSC 1 (icon title) support; this is a relic and not
+    useful anymore.
+    
+    Deprecate vte_terminal_get_icon_title(), the "icon-title-changed"
+    signal and the "icon-title" property, as well.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=793203
+
+ doc/reference/vte-sections.txt |  2 +-
+ src/vte.cc                     | 14 --------------
+ src/vte/vtedeprecated.h        |  4 ++++
+ src/vte/vteterminal.h          |  2 --
+ src/vtegtk.cc                  | 10 ++++++----
+ src/vteinternal.hh             |  3 ---
+ src/vteseq.cc                  | 23 +++--------------------
+ 7 files changed, 14 insertions(+), 44 deletions(-)
+
+commit 20eb6baeb78652a585154150a27dd3ec8e58ca2d
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Implement DECRQM
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=787007
+
+ src/parser-cmd.hh |  2 +-
+ src/parser.cc     |  4 ++--
+ src/vteseq.cc     | 48 ++++++++++++++++++++++++++++++++++++++++++------
+ 3 files changed, 45 insertions(+), 9 deletions(-)
+
+commit 6cd4713c561dba2188ecc78b6be648225cab7dda
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: glue: Add sequence builder
+    
+    ... and use it throughout.
+
+ src/Makefile.am     |   3 +
+ src/debug.cc        |   1 +
+ src/debug.h         |   1 +
+ src/parser-arg.hh   |   9 +
+ src/parser-cat.cc   |   3 +
+ src/parser-glue.hh  | 312 +++++++++++++++++++++++++++++++
+ src/parser-reply.hh |  54 ++++++
+ src/parser-test.cc  |  15 ++
+ src/parser.hh       |  42 +++++
+ src/vte.cc          |  83 ++++++++-
+ src/vteinternal.hh  |  15 ++
+ src/vteseq.cc       | 515 +++++++++++++++++++++++++++++++---------------------
+ 12 files changed, 836 insertions(+), 217 deletions(-)
+
+commit fbeb9cb88eecdc032c7bb0e5e229834eb45b7a9b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Use an enum for the XTERM_WM param values
+
+ src/vteinternal.hh | 22 ++++++++++++++++++++
+ src/vteseq.cc      | 60 +++++++++++++++++++++++++++++++++++++++---------------
+ 2 files changed, 66 insertions(+), 16 deletions(-)
+
+commit b3d8fe0e25f6e59d368a4101bd361300fe060177
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Implement DCS parsing
+
+ src/parser-cmd.hh  |  17 ++++++
+ src/parser-test.cc |  92 +++++++++++++++++++++++++++++-
+ src/parser.cc      | 149 ++++++++++++++++++++++++++++++++++++++++--------
+ src/vteseq.cc      | 163 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 398 insertions(+), 23 deletions(-)
+
+commit 1e29c00aaae00069aed92370a8eb1c46fe4455e7
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Remove leftovers from old parser
+
+ src/Makefile.am    |  1 -
+ src/vteinternal.hh |  8 -----
+ src/vteseq-list.hh | 96 ------------------------------------------------------
+ 3 files changed, 105 deletions(-)
+
+commit c4cd94d2b5ef472d83888a320c0d3744561d5ecc
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Implement OSC parsing
+
+ src/Makefile.am      |   6 +
+ src/parser-arg.hh    |   2 +-
+ src/parser-cat.cc    |  24 +-
+ src/parser-cmd.hh    |   1 +
+ src/parser-glue.hh   | 324 ++++++++++++++++-----
+ src/parser-osc.hh    | 100 +++++++
+ src/parser-string.hh | 138 +++++++++
+ src/parser-test.cc   | 393 +++++++++++++++++++++++--
+ src/parser.cc        |  58 ++--
+ src/parser.hh        |  12 +-
+ src/vte.cc           |  53 ++--
+ src/vtegtk.cc        |  10 +-
+ src/vteinternal.hh   |  63 ++--
+ src/vteseq.cc        | 808 +++++++++++++++++++++++++--------------------------
+ 14 files changed, 1399 insertions(+), 593 deletions(-)
+
+commit e9fa511fe35ed38020671f1867ff0d3ccb76f07c
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    vte.sh: Use C1 controls in OSC sequences
+
+ src/vte.sh | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit b0bb1540a5e1321aa4944310416b3d072596a002
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Unify mode handling
+
+ src/Makefile.am      |  23 +-
+ src/debug.cc         |   1 +
+ src/debug.h          |   1 +
+ src/modes-ecma.hh    |  65 ++++++
+ src/modes-private.hh | 250 +++++++++++++++++++++
+ src/modes-test.cc    |  90 ++++++++
+ src/modes.hh         | 250 +++++++++++++++++++++
+ src/vte.cc           | 131 +++++------
+ src/vteinternal.hh   |  68 ++----
+ src/vteseq.cc        | 612 ++++++++++++++++-----------------------------------
+ 10 files changed, 934 insertions(+), 557 deletions(-)
+
+commit 011856ac1904f79ddabce4d72c6dd6e9b428d5a9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Remove LNM mode support
+    
+    LNM has been deprecated for so long that it's been removed
+    from ECMA-48, see § F.5.2.
+
+ src/vte.cc         | 50 +++++++-------------------------------------------
+ src/vteinternal.hh |  5 +----
+ src/vteseq.cc      |  3 ---
+ 3 files changed, 8 insertions(+), 50 deletions(-)
+
+commit 0b24be7830137b7b099da1b5b102bbdb3a55a86c
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Move sequence handler code directly into the handler
+
+ src/vteseq-list.hh |   3 -
+ src/vteseq.cc      | 216 +++++++++++------------------------------------------
+ 2 files changed, 44 insertions(+), 175 deletions(-)
+
+commit 983769e2879a0d3eb31c6e4114d586054f240860
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Move sequence handler code directly into the handler
+
+ src/parser-cmd.hh  |  4 +--
+ src/parser.cc      |  8 +++---
+ src/vteseq-list.hh |  4 ---
+ src/vteseq.cc      | 79 ++++++++++++++++++------------------------------------
+ 4 files changed, 32 insertions(+), 63 deletions(-)
+
+commit fde88ef7f9226a0849ca62663bc1eaa9862178b8
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Move sequence handler code directly into the handler
+
+ src/vteseq-list.hh |  3 --
+ src/vteseq.cc      | 99 ++++++++++++++++++++++--------------------------------
+ 2 files changed, 40 insertions(+), 62 deletions(-)
+
+commit d6e594de6fed766e874888cf44f396a6fd94ffb4
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Move sequence handler code directly into the handler
+
+ src/vteseq-list.hh |  3 ---
+ src/vteseq.cc      | 70 +++++++++++++++++++++++-------------------------------
+ 2 files changed, 30 insertions(+), 43 deletions(-)
+
+commit f96b1326ab5db3701ef0dfda1044b76bede6bbe9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Move sequence handler code directly into the handler
+
+ src/vteseq-list.hh |  5 ----
+ src/vteseq.cc      | 75 +++++++++++++-----------------------------------------
+ 2 files changed, 18 insertions(+), 62 deletions(-)
+
+commit 37db400d6b5c254d3df46328a170a3f325b59356
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Move sequence handler code directly into the handler
+
+ src/vteseq-list.hh |  2 --
+ src/vteseq.cc      | 93 +++++++++++++++++++++++-------------------------------
+ 2 files changed, 39 insertions(+), 56 deletions(-)
+
+commit 15e9df6f359deb6b670eb714f74775e6e9b8fd93
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Move sequence handler code directly into the handler
+
+ src/vteseq-list.hh |  2 --
+ src/vteseq.cc      | 24 ++++++++----------------
+ 2 files changed, 8 insertions(+), 18 deletions(-)
+
+commit 13b3ac515590c7e874c4317ae927e06743e10c22
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port DECSTBM to new parameter glue
+
+ src/vteinternal.hh |   3 --
+ src/vteseq-list.hh |   3 --
+ src/vteseq.cc      | 131 +++++++++++++++++++----------------------------------
+ 3 files changed, 46 insertions(+), 91 deletions(-)
+
+commit 33ce2d03b16b6a46c8cb1032864e7b4dc29db0f3
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port DL, IL to new parameter glue
+
+ src/vteseq-list.hh |  1 -
+ src/vteseq.cc      | 28 ++++++++--------------------
+ 2 files changed, 8 insertions(+), 21 deletions(-)
+
+commit 0064f8a157dc2e296d8c4c50f63b651e015d6fd1
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port HTS, TBC to new parameter glue
+
+ src/vteseq-list.hh |  2 --
+ src/vteseq.cc      | 62 +++++++++++++++++++++++++++++-------------------------
+ 2 files changed, 33 insertions(+), 31 deletions(-)
+
+commit a85c4d30dbc7c97cddf1d47ccfe4bc68a1f9eeb5
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port CBT, CHT to new parameter glue
+
+ src/vteseq-list.hh |  2 --
+ src/vteseq.cc      | 62 ++++++++++++++++++++++++------------------------------
+ 2 files changed, 27 insertions(+), 37 deletions(-)
+
+commit 8a1b704d84a3b97842238d417641fa288a78b453
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port REP to new parameter glue
+
+ src/vteseq-list.hh |  1 -
+ src/vteseq.cc      | 25 ++++++++++---------------
+ 2 files changed, 10 insertions(+), 16 deletions(-)
+
+commit e1687cf958dec87df509ecff0bbbabceeb67a783
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port ICH to new parameter glue
+
+ src/vteseq-list.hh |  1 -
+ src/vteseq.cc      | 20 +++++++-------------
+ 2 files changed, 7 insertions(+), 14 deletions(-)
+
+commit b7262c35463bde2474f8a17defcec2b9cec0252d
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port DCH, ECH to new parameter glue
+
+ src/vteseq-list.hh |  2 --
+ src/vteseq.cc      | 39 ++++++++++++++++-----------------------
+ 2 files changed, 16 insertions(+), 25 deletions(-)
+
+commit 1aa9681b7be2079252d9a20333b1abe32c377176
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port CPL, CUU to new parameter glue
+
+ src/vteseq-list.hh |  2 --
+ src/vteseq.cc      | 32 +++++++++++---------------------
+ 2 files changed, 11 insertions(+), 23 deletions(-)
+
+commit 87385bb7ba0354e764ed652711f2c073cfaa40a2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port SD, SU to new parameter glue
+
+ src/vteseq-list.hh |  2 --
+ src/vteseq.cc      | 30 +++++++++---------------------
+ 2 files changed, 9 insertions(+), 23 deletions(-)
+
+commit fcbe649e7b04c584af56ece29060f450cad635d3
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port CUB, CUF to new parameter glue
+
+ src/vteseq-list.hh |  2 --
+ src/vteseq.cc      | 26 ++++++++------------------
+ 2 files changed, 8 insertions(+), 20 deletions(-)
+
+commit b28f3dceb4b7aad6de98d966ee8fbd30fb66d010
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port CNL, CUD to new parameter glue
+
+ src/vteseq-list.hh |  2 --
+ src/vteseq.cc      | 28 ++++++++++------------------
+ 2 files changed, 10 insertions(+), 20 deletions(-)
+
+commit 8f223ebdd619846f2f9c1f04c3888eabecde67a6
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port VPA to new parameter glue
+
+ src/vteseq-list.hh |  1 -
+ src/vteseq.cc      | 17 +++++------------
+ 2 files changed, 5 insertions(+), 13 deletions(-)
+
+commit 58f7727b74e8e0957682121dd8a1dbb527f3c9b7
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port CHA, HPA, CUP to new parameter glue
+
+ src/vteinternal.hh |  4 +++
+ src/vteseq-list.hh |  4 ---
+ src/vteseq.cc      | 71 +++++++++++++++++++++++++++---------------------------
+ 3 files changed, 39 insertions(+), 40 deletions(-)
+
+commit 7e0af2d46aed31eb53da558c5b2324d71d521693
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port XTERM_WM to new parameter glue
+
+ src/parser-test.cc |   4 +
+ src/vteseq-list.hh |   1 -
+ src/vteseq.cc      | 385 ++++++++++++++++++++++++++---------------------------
+ 3 files changed, 190 insertions(+), 200 deletions(-)
+
+commit 2dbfddd9e5f866a5aa146a1af8c9b5b2012853bb
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port DECSCUSR to new parameter glue
+
+ src/vteseq-list.hh |  1 -
+ src/vteseq.cc      | 37 +++++++++++++------------------------
+ 2 files changed, 13 insertions(+), 25 deletions(-)
+
+commit 2d8e0f8f27fb57347ebb4f95baaf8ed8c6c04cad
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    emulation: Port DSR to new parameter glue
+
+ src/parser-cmd.hh  |   2 +-
+ src/parser.cc      |   4 +-
+ src/vteseq-list.hh |   2 -
+ src/vteseq.cc      | 193 +++++++++++++++++++++++++++--------------------------
+ 4 files changed, 100 insertions(+), 101 deletions(-)
+
+commit 35b484de9c4f559b445e48535bb39b79170f7c5a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: glue: Add some convenience function to collect parameters
+
+ src/parser-arg.hh  | 14 +++++++++++
+ src/parser-glue.hh | 73 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/parser-test.cc | 68 ++++++++++++++++++++++++++++++++++++++++++++++++--
+ 3 files changed, 153 insertions(+), 2 deletions(-)
+
+commit edcb9d8ffaf3aa755df90637767c4dd04f949588
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Improve glue for subparameters
+    
+    ... and use it to parse SGR with subparameters.
+
+ src/parser-arg.hh  |   8 +-
+ src/parser-glue.hh | 178 ++++++++++++++++--
+ src/parser-test.cc |  84 ++++++++-
+ src/vteinternal.hh |   6 +-
+ src/vteseq-list.hh |   1 -
+ src/vteseq.cc      | 520 ++++++++++++++++++-----------------------------------
+ 6 files changed, 426 insertions(+), 371 deletions(-)
+
+commit 02bb51a508a8d368f529ee031cc47db5ba9d599b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: cat: Add benchmark mode
+    
+    Add benchmark mode and repeat counter to parser-cat.
+    This is useful to measure the time spent in the parser only.
+
+ src/parser-cat.cc | 97 +++++++++++++++++++++++++++++++++++++++++++++++++------
+ 1 file changed, 87 insertions(+), 10 deletions(-)
+
+commit cc76ded64133f942d5074fbc22120ab3f2c73f9a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Improve test programme
+
+ src/Makefile.am   |  25 ++--
+ src/interpret.cc  | 231 ------------------------------
+ src/iso2022.cc    |   2 -
+ src/iso2022.h     |   1 -
+ src/parser-cat.cc | 414 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 424 insertions(+), 249 deletions(-)
+
+commit 45561b86c5855a3a2c17582b033ef1aace20f2fb
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Parse subparameters in CSI sequences
+    
+    This is used in SGR.
+
+ src/parser-test.cc | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+commit db833edf98f881085b14ae5240ea65bcff383b91
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Parse subparameters in CSI sequences
+    
+    This is used in SGR.
+
+ src/parser-arg.hh  | 112 +++++++++++++++++++++++++++++++++++++++++++++++------
+ src/parser-test.cc | 107 ++++++++++++++++++++++++++++++++++++++------------
+ src/parser.cc      |  42 +++++++++++---------
+ src/parser.hh      |   1 +
+ 4 files changed, 208 insertions(+), 54 deletions(-)
+
+commit 0b17caececdc1cf02fe66fd04a2e855b5a83dc2a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Use 0 as the default arg value
+    
+    Instead of using -1 as the default value, use 0, and mark actual values
+    with a flag.
+    
+    This is in preparation to implement parsing subparameters.
+
+ src/parser-arg.hh  | 22 +++++++++++-----------
+ src/parser-test.cc |  1 -
+ src/vteseq.cc      |  2 +-
+ 3 files changed, 12 insertions(+), 13 deletions(-)
+
+commit b512050c16e8ae9e9c40efc41b1eba6a52abdca7
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Fix charset detection
+    
+    And remove the old parser and test programme.
+
+ src/Makefile.am              |  42 +--
+ src/caps-list.hh             | 318 ------------------
+ src/interpret-old.cc         | 302 -----------------
+ src/matcher.cc               | 221 -------------
+ src/matcher.hh               |  88 -----
+ src/parser-charset-tables.hh | 230 +++++++++++++
+ src/parser-charset.hh        | 306 +++++++++++++++++
+ src/parser-cmd.hh            |  15 +-
+ src/parser-glue.hh           |   4 +
+ src/parser-test.cc           | 246 +++++++++++++-
+ src/parser.cc                | 508 ++++++++++++-----------------
+ src/parser.hh                |  61 +---
+ src/table.cc                 | 761 -------------------------------------------
+ src/table.hh                 |  55 ----
+ src/vteseq-list.hh           |   8 -
+ src/vteseq-str.hh            | 156 ---------
+ src/vteseq.cc                | 403 +++++++++++------------
+ 17 files changed, 1211 insertions(+), 2513 deletions(-)
+
+commit bec2fff7f9431f9765f165c3a54b7d2fc19542a9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Define a type for CSI parameters
+    
+    This is in preparation to parse subparameters delimited by ':'.
+
+ src/Makefile.am    |  2 ++
+ src/interpret.cc   |  2 +-
+ src/parser-arg.hh  | 71 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/parser-glue.hh |  4 +--
+ src/parser-test.cc | 62 +++++++++++++++++++++++++++++++++++++++++------
+ src/parser.cc      | 33 +++++++++----------------
+ src/parser.hh      |  4 ++-
+ 7 files changed, 145 insertions(+), 33 deletions(-)
+
+commit e215bc5136e088f51700ba3e7baf6104d6669cc6
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Don't clear state when executing a control character
+    
+    C0 controls can occur inside an ESC or CSI sequence, where
+    they must be executed immediately but not abort the sequence,
+    and therefore also not clear the parameters.
+
+ src/parser.cc | 1 -
+ 1 file changed, 1 deletion(-)
+
+commit 78b37c0ef1e6266cd10789991fcc6bf1d1b9cc3c
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Import new parser
+
+ doc/reference/Makefile.am |    3 +
+ src/Makefile.am           |   73 +-
+ src/debug.cc              |    3 +-
+ src/debug.h               |   27 +-
+ src/interpret-old.cc      |  302 +++++
+ src/interpret.cc          |  281 ++--
+ src/iso2022.h             |    1 -
+ src/matcher.cc            |    2 +-
+ src/parser-cmd.hh         |  193 +++
+ src/parser-glue.hh        |  148 ++
+ src/parser-test.cc        |  539 ++++++++
+ src/parser.cc             |  115 +-
+ src/parser.hh             |  218 +--
+ src/table.cc              |    4 +-
+ src/table.hh              |    1 +
+ src/vte.cc                |  290 ++--
+ src/vteinternal.hh        |  140 +-
+ src/vteseq-str.hh         |  156 +++
+ src/vteseq.cc             | 3257 ++++++++++++++++++++++++++++++++++++++++++---
+ 19 files changed, 4879 insertions(+), 874 deletions(-)
+
+commit 032a5c6622ff9ae8131a39c52623e595a2c94f54
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    parser: Import new parser
+
+ COPYING.GPL3             |  675 ++++++++++++++++++++
+ COPYING => COPYING.LGPL2 |    0
+ COPYING.LGPL3            |  165 +++++
+ Makefile.am              |    3 +
+ src/parser.cc            | 1578 ++++++++++++++++++++++++++++++++++++++++++++++
+ src/parser.hh            |  362 +++++++++++
+ 6 files changed, 2783 insertions(+)
+
+commit f1b8a29ae7182ab76cad1867a7fa8a87867e06b4
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    build: Update requirements
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 899ce4558fd6c870813b552f78ab98278823e9b1
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    Revert "emulation: Add support for OSC 5;0 (bold color)"
+    
+    This reverts commit e258bda404f146262545abf7c332d7917a55d5d6.
+
+ src/caps-list.hh   |  6 ------
+ src/vteinternal.hh |  2 +-
+ src/vteseq-list.hh |  3 ---
+ src/vteseq.cc      | 57 ++++++++++++++++--------------------------------------
+ 4 files changed, 18 insertions(+), 50 deletions(-)
+
+commit 340233e40b96b69fb17ead2dea6d55e4a875993d
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 27 19:40:12 2018 +0200
+
+    Revert "emulation: Implement DECRQCRA"
+    
+    To avoid merge conflicts, this reverts
+    commit cac7b40b507c8ef705c0d7a3c2fee8a4bc3ee6ef
+    which will be re-implemented later on.
+
+ src/caps-list.hh   |  2 --
+ src/vte.cc         | 29 ------------------
+ src/vteinternal.hh |  5 ---
+ src/vteseq-list.hh |  1 -
+ src/vteseq.cc      | 89 ------------------------------------------------------
+ 5 files changed, 126 deletions(-)
+
+commit e258bda404f146262545abf7c332d7917a55d5d6
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Wed Mar 21 22:36:55 2018 +0100
 
@@ -76,7 +1489,6 @@ Date:   Wed Mar 21 22:36:55 2018 +0100
     Also OSC 4;256 does the same. Resetting counterparts (104, 105) added too.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=722751
-    (cherry picked from commit e258bda404f146262545abf7c332d7917a55d5d6)
 
  src/caps-list.hh   |  6 ++++++
  src/vteinternal.hh |  2 +-
@@ -84,11 +1496,38 @@ Date:   Wed Mar 21 22:36:55 2018 +0100
  src/vteseq.cc      | 57 ++++++++++++++++++++++++++++++++++++++----------------
  4 files changed, 50 insertions(+), 18 deletions(-)
 
-commit e14805149784afd2c69caadcbe4d2c33d6f63661
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Mon Mar 12 21:43:22 2018 +0100
+commit f0ee057544f7ba255e92c171203e8b4a8de09121
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Mar 21 21:20:39 2018 +0100
 
-    Post release version bump
+    widget: Remove faux bold support
+    
+    When no suitable bold counterpart is found for a font, simply use the
+    base font rather than printing it twice with a 1px offset.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=756010
+
+ src/vte.cc     |  3 +--
+ src/vtedraw.cc | 22 ----------------------
+ src/vtedraw.hh |  1 -
+ 3 files changed, 1 insertion(+), 25 deletions(-)
+
+commit cac3f1d87583932bbac803e036baf5739a03565c
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Mar 21 21:19:21 2018 +0100
+
+    widget: Do not extend the background under faux bold characters
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=682692#c5
+
+ src/vte.cc | 9 ++-------
+ 1 file changed, 2 insertions(+), 7 deletions(-)
+
+commit 6f330cc1aac2975540d45d88b703131f351c51b2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Mar 12 21:44:43 2018 +0100
+
+    Post branch version bump
 
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)

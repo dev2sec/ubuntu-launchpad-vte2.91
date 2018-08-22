@@ -1,10 +1,12 @@
 /*
- * Copyright (C) 2001-2004 Red Hat, Inc.
+ * Copyright © 2001-2004 Red Hat, Inc.
+ * Copyright © 2015 David Herrmann <dh.herrmann@gmail.com>
+ * Copyright © 2008-2018 Christian Persch
  *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
  * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * version 3 of the License, or (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -31,42 +33,99 @@
 #include <vte/vte.h>
 #include "vteinternal.hh"
 #include "vtegtk.hh"
-#include "vteutils.h"  /* for strchrnul on non-GNU systems */
 #include "caps.hh"
 #include "debug.h"
 
-#define BEL "\007"
-#define ST _VTE_CAP_ST
+#define BEL_C0 "\007"
+#define ST_C0 _VTE_CAP_ST
 
 #include <algorithm>
 
+using namespace std::literals;
+
 void
-vte::parser::Params::print() const
+vte::parser::Sequence::print() const
 {
 #ifdef VTE_DEBUG
-        g_printerr("(");
-        auto n_params = size();
-        for (unsigned int i = 0; i < n_params; i++) {
-                auto value = value_at_unchecked(i);
-                if (i > 0) {
-                        g_printerr(", ");
+        auto c = m_seq != nullptr ? terminator() : 0;
+        char c_buf[7];
+        g_snprintf(c_buf, sizeof(c_buf), "%lc", c);
+        g_printerr("%s:%s [%s]", type_string(), command_string(),
+                   g_unichar_isprint(c) ? c_buf : _vte_debug_sequence_to_string(c_buf, -1));
+        if (m_seq != nullptr && m_seq->n_args > 0) {
+                g_printerr("[ ");
+                for (unsigned int i = 0; i < m_seq->n_args; i++) {
+                        if (i > 0)
+                                g_print(", ");
+                        g_printerr("%d", vte_seq_arg_value(m_seq->args[i]));
                 }
-                if (G_VALUE_HOLDS_LONG(value)) {
-                        auto l = g_value_get_long(value);
-                        g_printerr("LONG(%ld)", l);
-                } else if (G_VALUE_HOLDS_STRING(value)) {
-                        auto const s = g_value_get_string(value);
-                        g_printerr("STRING(\"%s\")", s);
-                } else if (G_VALUE_HOLDS_POINTER(value)) {
-                        auto w = (const gunichar *)g_value_get_pointer(value);
-                        g_printerr("WSTRING(\"%ls\")", (const wchar_t*) w);
-                } else if (G_VALUE_HOLDS_BOXED(value)) {
-                        vte::parser::Params subparams{(GValueArray*)g_value_get_boxed(value)};
-                        subparams.print();
-                }
-	}
-	g_printerr(")\n");
+                g_printerr(" ]");
+        }
+        if (m_seq->type == VTE_SEQ_OSC) {
+                char* str = string_param();
+                g_printerr(" \"%s\"", str);
+                g_free(str);
+        }
+        g_printerr("\n");
 #endif
+}
+
+char const*
+vte::parser::Sequence::type_string() const
+{
+        if (G_UNLIKELY(m_seq == nullptr))
+                return "(nil)";
+
+        switch (type()) {
+        case VTE_SEQ_NONE:    return "NONE";
+        case VTE_SEQ_IGNORE:  return "IGNORE";
+        case VTE_SEQ_GRAPHIC: return "GRAPHIC";
+        case VTE_SEQ_CONTROL: return "CONTROL";
+        case VTE_SEQ_ESCAPE:  return "ESCAPE";
+        case VTE_SEQ_CSI:     return "CSI";
+        case VTE_SEQ_DCS:     return "DCS";
+        case VTE_SEQ_OSC:     return "OSC";
+        default:
+                g_assert(false);
+                return nullptr;
+        }
+}
+
+char const*
+vte::parser::Sequence::command_string() const
+{
+        if (G_UNLIKELY(m_seq == nullptr))
+                return "(nil)";
+
+        switch (command()) {
+#define _VTE_CMD(cmd) case VTE_CMD_##cmd: return #cmd;
+#define _VTE_NOP(cmd)
+#include "parser-cmd.hh"
+#undef _VTE_CMD
+#undef _VTE_NOP
+        default:
+                static char buf[32];
+                snprintf(buf, sizeof(buf), "NOP OR UNKOWN(%u)", command());
+                return buf;
+        }
+}
+
+// FIXMEchpe optimise this
+std::string
+vte::parser::Sequence::string_utf8() const noexcept
+{
+        std::string str;
+
+        size_t len;
+        auto buf = vte_seq_string_get(&m_seq->arg_str, &len);
+
+        char u[6];
+        for (size_t i = 0; i < len; ++i) {
+                auto ulen = g_unichar_to_utf8(buf[i], u);
+                str.append((char const*)u, ulen);
+        }
+
+        return str;
 }
 
 /* A couple are duplicated from vte.c, to keep them static... */
@@ -85,9 +144,11 @@ vte_unichar_strlen(gunichar const* c)
  * length instead of walking the input twice.
  */
 char*
-vte::parser::Params::ucs4_to_utf8(gunichar const* str) const
+vte::parser::Sequence::ucs4_to_utf8(gunichar const* str,
+                                    ssize_t len) const
 {
-        auto len = vte_unichar_strlen(str);
+        if (len < 0)
+                len = vte_unichar_strlen(str);
         auto outlen = (len * VTE_UTF8_BPC) + 1;
 
         auto result = (char*)g_try_malloc(outlen);
@@ -110,7 +171,6 @@ VteTerminalPrivate::emit_bell()
         _vte_debug_print(VTE_DEBUG_SIGNALS, "Emitting `bell'.\n");
         g_signal_emit(m_terminal, signals[SIGNAL_BELL], 0);
 }
-
 
 /* Emit a "deiconify-window" signal. */
 void
@@ -186,97 +246,7 @@ VteTerminalPrivate::emit_resize_window(guint columns,
         g_signal_emit(m_terminal, signals[SIGNAL_RESIZE_WINDOW], 0, columns, rows);
 }
 
-
 /* Some common functions */
-
-void
-VteTerminalPrivate::seq_checksum_rectangular_area(vte::parser::Params const& params)
-{
-        /*
-         * DECRQCRA - request checksum of rectangular area
-         * Computes a simple checksum of the characters in the rectangular
-         * area. args[0] is an identifier, which the response must use.
-         * args[1] is the page number; if it's 0 or default then the
-         * checksum is computed over all pages; if it's greater than the
-         * number of pages, then the checksum is computed only over the
-         * last page. args[2]..args[5] describe the area to compute the
-         * checksum from, denoting the top, left, bottom, right, resp
-         * (1-based). It's required that top ≤ bottom, and left ≤ right.
-         * These coordinates are interpreted according to origin mode.
-         *
-         * NOTE: Since this effectively allows to read the screen
-         * (by using a 1x1 rectangle on each cell), we normally only
-         * send a dummy reply, and only reply with the actual checksum
-         * when in test mode.
-         *
-         * Defaults:
-         *   args[0]: no default
-         *   args[1]: 0
-         *   args[2]: 1
-         *   args[3]: no default (?)
-         *   args[4]: height of current page
-         *   args[5]: width of current page
-         *
-         * Reply: DECCKSR
-         *   @args[0]: the identifier from the request
-         *   DATA: the checksum as a 4-digit hex number
-         *
-         * References: VT525
-         *             XTERM
-         */
-
-        char buf[32];
-        gsize len;
-
-        int id = params.number_or_default_at(0, 0);
-
-#ifndef VTE_DEBUG
-        /* Send a dummy reply */
-        len = g_snprintf(buf, sizeof(buf), "\eP%d!~%04X\e\\", id, 0);
-        feed_child(buf, len);
-#else
-
-        /* Not in test mode? Send a dummy reply */
-        if (!g_test_mode) {
-                len = g_snprintf(buf, sizeof(buf), "\eP%d!~%04X\e\\", id, 0);
-                feed_child(buf, len);
-                return;
-        }
-
-        /* We only support 1 'page', so ignore args[1] */
-
-        int top = params.number_or_default_at(2, 1);
-        int left = params.number_or_default_at(3, 1); /* use 1 as default here */
-        int bottom = params.number_or_default_at(4, m_row_count);
-        int right = params.number_or_default_at(5, m_column_count);
-
-        top = CLAMP(top, 1, m_row_count);
-        left = CLAMP(left, 1, m_column_count);
-        bottom = CLAMP(bottom, 1, m_row_count);
-        right = CLAMP (right, 1, m_column_count);
-
-        if (m_origin_mode &&
-            m_scrolling_restricted) {
-                top += m_scrolling_region.start;
-
-                bottom += m_scrolling_region.start;
-                bottom = MIN(bottom, m_scrolling_region.end);
-
-        }
-
-        unsigned int checksum;
-        if (bottom < top || right < left)
-                checksum = 0; /* empty area */
-        else
-                checksum = checksum_area(top -1 + m_screen->insert_delta,
-                                         left - 1,
-                                         bottom - 1 + m_screen->insert_delta,
-                                         right - 1);
-
-        len = g_snprintf(buf, sizeof(buf), "\eP%d!~%04X\e\\", id, checksum);
-        feed_child(buf, len);
-#endif /* VTE_DEBUG */
-}
 
 /* In Xterm, upon printing a character in the last column the cursor doesn't
  * advance.  It's special cased that printing the following letter will first
@@ -414,25 +384,11 @@ VteTerminalPrivate::scroll_text(vte::grid::row_t scroll_amount)
         m_text_deleted_flag = TRUE;
 }
 
-/* Restore cursor. */
-void
-VteTerminalPrivate::seq_restore_cursor(vte::parser::Params const& params)
-{
-        restore_cursor();
-}
-
 void
 VteTerminalPrivate::restore_cursor()
 {
         restore_cursor(m_screen);
         ensure_cursor_is_onscreen();
-}
-
-/* Save cursor. */
-void
-VteTerminalPrivate::seq_save_cursor(vte::parser::Params const& params)
-{
-        save_cursor();
 }
 
 void
@@ -480,515 +436,212 @@ VteTerminalPrivate::switch_alternate_screen()
         switch_screen(&m_alternate_screen);
 }
 
-/* Switch to normal screen and restore cursor (in this order). */
 void
-VteTerminalPrivate::switch_normal_screen_and_restore_cursor()
+VteTerminalPrivate::set_mode_ecma(vte::parser::Sequence const& seq,
+                                  bool set) noexcept
 {
-        switch_normal_screen();
-        restore_cursor();
-}
+        auto const n_params = seq.size();
+        for (unsigned int i = 0; i < n_params; i = seq.next(i)) {
+                auto const param = seq.collect1(i);
+                auto const mode = m_modes_ecma.mode_from_param(param);
 
-/* Save cursor and switch to alternate screen (in this order). */
-void
-VteTerminalPrivate::save_cursor_and_switch_alternate_screen()
-{
-        save_cursor();
-        switch_alternate_screen();
-}
+                _vte_debug_print(VTE_DEBUG_MODES,
+                                 "Mode %d (%s) %s\n",
+                                 param, m_modes_ecma.mode_to_cstring(mode),
+                                 set ? "set" : "reset");
 
-/* Set icon/window titles. */
-void
-VteTerminalPrivate::set_title_internal(vte::parser::Params const& params,
-                                       bool change_icon_title,
-                                       bool change_window_title)
-{
-        if (change_icon_title == FALSE && change_window_title == FALSE)
-		return;
-
-	/* Get the string parameter's value. */
-        char* title;
-        if (!params.string_at(0, title))
-                return;
-
-			char *p, *validated;
-			const char *end;
-
-                        //FIXMEchpe why? it's guaranteed UTF-8 already
-			/* Validate the text. */
-			g_utf8_validate(title, strlen(title), &end);
-			validated = g_strndup(title, end - title);
-
-			/* No control characters allowed. */
-			for (p = validated; *p != '\0'; p++) {
-				if ((*p & 0x1f) == *p) {
-					*p = ' ';
-				}
-			}
-
-			/* Emit the signal */
-                        if (change_window_title) {
-                                g_free(m_window_title_changed);
-                                m_window_title_changed = g_strdup(validated);
-			}
-
-                        if (change_icon_title) {
-                                g_free(m_icon_title_changed);
-                                m_icon_title_changed = g_strdup(validated);
-			}
-
-			g_free (validated);
-
-        g_free(title);
-}
-
-/* Toggle a terminal mode. */
-void
-VteTerminalPrivate::set_mode(vte::parser::Params const& params,
-                             bool value)
-{
-        auto n_params = params.size();
-        if (n_params == 0)
-                return;
-
-	for (unsigned int i = 0; i < n_params; i++) {
-                long setting;
-                if (!params.number_at_unchecked(i, setting))
+                if (mode < 0)
                         continue;
 
-                switch (setting) {
-                case 2:		/* keyboard action mode (?) */
-                        break;
-                case 4:		/* insert/overtype mode */
-                        m_insert_mode = value;
-                        break;
-                case 12:	/* send/receive mode (local echo) */
-                        m_sendrecv_mode = value;
-                        break;
-                case 20:	/* automatic newline / normal linefeed mode */
-                        m_linefeed_mode = value;
-                        break;
-                default:
-                        break;
-                }
+                m_modes_ecma.set(mode, set);
         }
 }
 
 void
-VteTerminalPrivate::reset_mouse_smooth_scroll_delta()
+VteTerminalPrivate::update_mouse_protocol() noexcept
 {
-	m_mouse_smooth_scroll_delta = 0.0;
-}
+        if (m_modes_private.XTERM_MOUSE_ANY_EVENT())
+                m_mouse_tracking_mode = MOUSE_TRACKING_ALL_MOTION_TRACKING;
+        else if (m_modes_private.XTERM_MOUSE_BUTTON_EVENT())
+                m_mouse_tracking_mode = MOUSE_TRACKING_CELL_MOTION_TRACKING;
+        else if (m_modes_private.XTERM_MOUSE_VT220_HIGHLIGHT())
+                m_mouse_tracking_mode = MOUSE_TRACKING_HILITE_TRACKING;
+        else if (m_modes_private.XTERM_MOUSE_VT220())
+                m_mouse_tracking_mode = MOUSE_TRACKING_SEND_XY_ON_BUTTON;
+        else if (m_modes_private.XTERM_MOUSE_X10())
+                m_mouse_tracking_mode = MOUSE_TRACKING_SEND_XY_ON_CLICK;
+        else
+                m_mouse_tracking_mode = MOUSE_TRACKING_NONE;
 
-typedef void (VteTerminalPrivate::* decset_handler_t)();
+        m_mouse_smooth_scroll_delta = 0.0;
 
-struct decset_t {
-        gint16 setting;
-        /* offset in VteTerminalPrivate (> 0) or VteScreen (< 0) */
-        gint16 boffset;
-        gint16 ioffset;
-        gint16 poffset;
-        gint16 fvalue;
-        gint16 tvalue;
-        decset_handler_t reset, set;
-};
+        /* Mouse pointer might change */
+        apply_mouse_cursor();
 
-static int
-decset_cmp(const void *va,
-           const void *vb)
-{
-        const struct decset_t *a = (const struct decset_t *)va;
-        const struct decset_t *b = (const struct decset_t *)vb;
-
-        return a->setting < b->setting ? -1 : a->setting > b->setting;
-}
-
-/* Manipulate certain terminal attributes. */
-void
-VteTerminalPrivate::decset(vte::parser::Params const& params,
-                           bool restore,
-                           bool save,
-                           bool set)
-{
-
-        auto n_params = params.size();
-        for (unsigned int i = 0; i < n_params; i++) {
-                long setting;
-
-                if (!params.number_at(i, setting))
-                        continue;
-
-		decset(setting, restore, save, set);
-	}
+        _vte_debug_print(VTE_DEBUG_MODES,
+                         "Mouse protocol is now %d\n", m_mouse_tracking_mode);
 }
 
 void
-VteTerminalPrivate::decset(long setting,
-                           bool restore,
-                           bool save,
-                           bool set)
+VteTerminalPrivate::set_mode_private(int mode,
+                                     bool set) noexcept
 {
-	static const struct decset_t settings[] = {
-#define PRIV_OFFSET(member) (G_STRUCT_OFFSET(VteTerminalPrivate, member))
-#define SCREEN_OFFSET(member) (-G_STRUCT_OFFSET(VteScreen, member))
-		/* 1: Application/normal cursor keys. */
-		{1, 0, PRIV_OFFSET(m_cursor_mode), 0,
-		 VTE_KEYMODE_NORMAL,
-		 VTE_KEYMODE_APPLICATION,
-		 nullptr, nullptr,},
-		/* 2: disallowed, we don't do VT52. */
-		{2, 0, 0, 0, 0, 0, nullptr, nullptr,},
-                /* 3: DECCOLM set/reset to and from 132/80 columns */
-                {3, 0, 0, 0,
-                 FALSE,
-                 TRUE,
-                 nullptr, nullptr,},
-		/* 5: Reverse video. */
-                {5, PRIV_OFFSET(m_reverse_mode), 0, 0,
-		 FALSE,
-		 TRUE,
-		 nullptr, nullptr,},
-		/* 6: Origin mode: when enabled, cursor positioning is
-		 * relative to the scrolling region. */
-                {6, PRIV_OFFSET(m_origin_mode), 0, 0,
-		 FALSE,
-		 TRUE,
-		 nullptr, nullptr,},
-		/* 7: Wraparound mode. */
-                {7, PRIV_OFFSET(m_autowrap), 0, 0,
-		 FALSE,
-		 TRUE,
-		 nullptr, nullptr,},
-		/* 8: disallowed, keyboard repeat is set by user. */
-		{8, 0, 0, 0, 0, 0, nullptr, nullptr,},
-		/* 9: Send-coords-on-click. */
-		{9, 0, PRIV_OFFSET(m_mouse_tracking_mode), 0,
-		 0,
-		 MOUSE_TRACKING_SEND_XY_ON_CLICK,
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,},
-		/* 12: disallowed, cursor blinks is set by user. */
-		{12, 0, 0, 0, 0, 0, nullptr, nullptr,},
-		/* 18: print form feed. */
-		/* 19: set print extent to full screen. */
-		/* 25: Cursor visible. */
-		{25, PRIV_OFFSET(m_cursor_visible), 0, 0,
-		 FALSE,
-		 TRUE,
-		 nullptr, nullptr,},
-		/* 30/rxvt: disallowed, scrollbar visibility is set by user. */
-		{30, 0, 0, 0, 0, 0, nullptr, nullptr,},
-		/* 35/rxvt: disallowed, fonts set by user. */
-		{35, 0, 0, 0, 0, 0, nullptr, nullptr,},
-		/* 38: enter Tektronix mode. */
-                /* 40: Enable DECCOLM mode. */
-                {40, PRIV_OFFSET(m_deccolm_mode), 0, 0,
-                 FALSE,
-                 TRUE,
-                 nullptr, nullptr,},
-		/* 41: more(1) fix. */
-		/* 42: Enable NLS replacements. */
-		/* 44: Margin bell. */
-		/* 47: Alternate screen. */
-                {47, 0, 0, 0,
-                 0,
-                 0,
-                 &VteTerminalPrivate::switch_normal_screen,
-                 &VteTerminalPrivate::switch_alternate_screen,},
-		/* 66: Keypad mode. */
-		{66, PRIV_OFFSET(m_keypad_mode), 0, 0,
-		 VTE_KEYMODE_NORMAL,
-		 VTE_KEYMODE_APPLICATION,
-		 nullptr, nullptr,},
-		/* 67: disallowed, backspace key policy is set by user. */
-		{67, 0, 0, 0, 0, 0, nullptr, nullptr,},
-		/* 1000: Send-coords-on-button. */
-		{1000, 0, PRIV_OFFSET(m_mouse_tracking_mode), 0,
-		 0,
-		 MOUSE_TRACKING_SEND_XY_ON_BUTTON,
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,},
-		/* 1001: Hilite tracking. */
-		{1001, 0, PRIV_OFFSET(m_mouse_tracking_mode), 0,
-		 (0),
-		 (MOUSE_TRACKING_HILITE_TRACKING),
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,},
-		/* 1002: Cell motion tracking. */
-		{1002, 0, PRIV_OFFSET(m_mouse_tracking_mode), 0,
-		 (0),
-		 (MOUSE_TRACKING_CELL_MOTION_TRACKING),
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,},
-		/* 1003: All motion tracking. */
-		{1003, 0, PRIV_OFFSET(m_mouse_tracking_mode), 0,
-		 (0),
-		 (MOUSE_TRACKING_ALL_MOTION_TRACKING),
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,
-                 &VteTerminalPrivate::reset_mouse_smooth_scroll_delta,},
-		/* 1004: Focus tracking. */
-		{1004, PRIV_OFFSET(m_focus_tracking_mode), 0, 0,
-		 FALSE,
-		 TRUE,
-                 nullptr,
-                 &VteTerminalPrivate::feed_focus_event_initial,},
-		/* 1006: Extended mouse coordinates. */
-		{1006, PRIV_OFFSET(m_mouse_xterm_extension), 0, 0,
-		 FALSE,
-		 TRUE,
-		 nullptr, nullptr,},
-		/* 1007: Alternate screen scroll. */
-		{1007, PRIV_OFFSET(m_alternate_screen_scroll), 0, 0,
-		 FALSE,
-		 TRUE,
-		 nullptr, nullptr,},
-		/* 1010/rxvt: disallowed, scroll-on-output is set by user. */
-		{1010, 0, 0, 0, 0, 0, nullptr, nullptr,},
-		/* 1011/rxvt: disallowed, scroll-on-keypress is set by user. */
-		{1011, 0, 0, 0, 0, 0, nullptr, nullptr,},
-		/* 1015/urxvt: Extended mouse coordinates. */
-		{1015, PRIV_OFFSET(m_mouse_urxvt_extension), 0, 0,
-		 FALSE,
-		 TRUE,
-                 nullptr, nullptr,},
-		/* 1035: disallowed, don't know what to do with it. */
-		{1035, 0, 0, 0, 0, 0, nullptr, nullptr,},
-		/* 1036: Meta-sends-escape. */
-		{1036, PRIV_OFFSET(m_meta_sends_escape), 0, 0,
-		 FALSE,
-		 TRUE,
-		 nullptr, nullptr,},
-		/* 1037: disallowed, delete key policy is set by user. */
-		{1037, 0, 0, 0, 0, 0, nullptr, nullptr,},
-		/* 1047: Use alternate screen buffer. */
-                {1047, 0, 0, 0,
-                 0,
-                 0,
-                 &VteTerminalPrivate::switch_normal_screen,
-                 &VteTerminalPrivate::switch_alternate_screen,},
-		/* 1048: Save/restore cursor position. */
-		{1048, 0, 0, 0,
-		 0,
-		 0,
-                 &VteTerminalPrivate::restore_cursor,
-                 &VteTerminalPrivate::save_cursor,},
-		/* 1049: Use alternate screen buffer, saving the cursor
-		 * position. */
-                {1049, 0, 0, 0,
-                 0,
-                 0,
-                 &VteTerminalPrivate::switch_normal_screen_and_restore_cursor,
-                 &VteTerminalPrivate::save_cursor_and_switch_alternate_screen,},
-		/* 2004: Bracketed paste mode. */
-		{2004, PRIV_OFFSET(m_bracketed_paste_mode), 0, 0,
-		 FALSE,
-		 TRUE,
-		 nullptr, nullptr,},
-#undef PRIV_OFFSET
-#undef SCREEN_OFFSET
-	};
-        struct decset_t key;
-        struct decset_t *found;
+        /* Pre actions */
+        switch (mode) {
+        default:
+                break;
+        }
 
-	/* Handle the setting. */
-        key.setting = setting;
-        found = (struct decset_t *)bsearch(&key, settings, G_N_ELEMENTS(settings), sizeof(settings[0]), decset_cmp);
-        if (!found) {
-		_vte_debug_print (VTE_DEBUG_MISC,
-				  "DECSET/DECRESET mode %ld not recognized, ignoring.\n",
-				  setting);
-                return;
-	}
+        m_modes_private.set(mode, set);
 
-        key = *found;
-        do {
-                gboolean *bvalue = NULL;
-                gint *ivalue = NULL;
-                gpointer *pvalue = NULL, pfvalue = NULL, ptvalue = NULL;
-                gpointer p;
-
-		/* Handle settings we want to ignore. */
-		if ((key.fvalue == key.tvalue) &&
-		    (!key.set) &&
-		    (!key.reset)) {
-			break;
-		}
-
-#define STRUCT_MEMBER_P(type,total_offset) \
-                (type) (total_offset >= 0 ? G_STRUCT_MEMBER_P(this, total_offset) : G_STRUCT_MEMBER_P(m_screen, -total_offset))
-
-                if (key.boffset) {
-                        bvalue = STRUCT_MEMBER_P(gboolean*, key.boffset);
-                } else if (key.ioffset) {
-                        ivalue = STRUCT_MEMBER_P(int*, key.ioffset);
-                } else if (key.poffset) {
-                        pvalue = STRUCT_MEMBER_P(gpointer*, key.poffset);
-                        pfvalue = STRUCT_MEMBER_P(gpointer, key.fvalue);
-                        ptvalue = STRUCT_MEMBER_P(gpointer, key.tvalue);
-                }
-#undef STRUCT_MEMBER_P
-
-		/* Read the old setting. */
-		if (restore) {
-			p = g_hash_table_lookup(m_dec_saved,
-						GINT_TO_POINTER(setting));
-			set = (p != NULL);
-			_vte_debug_print(VTE_DEBUG_PARSE,
-					"Setting %ld was %s.\n",
-					setting, set ? "set" : "unset");
-		}
-		/* Save the current setting. */
-		if (save) {
-			if (bvalue) {
-				set = *(bvalue) != FALSE;
-			} else
-			if (ivalue) {
-                                set = *(ivalue) == (int)key.tvalue;
-			} else
-			if (pvalue) {
-				set = *(pvalue) == ptvalue;
-			}
-			_vte_debug_print(VTE_DEBUG_PARSE,
-					"Setting %ld is %s, saving.\n",
-					setting, set ? "set" : "unset");
-			g_hash_table_insert(m_dec_saved,
-					    GINT_TO_POINTER(setting),
-					    GINT_TO_POINTER(set));
-		}
-		/* Change the current setting to match the new/saved value. */
-		if (!save) {
-			_vte_debug_print(VTE_DEBUG_PARSE,
-					"Setting %ld to %s.\n",
-					setting, set ? "set" : "unset");
-			if (key.set && set) {
-				(this->*key.set)();
-			}
-			if (bvalue) {
-				*(bvalue) = set;
-			} else
-			if (ivalue) {
-                                *(ivalue) = set ? (int)key.tvalue : (int)key.fvalue;
-			} else
-			if (pvalue) {
-                                *(pvalue) = set ? ptvalue : pfvalue;
-			}
-			if (key.reset && !set) {
-				(this->*key.reset)();
-			}
-		}
-	} while (0);
-
-	/* Do whatever's necessary when the setting changes. */
-	switch (setting) {
-	case 1:
-		_vte_debug_print(VTE_DEBUG_KEYBOARD, set ?
-				"Entering application cursor mode.\n" :
-				"Leaving application cursor mode.\n");
-		break;
-	case 3:
-                /* 3: DECCOLM set/reset to 132/80 columns mode, clear screen and cursor home */
-                if (m_deccolm_mode) {
-                        emit_resize_window(set ? 132 : 80,
-                                           m_row_count);
+        /* Post actions */
+        switch (mode) {
+        case vte::terminal::modes::Private::eDEC_132_COLUMN:
+                /* DECCOLM: set/reset to 132/80 columns mode, clear screen and cursor home */
+                // FIXMEchpe don't do clear screen if DECNCSM is set
+                /* FIXMEchpe!!!
+                 * Changing this mode resets the top, bottom, left, right margins;
+                 * clears the screen (unless DECNCSM is set); resets DECLRMM; and clears
+                 * the status line if host-writable.
+                 */
+                if (m_modes_private.XTERM_DECCOLM()) {
+                        emit_resize_window(set ? 132 : 80, m_row_count);
                         clear_screen();
                         home_cursor();
                 }
-		break;
-	case 5:
-		/* Repaint everything in reverse mode. */
+                break;
+
+        case vte::terminal::modes::Private::eDEC_REVERSE_IMAGE:
                 invalidate_all();
-		break;
-	case 6:
-		/* Reposition the cursor in its new home position. */
+                break;
+
+        case vte::terminal::modes::Private::eDEC_ORIGIN:
+                /* Reposition the cursor in its new home position. */
                 home_cursor();
-		break;
-	case 47:
-	case 1047:
-	case 1049:
-                /* Clear the alternate screen if we're switching to it */
-		if (set) {
-			clear_screen();
-		}
-		/* Reset scrollbars and repaint everything. */
-		gtk_adjustment_set_value(m_vadjustment,
-					 m_screen->scroll_delta);
-		set_scrollback_lines(m_scrollback_lines);
+                break;
+
+        case vte::terminal::modes::Private::eDEC_TEXT_CURSOR:
+                /* No need to invalidate the cursor here, this is done
+                 * in process_incoming().
+                 */
+                break;
+
+        case vte::terminal::modes::Private::eXTERM_ALTBUF:
+                /* [[fallthrough]]; */
+        case vte::terminal::modes::Private::eXTERM_OPT_ALTBUF:
+                /* [[fallthrough]]; */
+        case vte::terminal::modes::Private::eXTERM_OPT_ALTBUF_SAVE_CURSOR:
+                if (set) {
+                        if (mode == vte::terminal::modes::Private::eXTERM_OPT_ALTBUF_SAVE_CURSOR)
+                                save_cursor();
+
+                        switch_alternate_screen();
+
+                        /* Clear the alternate screen */
+                        if (mode == vte::terminal::modes::Private::eXTERM_OPT_ALTBUF_SAVE_CURSOR)
+                                clear_screen();
+                } else {
+                        if (mode == vte::terminal::modes::Private::eXTERM_OPT_ALTBUF &&
+                            m_screen == &m_alternate_screen)
+                                clear_screen();
+
+                        switch_normal_screen();
+
+                        if (mode == vte::terminal::modes::Private::eXTERM_OPT_ALTBUF_SAVE_CURSOR)
+                                restore_cursor();
+                }
+
+                /* Reset scrollbars and repaint everything. */
+                gtk_adjustment_set_value(m_vadjustment,
+                                         m_screen->scroll_delta);
+                set_scrollback_lines(m_scrollback_lines);
                 queue_contents_changed();
                 invalidate_all();
-		break;
-	case 9:
-	case 1000:
-	case 1001:
-	case 1002:
-	case 1003:
-                /* Mouse pointer might change. */
-                apply_mouse_cursor();
-		break;
-	case 66:
-		_vte_debug_print(VTE_DEBUG_KEYBOARD, set ?
-				"Entering application keypad mode.\n" :
-				"Leaving application keypad mode.\n");
-		break;
-	default:
-		break;
-	}
+                break;
+
+        case vte::terminal::modes::Private::eXTERM_SAVE_CURSOR:
+                if (set)
+                        save_cursor();
+                else
+                        restore_cursor();
+                break;
+
+        case vte::terminal::modes::Private::eXTERM_MOUSE_X10:
+        case vte::terminal::modes::Private::eXTERM_MOUSE_VT220:
+        case vte::terminal::modes::Private::eXTERM_MOUSE_VT220_HIGHLIGHT:
+        case vte::terminal::modes::Private::eXTERM_MOUSE_BUTTON_EVENT:
+        case vte::terminal::modes::Private::eXTERM_MOUSE_ANY_EVENT:
+        case vte::terminal::modes::Private::eXTERM_MOUSE_EXT:
+        case vte::terminal::modes::Private::eXTERM_MOUSE_EXT_SGR:
+        case vte::terminal::modes::Private::eURXVT_MOUSE_EXT:
+                update_mouse_protocol();
+                break;
+
+        case vte::terminal::modes::Private::eXTERM_FOCUS:
+                if (set)
+                        feed_focus_event_initial();
+                break;
+
+        default:
+                break;
+        }
 }
 
-/* THE HANDLERS */
-
-/* Do nothing. */
 void
-VteTerminalPrivate::seq_nop(vte::parser::Params const& params)
+VteTerminalPrivate::set_mode_private(vte::parser::Sequence const& seq,
+                                     bool set) noexcept
 {
+        auto const n_params = seq.size();
+        for (unsigned int i = 0; i < n_params; i = seq.next(i)) {
+                auto const param = seq.collect1(i);
+                auto const mode = m_modes_private.mode_from_param(param);
+
+                _vte_debug_print(VTE_DEBUG_MODES,
+                                 "Private mode %d (%s) %s\n",
+                                 param, m_modes_private.mode_to_cstring(mode),
+                                 set ? "set" : "reset");
+
+                if (mode < 0)
+                        continue;
+
+                set_mode_private(mode, set);
+        }
 }
 
 void
-VteTerminalPrivate::set_character_replacements(unsigned slot,
-                                               VteCharacterReplacement replacement)
+VteTerminalPrivate::save_mode_private(vte::parser::Sequence const& seq,
+                                      bool save) noexcept
 {
-        g_assert(slot < G_N_ELEMENTS(m_character_replacements));
-        m_character_replacements[slot] = replacement;
-}
+        auto const n_params = seq.size();
+        for (unsigned int i = 0; i < n_params; i = seq.next(i)) {
+                auto const param = seq.collect1(i);
+                auto const mode = m_modes_private.mode_from_param(param);
 
-/* G0 character set is a pass-thru (no mapping). */
-void
-VteTerminalPrivate::seq_designate_g0_plain(vte::parser::Params const& params)
-{
-        set_character_replacements(0, VTE_CHARACTER_REPLACEMENT_NONE);
-}
+                if (mode < 0) {
+                        _vte_debug_print(VTE_DEBUG_MODES,
+                                         "Saving private mode %d (%s)\n",
+                                         param, m_modes_private.mode_to_cstring(mode));
+                        continue;
+                }
 
-/* G0 character set is DEC Special Character and Line Drawing Set. */
-void
-VteTerminalPrivate::seq_designate_g0_line_drawing(vte::parser::Params const& params)
-{
-        set_character_replacements(0, VTE_CHARACTER_REPLACEMENT_LINE_DRAWING);
-}
+                if (save) {
+                        _vte_debug_print(VTE_DEBUG_MODES,
+                                         "Saving private mode %d (%s) is %s\n",
+                                         param, m_modes_private.mode_to_cstring(mode),
+                                         m_modes_private.get(mode) ? "set" : "reset");
 
-/* G0 character set is British (# is converted to £). */
-void
-VteTerminalPrivate::seq_designate_g0_british(vte::parser::Params const& params)
-{
-        set_character_replacements(0, VTE_CHARACTER_REPLACEMENT_BRITISH);
-}
+                        m_modes_private.push_saved(mode);
+                } else {
+                        bool const set = m_modes_private.pop_saved(mode);
 
-/* G1 character set is a pass-thru (no mapping). */
-void
-VteTerminalPrivate::seq_designate_g1_plain(vte::parser::Params const& params)
-{
-        set_character_replacements(1, VTE_CHARACTER_REPLACEMENT_NONE);
-}
+                        _vte_debug_print(VTE_DEBUG_MODES,
+                                         "Restoring private mode %d (%s) to %s\n",
+                                         param, m_modes_private.mode_to_cstring(mode),
+                                         set ? "set" : "reset");
 
-/* G1 character set is DEC Special Character and Line Drawing Set. */
-void
-VteTerminalPrivate::seq_designate_g1_line_drawing(vte::parser::Params const& params)
-{
-        set_character_replacements(1, VTE_CHARACTER_REPLACEMENT_LINE_DRAWING);
-}
-
-/* G1 character set is British (# is converted to £). */
-void
-VteTerminalPrivate::seq_designate_g1_british(vte::parser::Params const& params)
-{
-        set_character_replacements(1, VTE_CHARACTER_REPLACEMENT_BRITISH);
+                        set_mode_private(mode, set);
+                }
+        }
 }
 
 void
@@ -996,50 +649,6 @@ VteTerminalPrivate::set_character_replacement(unsigned slot)
 {
         g_assert(slot < G_N_ELEMENTS(m_character_replacements));
         m_character_replacement = &m_character_replacements[slot];
-}
-
-/* SI (shift in): switch to G0 character set. */
-void
-VteTerminalPrivate::seq_shift_in(vte::parser::Params const& params)
-{
-        set_character_replacement(0);
-}
-
-/* SO (shift out): switch to G1 character set. */
-void
-VteTerminalPrivate::seq_shift_out(vte::parser::Params const& params)
-{
-        set_character_replacement(1);
-}
-
-/* Beep. */
-void
-VteTerminalPrivate::seq_bell(vte::parser::Params const& params)
-{
-        m_bell_pending = true;
-}
-
-/* Backtab. */
-void
-VteTerminalPrivate::seq_cursor_back_tab(vte::parser::Params const& params)
-{
-	/* Calculate which column is the previous tab stop. */
-        auto newcol = m_screen->cursor.col;
-
-	if (m_tabstops) {
-		/* Find the next tabstop. */
-		while (newcol > 0) {
-			newcol--;
-                        if (get_tabstop(newcol % m_column_count)) {
-				break;
-			}
-		}
-	}
-
-	/* Warp the cursor. */
-	_vte_debug_print(VTE_DEBUG_PARSE,
-			"Moving cursor to column %ld.\n", (long)newcol);
-        set_cursor_column(newcol);
 }
 
 /* Clear from the cursor position (inclusive!) to the beginning of the line. */
@@ -1167,14 +776,6 @@ VteTerminalPrivate::clear_to_eol()
                          m_screen->cursor.row, 1);
 }
 
-/* Move the cursor to the given column (horizontal position), 1-based. */
-void
-VteTerminalPrivate::seq_cursor_character_absolute(vte::parser::Params const& params)
-{
-        auto value = params.number_or_default_at(0, 1) - 1;
-        set_cursor_column(value);
-}
-
 /*
  * VteTerminalPrivate::set_cursor_column:
  * @col: the column. 0-based from 0 to m_column_count - 1
@@ -1184,7 +785,15 @@ VteTerminalPrivate::seq_cursor_character_absolute(vte::parser::Params const& par
 void
 VteTerminalPrivate::set_cursor_column(vte::grid::column_t col)
 {
+	_vte_debug_print(VTE_DEBUG_PARSER,
+                         "Moving cursor to column %ld.\n", col);
         m_screen->cursor.col = CLAMP(col, 0, m_column_count - 1);
+}
+
+void
+VteTerminalPrivate::set_cursor_column1(vte::grid::column_t col)
+{
+        set_cursor_column(col - 1);
 }
 
 /*
@@ -1198,7 +807,7 @@ void
 VteTerminalPrivate::set_cursor_row(vte::grid::row_t row)
 {
         vte::grid::row_t start_row, end_row;
-        if (m_origin_mode &&
+        if (m_modes_private.DEC_ORIGIN() &&
             m_scrolling_restricted) {
                 start_row = m_scrolling_region.start;
                 end_row = m_scrolling_region.end;
@@ -1212,6 +821,12 @@ VteTerminalPrivate::set_cursor_row(vte::grid::row_t row)
         m_screen->cursor.row = row + m_screen->insert_delta;
 }
 
+void
+VteTerminalPrivate::set_cursor_row1(vte::grid::row_t row)
+{
+        set_cursor_row(row - 1);
+}
+
 /*
  * VteTerminalPrivate::get_cursor_row:
  *
@@ -1222,7 +837,7 @@ vte::grid::row_t
 VteTerminalPrivate::get_cursor_row() const
 {
         auto row = m_screen->cursor.row - m_screen->insert_delta;
-        /* Note that we do NOT check m_origin_mode here! */
+        /* Note that we do NOT check DEC_ORIGIN mode here! */
         if (m_scrolling_restricted) {
                 row -= m_scrolling_region.start;
         }
@@ -1253,104 +868,12 @@ VteTerminalPrivate::set_cursor_coords(vte::grid::row_t row,
         set_cursor_row(row);
 }
 
-/* Move the cursor to the given position, 1-based. */
 void
-VteTerminalPrivate::seq_cursor_position(vte::parser::Params const& params)
+VteTerminalPrivate::set_cursor_coords1(vte::grid::row_t row,
+                                      vte::grid::column_t column)
 {
-        /* The first is the row, the second is the column. */
-        auto rowval = params.number_or_default_at(0, 1) - 1;
-        auto colval = params.number_or_default_at(1, 1) - 1;
-        set_cursor_coords(rowval, colval);
-}
-
-/* Carriage return. */
-void
-VteTerminalPrivate::seq_carriage_return(vte::parser::Params const& params)
-{
-        set_cursor_column(0);
-}
-
-void
-VteTerminalPrivate::reset_scrolling_region()
-{
-        m_scrolling_restricted = FALSE;
-        home_cursor();
-}
-
-/* Restrict scrolling and updates to a subset of the visible lines. */
-void
-VteTerminalPrivate::seq_set_scrolling_region(vte::parser::Params const& params)
-{
-	/* We require two parameters.  Anything less is a reset. */
-        if (params.size() < 2)
-                return reset_scrolling_region();
-
-        auto start = params.number_or_default_at_unchecked(0) - 1;
-        auto end = params.number_or_default_at_unchecked(1) - 1;
-        set_scrolling_region(start, end);
-}
-
-void
-VteTerminalPrivate::set_scrolling_region(vte::grid::row_t start /* relative */,
-                                         vte::grid::row_t end /* relative */)
-{
-        /* A (1-based) value of 0 means default. */
-        if (start == -1) {
-		start = 0;
-	}
-        if (end == -1) {
-                end = m_row_count - 1;
-        }
-        /* Bail out on garbage, require at least 2 rows, as per xterm. */
-        if (start < 0 || start >= m_row_count - 1 || end < start + 1) {
-                return;
-        }
-        if (end >= m_row_count) {
-                end = m_row_count - 1;
-	}
-
-	/* Set the right values. */
-        m_scrolling_region.start = start;
-        m_scrolling_region.end = end;
-        m_scrolling_restricted = TRUE;
-        if (m_scrolling_region.start == 0 &&
-            m_scrolling_region.end == m_row_count - 1) {
-		/* Special case -- run wild, run free. */
-                m_scrolling_restricted = FALSE;
-	} else {
-		/* Maybe extend the ring -- bug 710483 */
-                while (_vte_ring_next(m_screen->row_data) < m_screen->insert_delta + m_row_count)
-                        _vte_ring_insert(m_screen->row_data, _vte_ring_next(m_screen->row_data));
-	}
-
-        home_cursor();
-}
-
-/* Move the cursor to the beginning of the Nth next line, no scrolling. */
-void
-VteTerminalPrivate::seq_cursor_next_line(vte::parser::Params const& params)
-{
-        set_cursor_column(0);
-        seq_cursor_down(params);
-}
-
-/* Move the cursor to the beginning of the Nth previous line, no scrolling. */
-void
-VteTerminalPrivate::seq_cursor_preceding_line(vte::parser::Params const& params)
-{
-        set_cursor_column(0);
-        seq_cursor_up(params);
-}
-
-/* Move the cursor to the given row (vertical position), 1-based. */
-void
-VteTerminalPrivate::seq_line_position_absolute(vte::parser::Params const& params)
-{
-        // FIXMEchpe shouldn't we ensure_cursor_is_onscreen AFTER setting the new cursor row?
-        ensure_cursor_is_onscreen();
-
-        auto val = params.number_or_default_at(0, 1) - 1;
-        set_cursor_row(val);
+        set_cursor_column1(column);
+        set_cursor_row1(row);
 }
 
 /* Delete a character at the current cursor position. */
@@ -1391,25 +914,6 @@ VteTerminalPrivate::delete_character()
         m_text_deleted_flag = TRUE;
 }
 
-/* Delete N characters at the current cursor position. */
-void
-VteTerminalPrivate::seq_delete_characters(vte::parser::Params const& params)
-{
-        auto val = std::max(std::min(params.number_or_default_at(0, 1),
-                                     m_column_count - m_screen->cursor.col),
-                            long(1));
-        for (auto i = 0; i < val; i++)
-                delete_character();
-}
-
-/* Cursor down N lines, no scrolling. */
-void
-VteTerminalPrivate::seq_cursor_down(vte::parser::Params const& params)
-{
-        auto val = params.number_or_default_at(0, 1);
-        move_cursor_down(val);
-}
-
 void
 VteTerminalPrivate::move_cursor_down(vte::grid::row_t rows)
 {
@@ -1419,7 +923,7 @@ VteTerminalPrivate::move_cursor_down(vte::grid::row_t rows)
         ensure_cursor_is_onscreen();
 
         vte::grid::row_t end;
-        // FIXMEchpe why not check m_origin_mode here?
+        // FIXMEchpe why not check DEC_ORIGIN here?
         if (m_scrolling_restricted) {
                 end = m_screen->insert_delta + m_scrolling_region.end;
 	} else {
@@ -1427,16 +931,6 @@ VteTerminalPrivate::move_cursor_down(vte::grid::row_t rows)
 	}
 
         m_screen->cursor.row = MIN(m_screen->cursor.row + rows, end);
-}
-
-/* Erase characters starting at the cursor position (overwriting N with
- * spaces, but not moving the cursor). */
-void
-VteTerminalPrivate::seq_erase_characters(vte::parser::Params const& params)
-{
-	/* If we got a parameter, use it. */
-        auto count = std::min(params.number_or_default_at(0, 1), long(65535));
-        erase_characters(count);
 }
 
 void
@@ -1478,13 +972,6 @@ VteTerminalPrivate::erase_characters(long count)
         m_text_deleted_flag = TRUE;
 }
 
-/* Form-feed / next-page. */
-void
-VteTerminalPrivate::seq_form_feed(vte::parser::Params const& params)
-{
-        line_feed();
-}
-
 /* Insert a blank character. */
 void
 VteTerminalPrivate::insert_blank_character()
@@ -1496,59 +983,6 @@ VteTerminalPrivate::insert_blank_character()
         m_screen->cursor = save;
 }
 
-/* Insert N blank characters. */
-/* TODOegmont: Insert them in a single run, so that we call cleanup_fragments only once. */
-void
-VteTerminalPrivate::seq_insert_blank_characters(vte::parser::Params const& params)
-{
-        auto val = std::max(std::min(params.number_or_default_at(0, 1),
-                                     m_column_count - m_screen->cursor.col),
-                            long(1));
-        for (auto i = 0; i < val; i++)
-                insert_blank_character();
-}
-
-/* REP: Repeat the last graphic character n times. */
-void
-VteTerminalPrivate::seq_repeat(vte::parser::Params const& params)
-{
-        auto val = std::min(params.number_or_default_at(0, 1),
-                            long(65535)); // FIXMEchpe maybe limit more, to m_column_count - m_screen->cursor.col ?
-        for (auto i = 0; i < val; i++) {
-                // FIXMEchpe can't we move that check out of the loop?
-                if (m_last_graphic_character == 0)
-                        break;
-                insert_char(m_last_graphic_character, false, true);
-        }
-}
-
-/* Cursor down 1 line, with scrolling. */
-void
-VteTerminalPrivate::seq_index(vte::parser::Params const& params)
-{
-        line_feed();
-}
-
-/* Cursor left. */
-void
-VteTerminalPrivate::seq_backspace(vte::parser::Params const& params)
-{
-        ensure_cursor_is_onscreen();
-
-        if (m_screen->cursor.col > 0) {
-		/* There's room to move left, so do so. */
-                m_screen->cursor.col--;
-	}
-}
-
-/* Cursor left N columns. */
-void
-VteTerminalPrivate::seq_cursor_backward(vte::parser::Params const& params)
-{
-        auto val = params.number_or_default_at(0, 1);
-        move_cursor_backward(val);
-}
-
 void
 VteTerminalPrivate::move_cursor_backward(vte::grid::column_t columns)
 {
@@ -1557,14 +991,6 @@ VteTerminalPrivate::move_cursor_backward(vte::grid::column_t columns)
         auto col = get_cursor_column();
         columns = CLAMP(columns, 1, col);
         set_cursor_column(col - columns);
-}
-
-/* Cursor right N columns. */
-void
-VteTerminalPrivate::seq_cursor_forward(vte::parser::Params const& params)
-{
-        auto val = params.number_or_default_at(0, 1);
-        move_cursor_forward(val);
 }
 
 void
@@ -1582,126 +1008,6 @@ VteTerminalPrivate::move_cursor_forward(vte::grid::column_t columns)
 	}
 }
 
-/* Move the cursor to the beginning of the next line, scrolling if necessary. */
-void
-VteTerminalPrivate::seq_next_line(vte::parser::Params const& params)
-{
-        set_cursor_column(0);
-        cursor_down(true);
-}
-
-/* Scroll the text down N lines, but don't move the cursor. */
-void
-VteTerminalPrivate::seq_scroll_down(vte::parser::Params const& params)
-{
-        /* No ensure_cursor_is_onscreen() here as per xterm */
-        auto val = std::max(params.number_or_default_at(0, 1), long(1));
-        scroll_text(val);
-}
-
-/* Internal helper for changing color in the palette */
-void
-VteTerminalPrivate::change_color(vte::parser::Params const& params,
-                                 const char *terminator)
-{
-        char **pairs;
-        {
-                char* str;
-                if (!params.string_at(0, str))
-                        return;
-
-		pairs = g_strsplit (str, ";", 0);
-                g_free(str);
-        }
-
-        if (!pairs)
-                return;
-
-        vte::color::rgb color;
-        guint idx, i;
-
-		for (i = 0; pairs[i] && pairs[i + 1]; i += 2) {
-			idx = strtoul (pairs[i], (char **) NULL, 10);
-
-			if (idx >= VTE_DEFAULT_FG && idx != 256)
-				continue;
-
-			if (color.parse(pairs[i + 1])) {
-                                set_color(idx == 256 ? VTE_BOLD_FG : idx, VTE_COLOR_SOURCE_ESCAPE, color);
-			} else if (strcmp (pairs[i + 1], "?") == 0) {
-				gchar buf[128];
-				auto c = get_color(idx == 256 ? VTE_BOLD_FG : idx);
-				if (c == NULL && idx == 256)
-				        c = get_color(VTE_DEFAULT_FG);
-				g_assert(c != NULL);
-				g_snprintf (buf, sizeof (buf),
-					    _VTE_CAP_OSC "4;%u;rgb:%04x/%04x/%04x%s",
-					    idx, c->red, c->green, c->blue, terminator);
-				feed_child(buf, -1);
-			}
-		}
-
-		g_strfreev (pairs);
-
-		/* emit the refresh as the palette has changed and previous
-		 * renders need to be updated. */
-		emit_refresh_window();
-}
-
-/* Change color in the palette, BEL terminated */
-void
-VteTerminalPrivate::seq_change_color_bel(vte::parser::Params const& params)
-{
-	change_color(params, BEL);
-}
-
-/* Change color in the palette, ST terminated */
-void
-VteTerminalPrivate::seq_change_color_st(vte::parser::Params const& params)
-{
-	change_color(params, ST);
-}
-
-/* Reset color in the palette */
-void
-VteTerminalPrivate::seq_reset_color(vte::parser::Params const& params)
-{
-        auto n_params = params.size();
-        if (n_params) {
-                for (unsigned int i = 0; i < n_params; i++) {
-                        long value;
-                        if (!params.number_at_unchecked(i, value))
-                                continue;
-
-                        if ((value < 0 || value >= VTE_DEFAULT_FG) && value != 256)
-                                continue;
-
-                        reset_color(value == 256 ? VTE_BOLD_FG : value, VTE_COLOR_SOURCE_ESCAPE);
-                }
-	} else {
-		for (unsigned int idx = 0; idx < VTE_DEFAULT_FG; idx++) {
-			reset_color(idx, VTE_COLOR_SOURCE_ESCAPE);
-		}
-	}
-}
-
-/* Scroll the text up N lines, but don't move the cursor. */
-void
-VteTerminalPrivate::seq_scroll_up(vte::parser::Params const& params)
-{
-        /* No ensure_cursor_is_onscreen() here as per xterm */
-
-        auto val = std::max(params.number_or_default_at(0, 1), long(1));
-        scroll_text(-val);
-}
-
-/* Cursor down 1 line, with scrolling. */
-void
-VteTerminalPrivate::seq_line_feed(vte::parser::Params const& params)
-{
-        line_feed();
-}
-
 void
 VteTerminalPrivate::line_feed()
 {
@@ -1709,173 +1015,87 @@ VteTerminalPrivate::line_feed()
         cursor_down(true);
 }
 
-/* Cursor up 1 line, with scrolling. */
 void
-VteTerminalPrivate::seq_reverse_index(vte::parser::Params const& params)
+VteTerminalPrivate::move_cursor_tab_backward(int count)
 {
-        ensure_cursor_is_onscreen();
+        if (count == 0)
+                return;
 
-        vte::grid::row_t start, end;
-        if (m_scrolling_restricted) {
-                start = m_scrolling_region.start + m_screen->insert_delta;
-                end = m_scrolling_region.end + m_screen->insert_delta;
-	} else {
-                start = m_screen->insert_delta;
-                end = start + m_row_count - 1;
-	}
-
-        if (m_screen->cursor.row == start) {
-		/* If we're at the top of the scrolling region, add a
-		 * line at the top to scroll the bottom off. */
-		ring_remove(end);
-		ring_insert(start, true);
-		/* Update the display. */
-		scroll_region(start, end - start + 1, 1);
-                invalidate_cells(0, m_column_count,
-                                 start, 2);
-	} else {
-		/* Otherwise, just move the cursor up. */
-                m_screen->cursor.row--;
-	}
-	/* Adjust the scrollbars if necessary. */
-        adjust_adjustments();
-	/* We modified the display, so make a note of it. */
-        m_text_modified_flag = TRUE;
-}
-
-/* Set tab stop in the current column. */
-void
-VteTerminalPrivate::seq_tab_set(vte::parser::Params const& params)
-{
-	if (m_tabstops == NULL) {
-		m_tabstops = g_hash_table_new(NULL, NULL);
-	}
-	set_tabstop(m_screen->cursor.col);
-}
-
-/* Tab. */
-void
-VteTerminalPrivate::seq_tab(vte::parser::Params const& params)
-{
-        move_cursor_tab();
+        auto const newcol = m_tabstops.get_previous(m_screen->cursor.col, count, 0);
+        set_cursor_column(newcol);
 }
 
 void
-VteTerminalPrivate::move_cursor_tab()
+VteTerminalPrivate::move_cursor_tab_forward(int count)
 {
-        long old_len;
-        vte::grid::column_t newcol, col;
+        if (count == 0)
+                return;
 
-	/* Calculate which column is the next tab stop. */
-        newcol = col = m_screen->cursor.col;
-
+        auto const col = m_screen->cursor.col;
 	g_assert (col >= 0);
 
-	if (m_tabstops != NULL) {
-		/* Find the next tabstop. */
-		for (newcol++; newcol < VTE_TAB_MAX; newcol++) {
-			if (get_tabstop(newcol)) {
-				break;
-			}
-		}
-	}
+	/* Find the next tabstop, but don't go beyond the end of the line */
+        auto const newcol = m_tabstops.get_next(col, count, m_column_count - 1);
 
-	/* If we have no tab stops or went past the end of the line, stop
-	 * at the right-most column. */
-	if (newcol >= m_column_count) {
-		newcol = m_column_count - 1;
-	}
+	/* Make sure we don't move cursor back (see bug #340631) */
+        // FIXMEchpe how could this happen!?
+	if (col >= newcol)
+                return;
 
-	/* but make sure we don't move cursor back (bug #340631) */
-	if (col < newcol) {
-		VteRowData *rowdata = ensure_row();
+        /* Smart tab handling: bug 353610
+         *
+         * If we currently don't have any cells in the space this
+         * tab creates, we try to make the tab character copyable,
+         * by appending a single tab char with lots of fragment
+         * cells following it.
+         *
+         * Otherwise, just append empty cells that will show up
+         * as a space each.
+         */
 
-		/* Smart tab handling: bug 353610
-		 *
-		 * If we currently don't have any cells in the space this
-		 * tab creates, we try to make the tab character copyable,
-		 * by appending a single tab char with lots of fragment
-		 * cells following it.
-		 *
-		 * Otherwise, just append empty cells that will show up
-		 * as a space each.
-		 */
+        VteRowData *rowdata = ensure_row();
+        auto const old_len = _vte_row_data_length (rowdata);
+        _vte_row_data_fill (rowdata, &basic_cell, newcol);
 
-		old_len = _vte_row_data_length (rowdata);
-                _vte_row_data_fill (rowdata, &basic_cell, newcol);
+        /* Insert smart tab if there's nothing in the line after
+         * us, not even empty cells (with non-default background
+         * color for example).
+         *
+         * Notable bugs here: 545924, 597242, 764330
+         */
+        if (col >= old_len && (newcol - col) <= VTE_TAB_WIDTH_MAX) {
+                glong i;
+                VteCell *cell = _vte_row_data_get_writable (rowdata, col);
+                VteCell tab = *cell;
+                tab.attr.set_columns(newcol - col);
+                tab.c = '\t';
+                /* Save tab char */
+                *cell = tab;
+                /* And adjust the fragments */
+                for (i = col + 1; i < newcol; i++) {
+                        cell = _vte_row_data_get_writable (rowdata, i);
+                        cell->c = '\t';
+                        cell->attr.set_columns(1);
+                        cell->attr.set_fragment(true);
+                }
+        }
 
-		/* Insert smart tab if there's nothing in the line after
-		 * us, not even empty cells (with non-default background
-		 * color for example).
-		 *
-		 * Notable bugs here: 545924, 597242, 764330 */
-		if (col >= old_len && newcol - col <= VTE_TAB_WIDTH_MAX) {
-			glong i;
-			VteCell *cell = _vte_row_data_get_writable (rowdata, col);
-			VteCell tab = *cell;
-			tab.attr.set_columns(newcol - col);
-			tab.c = '\t';
-			/* Save tab char */
-			*cell = tab;
-			/* And adjust the fragments */
-			for (i = col + 1; i < newcol; i++) {
-				cell = _vte_row_data_get_writable (rowdata, i);
-				cell->c = '\t';
-				cell->attr.set_columns(1);
-				cell->attr.set_fragment(true);
-			}
-		}
-
-		invalidate_cells(m_screen->cursor.col, newcol - m_screen->cursor.col,
-                                 m_screen->cursor.row, 1);
-                m_screen->cursor.col = newcol;
-	}
-}
-
-void
-VteTerminalPrivate::seq_cursor_forward_tabulation(vte::parser::Params const& params)
-{
-        auto val = std::max(std::min(params.number_or_default_at(0, 1),
-                                     m_column_count - m_screen->cursor.col),
-                            long(1));
-        for (auto i = 0; i < val; i++)
-                move_cursor_tab();
-}
-
-/* Clear tabs selectively. */
-void
-VteTerminalPrivate::seq_tab_clear(vte::parser::Params const& params)
-{
-        auto param = params.number_or_default_at(0, 0);
-
-	if (param == 0) {
-		clear_tabstop(m_screen->cursor.col);
-	} else if (param == 3) {
-		if (m_tabstops != nullptr) {
-			g_hash_table_destroy(m_tabstops);
-			m_tabstops = nullptr;
-		}
-	}
-}
-
-/* Cursor up N lines, no scrolling. */
-void
-VteTerminalPrivate::seq_cursor_up(vte::parser::Params const& params)
-{
-        auto val = params.number_or_default_at(0, 1);
-        move_cursor_up(val);
+        invalidate_cells(m_screen->cursor.col, newcol - m_screen->cursor.col,
+                         m_screen->cursor.row, 1);
+        m_screen->cursor.col = newcol;
 }
 
 void
 VteTerminalPrivate::move_cursor_up(vte::grid::row_t rows)
 {
+        // FIXMEchpe allow 0 as no-op?
         rows = CLAMP(rows, 1, m_row_count);
 
         //FIXMEchpe why not do this afterward?
         ensure_cursor_is_onscreen();
 
         vte::grid::row_t start;
-        //FIXMEchpe why not check m_origin_mode here?
+        //FIXMEchpe why not check DEC_ORIGIN mode here?
         if (m_scrolling_restricted) {
                 start = m_screen->insert_delta + m_scrolling_region.start;
 	} else {
@@ -1885,604 +1105,117 @@ VteTerminalPrivate::move_cursor_up(vte::grid::row_t rows)
         m_screen->cursor.row = MAX(m_screen->cursor.row - rows, start);
 }
 
-/* Vertical tab. */
-void
-VteTerminalPrivate::seq_vertical_tab(vte::parser::Params const& params)
-{
-        line_feed();
-}
-
-/* Parse parameters of SGR 38, 48 or 58, starting at @index within @params.
- * If @might_contain_color_space_id, a true color sequence sequence is started, and after
- * its leading number "2" at least 4 more parameters are present, then there's an (ignored)
- * color_space_id before the three color components. See the comment below in
- * seq_character_attributes() to understand the different accepted formats.
- * Returns the color index, or -1 on error.
- * Increments @index to point to the last consumed parameter (not beyond). */
-
+/*
+ * Parse parameters of SGR 38, 48 or 58, starting at @index within @seq.
+ * Returns %true if @seq contained colour parameters at @index, or %false otherwise.
+ * In each case, @idx is set to last consumed parameter,
+ * and the colour is returned in @color.
+ *
+ * The format looks like:
+ * - 256 color indexed palette:
+ *   - ^[[38:5:INDEXm  (de jure standard: ITU-T T.416 / ISO/IEC 8613-6; we also allow and ignore further parameters)
+ *   - ^[[38;5;INDEXm  (de facto standard, understood by probably all terminal emulators that support 256 colors)
+ * - true colors:
+ *   - ^[[38:2:[id]:RED:GREEN:BLUE[:...]m  (de jure standard: ITU-T T.416 / ISO/IEC 8613-6)
+ *   - ^[[38:2:RED:GREEN:BLUEm             (common misinterpretation of the standard, FIXME: stop supporting it at some point)
+ *   - ^[[38;2;RED;GREEN;BLUEm             (de facto standard, understood by probably all terminal emulators that support true colors)
+ * See bugs 685759 and 791456 for details.
+ */
 template<unsigned int redbits, unsigned int greenbits, unsigned int bluebits>
-int32_t
-VteTerminalPrivate::parse_sgr_38_48_parameters(vte::parser::Params const& params,
-                                               unsigned int *index,
-                                               bool might_contain_color_space_id)
+bool
+VteTerminalPrivate::seq_parse_sgr_color(vte::parser::Sequence const& seq,
+                                        unsigned int &idx,
+                                        uint32_t& color) const noexcept
 {
-        auto n_params = params.size();
-        if (*index < n_params) {
-                long param0;
-                if (G_UNLIKELY(!params.number_at_unchecked(*index, param0)))
-                        return -1;
+        /* Note that we don't have to check if the index is after the end of
+         * the parameters list, since dereferencing is safe and returns -1.
+         */
 
-		switch (param0) {
-                case 2: {
-                        if (G_UNLIKELY(*index + 3 >= n_params))
-				return -1;
-                        if (might_contain_color_space_id && *index + 5 <= n_params)
-			        *index += 1;
-
-                        long param1, param2, param3;
-                        if (G_UNLIKELY(!params.number_at_unchecked(*index + 1, param1) ||
-                                       !params.number_at_unchecked(*index + 2, param2) ||
-                                       !params.number_at_unchecked(*index + 3, param3)))
-                                return -1;
-
-			if (G_UNLIKELY (param1 < 0 || param1 >= 256 || param2 < 0 || param2 >= 256 || param3 < 0 || param3 >= 256))
-				return -1;
-			*index += 3;
-
-			return VTE_RGB_COLOR(redbits, greenbits, bluebits, param1, param2, param3);
-                }
-                case 5: {
-                        long param1;
-                        if (G_UNLIKELY(!params.number_at(*index + 1, param1)))
-                                return -1;
-
-                        if (G_UNLIKELY(param1 < 0 || param1 >= 256))
-				return -1;
-			*index += 1;
-			return param1;
-                }
-		}
-	}
-	return -1;
-}
-
-/* Handle ANSI color setting and related stuffs (SGR).
- * @params contains the values split at semicolons, with sub arrays splitting at colons
- * wherever colons were encountered. */
-void
-VteTerminalPrivate::seq_character_attributes(vte::parser::Params const& params)
-{
-	/* Step through each numeric parameter. */
-        auto n_params = params.size();
-        unsigned int i;
-	for (i = 0; i < n_params; i++) {
-		/* If this parameter is an array, it can be a fully colon separated 38 or 48
-		 * (see below for details). */
-		if (G_UNLIKELY(params.has_subparams_at_unchecked(i))) {
-                        auto subparams = params.subparams_at_unchecked(i);
-
-                        long param0, param1;
-                        if (G_UNLIKELY(!subparams.number_at(0, param0)))
-                                continue;
-
-                        switch (param0) {
-                        case 4:
-                                if (subparams.number_at(1, param1) && param1 >= 0 && param1 <= 3)
-                                        m_defaults.attr.set_underline(param1);
-                                break;
-                        case 38: {
-                                unsigned int index = 1;
-                                auto color = parse_sgr_38_48_parameters<8, 8, 8>(subparams, &index, true);
-                                if (G_LIKELY (color != -1))
-                                        m_defaults.attr.set_fore(color);
-                                break;
-                        }
-                        case 48: {
-                                unsigned int index = 1;
-                                auto color = parse_sgr_38_48_parameters<8, 8, 8>(subparams, &index, true);
-                                if (G_LIKELY (color != -1))
-                                        m_defaults.attr.set_back(color);
-                                break;
-                        }
-                        case 58: {
-                                unsigned int index = 1;
-                                auto color = parse_sgr_38_48_parameters<4, 5, 4>(subparams, &index, true);
-                                if (G_LIKELY (color != -1))
-                                        m_defaults.attr.set_deco(color);
-                                break;
-                        }
+        if (seq.param_nonfinal(idx)) {
+                /* Colon version */
+                switch (seq.param(++idx)) {
+                case VTE_SGR_COLOR_SPEC_RGB: {
+                        auto const n = seq.next(idx) - idx;
+                        if (n < 4)
+                                return false;
+                        if (n > 4) {
+                                /* Consume a colourspace parameter; it must be default */
+                                if (!seq.param_default(++idx))
+                                        return false;
                         }
 
-			continue;
-		}
-		/* If this parameter is not a number either, skip it. */
-                long param;
-                if (!params.number_at_unchecked(i, param))
-                        continue;
+                        int red = seq.param(++idx);
+                        int green = seq.param(++idx);
+                        int blue = seq.param(++idx);
+                        if ((red & 0xff) != red ||
+                            (green & 0xff) != green ||
+                            (blue & 0xff) != blue)
+                                return false;
 
-		switch (param) {
-		case 0:
-                        reset_default_attributes(false);
-			break;
-		case 1:
-                        m_defaults.attr.set_bold(true);
-			break;
-		case 2:
-                        m_defaults.attr.set_dim(true);
-			break;
-		case 3:
-                        m_defaults.attr.set_italic(true);
-			break;
-		case 4:
-                        m_defaults.attr.set_underline(1);
-			break;
-		case 5:
-                        m_defaults.attr.set_blink(true);
-			break;
-		case 7:
-                        m_defaults.attr.set_reverse(true);
-			break;
-		case 8:
-                        m_defaults.attr.set_invisible(true);
-			break;
-		case 9:
-                        m_defaults.attr.set_strikethrough(true);
-			break;
-                case 21:
-                        m_defaults.attr.set_underline(2);
-                        break;
-		case 22: /* ECMA 48. */
-                        m_defaults.attr.unset(VTE_ATTR_BOLD_MASK | VTE_ATTR_DIM_MASK);
-			break;
-		case 23:
-                        m_defaults.attr.set_italic(false);
-			break;
-		case 24:
-                        m_defaults.attr.set_underline(0);
-			break;
-		case 25:
-                        m_defaults.attr.set_blink(false);
-			break;
-		case 27:
-                        m_defaults.attr.set_reverse(false);
-			break;
-		case 28:
-                        m_defaults.attr.set_invisible(false);
-			break;
-		case 29:
-                        m_defaults.attr.set_strikethrough(false);
-			break;
-		case 30:
-		case 31:
-		case 32:
-		case 33:
-		case 34:
-		case 35:
-		case 36:
-		case 37:
-                        m_defaults.attr.set_fore(VTE_LEGACY_COLORS_OFFSET + (param - 30));
-			break;
-		case 38:
-		case 48:
-                case 58:
-		{
-			/* The format looks like:
-			 * - 256 color indexed palette:
-                         *   - ^[[38:5:INDEXm  (de jure standard: ITU-T T.416 / ISO/IEC 8613-6; we also allow and ignore further parameters)
-                         *   - ^[[38;5;INDEXm  (de facto standard, understood by probably all terminal emulators that support 256 colors)
-			 * - true colors:
-                         *   - ^[[38:2:[id]:RED:GREEN:BLUE[:...]m  (de jure standard: ITU-T T.416 / ISO/IEC 8613-6)
-                         *   - ^[[38:2:RED:GREEN:BLUEm             (common misinterpretation of the standard, FIXME: stop supporting it at some point)
-                         *   - ^[[38;2;RED;GREEN;BLUEm             (de facto standard, understood by probably all terminal emulators that support true colors)
-                         * See bugs 685759 and 791456 for details.
-                         * The colon version was handled above separately.
-                         * This branch here is reached when the separators are semicolons. */
-			if ((i + 1) < n_params) {
-                                ++i;
-                                int32_t color;
-                                switch (param) {
-                                case 38:
-                                        color = parse_sgr_38_48_parameters<8 ,8 ,8>(params, &i, false);
-                                        if (G_LIKELY (color != -1))
-                                                m_defaults.attr.set_fore(color);
-                                        break;
-                                case 48:
-                                        color = parse_sgr_38_48_parameters<8, 8, 8>(params, &i, false);
-                                        if (G_LIKELY (color != -1))
-                                                m_defaults.attr.set_back(color);
-                                        break;
-                                case 58:
-                                        color = parse_sgr_38_48_parameters<4, 5, 4>(params, &i, false);
-                                        g_printerr("Parsed semicoloned deco colour: %x\n", color);
-                                        if (G_LIKELY (color != -1))
-                                                m_defaults.attr.set_deco(color);
-                                        break;
-				}
-			}
-			break;
-		}
-		case 39:
-			/* default foreground */
-                        m_defaults.attr.set_fore(VTE_DEFAULT_FG);
-			break;
-		case 40:
-		case 41:
-		case 42:
-		case 43:
-		case 44:
-		case 45:
-		case 46:
-		case 47:
-                        m_defaults.attr.set_back(VTE_LEGACY_COLORS_OFFSET + (param - 40));
-			break;
-	     /* case 48: was handled above at 38 to avoid code duplication */
-		case 49:
-			/* default background */
-                        m_defaults.attr.set_back(VTE_DEFAULT_BG);
-			break;
-                case 53:
-                        m_defaults.attr.set_overline(true);
-                        break;
-                case 55:
-                        m_defaults.attr.set_overline(false);
-                        break;
-             /* case 58: was handled above at 38 to avoid code duplication */
-                case 59:
-                        /* default decoration color, that is, same as the cell's foreground */
-                        m_defaults.attr.set_deco(VTE_DEFAULT_FG);
-                        break;
-		case 90:
-		case 91:
-		case 92:
-		case 93:
-		case 94:
-		case 95:
-		case 96:
-		case 97:
-                        m_defaults.attr.set_fore(VTE_LEGACY_COLORS_OFFSET + (param - 90) +
-                                                 VTE_COLOR_BRIGHT_OFFSET);
-			break;
-		case 100:
-		case 101:
-		case 102:
-		case 103:
-		case 104:
-		case 105:
-		case 106:
-		case 107:
-                        m_defaults.attr.set_back(VTE_LEGACY_COLORS_OFFSET + (param - 100) +
-                                                 VTE_COLOR_BRIGHT_OFFSET);
-			break;
-		}
-	}
-	/* If we had no parameters, default to the defaults. */
-	if (i == 0) {
-                reset_default_attributes(false);
-	}
-	/* Save the new colors. */
-        m_color_defaults.attr.copy_colors(m_defaults.attr);
-        m_fill_defaults.attr.copy_colors(m_defaults.attr);
-}
-
-/* Move the cursor to the given column in the top row, 1-based. */
-void
-VteTerminalPrivate::seq_cursor_position_top_row(vte::parser::Params const& params)
-{
-        auto colval = params.number_or_default_at(0, 1) - 1;
-        set_cursor_coords(0, colval);
-
-}
-
-/* Request terminal attributes. */
-void
-VteTerminalPrivate::seq_request_terminal_parameters(vte::parser::Params const& params)
-{
-	feed_child("\e[?x", -1);
-}
-
-/* Request terminal attributes. */
-void
-VteTerminalPrivate::seq_return_terminal_status(vte::parser::Params const& params)
-{
-	feed_child("", 0);
-}
-
-/* Send primary device attributes. */
-void
-VteTerminalPrivate::seq_send_primary_device_attributes(vte::parser::Params const& params)
-{
-	/* Claim to be a VT220 with only national character set support. */
-        feed_child("\e[?62;c", -1);
-}
-
-/* Send terminal ID. */
-void
-VteTerminalPrivate::seq_return_terminal_id(vte::parser::Params const& params)
-{
-	seq_send_primary_device_attributes(params);
-}
-
-/* Send secondary device attributes. */
-void
-VteTerminalPrivate::seq_send_secondary_device_attributes(vte::parser::Params const& params)
-{
-	char **version;
-	char buf[128];
-	long ver = 0, i;
-	/* Claim to be a VT220, more or less.  The '>' in the response appears
-	 * to be undocumented. */
-	version = g_strsplit(VERSION, ".", 0);
-	if (version != NULL) {
-		for (i = 0; version[i] != NULL; i++) {
-			ver = ver * 100;
-			ver += atol(version[i]);
-		}
-		g_strfreev(version);
-	}
-	g_snprintf(buf, sizeof (buf), _VTE_CAP_ESC "[>1;%ld;0c", ver);
-	feed_child(buf, -1);
-}
-
-/* Set one or the other. */
-void
-VteTerminalPrivate::seq_set_icon_title(vte::parser::Params const& params)
-{
-	set_title_internal(params, true, false);
-}
-
-void
-VteTerminalPrivate::seq_set_window_title(vte::parser::Params const& params)
-{
-	set_title_internal(params, false, true);
-}
-
-/* Set both the window and icon titles to the same string. */
-void
-VteTerminalPrivate::seq_set_icon_and_window_title(vte::parser::Params const& params)
-{
-	set_title_internal(params, true, true);
-}
-
-void
-VteTerminalPrivate::seq_set_current_directory_uri(vte::parser::Params const& params)
-{
-        char* uri = nullptr;
-        if (params.string_at(0, uri)) {
-                /* Validate URI */
-                if (uri[0]) {
-                        auto filename = g_filename_from_uri (uri, nullptr, nullptr);
-                        if (filename == nullptr) {
-                                /* invalid URI */
-                                g_free (uri);
-                                uri = nullptr;
-                        } else {
-                                g_free (filename);
-                        }
-                } else {
-                        g_free(uri);
-                        uri = nullptr;
+                        color = VTE_RGB_COLOR(redbits, greenbits, bluebits, red, green, blue);
+                        return true;
                 }
-        }
+                case VTE_SGR_COLOR_SPEC_LEGACY: {
+                        auto const n = seq.next(idx) - idx;
+                        if (n < 2)
+                                return false;
 
-        g_free(m_current_directory_uri_changed);
-        m_current_directory_uri_changed = uri /* adopt */;
-}
+                        int v = seq.param(++idx);
+                        if (v < 0 || v >= 256)
+                                return false;
 
-void
-VteTerminalPrivate::seq_set_current_file_uri(vte::parser::Params const& params)
-{
-        char* uri = nullptr;
-        if (params.string_at(0, uri)) {
-                /* Validate URI */
-                if (uri[0]) {
-                        auto filename = g_filename_from_uri (uri, nullptr, nullptr);
-                        if (filename == nullptr) {
-                                /* invalid URI */
-                                g_free (uri);
-                                uri = nullptr;
-                        } else {
-                                g_free (filename);
-                        }
-                } else {
-                        g_free(uri);
-                        uri = nullptr;
+                        color = (uint32_t)v;
+                        return true;
                 }
-        }
-
-        g_free(m_current_file_uri_changed);
-        m_current_file_uri_changed = uri /* adopt */;
-}
-
-/* Handle OSC 8 hyperlinks.
- * See bug 779734 and https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda. */
-void
-VteTerminalPrivate::seq_set_current_hyperlink(vte::parser::Params const& params)
-{
-
-        char* hyperlink_params = nullptr;
-        char* uri = nullptr;
-        if (params.size() >= 2) {
-                params.string_at_unchecked(0, hyperlink_params);
-                params.string_at_unchecked(1, uri);
-        }
-
-        set_current_hyperlink(hyperlink_params, uri);
-}
-
-void
-VteTerminalPrivate::set_current_hyperlink(char *hyperlink_params /* adopted */,
-                                          char* uri /* adopted */)
-{
-        guint idx;
-        char *id = NULL;
-        char idbuf[24];
-
-        if (!m_allow_hyperlink)
-                return;
-
-        /* Get the "id" parameter */
-        if (hyperlink_params) {
-                if (strncmp(hyperlink_params, "id=", 3) == 0) {
-                        id = hyperlink_params + 3;
-                } else {
-                        id = strstr(hyperlink_params, ":id=");
-                        if (id)
-                                id += 4;
                 }
-        }
-        if (id) {
-                *strchrnul(id, ':') = '\0';
-        }
-        _vte_debug_print (VTE_DEBUG_HYPERLINK,
-                          "OSC 8: id=\"%s\" uri=\"%s\"\n",
-                          id, uri);
-
-        if (uri && strlen(uri) > VTE_HYPERLINK_URI_LENGTH_MAX) {
-                _vte_debug_print (VTE_DEBUG_HYPERLINK,
-                                  "Overlong URI ignored: \"%s\"\n",
-                                  uri);
-                uri[0] = '\0';
-        }
-
-        if (id && strlen(id) > VTE_HYPERLINK_ID_LENGTH_MAX) {
-                _vte_debug_print (VTE_DEBUG_HYPERLINK,
-                                  "Overlong \"id\" ignored: \"%s\"\n",
-                                  id);
-                id[0] = '\0';
-        }
-
-        if (uri && uri[0]) {
-                /* The hyperlink, as we carry around and store in the streams, is "id;uri" */
-                char *hyperlink;
-
-                if (!id || !id[0]) {
-                        /* Automatically generate a unique ID string. The colon makes sure
-                         * it cannot conflict with an explicitly specified one. */
-                        sprintf(idbuf, ":%ld", m_hyperlink_auto_id++);
-                        id = idbuf;
-                        _vte_debug_print (VTE_DEBUG_HYPERLINK,
-                                          "Autogenerated id=\"%s\"\n",
-                                          id);
-                }
-                hyperlink = g_strdup_printf("%s;%s", id, uri);
-                idx = _vte_ring_get_hyperlink_idx(m_screen->row_data, hyperlink);
-                g_free (hyperlink);
         } else {
-                /* idx = 0; also remove the previous current_idx so that it can be GC'd now. */
-                idx = _vte_ring_get_hyperlink_idx(m_screen->row_data, NULL);
+                /* Semicolon version */
+
+                idx = seq.next(idx);
+                switch (seq.param(idx)) {
+                case VTE_SGR_COLOR_SPEC_RGB: {
+                        /* Consume 3 more parameters */
+                        idx = seq.next(idx);
+                        int red = seq.param(idx);
+                        idx = seq.next(idx);
+                        int green = seq.param(idx);
+                        idx = seq.next(idx);
+                        int blue = seq.param(idx);
+
+                        if ((red & 0xff) != red ||
+                            (green & 0xff) != green ||
+                            (blue & 0xff) != blue)
+                                return false;
+
+                        color = VTE_RGB_COLOR(redbits, greenbits, bluebits, red, green, blue);
+                        return true;
+                }
+                case VTE_SGR_COLOR_SPEC_LEGACY: {
+                        /* Consume 1 more parameter */
+                        idx = seq.next(idx);
+                        int v = seq.param(idx);
+
+                        if ((v & 0xff) != v)
+                                return false;
+
+                        color = (uint32_t)v;
+                        return true;
+                }
+                }
         }
 
-        m_defaults.attr.hyperlink_idx = idx;
-
-        g_free(hyperlink_params);
-        g_free(uri);
-}
-
-/* Restrict the scrolling region. */
-void
-VteTerminalPrivate::seq_set_scrolling_region_from_start(vte::parser::Params const& params)
-{
-        /* We require a parameters.  Anything less is a reset. */
-        if (params.size() < 1)
-                return reset_scrolling_region();
-
-        auto end = params.number_or_default_at(1) - 1;
-        set_scrolling_region(-1, end);
-
+        return false;
 }
 
 void
-VteTerminalPrivate::seq_set_scrolling_region_to_end(vte::parser::Params const& params)
+VteTerminalPrivate::erase_in_display(vte::parser::Sequence const& seq)
 {
-        /* We require a parameters.  Anything less is a reset. */
-        if (params.size() < 1)
-                return reset_scrolling_region();
+        /* We don't implement the protected attribute, so we can ignore selective:
+         * bool selective = (seq.command() == VTE_CMD_DECSED);
+         */
 
-        auto start = params.number_or_default_at(0) - 1;
-        set_scrolling_region(start, -1);
-
-}
-
-void
-VteTerminalPrivate::set_keypad_mode(VteKeymode mode)
-{
-        m_keypad_mode = mode;
-}
-
-/* Set the application or normal keypad. */
-void
-VteTerminalPrivate::seq_application_keypad(vte::parser::Params const& params)
-{
-	_vte_debug_print(VTE_DEBUG_KEYBOARD,
-			"Entering application keypad mode.\n");
-	set_keypad_mode(VTE_KEYMODE_APPLICATION);
-}
-
-void
-VteTerminalPrivate::seq_normal_keypad(vte::parser::Params const& params)
-{
-	_vte_debug_print(VTE_DEBUG_KEYBOARD,
-			"Leaving application keypad mode.\n");
-	set_keypad_mode(VTE_KEYMODE_NORMAL);
-}
-
-/* Same as cursor_character_absolute, not widely supported. */
-void
-VteTerminalPrivate::seq_character_position_absolute(vte::parser::Params const& params)
-{
-        seq_cursor_character_absolute (params);
-}
-
-/* Set certain terminal attributes. */
-void
-VteTerminalPrivate::seq_set_mode(vte::parser::Params const& params)
-{
-        set_mode(params, true);
-}
-
-/* Unset certain terminal attributes. */
-void
-VteTerminalPrivate::seq_reset_mode(vte::parser::Params const& params)
-{
-        set_mode(params, false);
-}
-
-/* Set certain terminal attributes. */
-void
-VteTerminalPrivate::seq_decset(vte::parser::Params const& params)
-{
-        decset(params, false, false, true);
-}
-
-/* Unset certain terminal attributes. */
-void
-VteTerminalPrivate::seq_decreset(vte::parser::Params const& params)
-{
-        decset(params, false, false, false);
-}
-
-/* Erase certain lines in the display. */
-void
-VteTerminalPrivate::seq_erase_in_display(vte::parser::Params const& params)
-{
-	/* The default parameter is 0. */
-	long param = 0;
-        /* Pull out the first parameter. */
-        // FIXMEchpe why this weird taking of the first number param, not the actual first param?
-        auto n_params = params.size();
-        for (unsigned int i = 0; i < n_params; i++) {
-                if (params.number_at_unchecked(i, param))
-                        break;
-        }
-
-        erase_in_display(param);
-}
-
-void
-VteTerminalPrivate::erase_in_display(long param)
-{
-	/* Clear the right area. */
-	switch (param) {
+        switch (seq.collect1(0)) {
+        case -1: /* default */
 	case 0:
 		/* Clear below the current line. */
                 clear_below_current();
@@ -2509,28 +1242,15 @@ VteTerminalPrivate::erase_in_display(long param)
         m_text_deleted_flag = TRUE;
 }
 
-/* Erase certain parts of the current line in the display. */
 void
-VteTerminalPrivate::seq_erase_in_line(vte::parser::Params const& params)
+VteTerminalPrivate::erase_in_line(vte::parser::Sequence const& seq)
 {
-	/* The default parameter is 0. */
-	long param = 0;
-        /* Pull out the first parameter. */
-        // FIXMEchpe why this weird taking of the first number param, not the actual first param?
-        auto n_params = params.size();
-        for (unsigned int i = 0; i < n_params; i++) {
-                if (params.number_at_unchecked(i, param))
-                        break;
-        }
+        /* We don't implement the protected attribute, so we can ignore selective:
+         * bool selective = (seq.command() == VTE_CMD_DECSEL);
+         */
 
-        erase_in_line(param);
-}
-
-void
-VteTerminalPrivate::erase_in_line(long param)
-{
-	/* Clear the right area. */
-	switch (param) {
+        switch (seq.collect1(0)) {
+        case -1: /* default */
 	case 0:
 		/* Clear to end of the line. */
                 clear_to_eol();
@@ -2548,22 +1268,6 @@ VteTerminalPrivate::erase_in_line(long param)
 	}
 	/* We've modified the display.  Make a note of it. */
         m_text_deleted_flag = TRUE;
-}
-
-/* Perform a full-bore reset. */
-void
-VteTerminalPrivate::seq_full_reset(vte::parser::Params const& params)
-{
-	reset(true, true);
-}
-
-/* Insert a certain number of lines below the current cursor. */
-void
-VteTerminalPrivate::seq_insert_lines(vte::parser::Params const& params)
-{
-	/* The default is one. */
-        auto param = params.number_or_default_at(0, 1);
-        insert_lines(param);
 }
 
 void
@@ -2598,15 +1302,6 @@ VteTerminalPrivate::insert_lines(vte::grid::row_t param)
         adjust_adjustments();
 	/* We've modified the display.  Make a note of it. */
         m_text_inserted_flag = TRUE;
-}
-
-/* Delete certain lines from the scrolling region. */
-void
-VteTerminalPrivate::seq_delete_lines(vte::parser::Params const& params)
-{
-	/* The default is one. */
-        auto param = params.number_or_default_at(0, 1);
-        delete_lines(param);
 }
 
 void
@@ -2644,115 +1339,1169 @@ VteTerminalPrivate::delete_lines(vte::grid::row_t param)
         m_text_deleted_flag = TRUE;
 }
 
-/* Device status reports. The possible reports are the cursor position and
- * whether or not we're okay. */
-void
-VteTerminalPrivate::seq_device_status_report(vte::parser::Params const& params)
+bool
+VteTerminalPrivate::get_osc_color_index(int osc,
+                                        int value,
+                                        int& index) const noexcept
 {
-        long param;
-        if (!params.number_at(0, param))
-                return;
+        if (value < 0)
+                return false;
 
-        switch (param) {
-			case 5:
-				/* Send a thumbs-up sequence. */
-				feed_child(_VTE_CAP_CSI "0n", -1);
-				break;
-			case 6:
-				/* Send the cursor position. */
-                                vte::grid::row_t rowval, origin, rowmax;
-                                if (m_origin_mode &&
-                                    m_scrolling_restricted) {
-                                        origin = m_scrolling_region.start;
-                                        rowmax = m_scrolling_region.end;
-                                } else {
-                                        origin = 0;
-                                        rowmax = m_row_count - 1;
-                                }
-                                // FIXMEchpe this looks wrong. shouldn't this first clamp to origin,rowmax and *then* subtract origin?
-                                rowval = m_screen->cursor.row - m_screen->insert_delta - origin;
-                                rowval = CLAMP(rowval, 0, rowmax);
-                                char buf[128];
-                                g_snprintf(buf, sizeof(buf),
-					   _VTE_CAP_CSI "%ld;%ldR",
-                                           rowval + 1,
-                                           CLAMP(m_screen->cursor.col + 1, 1, m_column_count));
-				feed_child(buf, -1);
-				break;
-			default:
-				break;
+        if (osc == VTE_OSC_XTERM_SET_COLOR ||
+            osc == VTE_OSC_XTERM_RESET_COLOR) {
+                if (value < VTE_DEFAULT_FG) {
+                        index = value;
+                        return true;
+                }
+
+                index = value - VTE_DEFAULT_FG;
+        } else {
+                index = value;
+        }
+
+        /* Translate OSC 5 numbers to color index.
+         *
+         * We return -1 for known but umimplemented special colors
+         * so that we can send a dummy reply when queried.
+         */
+        switch (index) {
+        case 0: index = VTE_BOLD_FG; return true; /* Bold */
+        case 1: index = -1; return true; /* Underline */
+        case 2: index = -1; return true; /* Blink */
+        case 3: index = -1; return true; /* Reverse */
+        case 4: index = -1; return true; /* Italic */
+        default: return false;
         }
 }
 
-/* DEC-style device status reports. */
 void
-VteTerminalPrivate::seq_dec_device_status_report(vte::parser::Params const& params)
+VteTerminalPrivate::set_color(vte::parser::Sequence const& seq,
+                              vte::parser::StringTokeniser::const_iterator& token,
+                              vte::parser::StringTokeniser::const_iterator const& endtoken,
+                              int osc) noexcept
 {
-        long param;
-        if (!params.number_at(0, param))
-                return;
+        while (token != endtoken) {
+                int value;
+                bool has_value = token.number(value);
 
-        switch (param) {
-			case 6:
-				/* Send the cursor position. */
-                                vte::grid::row_t rowval, origin, rowmax;
-                                if (m_origin_mode &&
-                                    m_scrolling_restricted) {
-                                        origin = m_scrolling_region.start;
-                                        rowmax = m_scrolling_region.end;
-                                } else {
-                                        origin = 0;
-                                        rowmax = m_row_count - 1;
-                                }
-                                // FIXMEchpe this looks wrong. shouldn't this first clamp to origin,rowmax and *then* subtract origin?
-                                rowval = m_screen->cursor.row - m_screen->insert_delta - origin;
-                                rowval = CLAMP(rowval, 0, rowmax);
-                                char buf[128];
-				g_snprintf(buf, sizeof(buf),
-					   _VTE_CAP_CSI "?%ld;%ldR",
-                                           rowval + 1,
-                                           CLAMP(m_screen->cursor.col + 1, 1, m_column_count));
-				feed_child(buf, -1);
-				break;
-			case 15:
-				/* Send printer status -- 10 = ready,
-				 * 11 = not ready.  We don't print. */
-				feed_child(_VTE_CAP_CSI "?11n", -1);
-				break;
-			case 25:
-				/* Send UDK status -- 20 = locked,
-				 * 21 = not locked.  I don't even know what
-				 * that means, but punt anyway. */
-				feed_child(_VTE_CAP_CSI "?20n", -1);
-				break;
-			case 26:
-				/* Send keyboard status.  50 = no locator. */
-				feed_child(_VTE_CAP_CSI "?50n", -1);
-				break;
-			default:
-				break;
+                if (++token == endtoken)
+                        break;
+
+                int index;
+                if (!has_value ||
+                    !get_osc_color_index(osc, value, index)) {
+                        ++token;
+                        continue;
+                }
+
+                set_color_index(seq, token, endtoken, value, index, -1, osc);
+                ++token;
         }
 }
 
-/* Restore a certain terminal attribute. */
 void
-VteTerminalPrivate::seq_restore_mode(vte::parser::Params const& params)
+VteTerminalPrivate::set_color_index(vte::parser::Sequence const& seq,
+                                    vte::parser::StringTokeniser::const_iterator& token,
+                                    vte::parser::StringTokeniser::const_iterator const& endtoken,
+                                    int number,
+                                    int index,
+                                    int index_fallback,
+                                    int osc)
 {
-        decset(params, true, false, false);
+        auto const str = *token;
+
+        if (str == "?"s) {
+                vte::color::rgb color{0, 0, 0};
+                if (index != -1) {
+                        auto const* c = get_color(index);
+                        if (c == nullptr && index_fallback != -1)
+                                c = get_color(index_fallback);
+                        if (c != nullptr)
+                                color = *c;
+                }
+
+                if (number != -1)
+                        reply(seq, VTE_REPLY_OSC, {}, "%d;%d;rgb:%04x/%04x/%04x",
+                              osc, number, color.red, color.green, color.blue);
+                else
+                        reply(seq, VTE_REPLY_OSC, {}, "%d;rgb:%04x/%04x/%04x",
+                              osc, color.red, color.green, color.blue);
+        } else {
+                vte::color::rgb color;
+
+                if (index != -1 &&
+                    color.parse(str.data())) {
+                        set_color(index, VTE_COLOR_SOURCE_ESCAPE, color);
+                }
+        }
 }
 
-/* Save a certain terminal attribute. */
 void
-VteTerminalPrivate::seq_save_mode(vte::parser::Params const& params)
+VteTerminalPrivate::set_special_color(vte::parser::Sequence const& seq,
+                                      vte::parser::StringTokeniser::const_iterator& token,
+                                      vte::parser::StringTokeniser::const_iterator const& endtoken,
+                                      int index,
+                                      int index_fallback,
+                                      int osc) noexcept
 {
-        decset(params, false, true, false);
+        if (token == endtoken)
+                return;
+
+        set_color_index(seq, token, endtoken, -1, index, index_fallback, osc);
 }
 
-/* Perform a screen alignment test -- fill all visible cells with the
- * letter "E". */
 void
-VteTerminalPrivate::seq_screen_alignment_test(vte::parser::Params const& params)
+VteTerminalPrivate::reset_color(vte::parser::Sequence const& seq,
+                                vte::parser::StringTokeniser::const_iterator& token,
+                                vte::parser::StringTokeniser::const_iterator const& endtoken,
+                                int osc) noexcept
 {
+        /* Empty param? Reset all */
+        if (token == endtoken ||
+            token.size_remaining() == 0) {
+                if (osc == VTE_OSC_XTERM_RESET_COLOR) {
+                        for (unsigned int idx = 0; idx < VTE_DEFAULT_FG; idx++)
+                                reset_color(idx, VTE_COLOR_SOURCE_ESCAPE);
+                }
+
+                reset_color(VTE_BOLD_FG, VTE_COLOR_SOURCE_ESCAPE);
+                /* Add underline/blink/reverse/italic here if/when implemented */
+
+                return;
+        }
+
+        while (token != endtoken) {
+                int value;
+                if (!token.number(value))
+                        continue;
+
+                int index;
+                if (get_osc_color_index(osc, value, index) &&
+                    index != -1) {
+                        reset_color(index, VTE_COLOR_SOURCE_ESCAPE);
+                }
+
+                ++token;
+        }
+}
+
+void
+VteTerminalPrivate::set_current_directory_uri(vte::parser::Sequence const& seq,
+                                              vte::parser::StringTokeniser::const_iterator& token,
+                                              vte::parser::StringTokeniser::const_iterator const& endtoken) noexcept
+{
+        std::string uri;
+        if (token != endtoken && token.size_remaining() > 0) {
+                uri = token.string_remaining();
+
+                auto filename = g_filename_from_uri(uri.data(), nullptr, nullptr);
+                if (filename != nullptr) {
+                        g_free(filename);
+                } else {
+                        /* invalid URI */
+                        uri.clear();
+                }
+        }
+
+        m_current_directory_uri_pending.swap(uri);
+        m_current_directory_uri_changed = true;
+}
+
+void
+VteTerminalPrivate::set_current_file_uri(vte::parser::Sequence const& seq,
+                                         vte::parser::StringTokeniser::const_iterator& token,
+                                         vte::parser::StringTokeniser::const_iterator const& endtoken) noexcept
+
+{
+        std::string uri;
+        if (token != endtoken && token.size_remaining() > 0) {
+                uri = token.string_remaining();
+
+                auto filename = g_filename_from_uri(uri.data(), nullptr, nullptr);
+                if (filename != nullptr) {
+                        g_free(filename);
+                } else {
+                        /* invalid URI */
+                        uri.clear();
+                }
+        }
+
+        m_current_file_uri_pending.swap(uri);
+        m_current_file_uri_changed = true;
+}
+
+void
+VteTerminalPrivate::set_current_hyperlink(vte::parser::Sequence const& seq,
+                                          vte::parser::StringTokeniser::const_iterator& token,
+                                          vte::parser::StringTokeniser::const_iterator const& endtoken) noexcept
+{
+        if (token == endtoken)
+                return; // FIXMEchpe or should we treat this as a reset?
+
+        /* Handle OSC 8 hyperlinks.
+         * See bug 779734 and https://gist.github.com/egmontkob/eb114294efbcd5adb1944c9f3cb5feda
+         */
+
+        if (!m_allow_hyperlink)
+                return;
+
+        /* The hyperlink, as we carry around and store in the streams, is "id;uri" */
+        std::string hyperlink;
+
+        /* First, find the ID */
+        auto tokenstr = *token;
+        vte::parser::StringTokeniser subtokeniser{tokenstr, ':'};
+        for (auto subtoken : subtokeniser) {
+                auto const len = subtoken.size();
+                if (len < 3)
+                        continue;
+
+                if (subtoken[0] != 'i' || subtoken[1] != 'd' || subtoken[2] != '=')
+                        continue;
+
+                if (len > 3 + VTE_HYPERLINK_ID_LENGTH_MAX) {
+                        _vte_debug_print (VTE_DEBUG_HYPERLINK, "Overlong \"id\" ignored: \"%s\"\n",
+                                          subtoken.data());
+                        break;
+                }
+
+                hyperlink = subtoken.substr(3);
+                break;
+        }
+
+        if (hyperlink.size() == 0) {
+                /* Automatically generate a unique ID string. The colon makes sure
+                 * it cannot conflict with an explicitly specified one.
+                 */
+                char idbuf[24];
+                auto len = g_snprintf(idbuf, sizeof(idbuf), ":%ld", m_hyperlink_auto_id++);
+                hyperlink.append(idbuf, len);
+                _vte_debug_print (VTE_DEBUG_HYPERLINK, "Autogenerated id=\"%s\"\n", hyperlink.data());
+        }
+
+        /* Now get the URI */
+        if (++token == endtoken)
+                return; // FIXMEchpe or should we treat this the same as 0-length URI ?
+
+        hyperlink.push_back(';');
+        guint idx;
+        auto const len = token.size_remaining();
+        if (len > 0 && len <= VTE_HYPERLINK_URI_LENGTH_MAX) {
+                token.append_remaining(hyperlink);
+
+                _vte_debug_print (VTE_DEBUG_HYPERLINK, "OSC 8: id;uri=\"%s\"\n", hyperlink.data());
+
+                idx = _vte_ring_get_hyperlink_idx(m_screen->row_data, hyperlink.data());
+        } else {
+                if (G_UNLIKELY(len > VTE_HYPERLINK_URI_LENGTH_MAX))
+                        _vte_debug_print (VTE_DEBUG_HYPERLINK, "Overlong URI ignored (len %" G_GSIZE_FORMAT ")\n", len);
+
+                /* idx = 0; also remove the previous current_idx so that it can be GC'd now. */
+                idx = _vte_ring_get_hyperlink_idx(m_screen->row_data, nullptr);
+        }
+
+        m_defaults.attr.hyperlink_idx = idx;
+}
+
+/*
+ * Command Handlers
+ * This is the unofficial documentation of all the VTE_CMD_* definitions.
+ * Each handled command has a separate function with an extensive comment on
+ * the semantics of the command.
+ * Note that many semantics are unknown and need to be verified. This is mostly
+ * about error-handling, though. Applications rarely rely on those features.
+ */
+
+void
+VteTerminalPrivate::NONE(vte::parser::Sequence const& seq)
+{
+}
+
+void
+VteTerminalPrivate::GRAPHIC(vte::parser::Sequence const& seq)
+{
+#if 0
+        struct vte_char ch = VTE_CHAR_NULL;
+
+        if (screen->state.cursor_x + 1 == screen->page->width
+            && screen->flags & VTE_FLAG_PENDING_WRAP
+            && screen->state.auto_wrap) {
+                screen_cursor_down(screen, 1, true);
+                screen_cursor_set(screen, 0, screen->state.cursor_y);
+        }
+
+        screen_cursor_clear_wrap(screen);
+
+        ch = vte_char_merge(ch, screen_map(screen, seq->terminator));
+        vte_page_write(screen->page,
+                          screen->state.cursor_x,
+                          screen->state.cursor_y,
+                          ch,
+                          1,
+                          &screen->state.attr,
+                          screen->age,
+                          false);
+
+        if (screen->state.cursor_x + 1 == screen->page->width)
+                screen->flags |= VTE_FLAG_PENDING_WRAP;
+        else
+                screen_cursor_right(screen, 1);
+
+        return 0;
+#endif
+
+        insert_char(seq.terminator(), false, false);
+}
+
+void
+VteTerminalPrivate::ACK(vte::parser::Sequence const& seq)
+{
+        /*
+         * ACK - acknowledge
+         *
+         * References: ECMA-48 § 8.3.1
+         */
+
+        m_bell_pending = true;
+}
+
+void
+VteTerminalPrivate::ACS(vte::parser::Sequence const& seq)
+{
+        /* ACS - announce-code-structure
+         *
+         * The final byte of the sequence identifies the facility number
+         * from 1 to 62 starting with 4/01.
+         *
+         * References: ECMA-35 § 15.2
+         */
+
+        /* Since we mostly don't implement ECMA-35 anymore, we can mostly ignore this */
+
+        switch (seq.terminator() - 0x40) {
+        case 6:
+                /*
+                 * This causes the terminal to start sending C1 controls as 7bit
+                 * sequences instead of 8bit C1 controls.
+                 * This is ignored if the terminal is below level-2 emulation mode
+                 * (VT100 and below), the terminal already sends 7bit controls then.
+                 *
+                 * References: ECMA-35
+                 *             VT525
+                 */
+#if 0
+                if (screen->conformance_level > VTE_CONFORMANCE_LEVEL_VT100)
+                        screen->flags |= VTE_FLAG_7BIT_MODE;
+#endif
+                break;
+
+        case 7:
+                /*
+                 * This causes the terminal to start sending C1 controls as 8bit C1
+                 * control instead of 7bit sequences.
+                 * This is ignored if the terminal is below level-2 emulation mode
+                 * (VT100 and below). The terminal always sends 7bit controls in those
+                 * modes.
+                 *
+                 * References: ECMA-35
+                 *             VT525
+                 */
+#if 0
+                if (screen->conformance_level > VTE_CONFORMANCE_LEVEL_VT100)
+                        screen->flags &= ~VTE_FLAG_7BIT_MODE;
+#endif
+                break;
+
+        case 12:
+                /* Use Level 1 of ECMA-43
+                 *
+                 * Probably not worth implementing.
+                 */
+                break;
+        case 13:
+                /* Use Level 2 of ECMA-43
+                 *
+                 * Probably not worth implementing.
+                 *
+                 * On a VTxxx, both levels 1 and 2 designate as follows:
+                 * G0 = ASCII (IR #6)
+                 * G1 = ISO_LATIN1_SUPPLEMENTAL
+                 * with G0 mapped to GL, G1 to GR.
+                 *
+                 * References: VT525
+                 */
+                break;
+        case 14:
+                /* Use Level 3 of ECMA-43
+                 *
+                 * Probably not worth implementing.
+                 *
+                 * On a VTxxx, this designates as follows:
+                 * G0 = ASCII (IR #6)
+                 * with G0 mapped to GL.
+                 *
+                 *
+                 * References: VT525
+                 */
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::BEL(vte::parser::Sequence const& seq)
+{
+        /*
+         * BEL - sound bell tone
+         * This command should trigger an acoustic bell.
+         *
+         * References: ECMA-48 § 8.3.3
+         */
+
+        m_bell_pending = true;
+}
+
+void
+VteTerminalPrivate::BPH(vte::parser::Sequence const& seq)
+{
+        /*
+         * BPH - break permitted here
+         *
+         * References: ECMA-48 § 8.3.4
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::BS(vte::parser::Sequence const& seq)
+{
+        /*
+         * BS - backspace
+         * Move cursor one cell to the left. If already at the left margin,
+         * nothing happens.
+         *
+         * References: ECMA-48 § 8.3.5
+         */
+
+#if 0
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_left(screen, 1);
+#endif
+
+        ensure_cursor_is_onscreen();
+
+        if (m_screen->cursor.col > 0) {
+		/* There's room to move left, so do so. */
+                m_screen->cursor.col--;
+	}
+}
+
+void
+VteTerminalPrivate::CBT(vte::parser::Sequence const& seq)
+{
+        /*
+         * CBT - cursor-backward-tabulation
+         * Move the cursor @args[0] tabs backwards (to the left). The
+         * current cursor cell, in case it's a tab, is not counted.
+         * Furthermore, the cursor cannot be moved beyond position 0 and
+         * it will stop there.
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.7
+         */
+#if 0
+        screen_cursor_clear_wrap(screen);
+#endif
+
+        move_cursor_tab_backward(seq.collect1(0, 1));
+}
+
+void
+VteTerminalPrivate::CCH(vte::parser::Sequence const& seq)
+{
+        /*
+         * CCH - cancel character
+         * Indicates that the CCH and the preceding graphic character
+         * (including SPACE (2/0)) in the data stream should be ignored.
+         * If CCH is not preceded by a graphic character but by a
+         * control function instead, CCH is ignored.
+         *
+         * References: ECMA-48 § 8.3.8
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::CHA(vte::parser::Sequence const& seq)
+{
+        /*
+         * CHA - cursor-horizontal-absolute
+         * Move the cursor to position @args[0] in the current line
+         * (presentation).
+         * The cursor cannot be moved beyond the rightmost cell; it will
+         * stop there.
+         *
+         * Arguments:
+         *   args[0]: column
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.9
+         */
+
+#if 0
+        unsigned int pos = 1;
+
+        if (seq->args[0] > 0)
+                pos = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_set(screen, pos - 1, screen->state.cursor_y);
+#endif
+
+        auto value = seq.collect1(0, 1, 1, m_column_count);
+        set_cursor_column1(value);
+}
+
+void
+VteTerminalPrivate::CHT(vte::parser::Sequence const& seq)
+{
+        /*
+         * CHT - cursor-horizontal-forward-tabulation
+         * Move the cursor @args[0] tabs forward (to the right) (presentation).
+         * The current cursor cell, in case it's a tab, is not counted.
+         * Furthermore, the cursor cannot be moved beyond the rightmost cell
+         * and will stop there.
+         *
+         * Arguments:
+         *   args[0]: count
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.10
+         */
+#if 0
+        screen_cursor_clear_wrap(screen);
+#endif
+
+        move_cursor_tab_forward(seq.collect1(0, 1));
+}
+
+void
+VteTerminalPrivate::CMD(vte::parser::Sequence const& seq)
+{
+        /*
+         * CMD - coding method delimiter
+         *
+         * References: ECMA-35 § 15.3
+         *             ECMA-48 § 8.3.11
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::CNL(vte::parser::Sequence const& seq)
+{
+        /*
+         * CNL - cursor-next-line
+         * Move the cursor @args[0] lines down.
+         *
+         * TODO: Does this stop at the bottom or cause a scroll-up?
+         *
+         * Arguments:
+         *   args[0]: number of lines
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 §8.3.12
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_down(screen, num, false);
+#endif
+
+        set_cursor_column1(1);
+
+        auto value = seq.collect1(0, 1);
+        move_cursor_down(value);
+}
+
+void
+VteTerminalPrivate::CPL(vte::parser::Sequence const& seq)
+{
+        /*
+         * CPL - cursor-preceding-line
+         * Move the cursor @args[0] lines up, without scrolling.
+         *
+         * Arguments:
+         *   args[0]: number of lines
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.13
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_up(screen, num, false);
+#endif
+
+        set_cursor_column(0);
+
+        auto const value = seq.collect1(0, 1);
+        move_cursor_up(value);
+}
+
+void
+VteTerminalPrivate::CR(vte::parser::Sequence const& seq)
+{
+        /*
+         * CR - carriage-return
+         * Move the cursor to the left margin on the current line.
+         *
+         * References: ECMA-48 § 8.3.15
+         */
+#if 0
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_set(screen, 0, screen->state.cursor_y);
+#endif
+
+        set_cursor_column(0);
+}
+
+void
+VteTerminalPrivate::CTC(vte::parser::Sequence const& seq)
+{
+        /*
+         * CTC - cursor tabulation control
+         * Set/clear tabstops.
+         *
+         * For the cases @args[0] = 0, 2, 4, the effect depends on TSM mode.
+         *
+         * References: ECMA-48 § 8.3.17
+         */
+
+        switch (seq.collect1(0)) {
+        case -1:
+        case 0:
+                /* Set tabstop at the current cursor position */
+                m_tabstops.set(m_screen->cursor.col);
+                break;
+
+        case 1:
+                /* Sets line tabstop in the ative line (presentation) */
+                break;
+
+        case 2:
+                /* Clear tabstop at the current cursor position */
+                m_tabstops.unset(m_screen->cursor.col);
+                break;
+
+        case 3:
+                /* Clear line tabstop in the active line */
+                break;
+
+        case 4:
+                /* Clear all tabstops in the active line */
+                /* [[fallthrough]]; */
+        case 5:
+                /* Clear all tabstops */
+                m_tabstops.clear();
+                break;
+
+        case 6:
+                /* Clear all line tabstops */
+                break;
+
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::CUB(vte::parser::Sequence const& seq)
+{
+        /*
+         * CUB - cursor-backward
+         * Move the cursor @args[0] positions to the left. The cursor stops
+         * at the left-most position. (presentation)
+         *
+         * Arguments:
+         *   args[0]: number of positions
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.18
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_left(screen, num);
+#endif
+
+        auto value = seq.collect1(0, 1);
+        move_cursor_backward(value);
+}
+
+void
+VteTerminalPrivate::CUD(vte::parser::Sequence const& seq)
+{
+        /*
+         * CUD - cursor-down
+         * Move the cursor @args[0] positions down. The cursor stops at the
+         * bottom margin. If it was already moved further, it stops at the
+         * bottom line. (presentation)
+         *
+         * Arguments:
+         *   args[0]: number of positions
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.19
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_down(screen, num, false);
+#endif
+
+        auto value = seq.collect1(0, 1);
+        move_cursor_down(value);
+}
+
+void
+VteTerminalPrivate::CUF(vte::parser::Sequence const& seq)
+{
+        /*
+         * CUF -cursor-forward
+         * Move the cursor @args[0] positions to the right. The cursor stops
+         * at the right-most position. (presentation)
+         *
+         * Arguments:
+         *   args[0]: number of positions
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.20
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_right(screen, num);
+#endif
+
+        auto value = seq.collect1(0, 1);
+        move_cursor_forward(value);
+}
+
+void
+VteTerminalPrivate::CUP(vte::parser::Sequence const& seq)
+{
+        /*
+         * CUP - cursor-position
+         * Moves the cursor to position @args[1] x @args[0]. If either is 0, it
+         * is treated as 1. The positions are subject to the origin-mode and
+         * clamped to the addressable width/height. (presentation)
+         *
+         * Arguments:
+         *   args[0]: line
+         *   args[0]: column
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: 1
+         *
+         * References: ECMA-48 § 8.3.21
+         */
+#if 0
+        unsigned int x = 1, y = 1;
+
+        if (seq->args[0] > 0)
+                y = seq->args[0];
+        if (seq->args[1] > 0)
+                x = seq->args[1];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_set_rel(screen, x - 1, y - 1);
+#endif
+
+        /* The first is the row, the second is the column. */
+        auto rowvalue = seq.collect1(0, 1, 1, m_row_count);
+        auto colvalue = seq.collect1(seq.next(0), 1, 1, m_column_count);
+        set_cursor_coords1(rowvalue, colvalue);
+}
+
+void
+VteTerminalPrivate::CUU(vte::parser::Sequence const& seq)
+{
+        /*
+         * CUU - cursor-up
+         * Move the cursor @args[0] positions up. The cursor stops at the
+         * top margin. If it was already moved further, it stops at the
+         * top line. (presentation)
+         *
+         * Arguments:
+         *   args[0]: number of positions
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.22
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_up(screen, num, false);
+#endif
+
+        auto const value = seq.collect1(0, 1);
+        move_cursor_up(value);
+}
+
+void
+VteTerminalPrivate::CVT(vte::parser::Sequence const& seq)
+{
+        /*
+         * CVT - cursor line tabulation
+         * Move the cursor @args[0] positions down. The cursor stops at the
+         * bottom margin. If it was already moved further, it stops at the
+         * bottom line. (presentation)
+         *
+         * Arguments:
+         *   args[0]: number of positions
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.23
+         */
+
+        /* FIXME: implement this? */
+}
+
+void
+VteTerminalPrivate::CnD(vte::parser::Sequence const& seq)
+{
+        /*
+         * CnD - Cn-designate
+         *
+         * Designate a set of control functions.
+         *
+         * References: ECMA-35 § 14.2
+         *             ISO 2375 IR
+         */
+
+        /* Since we mostly don't implement ECMA-35 anymore, we can ignore this */
+}
+
+void
+VteTerminalPrivate::DA1(vte::parser::Sequence const& seq)
+{
+        /*
+         * DA1 - primary-device-attributes
+         * The primary DA asks for basic terminal features. We simply return
+         * a hard-coded list of features we implement.
+         * Note that the primary DA asks for supported features, not currently
+         * enabled features.
+         *
+         * Reply: DECDA1R (CSI ? 65 ; ARGS c)
+         *
+         * The first argument, 65, is fixed and denotes a VT520 (a Level 5
+         * terminal), the last DEC-term that extended this number.
+         * All following arguments denote supported features. Note
+         * that at most 15 features can be sent (max CSI args). It is safe to
+         * send more, but clients might not be able to parse them. This is a
+         * client's problem and we shouldn't care. There is no other way to
+         * send those feature lists, so we have to extend them beyond 15 in
+         * those cases.
+         *
+         * Known modes:
+         *    1: 132 column mode
+         *       The 132 column mode is supported by the terminal.
+         *    2: printer port
+         *       A priner-port is supported and can be addressed via
+         *       control-codes.
+         *    3: ReGIS graphics
+         *       Support for ReGIS graphics is available. The ReGIS routines
+         *       provide the "remote graphics instruction set" and allow basic
+         *       vector-rendering.
+         *    4: Sixel
+         *       Support of Sixel graphics is available. This provides access
+         *       to the sixel bitmap routines.
+         *    6: selective erase
+         *       The terminal supports DECSCA and related selective-erase
+         *       functions. This allows to protect specific cells from being
+         *       erased, if specified.
+         *    7: soft character set (DRCS)
+         *       TODO: ?
+         *    8: user-defined keys (UDKs)
+         *       TODO: ?
+         *    9: national-replacement character sets (NRCS)
+         *       National-replacement character-sets are available.
+         *   12: Serbo-Croatian (SCS)
+         *       TODO: ?
+         *   15: technical character set
+         *       The DEC technical-character-set is available.
+         *   18: windowing capability
+         *       TODO: ?
+         *   19: sessions capability
+         *       TODO: ?
+         *   21: horizontal scrolling
+         *       TODO: ?
+         *   22: ANSI color
+         *       TODO: ?
+         *   23: Greek
+         *       TODO: ?
+         *   24: Turkish
+         *       TODO: ?
+         *   29: DECterm text locator
+         *       TODO: ?
+         *   42: ISO Latin-2 character set
+         *       TODO: ?
+         *   44: PCTerm
+         *       TODO: ?
+         *   45: soft key mapping
+         *       TODO: ?
+         *   46: ASCII emulation
+         *       TODO: ?
+         *
+         * Extensions which are implied by the level are not reported explicity
+         * (e.g. 6, 8, 15 in level 5).
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.24
+         *             VT525
+         */
+
+        if (seq.collect1(0, 0) != 0)
+                return;
+
+        reply(seq, VTE_REPLY_DECDA1R, {65, 1, 9});
+}
+
+void
+VteTerminalPrivate::DA2(vte::parser::Sequence const& seq)
+{
+        /*
+         * DA2 - secondary-device-attributes
+         * The secondary DA asks for the terminal-ID, firmware versions and
+         * other non-primary attributes. All these values are
+         * informational-only and should not be used by the host to detect
+         * terminal features.
+         *
+         * Reply: DECDA2R (CSI > 65 ; FIRMWARE ; KEYBOARD c)
+         * where 65 is fixed for VT525 color terminals, the last terminal-line that
+         * increased this number (64 for VT520). FIRMWARE is the firmware
+         * version encoded as major/minor (20 == 2.0) and KEYBOARD is 0 for STD
+         * keyboard and 1 for PC keyboards.
+         *
+         * We replace the firmware-version with the VTE version so clients
+         * can decode it again.
+         *
+         * References: VT525
+         */
+
+        /* Param != 0 means this is a reply, not a request */
+        if (seq.collect1(0, 0) != 0)
+                return;
+
+        int const version = (VTE_MAJOR_VERSION * 100 + VTE_MINOR_VERSION) * 100 + VTE_MICRO_VERSION;
+        reply(seq, VTE_REPLY_DECDA2R, {65, version, 1});
+}
+
+void
+VteTerminalPrivate::DA3(vte::parser::Sequence const& seq)
+{
+        /*
+         * DA3 - tertiary-device-attributes
+         * The tertiary DA is used to query the terminal-ID.
+         *
+         * Reply: DECRPTUI
+         *   DATA: four pairs of are hexadecimal number, encoded 4 bytes.
+         *   The first byte denotes the manufacturing site, the remaining
+         *   three is the terminal's ID.
+         *
+         * We always reply with '~VTE' encoded in hex.
+         */
+
+        if (seq.collect1(0, 0) != 0)
+                return;
+
+        reply(seq, VTE_REPLY_DECRPTUI, {});
+}
+
+void
+VteTerminalPrivate::DAQ(vte::parser::Sequence const& seq)
+{
+        /*
+         * DAQ - define area qualification
+         *
+         * Arguments:
+         *   args[0]: type
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.25, § 6.5.2
+         */
+}
+
+void
+VteTerminalPrivate::DC1(vte::parser::Sequence const& seq)
+{
+        /*
+         * DC1 - device-control-1 or XON
+         * This clears any previous XOFF and resumes terminal-transmission.
+         *
+         * References: ECMA-48 § 8.3.28
+         */
+
+        /* we do not support XON */
+}
+
+void
+VteTerminalPrivate::DC2(vte::parser::Sequence const& seq)
+{
+        /*
+         * DC2 - device-control-2
+         *
+         * References: ECMA-48 § 8.3.29
+         *
+         * Not implemented.
+         */
+}
+
+void
+VteTerminalPrivate::DC3(vte::parser::Sequence const& seq)
+{
+        /*
+         * DC3 - device-control-3 or XOFF
+         * Stops terminal transmission. No further characters are sent until
+         * an XON is received.
+         *
+         * References: ECMA-48 § 8.3.30
+         */
+
+        /* we do not support XOFF */
+}
+
+void
+VteTerminalPrivate::DC4(vte::parser::Sequence const& seq)
+{
+        /*
+         * DC4 - device-control-4
+         *
+         * References: ECMA-48 § 8.3.31
+         *
+         * Not implemented.
+         */
+}
+
+void
+VteTerminalPrivate::DCH(vte::parser::Sequence const& seq)
+{
+        /*
+         * DCH - delete-character
+         * This deletes @argv[0] characters at the current cursor position.
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.26
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        vte_page_delete_cells(screen->page,
+                                 screen->state.cursor_x,
+                                 screen->state.cursor_y,
+                                 num,
+                                 &screen->state.attr,
+                                 screen->age);
+#endif
+
+        auto const value = seq.collect1(0, 1, 1, int(m_column_count - m_screen->cursor.col));
+
+        // FIXMEchpe pass count to delete_character() and simplify
+        // to only cleanup fragments once
+        for (auto i = 0; i < value; i++)
+                delete_character();
+}
+
+void
+VteTerminalPrivate::DECAC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECAC - assign color
+         * Assign the color used for normal text.
+         *
+         * Arguments:
+         *   @args[0]: item; 1 for normal text, 2 for the text in the window frame
+         *   @args[1]: foreground color palette index (0..15)
+         *   @args[2]: background color palette index (0..15)
+         *
+         * References: VT525
+         */
+
+        // FIXMEchpe maybe implement this, allowing our extended color
+        // format instead of just palette colors
+}
+
+void
+VteTerminalPrivate::DECALN(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECALN - screen-alignment-pattern
+         * Resets the margins, homes the cursor, and fills the screen
+         * with 'E's.
+         *
+         * References: VT525
+         */
+
+        // FIXMEchpe! reset margins and home cursor
+
 	for (auto row = m_screen->insert_delta;
 	     row < m_screen->insert_delta + m_row_count;
 	     row++) {
@@ -2780,495 +2529,5933 @@ VteTerminalPrivate::seq_screen_alignment_test(vte::parser::Params const& params)
         m_text_modified_flag = TRUE;
 }
 
-/* DECSCUSR set cursor style */
 void
-VteTerminalPrivate::seq_set_cursor_style(vte::parser::Params const& params)
+VteTerminalPrivate::DECARR(vte::parser::Sequence const& seq)
 {
-        auto n_params = params.size();
-        if (n_params > 1)
-                return;
-
-        long style;
-        if (n_params == 0) {
-                /* no parameters means default (according to vt100.net) */
-                style = VTE_CURSOR_STYLE_TERMINAL_DEFAULT;
-        } else {
-                if (!params.number_at(0, style))
-                        return;
-                if (style < 0 || style > 6) {
-                        return;
-                }
-        }
-
-        set_cursor_style(VteCursorStyle(style));
+        /*
+         * DECARR - auto repeat rate
+         * Sets the key autorepeat rate in from @args[0] in keys/s.
+         * 0…5 are mapped to 0/s, 6…15 to 10/s, 16…30 to 30/s.
+         * Other values are ignored. The default is 30.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
 }
 
-/* Perform a soft reset. */
 void
-VteTerminalPrivate::seq_soft_reset(vte::parser::Params const& params)
+VteTerminalPrivate::DECATC(vte::parser::Sequence const& seq)
 {
+        /*
+         * DECATC - alternate text color
+         * Assign the color used for attribute combinations text.
+         *
+         * Arguments:
+         *   @args[0]: selects the attribute combinations from a
+         *     value table (0 = normal, 1 = bold, 2 = reverse,
+         *     3 = (single) underline, 4 = blink; then 5…15
+         *     encode the combinations)
+         *   @args[1]: foreground color palette index (0..15)
+         *   @args[2]: background color palette index (0..15)
+         *
+         * References: VT525
+         */
+
+        // FIXMEchpe maybe implement this, allowing our extended color
+        // format instead of just palette colors
+}
+
+void
+VteTerminalPrivate::DECAUPSS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECAUPSS - assign user preferred supplemental sets
+         * Sets a supplemental charset as user preferred.
+         * Arguments:
+         *   @args[0]: charset designator:
+         *     0 = DEC, Latin 1/2
+         *     1 = Latin 5/7, ISO Cyrillic, ISO Hebrew
+         *   DATA: the charset, as in a ECMA-35 charset designation
+         *     sequence (sans the ESC); but only some charsets are
+         *     supported.
+         *
+         * Default: DEC Supplemental Graphic set.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECBI(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECBI - back-index
+         * This control function moves the cursor backward one column. If the
+         * cursor is at the left margin, then all screen data within the margin
+         * moves one column to the right. The column that shifted past the right
+         * margin is lost.
+         * DECBI adds a new column at the left margin with no visual attributes.
+         * DECBI does not affect the margins. If the cursor is beyond the
+         * left-margin at the left border, then the terminal ignores DECBI.
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECCARA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECCARA - change-attributes-in-rectangular-area
+         * Change some character attributes (bold, blink, reverse,
+         * (single) underline) in the specified rectangle.
+         * The characters in the area are unchanged.
+         *
+         * Arguments;
+         *   args[0..3]: top, left, bottom, right of the rectangle (1-based)
+         *   args[4:]: the character attributes to change; values as in SGR
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: 1
+         *   args[2]: height of current page
+         *   args[3]: width of current page
+         *   args[4:]: no defaults
+         *
+         * If the top > bottom or left > right, the command is ignored.
+         *
+         * These coordinates are interpreted according to origin mode (DECOM),
+         * but unaffected by the page margins (DECSLRM?). Current SGR defaults
+         * and cursor position are unchanged.
+         *
+         * Note: DECSACE selects whether this function operates on the
+         * rectangular area or the data stream between the star and end
+         * positions.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECCKD(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECCKD - copy key default
+         * Copy the defaults from one key to another.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECCRA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECCRA - copy-rectangular-area
+         * Copies characters and their attributes from one rectangle to
+         * another.
+         *
+         * Arguments;
+         *   args[0..3]: top, left, bottom, right of the source rectangle (1-based)
+         *   args[4..7]: top, left, bottom, right of the target rectangle (1-based)
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: 1
+         *   args[2]: height of current page
+         *   args[3]: width of current page
+         *   args[4]: 1
+         *   args[5]: 1
+         *   args[6]: height of current page
+         *   args[7]: width of current page
+         *
+         * If the top > bottom or left > right for either of the rectangles,
+         * the command is ignored.
+         *
+         * These coordinates are interpreted according to origin mode (DECOM),
+         * but unaffected by the page margins (DECSLRM?). Current SGR defaults
+         * and cursor position are unchanged.
+         *
+         * Note: DECSACE selects whether this function operates on the
+         * rectangular area or the data stream between the star and end
+         * positions.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECCRTST(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECCRTST - CRT saver time
+         * Sets the CRT saver timer. When DECCRTSM is set, the
+         * screen blanks when the time elapsed since the last
+         * keystroke or output is greater than the time set here.
+         *
+         * Arguments:
+         *   args[0]: the time in minutes (0…60) (0 = never)
+         *
+         * Default: 15
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECDC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECDC - delete-column
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECDHL_BH(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECDHL_BH - double-width-double-height-line: bottom half
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECDHL_TH(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECDHL_TH - double-width-double-height-line: top half
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECDLD(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECDLD - dynamically redefinable character sets extension
+         * Loads a soft font for a DRCS charset from SIXEL data
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECDLDA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECDLD - down line load allocation
+         * Sets the number of DRCSes allowed per sesion
+         * (monochrome terminals only).
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECDMAC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECDMAC - define-macro
+         * Define a macro that can be executed by DECINVM.
+         *
+         * References: VT525
+         *
+         * For security reasons, VTE does not implement this.
+         */
+}
+
+void
+VteTerminalPrivate::DECDWL(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECDWL - double-width-single-height-line
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECEFR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECEFR - enable-filter-rectangle
+         * Defines the coordinates of a filter rectangle (top, left, bottom,
+         * right as @args[0] to @args[3]) and activates it.
+         * Anytime the locator is detected outside of the filter rectangle, an
+         * outside rectangle event is generated and the rectangle is disabled.
+         * Filter rectangles are always treated as "one-shot" events. Any
+         * parameters that are omitted default to the current locator position.
+         * If all parameters are omitted, any locator motion will be reported.
+         * DECELR always cancels any prevous rectangle definition.
+         *
+         * The locator is usually associated with the mouse-cursor, but based
+         * on cells instead of pixels. See DECELR how to initialize and enable
+         * it. DECELR can also enable pixel-mode instead of cell-mode.
+         *
+         * References: VT525
+         *
+         * TODO: implement
+         */
+}
+
+void
+VteTerminalPrivate::DECELF(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECELF - enable-local-functions
+         * Enable or disable keys to perform local functions like
+         * copy/paster, panning and window resize.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECELR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECELR - enable-locator-reporting
+         * This changes the locator-reporting mode. @args[0] specifies the mode
+         * to set, 0 disables locator-reporting, 1 enables it continuously, 2
+         * enables it for a single report. @args[1] specifies the
+         * precision-mode. 0 and 2 set the reporting to cell-precision, 1 sets
+         * pixel-precision.
+         *
+         * Defaults:
+         *   args[0]: 0
+         *   args[1]: 0
+         *
+         * References: VT525
+         *
+         * TODO: implement
+         */
+}
+
+void
+VteTerminalPrivate::DECERA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECERA - erase-rectangular-area
+         * Erases characters in the specified rectangle, replacing
+         * them with SPACE (2/0). Character attributes are erased
+         * too, but not line attributes (DECDHL, DECDWL).
+         *
+         * Arguments;
+         *   args[0..3]: top, left, bottom, right of the rectangle (1-based)
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: 1
+         *   args[2]: height of current page
+         *   args[3]: width of current page
+         *
+         * If the top > bottom or left > right, the command is ignored.
+         *
+         * These coordinates are interpreted according to origin mode (DECOM),
+         * but unaffected by the page margins (DECSLRM?). Current SGR defaults
+         * and cursor position are unchanged.
+         *
+         * Note: DECSACE selects whether this function operates on the
+         * rectangular area or the data stream between the star and end
+         * positions.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECES(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECES - enable session
+         * Makes this session active as if by the Session key;
+         * that is, makes the session receiving this command the
+         * session receiving keyboard input.
+         *
+         * References: VT525
+         *
+         * VTE does not support sessions.
+         */
+}
+
+void
+VteTerminalPrivate::DECFI(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECFI - forward-index
+         * This control function moves the cursor forward one column. If the
+         * cursor is at the right margin, then all screen data within the
+         * margins moves one column to the left. The column shifted past the
+         * left margin is lost.
+         * DECFI adds a new column at the right margin, with no visual
+         * attributes. DECFI does not affect margins. If the cursor is beyond
+         * the right margin at the border of the page when the terminal
+         * receives DECFI, then the terminal ignores DECFI.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECFRA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECFRA - fill-rectangular-area
+         * Fills the specified rectangle with the specified character,
+         * replacing the current characters in it. Character attributes
+         * are replaced by the current default SGR. Does not change
+         * line attributes (DECDHL, DECDWL).
+         *
+         * Arguments;
+         *   args[0]: the decimal value of the replacement character (GL or GR)
+         *   args[0..3]: top, left, bottom, right of the rectangle (1-based)
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: 1
+         *   args[2]: height of current page
+         *   args[3]: width of current page
+         *
+         * If the top > bottom or left > right, the command is ignored.
+         * If the character is not in the GL or GR area, the command is ignored.
+         *
+         * These coordinates are interpreted according to origin mode (DECOM),
+         * but unaffected by the page margins (DECSLRM?). Current SGR defaults
+         * and cursor position are unchanged.
+         *
+         * Note: DECSACE selects whether this function operates on the
+         * rectangular area or the data stream between the star and end
+         * positions.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         *
+         * *If* we were to implement it, we should find a way to allow any
+         * UTF-8 character, perhaps by using subparams to encode it. E.g.
+         * either each UTF-8 byte in a subparam of its own, or just split
+         * the unicode plane off into the leading subparam (plane:remaining 16 bits).
+         * Or by using the last graphic character for it, like REP.
+         */
+}
+
+void
+VteTerminalPrivate::DECIC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECIC - insert-column
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECINVM(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECINVM - invoke-macro
+         * Invokes a macro defined by DECDMAC.
+         *
+         * References: VT525
+         *
+         * For security reasons, VTE does not implement this.
+         */
+}
+
+void
+VteTerminalPrivate::DECKBD(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECKBD - keyboard-language-selection
+         * Selects a keyboard language.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECKPAM(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECKPAM - keypad-application-mode
+         * Enables the keypad-application mode. If enabled, the keypad sends
+         * special characters instead of the printed characters. This way,
+         * applications can detect whether a numeric key was pressed on the
+         * top-row or on the keypad.
+         * Default is keypad-numeric-mode.
+         *
+         * References: VT525
+         */
+
+        set_mode_private(vte::terminal::modes::Private::eDEC_APPLICATION_KEYPAD, true);
+}
+
+void
+VteTerminalPrivate::DECKPNM(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECKPNM - keypad-numeric-mode
+         * This disables the keypad-application-mode (DECKPAM) and returns to
+         * the keypad-numeric-mode. Keypresses on the keypad generate the same
+         * sequences as corresponding keypresses on the main keyboard.
+         * Default is keypad-numeric-mode.
+         *
+         * References: VT525
+         */
+        set_mode_private(vte::terminal::modes::Private::eDEC_APPLICATION_KEYPAD, false);
+}
+
+void
+VteTerminalPrivate::DECLANS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECLANS - load answerback message
+         *
+         * References: VT525
+         *
+         * For security reasons, VTE does not implement this.
+         */
+}
+
+void
+VteTerminalPrivate::DECLBAN(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECLBAN - load banner message
+         * Loads a banner message that will be displayed in double size
+         * characters when the terminal powers up.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECLBD(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECLBD - locator button define
+         *
+         * References: VT330
+         */
+}
+
+void
+VteTerminalPrivate::DECLFKC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECLFKC - local-function-key-control
+         * Select the action for local function keys.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECLL(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECLL - load-leds
+         * Sets the keyboard LEDs when in DECKLHIM mode.
+         *
+         * Arguments:
+         *   args[0]: which LED to change to which state
+         *     0: NumLock, CapsLock, ScrollLock off
+         *     1, 21: NumLock on/off
+         *     2, 22: CapsLock on/off
+         *     3, 23: ScrollLock on/off
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECLTOD(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECLTOD - load-time-of-day
+         * Sets the clock.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECPAK(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECPAK - program alphanumeric key
+         * Program alphanumeric keys to send different codes or perform actions.
+         *
+         * References: VT525
+         *
+         * For security reasons, VTE does not implement this.
+         */
+}
+
+void
+VteTerminalPrivate::DECPCTERM(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECPCTERM - pcterm-mode
+         * This enters/exits the PCTerm mode. Default mode is VT-mode. It can
+         * also select parameters for scancode/keycode mappings in SCO mode.
+         *
+         * References: VT525
+         *
+         * Definitely not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECPCTERM_OR_XTERM_RPM(vte::parser::Sequence const& seq)
+{
+        /*
+         * There's a conflict between DECPCTERM and XTERM-RPM.
+         * XTERM-RPM takes a single argument, DECPCTERM takes 2.
+         * Note that since both admit default values (which may be
+         * omitted at the end of the sequence), this only an approximation.
+         */
+        if (seq.size_final() <= 1)
+                XTERM_RPM(seq);
+        #ifdef PARSER_INCLUDE_NOP
+        else
+                DECPCTERM(seq);
+        #endif
+}
+
+void
+VteTerminalPrivate::DECPFK(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECPFK - program function key
+         * Program function keys to send different codes or perform actions.
+         *
+         * References: VT525
+         *
+         * For security reasons, VTE does not implement this.
+         */
+}
+
+void
+VteTerminalPrivate::DECPKA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECPKA - program-key-action
+         * Sets whether DECPFK, DECPAK, DECCD, DECUDK can reprogram keys.
+         *
+         * Arguments:
+         *   args[0]:
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT525
+         *
+         * For security reasons, VTE does not implement this.
+         */
+}
+
+void
+VteTerminalPrivate::DECPKFMR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECPKFMR - program-key-free-memory-report
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECPS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECPS - play sound
+         * Plays a note. Arguments:
+         *   @args[0]: the volume. 0 = off, 1…3 = low, 4…7 = high
+         *   @args[1]: the duration, in multiples of 1s/32
+         *   @args[2]: the note; from 1 = C5, 2 = C♯5 … to 25 = C7
+         *
+         * Defaults:
+         *   @args[0]: no default
+         *   @args[1]: no default
+         *   @args[2]: no default
+         *
+         * Note that a VT525 is specified to store only 16 notes at a time.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECRARA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRARA - reverse-attributes-in-rectangular-area
+         * Reverse some character attributes (bold, blink, reverse,
+         * (single) underline) in the specified rectangle.
+         * The characters in the area are unchanged, as are the
+         * other character attributes.
+         *
+         * Arguments;
+         *   args[0..3]: top, left, bottom, right of the rectangle (1-based)
+         *   args[4:]: the character attributes to change; values as in SGR
+         *     except that only bold, blink, reverse, (single) underline are
+         *     supported; 0 to reverse all of these.
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: 1
+         *   args[2]: height of current page
+         *   args[3]: width of current page
+         *   args[4:]: no defaults
+         *
+         * If the top > bottom or left > right, the command is ignored.
+         *
+         * These coordinates are interpreted according to origin mode (DECOM),
+         * but unaffected by the page margins (DECSLRM?). Current SGR defaults
+         * and cursor position are unchanged.
+         *
+         * Note: DECSACE selects whether this function operates on the
+         * rectangular area or the data stream between the star and end
+         * positions.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECRC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRC - restore-cursor
+         * Restores the terminal to the state saved by the save cursor (DECSC)
+         * function. If there was not a previous DECSC, then this does:
+         *   * Home the cursor
+         *   * Resets DECOM
+         *   * Resets the SGR attributes
+         *   * Designates ASCII (IR #6) to GL, and DEC Supplemental Graphics to GR
+         *
+         * Note that the status line has its own DECSC buffer.
+         *
+         * References: VT525
+         */
+#if 0
+        screen_restore_state(screen, &screen->saved);
+#endif
+
+        restore_cursor();
+}
+
+void
+VteTerminalPrivate::DECREGIS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECREGIS - ReGIS graphics
+         *
+         * References: VT330
+         */
+}
+
+void
+VteTerminalPrivate::DECREQTPARM(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECREQTPARM - request-terminal-parameters
+         * The sequence DECREPTPARM is sent by the terminal controller to notify
+         * the host of the status of selected terminal parameters. The status
+         * sequence may be sent when requested by the host or at the terminal's
+         * discretion. DECREPTPARM is sent upon receipt of a DECREQTPARM.
+         *
+         * If @args[0] is 0, this marks a request and the terminal is allowed
+         * to send DECREPTPARM messages without request. If it is 1, the same
+         * applies but the terminal should no longer send DECREPTPARM
+         * unrequested.
+         * 2 and 3 mark a report, but 3 is only used if the terminal answers as
+         * an explicit request with @args[0] == 1.
+         *
+         * The other arguments are ignored in requests, but have the following
+         * meaning in responses:
+         *   args[1]: 1=no-parity-set 4=parity-set-and-odd 5=parity-set-and-even
+         *   args[2]: 1=8bits-per-char 2=7bits-per-char
+         *   args[3]: transmission-speed
+         *   args[4]: receive-speed
+         *   args[5]: 1=bit-rate-multiplier-is-16
+         *   args[6]: This value communicates the four switch values in block 5
+         *            of SETUP B, which are only visible to the user when an STP
+         *            option is installed. These bits may be assigned for an STP
+         *            device. The four bits are a decimal-encoded binary number.
+         *            Value between 0-15.
+         *
+         * The transmission/receive speeds have mappings for number => bits/s
+         * which are quite weird. Examples are: 96->3600, 112->9600, 120->19200
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT100
+         *
+         * Alternatively:
+         *
+         * WYCDIR - set current character color and attributes
+         *
+         * References: WY370
+         */
+
+        switch (seq.collect1(0)) {
+        case -1:
+        case 0:
+                #if 0
+                screen->flags &= ~VTE_FLAG_INHIBIT_TPARM;
+                #endif
+                reply(seq, VTE_REPLY_DECREPTPARM,
+                      {2, 1, 1, 120, 120, 1, 0});
+                break;
+        case 1:
+                #if 0
+                screen->flags |= VTE_FLAG_INHIBIT_TPARM;
+                #endif
+                reply(seq, VTE_REPLY_DECREPTPARM,
+                      {3, 1, 1, 120, 120, 1, 0});
+                break;
+        case 2:
+        case 3:
+                /* This is a report, not a request */
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::DECRQCRA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQCRA - request checksum of rectangular area
+         * Computes a simple checksum of the characters in the rectangular
+         * area. args[0] is an identifier, which the response must use.
+         * args[1] is the page number; if it's 0 or default then the
+         * checksum is computed over all pages; if it's greater than the
+         * number of pages, then the checksum is computed only over the
+         * last page. args[2]..args[5] describe the area to compute the
+         * checksum from, denoting the top, left, bottom, right, resp
+         * (1-based). It's required that top ≤ bottom, and left ≤ right.
+         * These coordinates are interpreted according to origin mode.
+         *
+         * NOTE: Since this effectively allows to read the screen
+         * (by using a 1x1 rectangle on each cell), we normally only
+         * send a dummy reply, and only reply with the actual checksum
+         * when in test mode.
+         *
+         * Defaults:
+         *   args[0]: no default
+         *   args[1]: 0
+         *   args[2]: 1
+         *   args[3]: no default (?)
+         *   args[4]: height of current page
+         *   args[5]: width of current page
+         *
+         * Reply: DECCKSR
+         *   @args[0]: the identifier from the request
+         *   DATA: the checksum as a 4-digit hex number
+         *
+         * References: VT525
+         *             XTERM
+         */
+
+        unsigned int idx = 0;
+        int id = seq.collect1(idx);
+
+#ifndef VTE_DEBUG
+        /* Send a dummy reply */
+        return reply(seq, VTE_REPLY_DECCKSR, {id}, "0000");
+#else
+
+        /* Not in test mode? Send a dummy reply */
+        if (!g_test_mode) {
+                return reply(seq, VTE_REPLY_DECCKSR, {id}, "0000");
+        }
+
+        idx = seq.next(idx);
+
+        /* We only support 1 'page', so ignore args[1] */
+        idx = seq.next(idx);
+
+        int top = seq.collect1(idx, 1, 1, m_row_count);
+        idx = seq.next(idx);
+        int left = seq.collect1(idx, 1, 1, m_column_count); /* use 1 as default here */
+        idx = seq.next(idx);
+        int bottom = seq.collect1(idx, m_row_count, 1, m_row_count);
+        idx = seq.next(idx);
+        int right = seq.collect1(idx, m_column_count, 1, m_column_count);
+
+        if (m_modes_private.DEC_ORIGIN() &&
+            m_scrolling_restricted) {
+                top += m_scrolling_region.start;
+
+                bottom += m_scrolling_region.start;
+                bottom = std::min(bottom, m_scrolling_region.end);
+
+        }
+
+        unsigned int checksum;
+        if (bottom < top || right < left)
+                checksum = 0; /* empty area */
+        else
+                checksum = checksum_area(top -1 + m_screen->insert_delta,
+                                         left - 1,
+                                         bottom - 1 + m_screen->insert_delta,
+                                         right - 1);
+
+        reply(seq, VTE_REPLY_DECCKSR, {id}, "%04X", checksum);
+#endif /* VTE_DEBUG */
+}
+
+void
+VteTerminalPrivate::DECRQDE(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQDE - request-display-extent
+         * Request how much of the curren tpage is shown on screen.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECRQKT(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQKT - request-key-type
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECRQLP(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQLP - request-locator-position
+         * See DECELR for locator-information.
+         *
+         * References: VT525
+         *
+         * TODO: document and implement
+         */
+}
+
+void
+VteTerminalPrivate::DECRQM_ECMA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQM_ECMA - request-mode-ecma
+         * The host sends this control function to find out if a particular mode
+         * is set or reset. The terminal responds with a report mode function.
+         * @args[0] contains the mode to query.
+         *
+         * Response is DECRPM with the first argument set to the mode that was
+         * queried, second argument is 0 if mode is invalid, 1 if mode is set,
+         * 2 if mode is not set (reset), 3 if mode is permanently set and 4 if
+         * mode is permanently not set (reset):
+         *   ECMA: ^[ MODE ; VALUE $ y
+         *   DEC:  ^[ ? MODE ; VALUE $ y
+         *
+         * References: VT525
+         */
+
+        auto const param = seq.collect1(0);
+        auto const mode = m_modes_ecma.mode_from_param(param);
+
+        int value;
+        switch (mode) {
+        case vte::terminal::modes::ECMA::eUNKNOWN:      value = 0; break;
+        case vte::terminal::modes::ECMA::eALWAYS_SET:   value = 3; break;
+        case vte::terminal::modes::ECMA::eALWAYS_RESET: value = 4; break;
+        default: assert(mode >= 0); value = m_modes_ecma.get(mode) ? 1 : 2; break;
+        }
+
+        _vte_debug_print(VTE_DEBUG_MODES,
+                         "Reporting mode %d (%s) is %d\n",
+                         param, m_modes_ecma.mode_to_cstring(mode),
+                         value);
+
+        reply(seq, VTE_REPLY_DECRPM_ECMA, {param, value});
+}
+
+void
+VteTerminalPrivate::DECRQM_DEC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQM_DEC - request-mode-dec
+         * Same as DECRQM_ECMA but for DEC modes.
+         *
+         * References: VT525
+         */
+
+        auto const param = seq.collect1(0);
+        auto const mode = m_modes_private.mode_from_param(param);
+
+        int value;
+        switch (mode) {
+        case vte::terminal::modes::ECMA::eUNKNOWN:      value = 0; break;
+        case vte::terminal::modes::ECMA::eALWAYS_SET:   value = 3; break;
+        case vte::terminal::modes::ECMA::eALWAYS_RESET: value = 4; break;
+        default: assert(mode >= 0); value = m_modes_private.get(mode) ? 1 : 2; break;
+        }
+
+        _vte_debug_print(VTE_DEBUG_MODES,
+                         "Reporting private mode %d (%s) is %d\n",
+                         param, m_modes_private.mode_to_cstring(mode),
+                         value);
+
+        reply(seq, VTE_REPLY_DECRPM_DEC, {param, value});
+}
+
+void
+VteTerminalPrivate::DECRQPKFM(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQPKFM - request-program-key-free-memory
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECRQPSR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQPSR - request-presentation-state-report
+         * Requests a report of the terminal state, that can later
+         * be restored with DECRSPS.
+         *
+         * References: VT525
+         */
+
+        switch (seq.collect1(0)) {
+        case -1:
+        case 0:
+                /* Error; ignore request */
+                break;
+
+        case 1:
+                /* Cursor information report. This contains:
+                 *   - the cursor position, including character attributes and
+                 *     character protection attribute,
+                 *   - origin mode (DECOM),
+                 *   - the character sets designated to the G0, G1, G2, and G3 sets.
+                 *
+                 * Reply: DECCIR
+                 *   DATA: the report in a unspecified format
+                 *         See WY370 for a possible format to use.
+                 */
+                break;
+
+        case 2:
+                /* Tabstop report.
+                 *
+                 * Reply: DECTABSR
+                 */
+                break;
+
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::DECRQSS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQSS - request selection or setting
+         * The DATA string contains the intermediate(s) and final
+         * character of a CSI sequence that codes for which
+         * selection or setting to report.
+         *
+         * Reply: DECRPSS
+         *   @args[0]: 0 if the request was valid, otherwise 1
+         *   DATA: the current value of the selection or setting
+         *
+         * Note that xterm is buggy; it sends 1 for a valid and
+         *   0 for an invalid request; we follow the VT525
+         *   behaviour instead of xterm.
+         *
+         * References: VT525
+         */
+
+        /* Use a subparser to get the command from the request */
+        vte::parser::Parser parser{};
+        parser.feed(0x9b); /* CSI */
+
+        int rv = VTE_SEQ_NONE;
+
+        /* If at the end, the parser returns a VTE_SEQ_CSI sequence,
+         * we interpret that; otherwise we ignore the request and
+         * send only a dummy reply.
+         */
+        auto const str = seq.string();
+        for (size_t i = 0; i < str.size(); ++i) {
+                auto const c = str[i];
+                if (c < 0x20 || c >= 0x7f)
+                        break;
+                rv = parser.feed(c);
+        }
+
+        vte::parser::Sequence request{parser};
+        if (rv != VTE_SEQ_CSI || request.size() > 0 /* any parameters */)
+                return reply(seq, VTE_REPLY_DECRPSS, {1});
+
+        switch (request.command()) {
+
+        case VTE_CMD_DECSCUSR:
+                return reply(seq, VTE_REPLY_DECRPSS, {0}, {VTE_REPLY_DECSCUSR, {m_cursor_style}});
+
+        case VTE_CMD_DECSTBM:
+                if (m_scrolling_restricted)
+                        return reply(seq, VTE_REPLY_DECRPSS, {0},
+                                     {VTE_REPLY_DECSTBM,
+                                                     {m_scrolling_region.start + 1,
+                                                                     m_scrolling_region.end + 1}});
+                else
+                        return reply(seq, VTE_REPLY_DECRPSS, {0}, {VTE_REPLY_DECSTBM, {}});
+
+        case VTE_CMD_DECAC:
+        case VTE_CMD_DECARR:
+        case VTE_CMD_DECATC:
+        case VTE_CMD_DECCRTST:
+        case VTE_CMD_DECDLDA:
+        case VTE_CMD_DECSACE:
+        case VTE_CMD_DECSASD:
+        case VTE_CMD_DECSCA:
+        case VTE_CMD_DECSCL:
+        case VTE_CMD_DECSCP:
+        case VTE_CMD_DECSCPP:
+        case VTE_CMD_DECSCS:
+        case VTE_CMD_DECSDDT:
+        case VTE_CMD_DECSDPT:
+        case VTE_CMD_DECSEST:
+        case VTE_CMD_DECSFC:
+        case VTE_CMD_DECSKCV:
+        case VTE_CMD_DECSLCK:
+        case VTE_CMD_DECSLPP:
+        case VTE_CMD_DECSLRM:
+        case VTE_CMD_DECSMBV:
+        case VTE_CMD_DECSNLS:
+        case VTE_CMD_DECSPMA:
+        case VTE_CMD_DECSPP:
+        case VTE_CMD_DECSPPCS:
+        case VTE_CMD_DECSPRTT:
+        case VTE_CMD_DECSSCLS:
+        case VTE_CMD_DECSSDT:
+        case VTE_CMD_DECSSL:
+        case VTE_CMD_DECSTGLT:
+        case VTE_CMD_DECSTRL:
+        case VTE_CMD_DECSWBV:
+        case VTE_CMD_DECSZS:
+        case VTE_CMD_DECTME:
+        case VTE_CMD_SGR:
+        default:
+                return reply(seq, VTE_REPLY_DECRPSS, {1});
+        }
+}
+
+void
+VteTerminalPrivate::DECRQTSR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQTSR - request-terminal-state-report
+         * Requests a report of the terminal state, that can later
+         * be restored by DECRSTS.
+         *
+         * References: VT525
+         */
+
+        switch (seq.collect1(0)) {
+        case -1:
+        case 0:
+                /* Ignore */
+                break;
+
+        case 1:
+                /* Terminal state report.
+                 *
+                 * Reply: DECTSR
+                 *   DATA: the report in an unspecified format
+                 */
+                /* return reply(seq, VTE_REPLY_DECTSR, {1}, "FIXME"); */
+                break;
+
+        case 2:
+                /* Color table report.
+                 *
+                 * Arguments:
+                 *   args[1]: color coordinate system
+                 *     0: invalid
+                 *     1: HLS (0…360, 0…100, 0…100)
+                 *     2: RGB (0…100, 0…100, 0…100) (yes, really!)
+                 *
+                 * Reply: DECTSR
+                 *   DATA: the report
+                 */
+                /* return reply(seq, VTE_REPLY_DECTSR, {2}, "FIXME"); */
+                break;
+
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::DECRQUPSS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRQUPSS - request-user-preferred-supplemental-set
+         * Requests the user-preferred supplemental set.
+         *
+         * Reply: DECAUPSS
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+
+        // FIXMEchpe send a dummy reply?
+}
+
+void
+VteTerminalPrivate::DECRSPS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRSPS - restore presentation state
+         * Restores terminal state from a DECRQPSR response.
+         *
+         * References: VT525
+         */
+
+        switch (seq.collect1(0)) {
+        case -1:
+        case 0:
+                /* Error; ignore */
+                break;
+
+        case 1:
+                /* Cursor information report*/
+                break;
+
+        case 2:
+                /* Tabstop report */
+                break;
+
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::DECRSTS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECRSTS - restore terminal state
+         * Restore terminal state from a DECRQTSR response.
+         *
+         * References: VT525
+         */
+
+        switch (seq.collect1(0)) {
+        case -1:
+        case 0:
+                /* Ignore */
+                break;
+
+        case 1:
+                /* Terminal state report */
+                break;
+
+        case 2:
+                /* Color table report */
+                break;
+
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::DECSACE(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSACE - select-attribute-change-extent
+         * Selects which positions a rectangle command (DECCARA, DECCRA,
+         * DECERA, DECFRA, DECRARA, DECSERA) affects.
+         *
+         * Arguments:
+         *   args[0]:
+         *     0, 1: the stream of positions beginning at the
+         *           (top, left) and ending at the (bottom, right)
+         *           position
+         *     2: the positions in the rectangle with corners
+         *        (top, left) and (bottom, right)
+         *
+         * Defaults;
+         *   args[0]: 0
+         *
+         * References: VT525
+         *
+         * Not worth implementing unless we implement all the rectangle functions.
+         */
+}
+
+void
+VteTerminalPrivate::DECSASD(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSASD - select-active-status-display
+         * Selects between main screen and status line.
+         *
+         * Arguments:
+         *   args[0]:
+         *     0: main screen
+         *     1: status line
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSC - save-cursor
+         * Save cursor and terminal state so it can be restored later on.
+         * This stores:
+         *   * Cursor position
+         *   * SGR attributes
+         *   * Charset designations for GL and GR
+         *   * Wrap flag
+         *   * DECOM state
+         *   * Selective erase attribute
+         *   * Any SS2 or SS3 sent
+         *
+         * References: VT525
+         */
+#if 0
+        screen_save_state(screen, &screen->saved);
+#endif
+
+        save_cursor();
+}
+
+void
+VteTerminalPrivate::DECSCA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSCA - select character protection attribute
+         * Sets whether characters inserted are protected or not.
+         * Protected characters will not be erased by DECSED or DECSEL.
+         * SGR attributes are unchanged.
+         *
+         * Arguments:
+         *   args[0]:
+         *     0, 2: not protected
+         *     1: protected
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT525
+         */
+#if 0
+        unsigned int mode = 0;
+
+        if (seq->args[0] > 0)
+                mode = seq->args[0];
+
+        switch (mode) {
+        case 0:
+        case 2:
+                screen->state.attr.protect = 0;
+                break;
+        case 1:
+                screen->state.attr.protect = 1;
+                break;
+        }
+#endif
+}
+
+void
+VteTerminalPrivate::DECSCL(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSCL - select-conformance-level
+         * Select the terminal's operating level. The factory default is
+         * level 4 (VT Level 4 mode, 7-bit controls).
+         * When you change the conformance level, the terminal performs a hard
+         * reset (RIS).
+         *
+         * @args[0] defines the conformance-level, valid values are:
+         *   61: Level 1 (VT100)
+         *   62: Level 2 (VT200)
+         *   63: Level 3 (VT300)
+         *   64: Level 4 (VT400)
+         * @args[1] defines the 8bit-mode, valid values are:
+         *    0: 8-bit controls
+         *    1: 7-bit controls
+         *    2: 8-bit controls (same as 0)
+         *
+         * If @args[0] is 61, then @args[1] is ignored and 7bit controls are
+         * enforced.
+         *
+         * Defaults:
+         *   args[0]: 64
+         *   args[1]: 0
+         *
+         * References: VT525
+         */
+#if 0
+        unsigned int level = 64, bit = 0;
+
+        if (seq->n_args > 0) {
+                level = seq->args[0];
+                if (seq->n_args > 1)
+                        bit = seq->args[1];
+        }
+
+        vte_screen_hard_reset(screen);
+
+        switch (level) {
+        case 61:
+                screen->conformance_level = VTE_CONFORMANCE_LEVEL_VT100;
+                screen->flags |= VTE_FLAG_7BIT_MODE;
+                break;
+        case 62 ... 69:
+                screen->conformance_level = VTE_CONFORMANCE_LEVEL_VT400;
+                if (bit == 1)
+                        screen->flags |= VTE_FLAG_7BIT_MODE;
+                else
+                        screen->flags &= ~VTE_FLAG_7BIT_MODE;
+                break;
+        }
+#endif
+}
+
+void
+VteTerminalPrivate::DECSCP(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSCP - select-communication-port
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSCPP(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSCPP - select-columns-per-page
+         * Select columns per page. The number of rows is unaffected by this.
+         * @args[0] selectes the number of columns (width), DEC only defines 80
+         * and 132, but we allow any integer here. 0 is equivalent to 80.
+         * Page content is *not* cleared and the cursor is left untouched.
+         * However, if the page is reduced in width and the cursor would be
+         * outside the visible region, it's set to the right border. Newly added
+         * cells are cleared. No data is retained outside the visible region.
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT525
+         *
+         * FIXMEchpe: implement this instead of deprecated DECCOLM
+         */
+}
+
+void
+VteTerminalPrivate::DECSCS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSCS - select-communication-speed
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSCUSR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSCUSR - set-cursor-style
+         * This changes the style of the cursor. @args[0] can be one of:
+         *   0, 1: blinking block
+         *      2: steady block
+         *      3: blinking underline
+         *      4: steady underline
+         *      5: blinking ibeam (XTERM)
+         *      6: steady ibeam (XTERM)
+         * Changing this setting does _not_ affect the cursor visibility itself.
+         * Use DECTCEM for that.
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT525 5–126
+         *             XTERM
+         */
+
+        auto param = seq.collect1(0, 0);
+        switch (param) {
+        case 0 ... 6:
+                set_cursor_style(VteCursorStyle(param));
+                break;
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::DECSDDT(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSDDT - select-disconnect-delay-time
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSDPT(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSDPT - select-digital-printed-data-type
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSED(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSED - selective-erase-in-display
+         * This control function erases some or all of the erasable characters
+         * in the display. DECSED can only erase characters defined as erasable
+         * by the DECSCA control function. DECSED works inside or outside the
+         * scrolling margins.
+         *
+         * @args[0] defines which regions are erased. If it is 0, all cells from
+         * the cursor (inclusive) till the end of the display are erase. If it
+         * is 1, all cells from the start of the display till the cursor
+         * (inclusive) are erased. If it is 2, all cells are erased.
+         *
+         * Defaults:
+         *   args[0]: 0
+         */
+
+        erase_in_display(seq);
+}
+
+void
+VteTerminalPrivate::DECSEL(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSEL - selective-erase-in-line
+         * This control function erases some or all of the erasable characters
+         * in a single line of text. DECSEL erases only those characters defined
+         * as erasable by the DECSCA control function. DECSEL works inside or
+         * outside the scrolling margins.
+         *
+         * @args[0] defines the region to be erased. If it is 0, all cells from
+         * the cursor (inclusive) till the end of the line are erase. If it is
+         * 1, all cells from the start of the line till the cursor (inclusive)
+         * are erased. If it is 2, the whole line of the cursor is erased.
+         *
+         * Defaults:
+         *   args[0]: 0
+         */
+
+        erase_in_line(seq);
+}
+
+void
+VteTerminalPrivate::DECSERA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSERA - selective-erase-rectangular-area
+         * Selectively erases characters in the specified rectangle,
+         * replacing them with SPACE (2/0). Character attributes,
+         * protection attribute (DECSCA) and line attributes (DECDHL,
+         * DECDWL) are unchanged.
+         *
+         * Arguments;
+         *   args[0..3]: top, left, bottom, right of the source rectangle (1-based)
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: 1
+         *   args[2]: height of current page
+         *   args[3]: width of current page
+         *
+         * If the top > bottom or left > right the command is ignored.
+         *
+         * These coordinates are interpreted according to origin mode (DECOM),
+         * but unaffected by the page margins (DECSLRM?). Current SGR defaults
+         * and cursor position are unchanged.
+         *
+         * Note: DECSACE selects whether this function operates on the
+         * rectangular area or the data stream between the star and end
+         * positions.
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSEST(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSEST - energy saver time
+         * Sets the enerty saver timer. When DECCRTSM is set, the
+         * screen switches to suspend mode when the time elapsed
+         * since the last keystroke or output is greater than the
+         * time set here.
+         *
+         * Arguments:
+         *   args[0]: the time in minutes (0…60) (0 = never)
+         *
+         * Default: 15
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSFC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSFC - select-flow-control
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSIXEL(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSIXEL - SIXEL graphics
+         *
+         * References: VT330
+         */
+}
+
+void
+VteTerminalPrivate::DECSKCV(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSKCV - set-key-click-volume
+         * Sets the key click volume.
+         *
+         * Arguments:
+         *   args[0]: the volume setting
+         *     0, 5…8: high
+         *     1: off
+         *     2…4: low
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSLCK(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSLCK - set-lock-key-style
+         * Allow host control of the CapsLock key
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSLE(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSLE - select-locator-events
+         *
+         * References: VT330
+         *
+         * TODO: implement
+         */
+}
+
+void
+VteTerminalPrivate::DECSLPP(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSLPP - set-lines-per-page
+         * Set the number of lines per page.
+         *
+         * Arguments:
+         *   args[0]: the number of lines per page
+         *
+         * Defaults:
+         *   args[0]: 0 (meaning 24)
+         *
+         * Note that VT525 only allows a limited number of choices,
+         * (24, 25, 36, 41, 42, 48, 52, 53, 72); VTE is not so limited
+         * and supports any value >= 24.
+         *
+         * Top and bottom scrolling margins are unaffected, unless their
+         * current values exceed the new page size, in which case they are
+         * reset to the default.
+         *
+         * References: VT525
+         */
+
+        auto param = seq.collect1(0);
+        if (param == 0)
+                param = 24;
+        else if (param < 24)
+                return;
+
+        _vte_debug_print(VTE_DEBUG_EMULATION, "Resizing to %d rows.\n", param);
+
+        emit_resize_window(m_column_count, param);
+}
+
+void
+VteTerminalPrivate::DECSLRM(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSLRM - set left and right margins
+         * Sets the left and right margins of the scrolling region.
+         * This is only applicable if the vertical split-screen mode
+         * (DECLRMM) is set.
+         *
+         * Arguments:
+         *   args[0]: left margin
+         *   args[1]: right margin
+         *
+         * Default:
+         *   args[0]: 1
+         *   args[2]: page width
+         *
+         * If left > right, the command is ignored.
+         * The maximum of right is the page size (set with DECSCPP);
+         * the minimum size of the scrolling region is 2 columns.
+         *
+         * Homes to cursor to (1,1) of the page (scrolling region?).
+         *
+         * References: VT525
+         *
+         * Note: There is a conflict between SCOSC and DECSLRM that both
+         * have final character 's' (7/3). SCOSC has 0 parameters, and
+         * DECSLRM has 2 parameters which both have default values, and
+         * my reading of ECMA-48 § 5.4.2h says that this allows for an
+         * empty parameter string to represent them.
+         *
+         * We could either fudge it by dispatching zero params to SCOSC
+         * and anything else to DECSLRM, or, since we already implement
+         * DECSC/DECRC, we can just drop support for the extra SCOSC/SCORC.
+         * Do the latter.
+         *
+         * FIXMEchpe: Consider implementing this.
+         */
+}
+
+void
+VteTerminalPrivate::DECSMBV(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSMBV - set-margin-bell-volume
+         * Sets the margin bell volume.
+         *
+         * Arguments:
+         *   args[0]: the volume setting
+         *     0, 1: off
+         *     2…4: low
+         *     5…8: high
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSMKR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSMKR - select-modifier-key-reporting
+         * Make modifier keys send extended keyboard reports (DECEKBD)
+         * when pressed or released in key position mode (DECKPM).
+         * [...]
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSNLS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSNLS - set-lines-per-screen
+         * Sets the number of lines per screen.
+         * DEC only supports 26, 42, 53 lines here; but VTE has no
+         * such restriction.
+         *
+         * Arguments:
+         *   args[0]: the number of lines
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: VT525
+         *
+         * FIXMEchpe: implement this
+         */
+}
+
+void
+VteTerminalPrivate::DECSPMA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSPMA - session page memory allocation
+         * Allocate pages of 25 lines to each session.
+         *
+         * References: VT525
+         *
+         * VTE does not support sessions.
+         */
+}
+
+void
+VteTerminalPrivate::DECSPP(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSPP - set-port-parameter
+         * Sets parameters for the communications or printer port.
+         * [...]
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSPPCS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSPPCS - select-pro-printer-character-set
+         * [...]
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSPRTT(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSPRTT - select-printer-type
+         * [...]
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSR - secure-reset
+         * Hard reset, with confirmation.
+         * Like RIS, but the terminal replies with the token.
+         * [long list of things this resets]
+         *
+         * Arguments:
+         *   args[0]: a token
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * Reply: DECSRC
+         *   args[0]: the token
+         *
+         * References: VT525
+         */
+
+        /* Note: reset() wipes out @seq, so we need to get the
+         * param beforehand, and use send() instead of reply().
+         */
+        auto const token = seq.collect1(0);
+	reset(true, true);
+        send(VTE_REPLY_DECSRC, {token});
+}
+
+void
+VteTerminalPrivate::DECSRFR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSRFR - select-refresh-rate
+         * [...]
+         *
+         * References: VT510
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSSCLS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSSCLS - set-scroll-speed
+         * [...]
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSSDT(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSSDT - select-status-display-line-type
+         * Sets the type of status line shown.
+         *
+         * Arguments:
+         *   args[0]: the type
+         *     0: no status line
+         *     1: indicator status line
+         *     2: host-writable status line
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT525
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSSL(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSSL - select-setup-language
+         *
+         * Selects set-up language
+         *
+         * References: VT525
+         *
+         * VTE does not implement a set-up.
+         *
+         * or:
+         *
+         * WYDRBX - draw a box
+         *
+         * References: WY370
+         */
+}
+
+void
+VteTerminalPrivate::DECST8C(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECST8C - set-tab-at-every-8-columns
+         * Clear the tab-ruler and reset it to a tab at every 8th column,
+         * starting at 9 (though, setting a tab at 1 is fine as it has no
+         * effect).
+         *
+         * References: VT525
+         */
+
+        if (seq.collect1(0) != 5)
+                return;
+
+        m_tabstops.reset(8);
+        m_tabstops.unset(0);
+}
+
+void
+VteTerminalPrivate::DECSTBM(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSTBM - set-top-and-bottom-margins
+         * Sets the top and bottom scrolling margins.
+         * Arguments:
+         *   args[0]: the top margin
+         *   args[1]: the bottom margin
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: number of lines
+         *
+         * If top > bottom, the command is ignored.
+         * The maximum size of the scrolling region is the whole page.
+         * Homes the cursor to position (1,1) (of the scrolling region?).
+         *
+         * References: VT525 5–149
+         */
+#if 0
+        unsigned int top, bottom;
+
+        top = 1;
+        bottom = screen->page->height;
+
+        if (seq->args[0] > 0)
+                top = seq->args[0];
+        if (seq->args[1] > 0)
+                bottom = seq->args[1];
+
+        if (top > screen->page->height)
+                top = screen->page->height;
+        if (bottom > screen->page->height)
+                bottom = screen->page->height;
+
+        if (top >= bottom ||
+            top > screen->page->height ||
+            bottom > screen->page->height) {
+                top = 1;
+                bottom = screen->page->height;
+        }
+
+        vte_page_set_scroll_region(screen->page, top - 1, bottom - top + 1);
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_set(screen, 0, 0);
+#endif
+
+        int start, end;
+        seq.collect(0, {&start, &end});
+
+        /* Defaults */
+        if (start <= 0)
+                start = 1;
+        if (end == -1)
+                end = m_row_count;
+
+        if (start > m_row_count ||
+            end <= start) {
+                m_scrolling_restricted = FALSE;
+                home_cursor();
+                return;
+        }
+
+        if (end > m_row_count)
+                end = m_row_count;
+
+	/* Set the right values. */
+        m_scrolling_region.start = start - 1;
+        m_scrolling_region.end = end - 1;
+        m_scrolling_restricted = TRUE;
+        if (m_scrolling_region.start == 0 &&
+            m_scrolling_region.end == m_row_count - 1) {
+		/* Special case -- run wild, run free. */
+                m_scrolling_restricted = FALSE;
+	} else {
+		/* Maybe extend the ring -- bug 710483 */
+                while (_vte_ring_next(m_screen->row_data) < m_screen->insert_delta + m_row_count)
+                        _vte_ring_insert(m_screen->row_data, _vte_ring_next(m_screen->row_data));
+	}
+
+        home_cursor();
+}
+
+void
+VteTerminalPrivate::DECSTGLT(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSTGLT - select color lookup table
+         * Selects color mapping.
+         *
+         * Arguments:
+         *   args[0]: mode
+         *     0: Text colors are shown in monochrome or grey levels
+         *     1: Text attributes (bold, blink, reverse, (single) underline,
+         *        and any combinations thereof) are shown with alternate
+         *        colors (defined by set-up), plus the attribute
+         *     2: Like 1, but attributes are only represented by the color
+         *     3: Text color as specified by SGR, and attributes
+         *        as specified.
+         *
+         * Defaults:
+         *   args[0]: 3
+         *
+         * Set-up default: 3
+         *
+         * References: VT525
+         *
+         * Maybe worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECSTR(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSTR - soft-terminal-reset
+         * Perform a soft reset to the default values.
+         * [list of default values]
+         *
+         * References: VT525
+         */
+
 	reset(false, false);
 }
 
-/* Window manipulation control sequences.  Most of these are considered
- * bad ideas, but they're implemented as signals which the application
- * is free to ignore, so they're harmless.  Handle at most one action,
- * see bug 741402. */
 void
-VteTerminalPrivate::seq_window_manipulation(vte::parser::Params const& params)
+VteTerminalPrivate::DECSTRL(vte::parser::Sequence const& seq)
 {
-        auto n_params = params.size();
-        if (n_params < 1)
-                return;
+        /*
+         * DECSTRL - set-transmit-rate-limit
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
 
-        long param;
-        if (!params.number_at_unchecked(0, param))
-                return;
+void
+VteTerminalPrivate::DECSTUI(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSTUI - set terminal unit ID
+         * Sets the terminal unit ID that DA3 reports.
+         *
+         * References: VT525
+         *
+         * VTE does not implement this.
+         */
+}
 
-        long arg1 = -1;
-        long arg2 = -1;
-        if (n_params >= 2)
-                params.number_at_unchecked(1, arg1);
-        if (n_params >= 3)
-                params.number_at_unchecked(2, arg2);
+void
+VteTerminalPrivate::DECSWBV(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSWBV - set-warning-bell-volume
+         * Sets the warning bell volume.
+         *
+         * Arguments:
+         *   args[0]: the volume setting
+         *     0, 5…8: high
+         *     1: off
+         *     2…4: low
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
 
-	GdkScreen *gscreen;
-	char buf[128];
-	int width, height;
+void
+VteTerminalPrivate::DECSWL(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSWL - single-width-single-height-line
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
 
-        switch (param) {
+void
+VteTerminalPrivate::DECSZS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSZS - select zero symbol
+         * Selects the zero glyph shape.
+         *
+         * Aguments:
+         *   args[0]: shape
+         *     0: oval zero
+         *     1: zero with slash
+         *     2: zero with dot
+         *
+         * Default:
+         *  args[0]: 0
+         *
+         * References: VT525
+         *
+         * Maybe worth implementing; could use the opentype "zero" feature
+         * to get the slashed zero.
+         */
+}
+
+void
+VteTerminalPrivate::DECTID(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECTID - select-terminal-id
+         * Selects the response to DA1.
+         * [...]
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECTME(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECTME - terminal-mode-emulation
+         * Selects the terminal emulation mode.
+         * Available values are various VTxxx, Wyse, TVI, ADDS, SCO
+         * terminals.
+         * Changing the emulation mode effects a soft reset.
+         *
+         * References: VT525
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECTST(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECTST - invoke-confidence-test
+         * Executes self-tests.
+         *
+         * Arguments:
+         *   args[0]: 4
+         *   args[1]: which test to perform
+         *
+         * References: VT525
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DECUDK(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECUDK - user define keys
+         * Loads key definitions.
+         *
+         * References: VT525
+         *
+         * For security reasons, VTE does not implement this.
+         */
+}
+
+void
+VteTerminalPrivate::DECUS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECUS - update session
+         *
+         * References: VT525
+         *
+         * VTE does not support sessions.
+         */
+}
+
+void
+VteTerminalPrivate::DL(vte::parser::Sequence const& seq)
+{
+        /*
+         * DL - delete-line
+         * Delete lines starting from the active line (presentation).
+         *
+         * This function is affected by the DCSM, TSM and VEM modes,
+         * and the SLH and SEE functions.
+         *
+         * Arguments:
+         *  args[0]: number of lines to delete
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.32
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        vte_page_delete_lines(screen->page,
+                                 screen->state.cursor_y,
+                                 num,
+                                 &screen->state.attr,
+                                 screen->age);
+#endif
+
+        auto const count = seq.collect1(0, 1);
+        delete_lines(count);
+}
+
+void
+VteTerminalPrivate::DLE(vte::parser::Sequence const& seq)
+{
+        /*
+         * DLE - data link escape
+         * Supplementary transmission control functions.
+         *
+         * References: ECMA-48 § 8.3.33
+         *             ISO 1745
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DMI(vte::parser::Sequence const& seq)
+{
+        /*
+         * DMI - disable manual input
+         *
+         * References: ECMA-48 § 8.3.34
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::DOCS(vte::parser::Sequence const& seq)
+{
+        /*
+         * DOCS - designate other coding systyem
+         *
+         * References: ECMA-35 § 15.4
+         *             ISO 2375 IR
+         *
+         * TODO: implement (bug #787228)
+         */
+}
+
+void
+VteTerminalPrivate::DSR_ECMA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DSR_ECMA - Device Status Report
+         *
+         * Reports status, or requests a status report.
+         *
+         * Arguments:
+         *   args[0]: type
+         *
+         * Defaults:
+         *   arg[0]: 0
+         *
+         * References: ECMA-48 § 8.3.35
+         */
+
+        switch (seq.collect1(0)) {
+        case -1:
+        case 0:
         case 1:
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Deiconifying window.\n");
-                emit_deiconify_window();
+        case 2:
+        case 3:
+        case 4:
+                /* This is a status report */
+                break;
+
+        case 5:
+                /* Request operating status report.
+                 * Reply: DSR
+                 *   @arg[0]: status
+                 *     0 = ok
+                 *     3 = malfunction
+                 */
+                reply(seq, VTE_REPLY_DSR, {0});
+                break;
+
+        case 6:
+                /* Request cursor position report
+                 * Reply: CPR
+                 *   @arg[0]: line
+                 *   @arg[1]: column
+                 */
+                vte::grid::row_t rowval, origin, rowmax;
+                if (m_modes_private.DEC_ORIGIN() &&
+                    m_scrolling_restricted) {
+                        origin = m_scrolling_region.start;
+                        rowmax = m_scrolling_region.end;
+                } else {
+                        origin = 0;
+                        rowmax = m_row_count - 1;
+                }
+                // FIXMEchpe this looks wrong. shouldn't this first clamp to origin,rowmax and *then* subtract origin?
+                rowval = m_screen->cursor.row - m_screen->insert_delta - origin;
+                rowval = CLAMP(rowval, 0, rowmax);
+
+                reply(seq, VTE_REPLY_CPR,
+                      {int(rowval + 1), int(CLAMP(m_screen->cursor.col + 1, 1, m_column_count))});
+                break;
+
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::DSR_DEC(vte::parser::Sequence const& seq)
+{
+        /*
+         * DSR_DEC - device-status-report-dec
+         *
+         * Reports status, or requests a status report.
+         *
+         * Defaults:
+         *   arg[0]: 0
+         *
+         * References: VT525 5–173
+         *             VT330
+         *             XTERM
+         */
+
+        switch (seq.collect1(0)) {
+        case 6:
+                /* Request extended cursor position report
+                 * Reply: DECXCPR
+                 *   @arg[0]: line
+                 *   @arg[1]: column
+                 *   @arg[2]: page
+                 *     Always report page 1 here (per XTERM source code).
+                 */
+                vte::grid::row_t rowval, origin, rowmax;
+                if (m_modes_private.DEC_ORIGIN() &&
+                    m_scrolling_restricted) {
+                        origin = m_scrolling_region.start;
+                        rowmax = m_scrolling_region.end;
+                } else {
+                        origin = 0;
+                        rowmax = m_row_count - 1;
+                }
+                // FIXMEchpe this looks wrong. shouldn't this first clamp to origin,rowmax and *then* subtract origin?
+                rowval = m_screen->cursor.row - m_screen->insert_delta - origin;
+                rowval = CLAMP(rowval, 0, rowmax);
+
+                reply(seq, VTE_REPLY_DECXCPR,
+                      {int(rowval + 1), int(CLAMP(m_screen->cursor.col + 1, 1, m_column_count)), 1});
+                break;
+
+        case 15:
+                /* Request printer port report
+                 * Reply: DECDSR
+                 *   @arg[0]: status
+                 *     10 = printer ready
+                 *     11 = printer not ready
+                 *     13 = no printer
+                 *     18 = printer busy
+                 *     19 = printer assigned to another session
+                 */
+                reply(seq, VTE_REPLY_DECDSR, {13});
+                break;
+
+        case 25:
+                /* Request user-defined keys report
+                 * Reply: DECDSR
+                 *   @arg[0]: locked status
+                 *      20 = UDK unlocked
+                 *      21 = UDK locked
+                 *
+                 * Since we don't do UDK, we report them as locked.
+                 */
+                reply(seq, VTE_REPLY_DECDSR, {21});
+                break;
+
+        case 26:
+                /* Request keyboard report
+                 * Reply: DECDSR
+                 *   @arg[0]: 27
+                 *   @arg[1]: Keyboard language
+                 *     0 = undetermined
+                 *     1..40
+                 *
+                 *   @arg[2]: Keyboard status
+                 *     0 = ready
+                 *     3 = no keyboard
+                 *     8 = keyboard busy (used by other session)
+                 *
+                 *   @arg[3]: Keyboard type
+                 *     0 = LK201 (XTERM response)
+                 *     4 = LK411
+                 *     5 = PCXAL
+                 */
+                reply(seq, VTE_REPLY_DECDSR, {27, 0, 0, 5});
+                break;
+
+        case 53:
+                /* XTERM alias for 55 */
+                /* [[fallthrough]]; */
+        case 55:
+                /* Request locator status report
+                 * Reply: DECDSR
+                 *   @arg[0]: status
+                 *     50 = locator ready
+                 *     53 = no locator
+                 *
+                 * Since we don't implement the DEC locator mode,
+                 * we reply with 53.
+                 */
+                reply(seq, VTE_REPLY_DECDSR, {53});
+                break;
+
+        case 56:
+                /* Request locator type report
+                 * Reply: DECDSR
+                 *   @arg[0]: 57
+                 *   @arg[1]: status
+                 *     0 = unknown
+                 *     1 = mouse
+                 *
+                 * Since we don't implement the DEC locator mode,
+                 * we reply with 0.
+                 */
+                reply(seq, VTE_REPLY_DECDSR, {57, 0});
+                break;
+
+        case 62:
+                /* Request macro space report
+                 * Reply: DECMSR
+                 *   @arg[0]: floor((number of bytes available) / 16); we report 0
+                 */
+                reply(seq, VTE_REPLY_DECMSR, {0});
+                break;
+
+        case 63:
+                /* Request memory checksum report
+                 * Reply: DECCKSR
+                 *   @arg[0]: PID
+                 *   DATA: the checksum as a 4-digit hex number
+                 *
+                 * Reply with a dummy checksum.
+                 */
+                reply(seq, VTE_REPLY_DECCKSR, {seq.collect1(1)}, "0000");
+                break;
+
+        case 75:
+                /* Request data integrity report
+                 * Reply: DECDSR
+                 *   @arg[0]: status
+                 *     70 = no error, no power loss, no communication errors
+                 *     71 = malfunction or communication error
+                 *     73 = no data loss since last power-up
+                 */
+                reply(seq, VTE_REPLY_DECDSR, {70});
+                break;
+
+        case 85:
+                /* Request multi-session status report
+                 * Reply: DECDSR
+                 *   @arg[0]: status
+                 *     ...
+                 *     83 = not configured
+                 */
+                reply(seq, VTE_REPLY_DECDSR, {83});
+                break;
+
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::DTA(vte::parser::Sequence const& seq)
+{
+        /*
+         * DTA - dimension text area
+         * Set the dimension of the text area.
+         *
+         * Arguments:
+         *  args[0]:
+         *  args[1]:
+         *
+         * Defaults:
+         *   args[0]: no default
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.36
+         */
+}
+
+void
+VteTerminalPrivate::EA(vte::parser::Sequence const& seq)
+{
+        /*
+         * EA - erase in area
+         * Erase some/all character positions in the qualified area.
+         *
+         * Arguments:
+         *  args[0]: type
+         *    0 = Erase the active position and all positions to the end
+         *        of the qualified area (inclusive).
+         *    1 = Erase from the beginning of the qualified area to
+         *        the active position (inclusive).
+         *    2 = Erase all of the qualified area.
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * If ERM is set, erases only non-protected areas; if
+         * ERM is reset, erases all areas.
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * References: ECMA-48 § 8.3.37
+         */
+
+        switch (seq.collect1(0)) {
+        case -1:
+        case 0:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::ECH(vte::parser::Sequence const& seq)
+{
+        /*
+         * ECH - erase-character
+         * Erase characters from the active position.
+         *
+         * DSCM mode controls whether this function operates on the
+         * presentation or data position.
+         * Also affected by ERM mode.
+         *
+         * Arguments:
+         *   args[0]: number of characters to erase
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * If ERM is set, erases only non-protected characters; if
+         * ERM is reset, erases all characters.
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * References: ECMA-48 § 8.3.38
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        vte_page_erase(screen->page,
+                          screen->state.cursor_x, screen->state.cursor_y,
+                          screen->state.cursor_x + num, screen->state.cursor_y,
+                          &screen->state.attr, screen->age, false);
+#endif
+
+        /* Erase characters starting at the cursor position (overwriting N with
+         * spaces, but not moving the cursor). */
+
+        // FIXMEchpe limit to column_count - cursor.x ?
+        auto const count = seq.collect1(0, 1, 1, int(65535));
+        erase_characters(count);
+}
+
+void
+VteTerminalPrivate::ED(vte::parser::Sequence const& seq)
+{
+        /*
+         * ED - erase-in-display
+         * Erases characters.
+         * Line attributes of completely erased lines are reset to
+         * single-width single-height, and all character attributes
+         * are reset to default.
+         *
+         * Arguments:
+         *   args[0]: mode
+         *     0 = erase from the cursor position to the end of the screen
+         *     1 = erase from the beginning of the screen to the cursor
+         *         position (inclusive)
+         *     2 = erase display
+         *     3 = erase scrollback (XTERM extension)
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * This function does not respect the scrolling margins.
+         *
+         * If ERM is set, erases only non-protected characters; if
+         * ERM is reset, erases all characters.
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * References: ECMA-48 § 8.3.39
+         *             VT525
+         */
+
+        erase_in_display(seq);
+}
+
+void
+VteTerminalPrivate::EF(vte::parser::Sequence const& seq)
+{
+        /*
+         * EF - erase in field
+         * Erases characters in the active field.
+         *
+         * Arguments:
+         *   args[0]: mode
+         *    0 = Erase the active position and all positions to the end
+         *        of the field (inclusive).
+         *    1 = Erase from the beginning of the field to
+         *        the active position (inclusive).
+         *    2 = Erase all of the qualified area.
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * If ERM is set, erases only non-protected characters; if
+         * ERM is reset, erases all characters.
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * References: ECMA-48 § 8.3.40
+         */
+}
+
+void
+VteTerminalPrivate::EL(vte::parser::Sequence const& seq)
+{
+        /*
+         * EL - erase-in-line
+         * Erases characters.
+         *
+         * Arguments:
+         *   args[0]: mode
+         *     0 = erase from the cursor position to the end of the line
+         *     1 = erase from the beginning of the line to the cursor
+         *         position (inclusive)
+         *     2 = erase line (FIXME: does this clear line attributes?)
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * This function does not respect the scrolling margins.
+         *
+         * If ERM is set, erases only non-protected characters; if
+         * ERM is reset, erases all characters.
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * References: ECMA-48 § 8.3.41
+         *             VT525
+         */
+
+        erase_in_line(seq);
+}
+
+void
+VteTerminalPrivate::EM(vte::parser::Sequence const& seq)
+{
+        /*
+         * EM - end of medium
+         *
+         * References: ECMA-48 § 8.3.42
+         */
+}
+
+void
+VteTerminalPrivate::EMI(vte::parser::Sequence const& seq)
+{
+        /*
+         * DMI - enable manual input
+         *
+         * References: ECMA-48 § 8.3.43
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::ENQ(vte::parser::Sequence const& seq)
+{
+        /*
+         * ENQ - enquiry
+         * Transmit the answerback-string. If none is set, do nothing.
+         *
+         * References: ECMA-48 § 8.3.44
+         *             ISO 1745
+         */
+
+        /* No-op for security reasons */
+}
+
+void
+VteTerminalPrivate::EOT(vte::parser::Sequence const& seq)
+{
+        /*
+         * EOT - end of transmission
+         *
+         * References: ECMA-48 § 8.3.45
+         *             ISO 1745
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::EPA(vte::parser::Sequence const& seq)
+{
+        /*
+         * EPA - end of guarded area
+         * Marks the end of an area of positions (presentation)
+         * that are protected; the beginning of the area was
+         * marked by SPA.
+         *
+         * The contents of the area will be protected against
+         * alteration, transfer (depending on the GATM setting),
+         * and erasure (depending on the ERM setting).
+         *
+         * References: ECMA-48 § 8.3.46
+         */
+}
+
+void
+VteTerminalPrivate::ESA(vte::parser::Sequence const& seq)
+{
+        /*
+         * ESA - end of selected area
+         * Marks the end of an area of positions (presentation)
+         * that are selected for transfer; the beginning of the area
+         * was marked by SSA.
+         *
+         * References: ECMA-48 § 8.3.47
+         */
+}
+
+void
+VteTerminalPrivate::ETB(vte::parser::Sequence const& seq)
+{
+        /*
+         * ETB - end of transmission block
+         *
+         * References: ECMA-48 § 8.3.49
+         *             ISO 1745
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::ETX(vte::parser::Sequence const& seq)
+{
+        /*
+         * ETX - end of text
+         *
+         * References: ECMA-48 § 8.3.49
+         *             ISO 1745
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::FF(vte::parser::Sequence const& seq)
+{
+        /*
+         * FF - form-feed
+         * This causes the cursor to jump to the next line (presentation).
+         *
+         * References: ECMA-48 § 8.3.51
+         */
+
+        LF(seq);
+}
+
+void
+VteTerminalPrivate::FNK(vte::parser::Sequence const& seq)
+{
+        /*
+         * FNK - function key
+         *
+         * Arguments:
+         *  args[0]: function key that was operated
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.52
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::FNT(vte::parser::Sequence const& seq)
+{
+        /*
+         * FNT - font selection
+         * Select the font to be used by subsequent SGR 10…19.
+         *
+         * Arguments:
+         *  args[0]: the font 0…9
+         *  args[1]: font identifier
+         *
+         * Defaults:
+         *   args[0]: 0
+         *   args[1]: 0
+         *
+         * References: ECMA-48 § 8.3.53
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::GCC(vte::parser::Sequence const& seq)
+{
+        /*
+         * GCC - graphic character combination
+         * Two or more graphic characters that follow should be
+         * imaged as one symbol.
+         *
+         * Arguments:
+         *  args[0]: mode
+         *    0 = Combine the following two graphic characters
+         *    1 = Start of string of characters to be combined
+         *    2 = End of string of characters to be combined
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.54
+         *             ECMA-43 Annex C
+         */
+}
+
+void
+VteTerminalPrivate::GSM(vte::parser::Sequence const& seq)
+{
+        /*
+         * GSM - graphic size modification
+         *
+         * Arguments:
+         *  args[0]: height as percentage of height set by GSS
+         *  args[1]: width as percentage of width set by GSS
+         *
+         * Defaults:
+         *   args[0]: 100
+         *   args[0]: 100
+         *
+         * References: ECMA-48 § 8.3.55
+         *
+         * Not applicable to VTE.
+         */
+}
+
+void
+VteTerminalPrivate::GSS(vte::parser::Sequence const& seq)
+{
+        /*
+         * GSM - graphic size selection
+         *
+         * Arguments:
+         *  args[0]: size in the unit set by SSU
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.56
+         *
+         * Not applicable to VTE.
+         */
+}
+
+void
+VteTerminalPrivate::GnDm(vte::parser::Sequence const& seq)
+{
+        /*
+         * GnDm - Gn-designate 9m-charset
+         *
+         * Designate character sets to G-sets.
+         *
+         * References: ECMA-35 § 14.3
+         *             ISO 2375 IR
+         */
+
+        /* Since we mostly don't implement ECMA-35 anymore, we can mostly ignore this. */
+
+        VteCharacterReplacement replacement;
+        switch (seq.charset()) {
+        case VTE_CHARSET_DEC_SPECIAL_GRAPHIC:
+                /* Some characters replaced by line drawing characters.
+                 * This is still used by ncurses :-(
+                 */
+                replacement = VTE_CHARACTER_REPLACEMENT_LINE_DRAWING;
+                break;
+
+        case VTE_CHARSET_BRITISH_NRCS:
+                /* # is converted to £ */
+                /* FIXME: Remove this */
+                replacement = VTE_CHARACTER_REPLACEMENT_BRITISH;
+                break;
+
+        /* FIXME: are any of the other charsets still useful? */
+        default:
+                replacement = VTE_CHARACTER_REPLACEMENT_NONE;
+                break;
+        }
+
+        unsigned int slot = seq.slot();
+        if (slot >= G_N_ELEMENTS(m_character_replacements))
+                return;
+
+        m_character_replacements[slot] = replacement;
+}
+
+void
+VteTerminalPrivate::GnDMm(vte::parser::Sequence const& seq)
+{
+        /*
+         * GnDm - Gn-designate multibyte 9m-charset
+         *
+         * Designate multibyte character sets to G-sets.
+         *
+         * References: ECMA-35 § 14.3
+         *             ISO 2375 IR
+         */
+
+        /* Since we mostly don't implement ECMA-35 anymore, we can ignore this */
+}
+
+void
+VteTerminalPrivate::HPA(vte::parser::Sequence const& seq)
+{
+        /*
+         * HPA - horizontal position absolute
+         * Move the active position (data) to the position specified by @args[0]
+         * in the active line.
+         *
+         * Arguments:
+         *   args[0]: position (data)
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.57
+         *             VT525
+         */
+
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_set(screen, num - 1, screen->state.cursor_y);
+#endif
+
+        auto value = seq.collect1(0, 1, 1, m_column_count);
+        set_cursor_column1(value);
+}
+
+void
+VteTerminalPrivate::HPB(vte::parser::Sequence const& seq)
+{
+        /*
+         * HPA - horizontal position backward
+         * Move the active position (data) to the backward by @args[0] positions
+         * in the active line.
+         *
+         * Arguments:
+         *   args[0]: number of positions to move
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.58
+         */
+}
+
+void
+VteTerminalPrivate::HPR(vte::parser::Sequence const& seq)
+{
+        /*
+         * HPR - horizontal-position-relative
+         * Move the active position (data) to the foward by @args[0] positions
+         * in the active line.
+         *
+         * Arguments:
+         *   args[0]: number of positions to move
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.59
+         *             VT525
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_right(screen, num);
+#endif
+}
+
+void
+VteTerminalPrivate::HT(vte::parser::Sequence const& seq)
+{
+        /*
+         * HT - character tabulation
+         * Move the active position (presentation) to the next tab stop.
+         * If there are no more tab stops, the cursor moves to the right
+         * margin. Does not cause text to auto wrap.
+         *
+         * (If that next tabstop was set by TAC, TALE, TATE or TCC,
+         * the properties of that tabstop will determine how subsequently
+         * inserted text is positioned.)
+         *
+         * References: ECMA-48 § 8.3.60
+         *             VT525
+         */
+#if 0
+        screen_cursor_clear_wrap(screen);
+#endif
+
+        move_cursor_tab_forward();
+}
+
+void
+VteTerminalPrivate::HTJ(vte::parser::Sequence const& seq)
+{
+        /*
+         * HTJ - character tabulation with justification
+         *
+         * References: ECMA-48 § 8.3.61
+         *             VT525
+         */
+#if 0
+        screen_cursor_clear_wrap(screen);
+#endif
+
+        move_cursor_tab_forward();
+}
+
+void
+VteTerminalPrivate::HTS(vte::parser::Sequence const& seq)
+{
+        /*
+         * HTS - horizontal-tab-set
+         * Set a tabstop at the active position (presentation).
+         *
+         * Affected by TSM mode.
+         *
+         * References: ECMA-48 § 8.3.62
+         *             VT525
+         */
+
+        m_tabstops.set(m_screen->cursor.col);
+}
+
+void
+VteTerminalPrivate::HVP(vte::parser::Sequence const& seq)
+{
+        /*
+         * HVP - horizontal-and-vertical-position
+         * Sets the active position (data)
+         *
+         * Arguments:
+         *   args[0]: the line
+         *   args[1]: the column
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: 1
+         *
+         * If DECOM is set, the position is relative to the top/bottom
+         * margins, and may not be outside it.
+         *
+         * References: ECMA-48 § 8.3.63
+         *             VT525
+         */
+
+        CUP(seq);
+}
+
+void
+VteTerminalPrivate::ICH(vte::parser::Sequence const& seq)
+{
+        /*
+         * ICH - insert-character
+         * Inserts SPACE (2/0) character(s) at the cursor position.
+         *
+         * Arguments:
+         *   args[0]: the number of characters to insert
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+
+         * Also affected by HEM mode, and the SLH, and SEE functions.
+         *
+         * References: ECMA-48 §8.3.64
+         *             VT525
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        vte_page_insert_cells(screen->page,
+                                 screen->state.cursor_x,
+                                 screen->state.cursor_y,
+                                 num,
+                                 &screen->state.attr,
+                                 screen->age);
+#endif
+
+        auto const count = seq.collect1(0, 1, 1, int(m_column_count - m_screen->cursor.col));
+
+        /* TODOegmont: Insert them in a single run, so that we call cleanup_fragments only once. */
+        for (auto i = 0; i < count; i++)
+                insert_blank_character();
+}
+
+void
+VteTerminalPrivate::IDCS(vte::parser::Sequence const& seq)
+{
+        /*
+         * IDCS - identify device control string
+         *
+         * Arguments:
+         *   args[0]: mode
+         *     1 = reserved for use with SRTM mode
+         *     2 = reservewd for DRCS according to ECMA-35
+
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.65
+         */
+}
+
+void
+VteTerminalPrivate::IGS(vte::parser::Sequence const& seq)
+{
+        /*
+         * IGS - identify graphic subrepertoire
+         * Specifies a repertoire of graphic characters to be used
+         * in the following text.
+         *
+         * Arguments:
+         *   args[0]: identifier from ISO 7350 registry
+
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.66
+         *             ISO/IEC 7350
+         *             ISO/IEC 10367
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::IL(vte::parser::Sequence const& seq)
+{
+        /*
+         * IL - insert-line
+         * Insert (a) blank line(s) at the active position.
+         *
+         * Arguments:
+         *   args[0]: the number of lines
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * Also affected by the TSM and VEM modes,
+         * and the SLH and SEE functions.
+         *
+         * References: ECMA-48 § 8.3.67
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        vte_page_insert_lines(screen->page,
+                                 screen->state.cursor_y,
+                                 num,
+                                 &screen->state.attr,
+                                 screen->age);
+#endif
+
+        auto const count = seq.collect1(0, 1);
+        insert_lines(count);
+}
+
+void
+VteTerminalPrivate::IND(vte::parser::Sequence const& seq)
+{
+        /*
+         * IND - index - DEPRECATED
+         *
+         * References: ECMA-48 § F.8.2
+         */
+
+        LF(seq);
+}
+
+void
+VteTerminalPrivate::INT(vte::parser::Sequence const& seq)
+{
+        /*
+         * INT - interrupt
+         *
+         * References: ECMA-48 § 8.3.68
+         */
+}
+
+void
+VteTerminalPrivate::IRR(vte::parser::Sequence const& seq)
+{
+        /*
+         * IRR - identify-revised-registration
+         *
+         * References: ECMA-35 § 14.5
+         *
+         * Probably not worth implementing.
+         */
+
+        /* Since we mostly don't implement ECMA-35 anymore, we can ignore this */
+}
+
+void
+VteTerminalPrivate::IS1(vte::parser::Sequence const& seq)
+{
+        /*
+         * IS1 - information separator 1 / unit separator (US)
+         *
+         * References: ECMA-48 § 8.3.69, § 8.2.10
+         */
+}
+
+void
+VteTerminalPrivate::IS2(vte::parser::Sequence const& seq)
+{
+        /*
+         * IS2 - information separator 2 / record separator (RS)
+         *
+         * References: ECMA-48 § 8.3.70, § 8.2.10
+         */
+}
+
+void
+VteTerminalPrivate::IS3(vte::parser::Sequence const& seq)
+{
+        /*
+         * IS3 - information separator 3 / group separator (GS)
+         *
+         * References: ECMA-48 § 8.3.71, § 8.2.10
+         */
+}
+
+void
+VteTerminalPrivate::IS4(vte::parser::Sequence const& seq)
+{
+        /*
+         * IS4 - information separator 4 / file separator (FS)
+         *
+         * References: ECMA-48 § 8.3.72, § 8.2.10
+         */
+}
+
+void
+VteTerminalPrivate::JFY(vte::parser::Sequence const& seq)
+{
+        /*
+         * JFY - justify
+         *
+         * References: ECMA-48 § 8.3.73
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::LF(vte::parser::Sequence const& seq)
+{
+        /*
+         * LF - line-feed
+         * XXXX
+         *
+         * References: ECMA-48 § 8.3.74
+         */
+
+#if 0
+        screen_cursor_down(screen, 1, true);
+        if (screen->flags & VTE_FLAG_NEWLINE_MODE)
+                screen_cursor_left(screen, screen->state.cursor_x);
+#endif
+
+        line_feed();
+}
+
+void
+VteTerminalPrivate::LS0(vte::parser::Sequence const& seq)
+{
+        /*
+         * LS0 -locking shift 0 (8 bit)
+         * SI - shift-in (7 bit)
+         *
+         * Map G0 into GL.
+         *
+         * References: ECMA-35 § 9.3.1
+         *             ECMA-48 § 8.3.75, 8.3.119
+         */
+#if 0
+        screen->state.gl = &screen->g0;
+#endif
+
+        set_character_replacement(0);
+}
+
+void
+VteTerminalPrivate::LS1(vte::parser::Sequence const& seq)
+{
+        /*
+         * LS1 -locking shift 1 (8 bit)
+         * SO - shift-out (7 bit)
+         *
+         * Map G1 into GL.
+         *
+         * References: ECMA-35 § 9.3.1
+         *             ECMA-48 § 8.3.76, 8.3.126
+         */
+#if 0
+        screen->state.gl = &screen->g1;
+#endif
+
+        set_character_replacement(1);
+}
+
+void
+VteTerminalPrivate::LS1R(vte::parser::Sequence const& seq)
+{
+        /*
+         * LS1R - locking-shift-1-right
+         * Map G1 into GR.
+         *
+         * References: ECMA-35 § 9.3.2
+         *             ECMA-48 § 8.3.77
+         */
+#if 0
+        screen->state.gr = &screen->g1;
+#endif
+}
+
+void
+VteTerminalPrivate::LS2(vte::parser::Sequence const& seq)
+{
+        /*
+         * LS2 - locking-shift-2
+         * Map G2 into GL.
+         *
+         * References: ECMA-35 § 9.3.1
+         *             ECMA-48 § 8.3.78
+         */
+#if 0
+        screen->state.gl = &screen->g2;
+#endif
+}
+
+void
+VteTerminalPrivate::LS2R(vte::parser::Sequence const& seq)
+{
+        /*
+         * LS2R - locking-shift-2-right
+         * Map G2 into GR.
+         *
+         * References: ECMA-35 § 9.3.2
+         *             ECMA-48 § 8.3.79
+         */
+#if 0
+        screen->state.gr = &screen->g2;
+#endif
+}
+
+void
+VteTerminalPrivate::LS3(vte::parser::Sequence const& seq)
+{
+        /*
+         * LS3 - locking-shift-3
+         * Map G3 into GL.
+         *
+         * References: ECMA-35 § 9.3.1
+         *             ECMA-48 § 8.3.80
+         */
+
+#if 0
+        screen->state.gl = &screen->g3;
+#endif
+}
+
+void
+VteTerminalPrivate::LS3R(vte::parser::Sequence const& seq)
+{
+        /*
+         * LS3R - locking-shift-3-right
+         * Map G3 into GR.
+         *
+         * References: ECMA-35 § 9.3.2
+         *             ECMA-48 § 8.3.81
+         */
+#if 0
+        screen->state.gr = &screen->g3;
+#endif
+}
+
+void
+VteTerminalPrivate::MC_ECMA(vte::parser::Sequence const& seq)
+{
+        /*
+         * MC_ECMA - media-copy-ecma
+         *
+         * References: ECMA-48 § 8.3.82
+         *             VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::MC_DEC(vte::parser::Sequence const& seq)
+{
+        /*
+         * MC_DEC - media-copy-dec
+         *
+         * References: VT525
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::MW(vte::parser::Sequence const& seq)
+{
+        /*
+         * MW - message waiting
+         *
+         * References: ECMA-48 § 8.3.83
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::NAK(vte::parser::Sequence const& seq)
+{
+        /*
+         * NAK - negative acknowledge
+         *
+         * References: ECMA-48 § 8.3.84
+         *             ISO 1745
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::NBH(vte::parser::Sequence const& seq)
+{
+        /*
+         * BPH - no break permitted here
+         *
+         * References: ECMA-48 § 8.3.85
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::NEL(vte::parser::Sequence const& seq)
+{
+        /*
+         * NEL - next-line
+         * Moves the cursor to the first column in the next line.
+         * If the cursor is on the bottom margin, this scrolls up.
+         *
+         * References: ECMA-48 § 8.3.86
+         */
+#if 0
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_down(screen, 1, true);
+        screen_cursor_set(screen, 0, screen->state.cursor_y);
+#endif
+
+        set_cursor_column(0);
+        cursor_down(true);
+}
+
+void
+VteTerminalPrivate::NP(vte::parser::Sequence const& seq)
+{
+        /*
+         * NP - next-page
+         * Move cursor to home on the next page (presentation).
+         * (Ignored if there is only one page.)
+         *
+         * Arguments:
+         *   args[0]: number of pages to move forward
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.87
+         *             VT525
+         *
+         * Since VTE only has one page, this is ignored.
+         */
+}
+
+void
+VteTerminalPrivate::NUL(vte::parser::Sequence const& seq)
+{
+        /*
+         * NUL - nothing
+         *
+         * References: ECMA-48 § 8.3.88
+         */
+}
+
+void
+VteTerminalPrivate::OSC(vte::parser::Sequence const& seq)
+{
+        /*
+         * OSC - operating system command
+         *
+         * References: ECMA-48 § 8.3.89
+         *             XTERM
+         */
+
+        /* Our OSC have the format
+         *   OSC number ; rest of string ST
+         * where the rest of the string may or may not contain more semicolons.
+         *
+         * First, extract the number.
+         */
+
+        auto str = seq.string_utf8();
+        vte::parser::StringTokeniser tokeniser{str, ';'};
+        auto it = tokeniser.cbegin();
+        int osc;
+        if (!it.number(osc))
+                return;
+
+        auto const cend = tokeniser.cend();
+        ++it; /* could now be cend */
+
+        switch (osc) {
+        case VTE_OSC_VTECWF:
+                set_current_file_uri(seq, it, cend);
+                break;
+
+        case VTE_OSC_VTECWD:
+                set_current_directory_uri(seq, it, cend);
+                break;
+
+        case VTE_OSC_VTEHYPER:
+                set_current_hyperlink(seq, it, cend);
+                break;
+
+        case -1: /* default */
+        case VTE_OSC_XTERM_SET_WINDOW_AND_ICON_TITLE:
+        case VTE_OSC_XTERM_SET_WINDOW_TITLE: {
+                /* Only sets window title; icon title is not supported */
+                std::string title;
+                if (it != cend &&
+                    it.size_remaining() < VTE_WINDOW_TITLE_MAX_LENGTH)
+                        title = it.string_remaining();
+                m_window_title_pending.swap(title);
+                m_window_title_changed = true;
+                break;
+        }
+
+        case VTE_OSC_XTERM_SET_COLOR:
+        case VTE_OSC_XTERM_SET_COLOR_SPECIAL:
+                set_color(seq, it, cend, osc);
+                break;
+
+        case VTE_OSC_XTERM_SET_COLOR_TEXT_FG:
+                set_special_color(seq, it, cend, VTE_DEFAULT_FG, -1, osc);
+                break;
+
+        case VTE_OSC_XTERM_SET_COLOR_TEXT_BG:
+                set_special_color(seq, it, cend, VTE_DEFAULT_BG, -1, osc);
+                break;
+
+        case VTE_OSC_XTERM_SET_COLOR_CURSOR_BG:
+                set_special_color(seq, it, cend, VTE_CURSOR_BG, VTE_DEFAULT_FG, osc);
+                break;
+
+        case VTE_OSC_XTERM_SET_COLOR_HIGHLIGHT_BG:
+                set_special_color(seq, it, cend, VTE_HIGHLIGHT_BG, VTE_DEFAULT_FG, osc);
+                break;
+
+        case VTE_OSC_XTERM_SET_COLOR_HIGHLIGHT_FG:
+                set_special_color(seq, it, cend, VTE_HIGHLIGHT_FG, VTE_DEFAULT_BG, osc);
+                break;
+
+        case VTE_OSC_XTERM_RESET_COLOR:
+        case VTE_OSC_XTERM_RESET_COLOR_SPECIAL:
+                reset_color(seq, it, cend, osc);
+                break;
+
+        case VTE_OSC_XTERM_RESET_COLOR_TEXT_FG:
+                reset_color(VTE_DEFAULT_FG, VTE_COLOR_SOURCE_ESCAPE);
+                break;
+
+        case VTE_OSC_XTERM_RESET_COLOR_TEXT_BG:
+                reset_color(VTE_DEFAULT_BG, VTE_COLOR_SOURCE_ESCAPE);
+                break;
+
+        case VTE_OSC_XTERM_RESET_COLOR_CURSOR_BG:
+                reset_color(VTE_CURSOR_BG, VTE_COLOR_SOURCE_ESCAPE);
+                break;
+
+        case VTE_OSC_XTERM_RESET_COLOR_HIGHLIGHT_BG:
+                reset_color(VTE_HIGHLIGHT_BG, VTE_COLOR_SOURCE_ESCAPE);
+                break;
+
+        case VTE_OSC_XTERM_RESET_COLOR_HIGHLIGHT_FG:
+                reset_color(VTE_HIGHLIGHT_FG, VTE_COLOR_SOURCE_ESCAPE);
+                break;
+
+        case VTE_OSC_XTERM_SET_ICON_TITLE:
+        case VTE_OSC_XTERM_SET_XPROPERTY:
+        case VTE_OSC_XTERM_SET_COLOR_MOUSE_CURSOR_FG:
+        case VTE_OSC_XTERM_SET_COLOR_MOUSE_CURSOR_BG:
+        case VTE_OSC_XTERM_SET_COLOR_TEK_FG:
+        case VTE_OSC_XTERM_SET_COLOR_TEK_BG:
+        case VTE_OSC_XTERM_SET_COLOR_TEK_CURSOR:
+        case VTE_OSC_XTERM_LOGFILE:
+        case VTE_OSC_XTERM_SET_FONT:
+        case VTE_OSC_XTERM_SET_XSELECTION:
+        case VTE_OSC_XTERM_SET_COLOR_MODE:
+        case VTE_OSC_XTERM_RESET_COLOR_MOUSE_CURSOR_FG:
+        case VTE_OSC_XTERM_RESET_COLOR_MOUSE_CURSOR_BG:
+        case VTE_OSC_XTERM_RESET_COLOR_TEK_FG:
+        case VTE_OSC_XTERM_RESET_COLOR_TEK_BG:
+        case VTE_OSC_XTERM_RESET_COLOR_TEK_CURSOR:
+        case VTE_OSC_EMACS_51:
+        case VTE_OSC_ITERM2_133:
+        case VTE_OSC_ITERM2_1337:
+        case VTE_OSC_ITERM2_GROWL:
+        case VTE_OSC_KONSOLE_30:
+        case VTE_OSC_KONSOLE_31:
+        case VTE_OSC_RLOGIN_SET_KANJI_MODE:
+        case VTE_OSC_RLOGIN_SPEECH:
+        case VTE_OSC_RXVT_SET_BACKGROUND_PIXMAP:
+        case VTE_OSC_RXVT_SET_COLOR_FG:
+        case VTE_OSC_RXVT_SET_COLOR_BG:
+        case VTE_OSC_RXVT_DUMP_SCREEN:
+        case VTE_OSC_URXVT_SET_LOCALE:
+        case VTE_OSC_URXVT_VERSION:
+        case VTE_OSC_URXVT_SET_COLOR_TEXT_ITALIC:
+        case VTE_OSC_URXVT_SET_COLOR_TEXT_BOLD:
+        case VTE_OSC_URXVT_SET_COLOR_UNDERLINE:
+        case VTE_OSC_URXVT_SET_COLOR_BORDER:
+        case VTE_OSC_URXVT_SET_FONT:
+        case VTE_OSC_URXVT_SET_FONT_BOLD:
+        case VTE_OSC_URXVT_SET_FONT_ITALIC:
+        case VTE_OSC_URXVT_SET_FONT_BOLD_ITALIC:
+        case VTE_OSC_URXVT_VIEW_UP:
+        case VTE_OSC_URXVT_VIEW_DOWN:
+        case VTE_OSC_URXVT_EXTENSION:
+        case VTE_OSC_YF_RQGWR:
+        default:
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::PEC(vte::parser::Sequence const& seq)
+{
+        /*
+         * PEC - presentation expand or contract
+         *
+         * References: ECMA-48 § 8.3.90
+         *
+         * Not applicable in VTE.
+         */
+}
+
+void
+VteTerminalPrivate::PFS(vte::parser::Sequence const& seq)
+{
+        /*
+         * PFS - page format selection
+         *
+         * References: ECMA-48 § 8.3.91
+         *
+         * Not applicable in VTE.
+         */
+}
+
+void
+VteTerminalPrivate::PLD(vte::parser::Sequence const& seq)
+{
+        /*
+         * PLD - partial line forward
+         *
+         * References: ECMA-48 § 8.3.92
+         *
+         * Could use this to implement subscript text.
+         */
+}
+
+void
+VteTerminalPrivate::PLU(vte::parser::Sequence const& seq)
+{
+        /*
+         * PLU - partial line backward
+         *
+         * References: ECMA-48 § 8.3.93
+         *
+         * Could use this to implement superscript text.
+         */
+}
+
+void
+VteTerminalPrivate::PP(vte::parser::Sequence const& seq)
+{
+        /*
+         * PP - preceding page
+         * Move cursor to home on the previous page (presentation).
+         * (Ignored if there is only one page.)
+         *
+         * Arguments:
+         *   args[0]: number of pages to move backward
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.95
+         *             VT525
+         *
+         * Since VTE only has one page, this is ignored.
+         */
+}
+
+void
+VteTerminalPrivate::PPA(vte::parser::Sequence const& seq)
+{
+        /*
+         * PPA - page position absolute
+         * Move the cursor to the current position on the specified page
+         * (data).
+         * (Ignored if there is only one page.)
+         *
+         * Arguments:
+         *   args[0]: absolute page number
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.96
+         *             VT525
+         *
+         * Since VTE only has one page, this is ignored.
+         */
+}
+
+void
+VteTerminalPrivate::PPB(vte::parser::Sequence const& seq)
+{
+        /*
+         * PPB - page position backward
+         * Move the cursor to the current position on a preceding page (data).
+         * (Ignored if there is only one page.)
+         *
+         * Arguments:
+         *   args[0]: number of pages to move backward
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.97
+         *             VT525
+         *
+         * Since VTE only has one page, this is ignored.
+         */
+}
+
+void
+VteTerminalPrivate::PPR(vte::parser::Sequence const& seq)
+{
+        /*
+         * PPR - page position foward
+         * Move the cursor to the current position on a following page (data).
+         * (Ignored if there is only one page.)
+         *
+         * Arguments:
+         *   args[0]: number of pages to move forward
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.98
+         *             VT525
+         *
+         * Since VTE only has one page, this is ignored.
+         */
+}
+
+void
+VteTerminalPrivate::PTX(vte::parser::Sequence const& seq)
+{
+        /*
+         * PTX - parallel texts
+         *
+         * Arguments:
+         *   args[0]: mode
+         *     0 = End of parallel texts
+         *     1 = Start of a string of principal parallel text
+         *     2 = Start of a string of supplementary parallel text
+         *     3 = Start of a string of supplementary japanese
+         *         phonetic annotations
+         *     4 = Start of a string of supplementary chinese
+         *         phonetic annotations
+         *     5 = Start of a string of supplementary phonetic
+         *        annotations
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.99
+         *             VT525
+         *
+         * Since VTE only has one page, this is ignored.
+         */
+}
+
+void
+VteTerminalPrivate::PU1(vte::parser::Sequence const& seq)
+{
+        /*
+         * PU1 - private use 1
+         *
+         * References: ECMA-48 § 8.3.100
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::PU2(vte::parser::Sequence const& seq)
+{
+        /*
+         * PU1 - private use 2
+         *
+         * References: ECMA-48 § 8.3.101
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::QUAD(vte::parser::Sequence const& seq)
+{
+        /*
+         * QUAD - quad
+         *
+         * References: ECMA-48 § 8.3.102
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::REP(vte::parser::Sequence const& seq)
+{
+        /*
+         * REP - repeat
+         * Repeat the preceding graphics-character the given number of times.
+         * @args[0] specifies how often it shall be repeated. 0 is treated as 1.
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.103
+         */
+
+        if (m_last_graphic_character == 0)
+                return;
+
+        auto const count = seq.collect1(0, 1, 1, int(m_column_count - m_screen->cursor.col));
+
+        // FIXMEchpe insert in one run so we only clean up fragments once
+        for (auto i = 0; i < count; i++)
+                insert_char(m_last_graphic_character, false, true);
+}
+
+void
+VteTerminalPrivate::RI(vte::parser::Sequence const& seq)
+{
+        /*
+         * RI - reverse-index
+         * Moves the cursor up one line in the same column. If the cursor is at
+         * the top margin, the page scrolls down.
+         *
+         * References: ECMA-48 § 8.3.104
+         */
+#if 0
+        screen_cursor_up(screen, 1, true);
+#endif
+
+        ensure_cursor_is_onscreen();
+
+        vte::grid::row_t start, end;
+        if (m_scrolling_restricted) {
+                start = m_scrolling_region.start + m_screen->insert_delta;
+                end = m_scrolling_region.end + m_screen->insert_delta;
+	} else {
+                start = m_screen->insert_delta;
+                end = start + m_row_count - 1;
+	}
+
+        if (m_screen->cursor.row == start) {
+		/* If we're at the top of the scrolling region, add a
+		 * line at the top to scroll the bottom off. */
+		ring_remove(end);
+		ring_insert(start, true);
+		/* Update the display. */
+		scroll_region(start, end - start + 1, 1);
+                invalidate_cells(0, m_column_count,
+                                 start, 2);
+	} else {
+		/* Otherwise, just move the cursor up. */
+                m_screen->cursor.row--;
+	}
+	/* Adjust the scrollbars if necessary. */
+        adjust_adjustments();
+	/* We modified the display, so make a note of it. */
+        m_text_modified_flag = TRUE;
+}
+
+void
+VteTerminalPrivate::RIS(vte::parser::Sequence const& seq)
+{
+        /*
+         * RIS - reset-to-initial-state
+         * Reset to initial state.
+         * [list of things reset]
+         *
+         * References: ECMA-48 § 8.3.105
+         */
+
+	reset(true, true);
+}
+
+void
+VteTerminalPrivate::RLOGIN_MML(vte::parser::Sequence const& seq)
+{
+        /*
+         * RLOGIN_MML - RLogin music markup language
+         *
+         * Probably not worth implementing.
+         *
+         * References: RLogin
+         */
+}
+
+void
+VteTerminalPrivate::RM_ECMA(vte::parser::Sequence const& seq)
+{
+        /*
+         * RM_ECMA - reset-mode-ecma
+         *
+         * Defaults: none
+         *
+         * References: ECMA-48 § 8.3.106
+         */
+
+        set_mode_ecma(seq, false);
+}
+
+void
+VteTerminalPrivate::RM_DEC(vte::parser::Sequence const& seq)
+{
+        /*
+         * RM_DEC - reset-mode-dec
+         * This is the same as RM_ECMA but for DEC modes.
+         *
+         * Defaults: none
+         *
+         * References: VT525
+         */
+
+        set_mode_private(seq, false);
+}
+
+void
+VteTerminalPrivate::SCORC(vte::parser::Sequence const& seq)
+{
+        /*
+         * SCORC - SCO restore-cursor
+         *
+         * References: VT525
+         *
+         * Not worth implementing, given that we already support DECSC/DECRC.
+         */
+}
+
+void
+VteTerminalPrivate::SACS(vte::parser::Sequence const& seq)
+{
+        /*
+         * SACS - set additional character separation
+         *
+         * Arguments:
+         *   args[0]: spacing (in the unit set by SSU)
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.107
+         *
+         * Not applicable in VTE.
+         */
+}
+
+void
+VteTerminalPrivate::SAPV(vte::parser::Sequence const& seq)
+{
+        /*
+         * SAPV - select alternative presentation variants
+         * Set variants for the presentation of following text.
+         *
+         * Arguments:
+         *   args[0]: type
+         *     0 = default presentation; cancels the previous SAPV
+         *     ...
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.108
+         */
+}
+
+void
+VteTerminalPrivate::SCO(vte::parser::Sequence const& seq)
+{
+        /*
+         * SCO - select character orientation
+         * Set the rotation for the presentation of following text.
+         * (positive orientation).
+         *
+         * Arguments:
+         *   args[0]: orientation 0…7 specifying a multiple of 45°
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.110
+         */
+}
+
+void
+VteTerminalPrivate::SCP(vte::parser::Sequence const& seq)
+{
+        /*
+         * SCP - select character path
+         * Set the character path relative to the line orientation
+         * (presentation).
+         *
+         * Arguments:
+         *   args[0]: path
+         *     1 = LTR or TTB (for horizontal/vertical line orientation)
+         *     2 = RTL or BTT (for horizontal/vertical line orientation)
+         *   args[1]: effect
+         *     0 = implementation-defined
+         *     1 = ...
+         *     2 = ...
+         *
+         * Defaults:
+         *   args[0]: no default
+         *   args[1]: no default
+         *
+         * References: ECMA-48 § 8.3.111
+         */
+}
+
+void
+VteTerminalPrivate::SCS(vte::parser::Sequence const& seq)
+{
+        /*
+         * SCS - set character spacing
+         *
+         * Arguments:
+         *   args[0]: spacing (in the unit set by SSU)
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.112
+         */
+}
+
+void
+VteTerminalPrivate::SD(vte::parser::Sequence const& seq)
+{
+        /*
+         * SD - scroll down / pan up
+         * Scrolls down a number of lines (presentation).
+         *
+         * Arguments:
+         *   args[0]: number of lines to scroll
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.113
+         *             VT525
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        vte_page_scroll_down(screen->page,
+                                num,
+                                &screen->state.attr,
+                                screen->age,
+                                NULL);
+#endif
+
+        /* Scroll the text down N lines, but don't move the cursor. */
+        auto value = std::max(seq.collect1(0, 1), int(1));
+        scroll_text(value);
+}
+
+void
+VteTerminalPrivate::SD_OR_XTERM_IHMT(vte::parser::Sequence const& seq)
+{
+        /*
+         * There's a conflict between SD and XTERM IHMT that we
+         * have to resolve by checking the parameter count.
+         * XTERM_IHMT needs exactly 5 arguments, SD takes 0 or 1.
+         */
+        if (seq.size_final() <= 1)
+                SD(seq);
+        #ifdef PARSER_INCLUDE_NOP
+        else
+                XTERM_IHMT(seq);
+        #endif
+}
+
+void
+VteTerminalPrivate::SDS(vte::parser::Sequence const& seq)
+{
+        /*
+         * SDS - start directed string
+         *
+         * Arguments:
+         *   args[0]: direction
+         *     0 = End of directed string
+         *     1 = Start of LTR string
+         *     2 = Start of RTL string
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.114
+         */
+}
+
+void
+VteTerminalPrivate::SEE(vte::parser::Sequence const& seq)
+{
+        /*
+         * SEE - select editing extent
+         *
+         * Arguments:
+         *   args[0]: extent
+         *     0 = ...
+         *     1 = ...
+         *     2 = ...
+         *     3 = ...
+         *     4 = ...
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.115
+         */
+}
+
+void
+VteTerminalPrivate::SEF(vte::parser::Sequence const& seq)
+{
+        /*
+         * SEF - sheet eject and feed
+         *
+         * Arguments:
+         *   args[0]:
+         *   args[1]:
+         *
+         * Defaults:
+         *   args[0]: 0
+         *   args[1]: 0
+         *
+         * References: ECMA-48 § 8.3.116
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::SGR(vte::parser::Sequence const& seq)
+{
+        /*
+         * SGR - select-graphics-rendition
+         * Selects the character attributes to use for newly inserted
+         * characters.
+         *
+         * Arguments:
+         *   args[0:]: the attributes
+         *     0 = reset all attributes
+         *
+         * Defaults:
+         *   args[0]: 0 (reset all attributes)
+         *
+         * References: ECMA-48 § 8.3.117
+         *             VT525
+         */
+        auto const n_params = seq.size();
+
+	/* If we had no parameters, default to the defaults. */
+	if (n_params == 0) {
+                reset_default_attributes(false);
+                return;
+	}
+
+        for (unsigned int i = 0; i < n_params; i = seq.next(i)) {
+                auto const param = seq.param(i);
+                switch (param) {
+                case -1:
+                case VTE_SGR_RESET_ALL:
+                        reset_default_attributes(false);
+                        break;
+                case VTE_SGR_SET_BOLD:
+                        m_defaults.attr.set_bold(true);
+                        break;
+                case VTE_SGR_SET_DIM:
+                        m_defaults.attr.set_dim(true);
+                        break;
+                case VTE_SGR_SET_ITALIC:
+                        m_defaults.attr.set_italic(true);
+                        break;
+                case VTE_SGR_SET_UNDERLINE: {
+                        unsigned int v = 1;
+                        /* If we have a subparameter, get it */
+                        if (seq.param_nonfinal(i)) {
+                                v = seq.param(i + 1, 1, 0, 3);
+                        }
+                        m_defaults.attr.set_underline(v);
+                        break;
+                }
+                case VTE_SGR_SET_BLINK:
+                        m_defaults.attr.set_blink(true);
+                        break;
+                case VTE_SGR_SET_REVERSE:
+                        m_defaults.attr.set_reverse(true);
+                        break;
+                case VTE_SGR_SET_INVISIBLE:
+                        m_defaults.attr.set_invisible(true);
+                        break;
+                case VTE_SGR_SET_STRIKETHROUGH:
+                        m_defaults.attr.set_strikethrough(true);
+                        break;
+                case VTE_SGR_SET_UNDERLINE_DOUBLE:
+                        m_defaults.attr.set_underline(2);
+                        break;
+                case VTE_SGR_RESET_BOLD_AND_DIM:
+                        m_defaults.attr.unset(VTE_ATTR_BOLD_MASK | VTE_ATTR_DIM_MASK);
+                        break;
+                case VTE_SGR_RESET_ITALIC:
+                        m_defaults.attr.set_italic(false);
+                        break;
+                case VTE_SGR_RESET_UNDERLINE:
+                        m_defaults.attr.set_underline(0);
+                        break;
+                case VTE_SGR_RESET_BLINK:
+                        m_defaults.attr.set_blink(false);
+                        break;
+                case VTE_SGR_RESET_REVERSE:
+                        m_defaults.attr.set_reverse(false);
+                        break;
+                case VTE_SGR_RESET_INVISIBLE:
+                        m_defaults.attr.set_invisible(false);
+                        break;
+                case VTE_SGR_RESET_STRIKETHROUGH:
+                        m_defaults.attr.set_strikethrough(false);
+                        break;
+                case VTE_SGR_SET_FORE_LEGACY_START ... VTE_SGR_SET_FORE_LEGACY_END:
+                        m_defaults.attr.set_fore(VTE_LEGACY_COLORS_OFFSET + (param - 30));
+                        break;
+                case VTE_SGR_SET_FORE_SPEC: {
+                        uint32_t fore;
+                        if (G_LIKELY((seq_parse_sgr_color<8, 8, 8>(seq, i, fore))))
+                                m_defaults.attr.set_fore(fore);
+                        break;
+                }
+                case VTE_SGR_RESET_FORE:
+                        /* default foreground */
+                        m_defaults.attr.set_fore(VTE_DEFAULT_FG);
+                        break;
+                case VTE_SGR_SET_BACK_LEGACY_START ... VTE_SGR_SET_BACK_LEGACY_END:
+                        m_defaults.attr.set_back(VTE_LEGACY_COLORS_OFFSET + (param - 40));
+                        break;
+                case VTE_SGR_SET_BACK_SPEC: {
+                        uint32_t back;
+                        if (G_LIKELY((seq_parse_sgr_color<8, 8, 8>(seq, i, back))))
+                                m_defaults.attr.set_back(back);
+                        break;
+                }
+                case VTE_SGR_RESET_BACK:
+                        /* default background */
+                        m_defaults.attr.set_back(VTE_DEFAULT_BG);
+                        break;
+                case VTE_SGR_SET_OVERLINE:
+                        m_defaults.attr.set_overline(true);
+                        break;
+                case VTE_SGR_RESET_OVERLINE:
+                        m_defaults.attr.set_overline(false);
+                        break;
+                case VTE_SGR_SET_DECO_SPEC: {
+                        uint32_t deco;
+                        if (G_LIKELY((seq_parse_sgr_color<4, 5, 4>(seq, i, deco))))
+                                m_defaults.attr.set_deco(deco);
+                        break;
+                }
+                case VTE_SGR_RESET_DECO:
+                        /* default decoration color, that is, same as the cell's foreground */
+                        m_defaults.attr.set_deco(VTE_DEFAULT_FG);
+                        break;
+                case VTE_SGR_SET_FORE_LEGACY_BRIGHT_START ... VTE_SGR_SET_FORE_LEGACY_BRIGHT_END:
+                        m_defaults.attr.set_fore(VTE_LEGACY_COLORS_OFFSET + (param - 90) +
+                                                 VTE_COLOR_BRIGHT_OFFSET);
+                        break;
+                case VTE_SGR_SET_BACK_LEGACY_BRIGHT_START ... VTE_SGR_SET_BACK_LEGACY_BRIGHT_END:
+                        m_defaults.attr.set_back(VTE_LEGACY_COLORS_OFFSET + (param - 100) +
+                                                 VTE_COLOR_BRIGHT_OFFSET);
+                        break;
+                }
+        }
+
+	/* Save the new colors. */
+        m_color_defaults.attr.copy_colors(m_defaults.attr);
+        m_fill_defaults.attr.copy_colors(m_defaults.attr);
+}
+
+void
+VteTerminalPrivate::SHS(vte::parser::Sequence const& seq)
+{
+        /*
+         * SHS - select character spacing
+         *
+         * Arguments:
+         *   args[0]: spacing (in the unit set by SSU)
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.118
+         *
+         * Not applicable in VTE.
+         */
+}
+
+void
+VteTerminalPrivate::SIMD(vte::parser::Sequence const& seq)
+{
+        /*
+         * SIMD - select implicit movement direction
+         *
+         * Arguments:
+         *   args[0]: direction
+         *     0 = character progression
+         *     1 = opposite of character progression
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.120
+         */
+}
+
+void
+VteTerminalPrivate::SL(vte::parser::Sequence const& seq)
+{
+        /*
+         * SL - scroll left
+         *
+         * Arguments:
+         *   args[0]: number of character positions (presentation)
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.121
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::SLH(vte::parser::Sequence const& seq)
+{
+        /*
+         * SLH - set line home
+         *
+         * Arguments:
+         *   args[0]: position in the active line
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * References: ECMA-48 § 8.3.122
+         */
+}
+
+void
+VteTerminalPrivate::SLL(vte::parser::Sequence const& seq)
+{
+        /*
+         * SLL - set line limit
+         *
+         * Arguments:
+         *   args[0]: position in the active line
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * References: ECMA-48 § 8.3.123
+         */
+}
+
+void
+VteTerminalPrivate::SLS(vte::parser::Sequence const& seq)
+{
+        /*
+         * SLS - set line spacing
+         *
+         * Arguments:
+         *   args[0]: spacing (in the unit set by SSU)
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.124
+         *
+         * Not applicable in VTE.
+         */
+}
+
+void
+VteTerminalPrivate::SM_ECMA(vte::parser::Sequence const& seq)
+{
+        /*
+         * SM_ECMA - set-mode-ecma
+         *
+         * Defaults: none
+         *
+         * References: ECMA-48 § 8.3.125
+         */
+
+        set_mode_ecma(seq, true);
+}
+
+void
+VteTerminalPrivate::SM_DEC(vte::parser::Sequence const& seq)
+{
+        /*
+         * SM_DEC - set-mode-dec
+         * This is the same as SM_ECMA but for DEC modes.
+         *
+         * Defaults: none
+         *
+         * References: VT525
+         */
+
+        set_mode_private(seq, true);
+}
+
+void
+VteTerminalPrivate::SOH(vte::parser::Sequence const& seq)
+{
+        /*
+         * SOH - start of heading
+         *
+         * References: ECMA-48 § 8.3.127
+         */
+}
+
+void
+VteTerminalPrivate::SPA(vte::parser::Sequence const& seq)
+{
+        /*
+         * SPA - start of protected area
+         * Marks the start of an area of positions (presentation)
+         * that are protected; the end of the area will be
+         * marked by EPA.
+         *
+         * The contents of the area will be protected against
+         * alteration, transfer (depending on the GATM setting),
+         * and erasure (depending on the ERM setting).
+         *
+         * References: ECMA-48 § 8.3.129
+         */
+}
+
+void
+VteTerminalPrivate::SPD(vte::parser::Sequence const& seq)
+{
+        /*
+         * SPD - select presentation directions
+         *
+         * Arguments:
+         *   args[0]: line orientation, progression, character path
+         *     0 = horizontal, TTB, LTR
+         *     1 = vertical,   RTL, TTB
+         *     2 = vertical,   LTR, TTB
+         *     3 = horizontal, TTB, RTL
+         *     4 = vertical,   LTR, BTT
+         *     5 = horizontal, BTT, RTL
+         *     6 = horizontal, BTT, LTR
+         *     7 = vertical,   RTL, BTT
+         *
+         *   args[1]: effect
+         *     0 = implementation-defined
+         *     1 = ...
+         *     2 = ...
+         *
+         * Defaults:
+         *   args[0]: 0
+         *   args[1]: 0
+         *
+         * References: ECMA-48 § 8.3.130
+         */
+}
+
+void
+VteTerminalPrivate::SPH(vte::parser::Sequence const& seq)
+{
+        /*
+         * SPH - set page home
+         *
+         * Arguments:
+         *   args[0]: position in the active page
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * References: ECMA-48 § 8.3.131
+         */
+}
+
+void
+VteTerminalPrivate::SPI(vte::parser::Sequence const& seq)
+{
+        /*
+         * SPI - spacing increment
+         * Set line and character spacing for following text.
+         *
+         * Arguments:
+         *   args[0]: line spacing (in the unit set by SSU)
+         *   args[0]: character spacing (in the unit set by SSU)
+         *
+         * Defaults:
+         *   args[0]: no default
+         *   args[1]: no default
+         *
+         * References: ECMA-48 § 8.3.132
+         */
+}
+
+void
+VteTerminalPrivate::SPL(vte::parser::Sequence const& seq)
+{
+        /*
+         * SPL - set page limit
+         *
+         * Arguments:
+         *   args[0]: line position in the active page
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * Depending on DCSM, this function works on the presentation
+         * or data position.
+         *
+         * References: ECMA-48 § 8.3.133
+         */
+}
+
+void
+VteTerminalPrivate::SPQR(vte::parser::Sequence const& seq)
+{
+        /*
+         * SPQR - select print quality and rapidity
+         *
+         * Arguments:
+         *   args[0]:
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.134
+         */
+}
+
+void
+VteTerminalPrivate::SR(vte::parser::Sequence const& seq)
+{
+        /*
+         * SL - scroll right
+         *
+         * Arguments:
+         *   args[0]: number of character positions (presentation)
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.135
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::SRCS(vte::parser::Sequence const& seq)
+{
+        /*
+         * SRCS - set reduced character separation
+         *
+         * Arguments:
+         *   args[0]: spacing (in the unit set by SSU)
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.136
+         *
+         * Not applicable in VTE.
+         */
+}
+
+void
+VteTerminalPrivate::SRS(vte::parser::Sequence const& seq)
+{
+        /*
+         * SRS - start reversed string
+         *
+         * Arguments:
+         *   args[0]: direction
+         *     0 = End of reversed string
+         *     1 = Start of reversed string
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.137
+         */
+}
+
+void
+VteTerminalPrivate::SSA(vte::parser::Sequence const& seq)
+{
+        /*
+         * SSA - start of selected area
+         * Marks the start of an area of positions (presentation)
+         * that are selected for transfer; the end of the area will
+         * be marked by ESA.
+         *
+         * What will actually be transmitted depends on the setting
+         * of the GATM mode, and areas set by the DAQ and SPA/EPA
+         * functions.
+         *
+         * References: ECMA-48 § 8.3.138
+         */
+}
+
+void
+VteTerminalPrivate::SSU(vte::parser::Sequence const& seq)
+{
+        /*
+         * SSU - set size unit
+         *
+         * Arguments:
+         *   args[0]: unit
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.139
+         */
+}
+
+void
+VteTerminalPrivate::SSW(vte::parser::Sequence const& seq)
+{
+        /*
+         * SSW - set space width
+         *
+         * Arguments:
+         *   args[0]: width (in the unit set by SSU)
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.140
+         */
+}
+
+void
+VteTerminalPrivate::SS2(vte::parser::Sequence const& seq)
+{
+        /*
+         * SS2 - single-shift-2
+         * Temporarily map G2 into GL for the next graphics character.
+         *
+         * References: ECMA-35 § 8.4, 9.4
+         *             ECMA-48 § 8.3.141
+         *             VT525
+         */
+#if 0
+        screen->state.glt = &screen->g2;
+#endif
+}
+
+void
+VteTerminalPrivate::SS3(vte::parser::Sequence const& seq)
+{
+        /*
+         * SS3 - single-shift-3
+         * Temporarily map G3 into GL for the next graphics character
+         *
+         * References: ECMA-35 § 8.4, 9.4
+         *             ECMA-48 § 8.3.142
+         *             VT525
+         */
+#if 0
+        screen->state.glt = &screen->g3;
+#endif
+}
+
+void
+VteTerminalPrivate::ST(vte::parser::Sequence const& seq)
+{
+        /*
+         * ST - string-terminator
+         * The string-terminator is usually part of control-sequences and
+         * handled by the parser. In all other situations it is silently
+         * ignored.
+         *
+         * References: ECMA-48 § 8.3.143
+         */
+}
+
+void
+VteTerminalPrivate::STAB(vte::parser::Sequence const& seq)
+{
+        /*
+         * STAB - selective tabulation
+         *
+         * Arguments:
+         *   args[0]:
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.144
+         *             ITU-T Rec. T.416 (Open Document Architecture)
+         */
+}
+
+void
+VteTerminalPrivate::STS(vte::parser::Sequence const& seq)
+{
+        /*
+         * STS - set transmit state
+         *
+         * References: ECMA-48 § 8.3.145
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::STX(vte::parser::Sequence const& seq)
+{
+        /*
+         * STX - start of text
+         *
+         * References: ECMA-48 § 8.3.146
+         *             ISO 1745
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::SU(vte::parser::Sequence const& seq)
+{
+        /*
+         * SU - scroll-up / pan down
+         * Scrolls up a number of lines (presentation).
+         *
+         * Arguments:
+         *   args[0]: number of lines to scroll
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: EMCA-48 § 8.3.147
+         *             VT525
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        vte_page_scroll_up(screen->page,
+                              num,
+                              &screen->state.attr,
+                              screen->age,
+                              screen->history);
+#endif
+
+        auto value = std::max(seq.collect1(0, 1), int(1));
+        scroll_text(-value);
+}
+
+void
+VteTerminalPrivate::SUB(vte::parser::Sequence const& seq)
+{
+        /*
+         * SUB - substitute
+         * Cancel the current control-sequence and print a replacement
+         * character. Our parser already handles this so all we have to do is
+         * print the replacement character.
+         *
+         * References: ECMA-48 § 8.3.148
+         */
+
+        insert_char(0xfffdu, false, true);
+}
+
+void
+VteTerminalPrivate::SVS(vte::parser::Sequence const& seq)
+{
+        /*
+         * SVS - select line spacing
+         *
+         * Arguments:
+         *   args[0]: spacing
+         *     0 = ...
+         *     ...
+         *     9 = ...
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.149
+         */
+}
+
+void
+VteTerminalPrivate::SYN(vte::parser::Sequence const& seq)
+{
+        /*
+         * SYN - synchronous idle
+         *
+         * References: ECMA-48 § 8.3.150
+         *             ISO 1745
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::TAC(vte::parser::Sequence const& seq)
+{
+        /*
+         * TAC - tabulation aligned centre
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.151
+         */
+}
+
+void
+VteTerminalPrivate::TALE(vte::parser::Sequence const& seq)
+{
+        /*
+         * TALE - tabulation aligned leading edge
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.152
+         */
+}
+
+void
+VteTerminalPrivate::TATE(vte::parser::Sequence const& seq)
+{
+        /*
+         * TATE - tabulation aligned trailing edge
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.153
+         */
+}
+
+void
+VteTerminalPrivate::TBC(vte::parser::Sequence const& seq)
+{
+        /*
+         * TBC - tab-clear
+         * Clears tab stops.
+         *
+         * Arguments:
+         *   args[0]: mode
+         *
+         * Defaults:
+         *   args[0]: 0
+         *
+         * References: ECMA-48 § 8.3.154
+         */
+
+        auto const param = seq.collect1(0);
+        switch (param) {
+        case -1:
+        case 0:
+                /* Clear character tabstop at the current presentation position */
+                m_tabstops.unset(m_screen->cursor.col);
+                break;
+        case 1:
+                /* Clear line tabstop at the current line */
                 break;
         case 2:
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Iconifying window.\n");
-                emit_iconify_window();
+                /* Clear all character tabstops in the current line */
+                /* NOTE: vttest issues this but claims it's a 'no-op' */
+                m_tabstops.clear();
                 break;
         case 3:
-                if ((arg1 != -1) && (arg2 != -1)) {
-                        _vte_debug_print(VTE_DEBUG_PARSE,
-                                         "Moving window to "
-                                         "%ld,%ld.\n", arg1, arg2);
-                        emit_move_window(arg1, arg2);
-                }
+                /* Clear all character tabstops */
+                m_tabstops.clear();
                 break;
         case 4:
-                if ((arg1 != -1) && (arg2 != -1)) {
-                        _vte_debug_print(VTE_DEBUG_PARSE,
-                                         "Resizing window "
-                                         "(to %ldx%ld pixels, grid size %ldx%ld).\n",
-                                         arg2, arg1,
-                                         arg2 / m_cell_width,
-                                         arg1 / m_cell_height);
-                        emit_resize_window(arg2 / m_cell_width,
-                                           arg1 / m_cell_height);
-                }
+                /* Clear all line tabstops */
                 break;
         case 5:
-                _vte_debug_print(VTE_DEBUG_PARSE, "Raising window.\n");
+                /* Clear all (character and line) tabstops */
+                m_tabstops.clear();
+                break;
+        default:
+                break;
+	}
+}
+
+void
+VteTerminalPrivate::TCC(vte::parser::Sequence const& seq)
+{
+        /*
+         * TCC - tabulation centred on character
+         *
+         * Defaults:
+         *   args[0]: no default
+         *   args[1]: 32 (SPACE)
+         *
+         * References: ECMA-48 § 8.3.155
+         */
+}
+
+void
+VteTerminalPrivate::TSR(vte::parser::Sequence const& seq)
+{
+        /*
+         * TSR - tabulation stop remove
+         * This clears a tab stop at position @arg[0] in the active line (presentation),
+         * and on any lines below it.
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.156
+         */
+
+        auto const pos = seq.collect1(0);
+        if (pos < 0 || pos >= m_column_count)
+                return;
+
+        m_tabstops.unset(pos);
+}
+
+void
+VteTerminalPrivate::TSS(vte::parser::Sequence const& seq)
+{
+        /*
+         * TSS - thin space specification
+         *
+         * Arguments:
+         *   args[0]: width (in the unit set by SSU)
+         *
+         * Defaults:
+         *   args[0]: no default
+         *
+         * References: ECMA-48 § 8.3.157
+         *
+         * Not applicable in VTE.
+         */
+}
+
+void
+VteTerminalPrivate::VPA(vte::parser::Sequence const& seq)
+{
+        /*
+         * VPA - vertical line position absolute
+         * Moves the cursor to the specified line on the current column (data).
+         *
+         * Arguments:
+         *   args[0]: line number
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.158
+         *             VT525
+         */
+#if 0
+        unsigned int pos = 1;
+
+        if (seq->args[0] > 0)
+                pos = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_set_rel(screen, screen->state.cursor_x, pos - 1);
+#endif
+
+        // FIXMEchpe shouldn't we ensure_cursor_is_onscreen AFTER setting the new cursor row?
+        ensure_cursor_is_onscreen();
+
+        auto value = seq.collect1(0, 1, 1, m_row_count);
+        set_cursor_row1(value);
+}
+
+void
+VteTerminalPrivate::VPB(vte::parser::Sequence const& seq)
+{
+        /*
+         * VPB - line position backward
+         * Moves the cursor up the specified number of lines on
+         * the current column (data).
+         *
+         * Arguments:
+         *   args[0]: line number
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.159
+         *             VT525
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_down(screen, num, false);
+#endif
+}
+
+void
+VteTerminalPrivate::VPR(vte::parser::Sequence const& seq)
+{
+        /*
+         * VPR - vertical line position relative
+         * Moves the cursor down the specified number of lines
+         * on the current column (data).
+         *
+         * Arguments:
+         *   args[0]: line number
+         *
+         * Defaults:
+         *   args[0]: 1
+         *
+         * References: ECMA-48 § 8.3.160
+         *             VT525
+         */
+#if 0
+        unsigned int num = 1;
+
+        if (seq->args[0] > 0)
+                num = seq->args[0];
+
+        screen_cursor_clear_wrap(screen);
+        screen_cursor_down(screen, num, false);
+#endif
+}
+
+void
+VteTerminalPrivate::VT(vte::parser::Sequence const& seq)
+{
+        /*
+         * VT - vertical-tab
+         * This causes a vertical jump by one line. Terminals treat it exactly
+         * the same as LF.
+         *
+         * References: ECMA-48 § 8.3.161
+         */
+
+        LF(seq);
+}
+
+void
+VteTerminalPrivate::VTS(vte::parser::Sequence const& seq)
+{
+        /*
+         * VTS - line tabulation set
+         * Sets a tabstop in the active line (presentation).
+         *
+         * References: ECMA-48 § 8.3.162
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::WYCAA(vte::parser::Sequence const& seq)
+{
+        /*
+         * WYCAA - redefine character display attribute association
+         *
+         * Arguments:
+         *   args[0]: mode
+         *
+         * Defaults:
+         *   args[0]: no defaults
+         *
+         * Probably not worth implementing.
+         *
+         * References: WY370
+         */
+
+        switch (seq.collect1(0)) {
+        case -1:
+                break;
+
+        case 0 ... 47:
+                /* WYCAA - redefine character attribute association
+                 *
+                 * Arguments:
+                 *   args[0]: character attribute association to be set (0…47)
+                 *   args[1]: palette color index for foreground color (0…64)
+                 *   args[2]: palette color index for background color (0…64)
+                 *   args[3]: new definition for the attribute association @args[0]
+                 *
+                 * Defaults:
+                 *   args[0]: ?
+                 *   args[1]: ?
+                 *   args[2]: ?
+                 *   args[3]: ?
+                 */
+                break;
+
+        case 48:
+                /* WYCOLOR - select foreground color palette
+                 *
+                 * Arguments:
+                 *   args[1]: color palette number 0…7
+                 *
+                 * Defaults:
+                 *   args[1]: ?
+                 */
+                break;
+
+        case 49:
+        case 51 ... 52:
+                /* WYCOLOR - select background (49)/screen border(51)/cursor(52) color
+                 * Selects the background (and screen border) color.
+                 *
+                 * Arguments:
+                 *   args[1]: palette color index 0…64
+                 *
+                 * Defaults:
+                 *   args[1]: ?
+                 */
+                break;
+
+        case 50:
+                /* WYCOLOR - restore fore- and background colors to set-up default */
+                break;
+
+        case 53:
+                /* WYSOVR - select overstrike position
+                 *
+                 * Arguments:
+                 *   args[1]: scanline number in the charcell (0=top, …bottom) to
+                 *            put the overstrike
+                 *
+                 * Defaults:
+                 *   args[1]:
+                 */
+                break;
+
+        case 54 ... 57:
+                /* WYCOLOR - select attributes and colors
+                 * for user status line (54), system status line(55),
+                 * replacement character(56), noneraseable character(57).
+                 *
+                 * Arguments:
+                 *   args[1]:
+                 *   args[2]:
+                 *
+                 * Defaults:
+                 *   args[1]:
+                 *   args[2]:
+                 */
+
+        case 58:
+                /* WYDTSET - set date and time */
+                break;
+
+        case 59:
+                /* WYDFPG - define page for session
+                 *
+                 * Arguments:
+                 *   args[1]:
+                 *   args[2]:
+                 *   args[3]:
+                 *   args[4]:
+                 *
+                 * Defaults:
+                 *   args[1]:
+                 *   args[2]:
+                 *   args[3]:
+                 *   args[4]:
+                 */
+                break;
+
+        case 60:
+                /* WYIND - restore default color index values */
+                break;
+
+        case 61 ... 62:
+        case 64 ... 65:
+                /* WYIND - set current fore/background color
+                 * Sets the current fore- (61, 64) or background (62, 65)
+                 * color for eraseable (61, 62) or noneraseable (64, 65)
+                 * characters.
+                 *
+                 * Also turns on color index mode.
+                 *
+                 * Arguments:
+                 *   args[1]: color index
+                 *
+                 * Defaults:
+                 *   args[1]: ?
+                 */
+                break;
+
+        case 63:
+                /* WYIND - turn color index mode on/off
+                 *
+                 * Arguments:
+                 *   args[1]: setting (0 = off, 1 = on)
+                 *
+                 * Defaults:
+                 *   args[1]: ?
+                 */
+                break;
+
+        case 66:
+                /* WYIND - redefine color index
+                 *
+                 * Arguments:
+                 *   args[1]: index
+                 *   args[2]: value
+                 *
+                 * Defaults:
+                 *   args[1]: ?
+                 *   args[2]: ?
+                 */
+                break;
+        }
+}
+
+void
+VteTerminalPrivate::WYDHL_BH(vte::parser::Sequence const& seq)
+{
+        /*
+         * WYDHL_BH - single width double height line: bottom half
+         *
+         * Probably not worth implementing.
+         *
+         * References: WY370
+         */
+}
+
+void
+VteTerminalPrivate::WYDHL_TH(vte::parser::Sequence const& seq)
+{
+        /*
+         * WYDHL_TH - single width double height line: top half
+         *
+         * Probably not worth implementing.
+         *
+         * References: WY370
+         */
+}
+
+void
+VteTerminalPrivate::WYSCRATE(vte::parser::Sequence const& seq)
+{
+        /*
+         * WYSCRATE - set smooth scroll rate
+         * Selects scrolling rate if DECSCLM is set.
+         *
+         * Probably not worth implementing.
+         *
+         * References: WY370
+         */
+}
+
+void
+VteTerminalPrivate::WYLSFNT(vte::parser::Sequence const& seq)
+{
+        /*
+         * WYLSFNT - load soft font
+         *
+         * Probably not worth implementing.
+         *
+         * References: WY370
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_IHMT(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_IHMT - xterm-initiate-highlight-mouse-tracking
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_MLHP(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_MLHP - xterm-memory-lock-hp-bugfix
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_MUHP(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_MUHP - xterm-memory-unlock-hp-bugfix
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_RPM(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_RPM - xterm-restore-private-mode
+         *
+         * Defaults: none
+         *
+         * References: XTERM
+         */
+
+        save_mode_private(seq, false);
+}
+
+void
+VteTerminalPrivate::XTERM_RQTCAP(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_TQTCAP - xterm request termcap/terminfo
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_RRV(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_RRV - xterm-reset-resource-value
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_RTM(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_RTM - xterm-reset-title-mode
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_SGFX(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_SGFX - xterm-sixel-graphics
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_SPM(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_SPM - xterm-set-private-mode
+         *
+         * Defaults: none
+         *
+         * References: XTERM
+         */
+
+        save_mode_private(seq, true);
+}
+
+void
+VteTerminalPrivate::XTERM_SRV(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_SRV - xterm-set-resource-value
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_STM(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_STM - xterm-set-title-mode
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_STCAP(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_STCAP - xterm set termcap/terminfo
+         *
+         * Probably not worth implementing.
+         */
+}
+
+void
+VteTerminalPrivate::XTERM_WM(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_WM - xterm-window-management
+         *
+         * Window manipulation control sequences.  Most of these are considered
+         * bad ideas, but they're implemented as signals which the application
+         * is free to ignore, so they're harmless.  Handle at most one action,
+         * see bug 741402.
+         *
+         * No parameter default values.
+         *
+         * References: XTERM
+         *             VT525
+         */
+
+        #if 0
+	char buf[128];
+        #endif
+
+        int param = seq.collect1(0);
+        switch (param) {
+        case -1:
+        case 0:
+                break;
+
+        case VTE_XTERM_WM_RESTORE_WINDOW:
+                _vte_debug_print(VTE_DEBUG_EMULATION, "Deiconifying window.\n");
+                emit_deiconify_window();
+                break;
+
+        case VTE_XTERM_WM_MINIMIZE_WINDOW:
+                _vte_debug_print(VTE_DEBUG_EMULATION, "Iconifying window.\n");
+                emit_iconify_window();
+                break;
+
+        case VTE_XTERM_WM_SET_WINDOW_POSITION: {
+                int pos_x = seq.collect1(1, 0);
+                int pos_y = seq.collect1(2, 0);
+
+                _vte_debug_print(VTE_DEBUG_EMULATION,
+                                 "Moving window to %d,%d.\n", pos_x, pos_y);
+                emit_move_window(pos_x, pos_y);
+                break;
+        }
+
+        case VTE_XTERM_WM_SET_WINDOW_SIZE_PIXELS: {
+                int width, height;
+                seq.collect(1, {&height, &width});
+
+                if (width != -1 && height != -1) {
+                        _vte_debug_print(VTE_DEBUG_EMULATION,
+                                         "Resizing window to %dx%d pixels, grid size %dx%d.\n",
+                                         width, height,
+                                         width / int(m_cell_height), height / int(m_cell_width));
+                        emit_resize_window(width / int(m_cell_height), height / int(m_cell_width));
+                }
+                break;
+        }
+
+        case VTE_XTERM_WM_RAISE_WINDOW:
+                _vte_debug_print(VTE_DEBUG_EMULATION, "Raising window.\n");
                 emit_raise_window();
                 break;
-        case 6:
-                _vte_debug_print(VTE_DEBUG_PARSE, "Lowering window.\n");
+
+        case VTE_XTERM_WM_LOWER_WINDOW:
+                _vte_debug_print(VTE_DEBUG_EMULATION, "Lowering window.\n");
                 emit_lower_window();
                 break;
-        case 7:
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Refreshing window.\n");
+
+        case VTE_XTERM_WM_REFRESH_WINDOW:
+                _vte_debug_print(VTE_DEBUG_EMULATION, "Refreshing window.\n");
                 invalidate_all();
                 emit_refresh_window();
                 break;
-        case 8:
-                if ((arg1 != -1) && (arg2 != -1)) {
-                        _vte_debug_print(VTE_DEBUG_PARSE,
-                                         "Resizing window "
-                                         "(to %ld columns, %ld rows).\n",
-                                         arg2, arg1);
-                        emit_resize_window(arg2, arg1);
+
+        case VTE_XTERM_WM_SET_WINDOW_SIZE_CELLS: {
+                int width, height;
+                seq.collect(1, {&height, &width});
+
+                if (width != -1 && height != -1) {
+                        _vte_debug_print(VTE_DEBUG_EMULATION,
+                                         "Resizing window to %d columns, %d rows.\n",
+                                         width, height);
+                        emit_resize_window(width, height);
                 }
                 break;
-        case 9:
-                switch (arg1) {
+        }
+
+        case VTE_XTERM_WM_MAXIMIZE_WINDOW:
+                switch (seq.collect1(1)) {
+                case -1: /* default */
                 case 0:
-                        _vte_debug_print(VTE_DEBUG_PARSE,
-                                         "Restoring window.\n");
+                        /* Restore */
+                        _vte_debug_print(VTE_DEBUG_EMULATION, "Restoring window.\n");
                         emit_restore_window();
                         break;
                 case 1:
-                        _vte_debug_print(VTE_DEBUG_PARSE,
-                                         "Maximizing window.\n");
+                        /* Maximise */
+                        _vte_debug_print(VTE_DEBUG_EMULATION, "Maximizing window.\n");
                         emit_maximize_window();
+                        break;
+                case 2:
+                        /* Maximise Vertically */
+                        break;
+                case 3:
+                        /* Maximise Horizontally */
                         break;
                 default:
                         break;
                 }
                 break;
-        case 11:
-                /* If we're unmapped, then we're iconified. */
-                g_snprintf(buf, sizeof(buf),
-                           _VTE_CAP_CSI "%dt",
-                           1 + !gtk_widget_get_mapped(m_widget));
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Reporting window state %s.\n",
-                                 gtk_widget_get_mapped(m_widget) ?
-                                 "non-iconified" : "iconified");
-                feed_child(buf, -1);
-                break;
-        case 13:
-                /* Send window location, in pixels. */
-                gdk_window_get_origin(gtk_widget_get_window(m_widget),
-                                      &width, &height);
-                g_snprintf(buf, sizeof(buf),
-                           _VTE_CAP_CSI "3;%d;%dt",
-                           width + m_padding.left,
-                           height + m_padding.top);
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Reporting window location"
-                                 "(%d++,%d++).\n",
-                                 width, height);
-                feed_child(buf, -1);
-                break;
-        case 14:
-                /* Send window size, in pixels. */
-                g_snprintf(buf, sizeof(buf),
-                           _VTE_CAP_CSI "4;%d;%dt",
-                           (int)(m_row_count * m_cell_height),
-                           (int)(m_column_count * m_cell_width));
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Reporting window size "
-                                 "(%dx%d)\n",
-                                 (int)(m_row_count * m_cell_height),
-                                 (int)(m_column_count * m_cell_width));
 
-                feed_child(buf, -1);
+        case VTE_XTERM_WM_FULLSCREEN_WINDOW:
                 break;
-        case 18:
+
+        case VTE_XTERM_WM_GET_WINDOW_STATE:
+                /* If we're unmapped, then we're iconified. */
+                _vte_debug_print(VTE_DEBUG_EMULATION,
+                                 "Reporting window state %siconified.\n",
+                                 gtk_widget_get_mapped(m_widget) ? "non-" : "");
+
+                reply(seq, VTE_REPLY_XTERM_WM,
+                      {gtk_widget_get_mapped(m_widget) ? 1 : 2});
+                break;
+
+        case VTE_XTERM_WM_GET_WINDOW_POSITION: {
+                /* Send window location, in pixels. */
+                /* FIXME: this is not supported on wayland; just hardwire
+                 * it to a fixed return always.
+                 */
+                int x0, y0;
+                gdk_window_get_origin(gtk_widget_get_window(m_widget), &x0, &y0);
+                _vte_debug_print(VTE_DEBUG_EMULATION,
+                                 "Reporting window location (%d,%d).\n", x0, y0);
+
+                reply(seq, VTE_REPLY_XTERM_WM,
+                      {3, x0 + m_padding.left, y0 + m_padding.top});
+                break;
+        }
+
+        case VTE_XTERM_WM_GET_WINDOW_SIZE_PIXELS: {
+                /* Send window size, in pixels. */
+                int width = m_row_count * m_cell_height;
+                int height = m_column_count * m_cell_width;
+                _vte_debug_print(VTE_DEBUG_EMULATION,
+                                 "Reporting window size (%dx%d)\n",
+                                 width, height);
+
+                reply(seq, VTE_REPLY_XTERM_WM, {4, height, width});
+                break;
+        }
+
+        case VTE_XTERM_WM_GET_WINDOW_SIZE_CELLS:
                 /* Send widget size, in cells. */
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Reporting widget size.\n");
-                g_snprintf(buf, sizeof(buf),
-                           _VTE_CAP_CSI "8;%ld;%ldt",
-                           m_row_count,
-                           m_column_count);
-                feed_child(buf, -1);
+                _vte_debug_print(VTE_DEBUG_EMULATION,
+                                 "Reporting widget size %ldx%ld\n",
+                                 m_row_count, m_column_count);
+
+                reply(seq, VTE_REPLY_XTERM_WM,
+                      {8, (int)m_row_count, (int)m_column_count});
                 break;
-        case 19:
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Reporting screen size.\n");
-                gscreen = gtk_widget_get_screen(m_widget);
-                height = gdk_screen_get_height(gscreen);
-                width = gdk_screen_get_width(gscreen);
-                g_snprintf(buf, sizeof(buf),
-                           _VTE_CAP_CSI "9;%ld;%ldt",
-                           height / m_cell_height,
-                           width / m_cell_width);
-                feed_child(buf, -1);
+
+        case VTE_XTERM_WM_GET_SCREEN_SIZE_CELLS: {
+                /* FIMXE: this should really report the monitor's workarea,
+                 * or even just a fixed value.
+                 */
+                auto gdkscreen = gtk_widget_get_screen(m_widget);
+                int height = gdk_screen_get_height(gdkscreen);
+                int width = gdk_screen_get_width(gdkscreen);
+                _vte_debug_print(VTE_DEBUG_EMULATION,
+                                 "Reporting screen size as %dx%d cells.\n",
+                                 height / int(m_cell_height), width / int(m_cell_width));
+
+                reply(seq, VTE_REPLY_XTERM_WM,
+                      {9, height / int(m_cell_height), width / int(m_cell_width)});
                 break;
-        case 20:
+        }
+
+        case VTE_XTERM_WM_GET_ICON_TITLE:
                 /* Report a static icon title, since the real
-                   icon title should NEVER be reported, as it
-                   creates a security vulnerability.  See
-                   http://marc.info/?l=bugtraq&m=104612710031920&w=2
-                   and CVE-2003-0070. */
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Reporting fake icon title.\n");
-                /* never use m_icon_title here! */
-                g_snprintf (buf, sizeof (buf),
-                            _VTE_CAP_OSC "LTerminal" _VTE_CAP_ST);
-                feed_child(buf, -1);
+                 * icon title should NEVER be reported, as it
+                 * creates a security vulnerability.  See
+                 * http://marc.info/?l=bugtraq&m=104612710031920&w=2
+                 * and CVE-2003-0070.
+                 */
+                _vte_debug_print(VTE_DEBUG_EMULATION,
+                                 "Reporting empty icon title.\n");
+
+                send(seq, vte::parser::u8SequenceBuilder{VTE_SEQ_OSC, "L"s});
                 break;
-        case 21:
+
+        case VTE_XTERM_WM_GET_WINDOW_TITLE:
                 /* Report a static window title, since the real
-                   window title should NEVER be reported, as it
-                   creates a security vulnerability.  See
-                   http://marc.info/?l=bugtraq&m=104612710031920&w=2
-                   and CVE-2003-0070. */
-                _vte_debug_print(VTE_DEBUG_PARSE,
-                                 "Reporting fake window title.\n");
-                /* never use m_window_title here! */
-                g_snprintf (buf, sizeof (buf),
-                            _VTE_CAP_OSC "lTerminal" _VTE_CAP_ST);
-                feed_child(buf, -1);
+                 * window title should NEVER be reported, as it
+                 * creates a security vulnerability.  See
+                 * http://marc.info/?l=bugtraq&m=104612710031920&w=2
+                 * and CVE-2003-0070.
+                 */
+                _vte_debug_print(VTE_DEBUG_EMULATION,
+                                 "Reporting empty window title.\n");
+
+                send(seq, vte::parser::u8SequenceBuilder{VTE_SEQ_OSC, "l"s});
                 break;
-        default:
-                if (param >= 24) {
-                        _vte_debug_print(VTE_DEBUG_PARSE,
-                                         "Resizing to %ld rows.\n",
-                                         param);
-                        /* Resize to the specified number of
-                         * rows. */
-                        emit_resize_window(m_column_count,
-                                           param);
+
+        case VTE_XTERM_WM_TITLE_STACK_PUSH:
+                switch (seq.collect1(1)) {
+                case -1:
+                case VTE_OSC_XTERM_SET_WINDOW_AND_ICON_TITLE:
+                case VTE_OSC_XTERM_SET_WINDOW_TITLE:
+                        if (m_window_title_stack.size() >= VTE_WINDOW_TITLE_STACK_MAX_DEPTH) {
+                                /* Drop the bottommost item */
+                                m_window_title_stack.erase(m_window_title_stack.cbegin());
+                        }
+
+                        if (m_window_title_changed)
+                                m_window_title_stack.emplace(m_window_title_stack.cend(),
+                                                             m_window_title_pending);
+                        else
+                                m_window_title_stack.emplace(m_window_title_stack.cend(),
+                                                             m_window_title);
+
+                        g_assert_cmpuint(m_window_title_stack.size(), <=, VTE_WINDOW_TITLE_STACK_MAX_DEPTH);
+                        break;
+
+                case VTE_OSC_XTERM_SET_ICON_TITLE:
+                default:
+                        break;
                 }
                 break;
+
+        case VTE_XTERM_WM_TITLE_STACK_POP:
+                switch (seq.collect1(1)) {
+                case -1:
+                case VTE_OSC_XTERM_SET_WINDOW_AND_ICON_TITLE:
+                case VTE_OSC_XTERM_SET_WINDOW_TITLE:
+                        if (m_window_title_stack.empty())
+                                break;
+
+                        m_window_title_changed = true;
+                        m_window_title_pending.swap(m_window_title_stack.back());
+                        m_window_title_stack.pop_back();
+                        break;
+
+                case VTE_OSC_XTERM_SET_ICON_TITLE:
+                default:
+                        break;
+                }
+                break;
+
+        default:
+                DECSLPP(seq);
+                break;
         }
-}
-
-/* Internal helper for setting/querying special colors */
-void
-VteTerminalPrivate::change_special_color(vte::parser::Params const& params,
-                                         int index,
-                                         int index_fallback,
-                                         const char *osc,
-                                         const char *terminator)
-{
-        char* name;
-        if (!params.string_at(0, name))
-                return;
-
-        vte::color::rgb color;
-
-		if (color.parse(name))
-			set_color(index, VTE_COLOR_SOURCE_ESCAPE, color);
-		else if (strcmp (name, "?") == 0) {
-			gchar buf[128];
-			auto c = get_color(index);
-			if (c == NULL && index_fallback != -1)
-				c = get_color(index_fallback);
-			g_assert(c != NULL);
-			g_snprintf (buf, sizeof (buf),
-				    _VTE_CAP_OSC "%s;rgb:%04x/%04x/%04x%s",
-				    osc, c->red, c->green, c->blue, terminator);
-			feed_child(buf, -1);
-		}
-}
-
-/* Change the bold color, BEL terminated */
-void
-VteTerminalPrivate::seq_change_bold_color_bel(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_BOLD_FG, VTE_DEFAULT_FG, "5;0", BEL);
-}
-
-/* Change the bold color, ST terminated */
-void
-VteTerminalPrivate::seq_change_bold_color_st(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_BOLD_FG, VTE_DEFAULT_FG, "5;0", ST);
-}
-
-/* Reset the bold color */
-void
-VteTerminalPrivate::seq_reset_bold_color(vte::parser::Params const& params)
-{
-        reset_color(VTE_BOLD_FG, VTE_COLOR_SOURCE_ESCAPE);
-}
-
-/* Change the default foreground cursor, BEL terminated */
-void
-VteTerminalPrivate::seq_change_foreground_color_bel(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_DEFAULT_FG, -1, "10", BEL);
-}
-
-/* Change the default foreground cursor, ST terminated */
-void
-VteTerminalPrivate::seq_change_foreground_color_st(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_DEFAULT_FG, -1, "10", ST);
-}
-
-/* Reset the default foreground color */
-void
-VteTerminalPrivate::seq_reset_foreground_color(vte::parser::Params const& params)
-{
-        reset_color(VTE_DEFAULT_FG, VTE_COLOR_SOURCE_ESCAPE);
-}
-
-/* Change the default background cursor, BEL terminated */
-void
-VteTerminalPrivate::seq_change_background_color_bel(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_DEFAULT_BG, -1, "11", BEL);
-}
-
-/* Change the default background cursor, ST terminated */
-void
-VteTerminalPrivate::seq_change_background_color_st(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_DEFAULT_BG, -1, "11", ST);
-}
-
-/* Reset the default background color */
-void
-VteTerminalPrivate::seq_reset_background_color(vte::parser::Params const& params)
-{
-        reset_color(VTE_DEFAULT_BG, VTE_COLOR_SOURCE_ESCAPE);
-}
-
-/* Change the color of the cursor background, BEL terminated */
-void
-VteTerminalPrivate::seq_change_cursor_background_color_bel(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_CURSOR_BG, VTE_DEFAULT_FG, "12", BEL);
-}
-
-/* Change the color of the cursor background, ST terminated */
-void
-VteTerminalPrivate::seq_change_cursor_background_color_st(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_CURSOR_BG, VTE_DEFAULT_FG, "12", ST);
-}
-
-/* Reset the color of the cursor */
-void
-VteTerminalPrivate::seq_reset_cursor_background_color(vte::parser::Params const& params)
-{
-        reset_color(VTE_CURSOR_BG, VTE_COLOR_SOURCE_ESCAPE);
-}
-
-/* Change the highlight background color, BEL terminated */
-void
-VteTerminalPrivate::seq_change_highlight_background_color_bel(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_HIGHLIGHT_BG, VTE_DEFAULT_FG, "17", BEL);
-}
-
-/* Change the highlight background color, ST terminated */
-void
-VteTerminalPrivate::seq_change_highlight_background_color_st(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_HIGHLIGHT_BG, VTE_DEFAULT_FG, "17", ST);
-}
-
-/* Reset the highlight background color */
-void
-VteTerminalPrivate::seq_reset_highlight_background_color(vte::parser::Params const& params)
-{
-        reset_color(VTE_HIGHLIGHT_BG, VTE_COLOR_SOURCE_ESCAPE);
-}
-
-/* Change the highlight foreground color, BEL terminated */
-void
-VteTerminalPrivate::seq_change_highlight_foreground_color_bel(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_HIGHLIGHT_FG, VTE_DEFAULT_BG, "19", BEL);
-}
-
-/* Change the highlight foreground color, ST terminated */
-void
-VteTerminalPrivate::seq_change_highlight_foreground_color_st(vte::parser::Params const& params)
-{
-        change_special_color(params, VTE_HIGHLIGHT_FG, VTE_DEFAULT_BG, "19", ST);
-}
-
-/* Reset the highlight foreground color */
-void
-VteTerminalPrivate::seq_reset_highlight_foreground_color(vte::parser::Params const& params)
-{
-        reset_color(VTE_HIGHLIGHT_FG, VTE_COLOR_SOURCE_ESCAPE);
-}
-
-/* URXVT generic OSC 777 */
-
-void
-VteTerminalPrivate::seq_urxvt_777(vte::parser::Params const& params)
-{
-        /* Accept but ignore this for compatibility with downstream-patched vte (bug #711059)*/
-}
-
-/* iterm2 OSC 133 & 1337 */
-
-void
-VteTerminalPrivate::seq_iterm2_133(vte::parser::Params const& params)
-{
-        /* Accept but ignore this for compatibility when sshing to an osx host
-         * where the iterm2 integration is loaded even when not actually using
-         * iterm2.
-         */
-}
-
-void
-VteTerminalPrivate::seq_iterm2_1337(vte::parser::Params const& params)
-{
-        /* Accept but ignore this for compatibility when sshing to an osx host
-         * where the iterm2 integration is loaded even when not actually using
-         * iterm2.
-         */
-}
-
-#define UNIMPLEMENTED_SEQUENCE_HANDLER(name) \
-        void \
-        VteTerminalPrivate::seq_ ## name (vte::parser::Params const& params) \
-        { \
-                static bool warned = false; \
-                if (!warned) { \
-                        _vte_debug_print(VTE_DEBUG_PARSE, \
-                                         "Unimplemented handler for control sequence `%s'.\n", \
-                                         "name"); \
-                        warned = true; \
-                } \
-        }
-
-UNIMPLEMENTED_SEQUENCE_HANDLER(ansi_conformance_level_1)
-UNIMPLEMENTED_SEQUENCE_HANDLER(ansi_conformance_level_2)
-UNIMPLEMENTED_SEQUENCE_HANDLER(ansi_conformance_level_3)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_font_name)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_font_number)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_logfile)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_mouse_cursor_background_color_bel)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_mouse_cursor_background_color_st)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_mouse_cursor_foreground_color_bel)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_mouse_cursor_foreground_color_st)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_tek_background_color_bel)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_tek_background_color_st)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_tek_cursor_color_bel)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_tek_cursor_color_st)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_tek_foreground_color_bel)
-UNIMPLEMENTED_SEQUENCE_HANDLER(change_tek_foreground_color_st)
-UNIMPLEMENTED_SEQUENCE_HANDLER(cursor_lower_left)
-UNIMPLEMENTED_SEQUENCE_HANDLER(dec_media_copy)
-UNIMPLEMENTED_SEQUENCE_HANDLER(default_character_set)
-UNIMPLEMENTED_SEQUENCE_HANDLER(device_control_string)
-UNIMPLEMENTED_SEQUENCE_HANDLER(double_height_bottom_half)
-UNIMPLEMENTED_SEQUENCE_HANDLER(double_height_top_half)
-UNIMPLEMENTED_SEQUENCE_HANDLER(double_width)
-UNIMPLEMENTED_SEQUENCE_HANDLER(eight_bit_controls)
-UNIMPLEMENTED_SEQUENCE_HANDLER(enable_filter_rectangle)
-UNIMPLEMENTED_SEQUENCE_HANDLER(enable_locator_reporting)
-UNIMPLEMENTED_SEQUENCE_HANDLER(end_of_guarded_area)
-UNIMPLEMENTED_SEQUENCE_HANDLER(initiate_hilite_mouse_tracking)
-UNIMPLEMENTED_SEQUENCE_HANDLER(invoke_g1_character_set_as_gr)
-UNIMPLEMENTED_SEQUENCE_HANDLER(invoke_g2_character_set)
-UNIMPLEMENTED_SEQUENCE_HANDLER(invoke_g2_character_set_as_gr)
-UNIMPLEMENTED_SEQUENCE_HANDLER(invoke_g3_character_set)
-UNIMPLEMENTED_SEQUENCE_HANDLER(invoke_g3_character_set_as_gr)
-UNIMPLEMENTED_SEQUENCE_HANDLER(linux_console_cursor_attributes)
-UNIMPLEMENTED_SEQUENCE_HANDLER(media_copy)
-UNIMPLEMENTED_SEQUENCE_HANDLER(memory_lock)
-UNIMPLEMENTED_SEQUENCE_HANDLER(memory_unlock)
-UNIMPLEMENTED_SEQUENCE_HANDLER(request_locator_position)
-UNIMPLEMENTED_SEQUENCE_HANDLER(reset_mouse_cursor_foreground_color)
-UNIMPLEMENTED_SEQUENCE_HANDLER(reset_mouse_cursor_background_color)
-UNIMPLEMENTED_SEQUENCE_HANDLER(reset_tek_background_color)
-UNIMPLEMENTED_SEQUENCE_HANDLER(reset_tek_cursor_color)
-UNIMPLEMENTED_SEQUENCE_HANDLER(reset_tek_foreground_color)
-UNIMPLEMENTED_SEQUENCE_HANDLER(select_character_protection)
-UNIMPLEMENTED_SEQUENCE_HANDLER(select_locator_events)
-UNIMPLEMENTED_SEQUENCE_HANDLER(selective_erase_in_display)
-UNIMPLEMENTED_SEQUENCE_HANDLER(selective_erase_in_line)
-UNIMPLEMENTED_SEQUENCE_HANDLER(send_tertiary_device_attributes)
-UNIMPLEMENTED_SEQUENCE_HANDLER(set_conformance_level)
-UNIMPLEMENTED_SEQUENCE_HANDLER(set_text_property_21)
-UNIMPLEMENTED_SEQUENCE_HANDLER(set_text_property_2L)
-UNIMPLEMENTED_SEQUENCE_HANDLER(set_xproperty)
-UNIMPLEMENTED_SEQUENCE_HANDLER(seven_bit_controls)
-UNIMPLEMENTED_SEQUENCE_HANDLER(single_shift_g2)
-UNIMPLEMENTED_SEQUENCE_HANDLER(single_shift_g3)
-UNIMPLEMENTED_SEQUENCE_HANDLER(single_width)
-UNIMPLEMENTED_SEQUENCE_HANDLER(start_of_guarded_area)
-UNIMPLEMENTED_SEQUENCE_HANDLER(start_or_end_of_string)
-UNIMPLEMENTED_SEQUENCE_HANDLER(utf_8_character_set)
-
-#undef UNIMPLEMENTED_UNIMPLEMENTED_SEQUENCE_HANDLER
-
-vte_matcher_entry_t const*
-_vte_get_matcher_entries(unsigned int* n_entries)
-{
-#include "caps-list.hh"
-        *n_entries = G_N_ELEMENTS (entries);
-        return entries;
 }

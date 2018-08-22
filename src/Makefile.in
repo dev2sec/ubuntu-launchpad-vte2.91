@@ -93,13 +93,16 @@ POST_UNINSTALL = :
 build_triplet = @build@
 host_triplet = @host@
 bin_PROGRAMS =
-noinst_PROGRAMS = interpret$(EXEEXT) slowcat$(EXEEXT)
+noinst_PROGRAMS = parser-cat$(EXEEXT) slowcat$(EXEEXT) \
+	test-modes$(EXEEXT) test-tabstops$(EXEEXT) \
+	test-parser$(EXEEXT) test-refptr$(EXEEXT)
 check_PROGRAMS = dumpkeys$(EXEEXT) reaper$(EXEEXT) \
 	reflect-text-view$(EXEEXT) reflect-vte$(EXEEXT) mev$(EXEEXT) \
 	xticker$(EXEEXT) vteconv$(EXEEXT) vtestream-file$(EXEEXT) \
 	test-vtetypes$(EXEEXT)
-TESTS = reaper$(EXEEXT) test-vtetypes$(EXEEXT) vteconv$(EXEEXT) \
-	vtestream-file$(EXEEXT) $(am__EXEEXT_1)
+TESTS = test-modes$(EXEEXT) test-parser$(EXEEXT) test-refptr$(EXEEXT) \
+	test-tabstops$(EXEEXT) reaper$(EXEEXT) test-vtetypes$(EXEEXT) \
+	vteconv$(EXEEXT) vtestream-file$(EXEEXT) $(am__EXEEXT_1)
 subdir = src
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/m4/attributes.m4 \
@@ -153,11 +156,10 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_DEPENDENCIES =  \
 am_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_OBJECTS = libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.lo \
-	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.lo \
+	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo \
-	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteaccess.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.lo \
@@ -194,21 +196,20 @@ dumpkeys_DEPENDENCIES = $(am__DEPENDENCIES_1)
 dumpkeys_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
 	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(dumpkeys_CFLAGS) \
 	$(CFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
-am_interpret_OBJECTS = interpret-debug.$(OBJEXT) \
-	interpret-iso2022.$(OBJEXT) interpret-matcher.$(OBJEXT) \
-	interpret-table.$(OBJEXT) interpret-vteconv.$(OBJEXT) \
-	interpret-interpret.$(OBJEXT)
-interpret_OBJECTS = $(am_interpret_OBJECTS)
-interpret_DEPENDENCIES = $(am__DEPENDENCIES_1) $(am__DEPENDENCIES_1)
-interpret_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) \
-	$(LIBTOOLFLAGS) --mode=link $(CXXLD) $(interpret_CXXFLAGS) \
-	$(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
 am_mev_OBJECTS = mev-mev.$(OBJEXT)
 mev_OBJECTS = $(am_mev_OBJECTS)
 mev_DEPENDENCIES = $(am__DEPENDENCIES_1)
 mev_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
 	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(mev_CFLAGS) $(CFLAGS) \
 	$(AM_LDFLAGS) $(LDFLAGS) -o $@
+am_parser_cat_OBJECTS = parser_cat-debug.$(OBJEXT) \
+	parser_cat-iso2022.$(OBJEXT) parser_cat-parser.$(OBJEXT) \
+	parser_cat-parser-cat.$(OBJEXT) parser_cat-vteconv.$(OBJEXT)
+parser_cat_OBJECTS = $(am_parser_cat_OBJECTS)
+parser_cat_DEPENDENCIES = $(am__DEPENDENCIES_1)
+parser_cat_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(CXXLD) $(parser_cat_CXXFLAGS) \
+	$(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
 am_reaper_OBJECTS = reaper-debug.$(OBJEXT) reaper-reaper.$(OBJEXT)
 reaper_OBJECTS = $(am_reaper_OBJECTS)
 reaper_DEPENDENCIES = $(am__DEPENDENCIES_1)
@@ -235,6 +236,32 @@ slowcat_DEPENDENCIES = $(am__DEPENDENCIES_1)
 slowcat_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
 	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(slowcat_CFLAGS) \
 	$(CFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
+am_test_modes_OBJECTS = test_modes-modes-test.$(OBJEXT)
+test_modes_OBJECTS = $(am_test_modes_OBJECTS)
+test_modes_DEPENDENCIES = $(am__DEPENDENCIES_1)
+test_modes_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(CXXLD) $(test_modes_CXXFLAGS) \
+	$(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
+am_test_parser_OBJECTS = test_parser-parser-test.$(OBJEXT) \
+	test_parser-parser.$(OBJEXT)
+test_parser_OBJECTS = $(am_test_parser_OBJECTS)
+test_parser_DEPENDENCIES = $(am__DEPENDENCIES_1)
+test_parser_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(CXXLD) $(test_parser_CXXFLAGS) \
+	$(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
+am_test_refptr_OBJECTS = test_refptr-refptr-test.$(OBJEXT)
+test_refptr_OBJECTS = $(am_test_refptr_OBJECTS)
+test_refptr_DEPENDENCIES = $(am__DEPENDENCIES_1)
+test_refptr_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(CXXLD) $(test_refptr_CXXFLAGS) \
+	$(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
+am_test_tabstops_OBJECTS = test_tabstops-tabstops-test.$(OBJEXT)
+test_tabstops_OBJECTS = $(am_test_tabstops_OBJECTS)
+test_tabstops_DEPENDENCIES = $(am__DEPENDENCIES_1)
+test_tabstops_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX \
+	$(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=link $(CXXLD) \
+	$(test_tabstops_CXXFLAGS) $(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) \
+	-o $@
 am_test_vtetypes_OBJECTS = test_vtetypes-vtetypes.$(OBJEXT)
 test_vtetypes_OBJECTS = $(am_test_vtetypes_OBJECTS)
 test_vtetypes_DEPENDENCIES = $(am__DEPENDENCIES_1)
@@ -318,16 +345,20 @@ am__v_CXXLD_1 =
 SOURCES = $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(EXTRA_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(nodist_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
-	$(dumpkeys_SOURCES) $(interpret_SOURCES) $(mev_SOURCES) \
+	$(dumpkeys_SOURCES) $(mev_SOURCES) $(parser_cat_SOURCES) \
 	$(reaper_SOURCES) $(reflect_text_view_SOURCES) \
 	$(reflect_vte_SOURCES) $(slowcat_SOURCES) \
+	$(test_modes_SOURCES) $(test_parser_SOURCES) \
+	$(test_refptr_SOURCES) $(test_tabstops_SOURCES) \
 	$(test_vtetypes_SOURCES) $(vteconv_SOURCES) \
 	$(vtestream_file_SOURCES) $(xticker_SOURCES)
 DIST_SOURCES = $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(EXTRA_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
-	$(dumpkeys_SOURCES) $(interpret_SOURCES) $(mev_SOURCES) \
+	$(dumpkeys_SOURCES) $(mev_SOURCES) $(parser_cat_SOURCES) \
 	$(reaper_SOURCES) $(reflect_text_view_SOURCES) \
 	$(reflect_vte_SOURCES) $(slowcat_SOURCES) \
+	$(test_modes_SOURCES) $(test_parser_SOURCES) \
+	$(test_refptr_SOURCES) $(test_tabstops_SOURCES) \
 	$(test_vtetypes_SOURCES) $(vteconv_SOURCES) \
 	$(vtestream_file_SOURCES) $(xticker_SOURCES)
 RECURSIVE_TARGETS = all-recursive check-recursive cscopelist-recursive \
@@ -646,7 +677,7 @@ GTK_API_VERSION = @GTK_API_VERSION@
 GTK_CFLAGS = @GTK_CFLAGS@
 GTK_LIBS = @GTK_LIBS@
 GTK_PREFIX = @GTK_PREFIX@
-HAVE_CXX11 = @HAVE_CXX11@
+HAVE_CXX14 = @HAVE_CXX14@
 HTML_DIR = @HTML_DIR@
 INSTALL = @INSTALL@
 INSTALL_DATA = @INSTALL_DATA@
@@ -796,8 +827,7 @@ SUBDIRS = . app
 CLEANFILES = $(BUILT_SOURCES) stamp-vtetypebuiltins.h
 DISTCLEANFILES = 
 MAINTAINERCLEANFILES = 
-EXTRA_DIST = box_drawing.txt box_drawing_generate.sh iso2022.txt \
-	$(noinst_SCRIPTS)
+EXTRA_DIST = box_drawing.txt box_drawing_generate.sh $(noinst_SCRIPTS)
 
 # The library
 headerdir = $(includedir)/vte-$(VTE_API_VERSION)/vte
@@ -837,7 +867,7 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	attr.hh \
 	buffer.h \
 	caps.hh \
-	caps-list.hh \
+	cell.hh \
 	color-triple.hh \
 	debug.cc \
 	debug.h \
@@ -845,15 +875,29 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	iso2022.h \
 	keymap.cc \
 	keymap.h \
-	matcher.cc \
-	matcher.hh \
+	modes.hh \
+	modes-ecma.hh \
+	modes-private.hh \
+	parser.cc \
+	parser.hh \
+	parser-arg.hh \
+	parser-charset.hh \
+	parser-charset-tables.hh \
+	parser-cmd.hh \
+	parser-c01.hh \
+	parser-csi.hh \
+	parser-dcs.hh \
+	parser-esc.hh \
+	parser-glue.hh \
+	parser-osc.hh \
+	parser-reply.hh \
+	parser-string.hh \
 	pty.cc \
 	reaper.cc \
 	reaper.hh \
+	refptr.hh \
 	ring.cc \
-	ring.h \
-	table.cc \
-	table.hh \
+	ring.hh \
 	vte.cc \
 	vteaccess.cc \
 	vteaccess.h \
@@ -870,11 +914,10 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	vteregex.cc \
 	vteregexinternal.hh \
 	vterowdata.cc \
-	vterowdata.h \
+	vterowdata.hh \
 	vtespawn.cc \
 	vtespawn.hh \
 	vteseq.cc \
-	vteseq-list.hh \
 	vtestream.cc \
 	vtestream.h \
 	vtestream-base.h \
@@ -905,6 +948,7 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS = \
 	-DLOCALEDIR='"$(localedir)"' \
 	-DGLIB_DISABLE_DEPRECATION_WARNINGS \
 	-DVTE_COMPILATION \
+	-UPARSER_INCLUDE_NOP \
 	-I$(builddir)/vte \
 	-I$(srcdir)/vte \
 	$(AM_CPPFLAGS)
@@ -962,44 +1006,48 @@ reflect_vte_CPPFLAGS = -DUSE_VTE -I$(builddir)/vte -I$(srcdir)/vte $(AM_CPPFLAGS
 reflect_vte_CFLAGS = $(VTE_CFLAGS) $(AM_CFLAGS)
 reflect_vte_SOURCES = reflect.c
 reflect_vte_LDADD = libvte-$(VTE_API_VERSION).la $(VTE_LIBS)
-interpret_SOURCES = \
+parser_cat_SOURCES = \
 	buffer.h \
 	caps.hh \
-	caps-list.hh \
 	debug.cc \
 	debug.h \
 	iso2022.cc \
 	iso2022.h \
-	matcher.cc \
-	matcher.hh \
-	table.cc \
-	table.hh \
+	parser.cc \
+	parser.hh \
+	parser-arg.hh \
+	parser-charset.hh \
+	parser-charset-tables.hh \
+	parser-cmd.hh \
+	parser-c01.hh \
+	parser-csi.hh \
+	parser-dcs.hh \
+	parser-esc.hh \
+	parser-glue.hh \
+	parser-osc.hh \
+	parser-reply.hh \
+	parser-string.hh \
+	parser-cat.cc \
 	vteconv.cc \
 	vteconv.h \
-	interpret.cc
+	$(NULL)
 
-interpret_CPPFLAGS = \
-	-DINTERPRET_MAIN \
-	-DVTE_API_VERSION=\"$(VTE_API_VERSION)\" \
+parser_cat_CPPFLAGS = \
 	-I$(builddir) \
 	-I$(srcdir) \
+	-DPARSER_INCLUDE_NOP \
 	$(AM_CPPFLAGS)
 
-interpret_CFLAGS = \
+parser_cat_CFLAGS = \
 	$(GLIB_CFLAGS) \
-	$(GOBJECT_CFLAGS) \
-	$(GTK_CFLAGS) \
 	$(AM_CFLAGS)
 
-interpret_CXXFLAGS = \
+parser_cat_CXXFLAGS = \
 	$(GLIB_CFLAGS) \
-	$(GOBJECT_CFLAGS) \
-	$(GTK_CFLAGS) \
 	$(AM_CXXFLAGS)
 
-interpret_LDADD = \
-	$(GLIB_LIBS) \
-	$(GOBJECT_LIBS)
+parser_cat_LDADD = \
+	$(GLIB_LIBS)
 
 slowcat_SOURCES = \
 	slowcat.c \
@@ -1008,6 +1056,94 @@ slowcat_SOURCES = \
 slowcat_CPPFLAGS = -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
 slowcat_CFLAGS = $(GLIB_CFLAGS) $(AM_CFLAGS)
 slowcat_LDADD = $(GLIB_LIBS)
+test_parser_SOURCES = \
+	parser-test.cc \
+	parser.cc \
+	parser.hh \
+	parser-arg.hh \
+	parser-charset.hh \
+	parser-charset-tables.hh \
+	parser-cmd.hh \
+	parser-c01.hh \
+	parser-csi.hh \
+	parser-dcs.hh \
+	parser-esc.hh \
+	parser-glue.hh \
+	parser-osc.hh \
+	parser-reply.hh \
+	parser-string.hh \
+	$(NULL)
+
+test_parser_CPPFLAGS = \
+	-I$(builddir) \
+	-I$(srcdir) \
+	-DPARSER_INCLUDE_NOP \
+	$(AM_CPPFLAGS)
+
+test_parser_CXXFLAGS = \
+	$(VTE_CFLAGS) \
+	$(AM_CXXFLAGS)
+
+test_parser_LDADD = \
+	$(VTE_LIBS) \
+	$(NULL)
+
+test_modes_SOURCES = \
+	modes-test.cc \
+	modes.hh \
+	modes-ecma.hh \
+	modes-private.hh \
+	$(NULL)
+
+test_modes_CPPFLAGS = \
+	-I$(builddir) \
+	-I$(srcdir) \
+	$(AM_CPPFLAGS)
+
+test_modes_CXXFLAGS = \
+	$(GLIB_CFLAGS) \
+	$(AM_CXXFLAGS)
+
+test_modes_LDADD = \
+	$(GLIB_LIBS) \
+	$(NULL)
+
+test_tabstops_SOURCES = \
+	tabstops-test.cc \
+	tabstops.hh \
+	$(NULL)
+
+test_tabstops_CPPFLAGS = \
+	-I$(builddir) \
+	-I$(srcdir) \
+	$(AM_CPPFLAGS)
+
+test_tabstops_CXXFLAGS = \
+	$(GLIB_CFLAGS) \
+	$(AM_CXXFLAGS)
+
+test_tabstops_LDADD = \
+	$(GLIB_LIBS) \
+	$(NULL)
+
+test_refptr_SOURCES = \
+	refptr.hh \
+	refptr-test.cc \
+	$(NULL)
+
+test_refptr_CPPFLAGS = \
+	-I$(builddir) \
+	-I$(srcdir) \
+	$(AM_CPPFLAGS)
+
+test_refptr_CXXFLAGS = \
+	$(GOBJECT_CFLAGS) \
+	$(AM_CXXFLAGS)
+
+test_refptr_LDADD = \
+	$(GOBJECT_LIBS) \
+	$(NULL)
+
 test_vtetypes_SOURCES = \
 	vtetypes.cc \
 	vtetypes.hh \
@@ -1215,13 +1351,13 @@ dumpkeys$(EXEEXT): $(dumpkeys_OBJECTS) $(dumpkeys_DEPENDENCIES) $(EXTRA_dumpkeys
 	@rm -f dumpkeys$(EXEEXT)
 	$(AM_V_CCLD)$(dumpkeys_LINK) $(dumpkeys_OBJECTS) $(dumpkeys_LDADD) $(LIBS)
 
-interpret$(EXEEXT): $(interpret_OBJECTS) $(interpret_DEPENDENCIES) $(EXTRA_interpret_DEPENDENCIES) 
-	@rm -f interpret$(EXEEXT)
-	$(AM_V_CXXLD)$(interpret_LINK) $(interpret_OBJECTS) $(interpret_LDADD) $(LIBS)
-
 mev$(EXEEXT): $(mev_OBJECTS) $(mev_DEPENDENCIES) $(EXTRA_mev_DEPENDENCIES) 
 	@rm -f mev$(EXEEXT)
 	$(AM_V_CCLD)$(mev_LINK) $(mev_OBJECTS) $(mev_LDADD) $(LIBS)
+
+parser-cat$(EXEEXT): $(parser_cat_OBJECTS) $(parser_cat_DEPENDENCIES) $(EXTRA_parser_cat_DEPENDENCIES) 
+	@rm -f parser-cat$(EXEEXT)
+	$(AM_V_CXXLD)$(parser_cat_LINK) $(parser_cat_OBJECTS) $(parser_cat_LDADD) $(LIBS)
 
 reaper$(EXEEXT): $(reaper_OBJECTS) $(reaper_DEPENDENCIES) $(EXTRA_reaper_DEPENDENCIES) 
 	@rm -f reaper$(EXEEXT)
@@ -1238,6 +1374,22 @@ reflect-vte$(EXEEXT): $(reflect_vte_OBJECTS) $(reflect_vte_DEPENDENCIES) $(EXTRA
 slowcat$(EXEEXT): $(slowcat_OBJECTS) $(slowcat_DEPENDENCIES) $(EXTRA_slowcat_DEPENDENCIES) 
 	@rm -f slowcat$(EXEEXT)
 	$(AM_V_CCLD)$(slowcat_LINK) $(slowcat_OBJECTS) $(slowcat_LDADD) $(LIBS)
+
+test-modes$(EXEEXT): $(test_modes_OBJECTS) $(test_modes_DEPENDENCIES) $(EXTRA_test_modes_DEPENDENCIES) 
+	@rm -f test-modes$(EXEEXT)
+	$(AM_V_CXXLD)$(test_modes_LINK) $(test_modes_OBJECTS) $(test_modes_LDADD) $(LIBS)
+
+test-parser$(EXEEXT): $(test_parser_OBJECTS) $(test_parser_DEPENDENCIES) $(EXTRA_test_parser_DEPENDENCIES) 
+	@rm -f test-parser$(EXEEXT)
+	$(AM_V_CXXLD)$(test_parser_LINK) $(test_parser_OBJECTS) $(test_parser_LDADD) $(LIBS)
+
+test-refptr$(EXEEXT): $(test_refptr_OBJECTS) $(test_refptr_DEPENDENCIES) $(EXTRA_test_refptr_DEPENDENCIES) 
+	@rm -f test-refptr$(EXEEXT)
+	$(AM_V_CXXLD)$(test_refptr_LINK) $(test_refptr_OBJECTS) $(test_refptr_LDADD) $(LIBS)
+
+test-tabstops$(EXEEXT): $(test_tabstops_OBJECTS) $(test_tabstops_DEPENDENCIES) $(EXTRA_test_tabstops_DEPENDENCIES) 
+	@rm -f test-tabstops$(EXEEXT)
+	$(AM_V_CXXLD)$(test_tabstops_LINK) $(test_tabstops_OBJECTS) $(test_tabstops_LDADD) $(LIBS)
 
 test-vtetypes$(EXEEXT): $(test_vtetypes_OBJECTS) $(test_vtetypes_DEPENDENCIES) $(EXTRA_test_vtetypes_DEPENDENCIES) 
 	@rm -f test-vtetypes$(EXEEXT)
@@ -1262,21 +1414,14 @@ distclean-compile:
 	-rm -f *.tab.c
 
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/dumpkeys-dumpkeys.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/interpret-debug.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/interpret-interpret.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/interpret-iso2022.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/interpret-matcher.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/interpret-table.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/interpret-vteconv.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.Plo@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.Plo@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteaccess.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.Plo@am__quote@
@@ -1293,11 +1438,21 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteunistr.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteutils.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mev-mev.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-debug.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-iso2022.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-parser-cat.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-parser.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-vteconv.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reaper-debug.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reaper-reaper.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reflect_text_view-reflect.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reflect_vte-reflect.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/slowcat-slowcat.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_modes-modes-test.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_parser-parser-test.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_parser-parser.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_refptr-refptr-test.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_tabstops-tabstops-test.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_vtetypes-vtetypes.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vteconv-debug.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vteconv-vteconv.Po@am__quote@
@@ -1452,12 +1607,12 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.lo: keymap.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.lo `test -f 'keymap.cc' || echo '$(srcdir)/'`keymap.cc
 
-libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.lo: matcher.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.lo `test -f 'matcher.cc' || echo '$(srcdir)/'`matcher.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.Plo
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='matcher.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.lo' libtool=yes @AMDEPBACKSLASH@
+libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.lo: parser.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.lo `test -f 'parser.cc' || echo '$(srcdir)/'`parser.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='parser.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.lo `test -f 'matcher.cc' || echo '$(srcdir)/'`matcher.cc
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.lo `test -f 'parser.cc' || echo '$(srcdir)/'`parser.cc
 
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.lo: pty.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.lo `test -f 'pty.cc' || echo '$(srcdir)/'`pty.cc
@@ -1479,13 +1634,6 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo: ring.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='ring.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo `test -f 'ring.cc' || echo '$(srcdir)/'`ring.cc
-
-libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.lo: table.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.lo `test -f 'table.cc' || echo '$(srcdir)/'`table.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.Plo
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='table.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.lo' libtool=yes @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.lo `test -f 'table.cc' || echo '$(srcdir)/'`table.cc
 
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.lo: vte.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.lo `test -f 'vte.cc' || echo '$(srcdir)/'`vte.cc
@@ -1599,89 +1747,75 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtetypebuiltins.lo: vt
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtetypebuiltins.lo `test -f 'vtetypebuiltins.cc' || echo '$(srcdir)/'`vtetypebuiltins.cc
 
-interpret-debug.o: debug.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-debug.o -MD -MP -MF $(DEPDIR)/interpret-debug.Tpo -c -o interpret-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-debug.Tpo $(DEPDIR)/interpret-debug.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='debug.cc' object='interpret-debug.o' libtool=no @AMDEPBACKSLASH@
+parser_cat-debug.o: debug.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-debug.o -MD -MP -MF $(DEPDIR)/parser_cat-debug.Tpo -c -o parser_cat-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-debug.Tpo $(DEPDIR)/parser_cat-debug.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='debug.cc' object='parser_cat-debug.o' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
 
-interpret-debug.obj: debug.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-debug.obj -MD -MP -MF $(DEPDIR)/interpret-debug.Tpo -c -o interpret-debug.obj `if test -f 'debug.cc'; then $(CYGPATH_W) 'debug.cc'; else $(CYGPATH_W) '$(srcdir)/debug.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-debug.Tpo $(DEPDIR)/interpret-debug.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='debug.cc' object='interpret-debug.obj' libtool=no @AMDEPBACKSLASH@
+parser_cat-debug.obj: debug.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-debug.obj -MD -MP -MF $(DEPDIR)/parser_cat-debug.Tpo -c -o parser_cat-debug.obj `if test -f 'debug.cc'; then $(CYGPATH_W) 'debug.cc'; else $(CYGPATH_W) '$(srcdir)/debug.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-debug.Tpo $(DEPDIR)/parser_cat-debug.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='debug.cc' object='parser_cat-debug.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-debug.obj `if test -f 'debug.cc'; then $(CYGPATH_W) 'debug.cc'; else $(CYGPATH_W) '$(srcdir)/debug.cc'; fi`
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-debug.obj `if test -f 'debug.cc'; then $(CYGPATH_W) 'debug.cc'; else $(CYGPATH_W) '$(srcdir)/debug.cc'; fi`
 
-interpret-iso2022.o: iso2022.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-iso2022.o -MD -MP -MF $(DEPDIR)/interpret-iso2022.Tpo -c -o interpret-iso2022.o `test -f 'iso2022.cc' || echo '$(srcdir)/'`iso2022.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-iso2022.Tpo $(DEPDIR)/interpret-iso2022.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='iso2022.cc' object='interpret-iso2022.o' libtool=no @AMDEPBACKSLASH@
+parser_cat-iso2022.o: iso2022.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-iso2022.o -MD -MP -MF $(DEPDIR)/parser_cat-iso2022.Tpo -c -o parser_cat-iso2022.o `test -f 'iso2022.cc' || echo '$(srcdir)/'`iso2022.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-iso2022.Tpo $(DEPDIR)/parser_cat-iso2022.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='iso2022.cc' object='parser_cat-iso2022.o' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-iso2022.o `test -f 'iso2022.cc' || echo '$(srcdir)/'`iso2022.cc
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-iso2022.o `test -f 'iso2022.cc' || echo '$(srcdir)/'`iso2022.cc
 
-interpret-iso2022.obj: iso2022.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-iso2022.obj -MD -MP -MF $(DEPDIR)/interpret-iso2022.Tpo -c -o interpret-iso2022.obj `if test -f 'iso2022.cc'; then $(CYGPATH_W) 'iso2022.cc'; else $(CYGPATH_W) '$(srcdir)/iso2022.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-iso2022.Tpo $(DEPDIR)/interpret-iso2022.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='iso2022.cc' object='interpret-iso2022.obj' libtool=no @AMDEPBACKSLASH@
+parser_cat-iso2022.obj: iso2022.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-iso2022.obj -MD -MP -MF $(DEPDIR)/parser_cat-iso2022.Tpo -c -o parser_cat-iso2022.obj `if test -f 'iso2022.cc'; then $(CYGPATH_W) 'iso2022.cc'; else $(CYGPATH_W) '$(srcdir)/iso2022.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-iso2022.Tpo $(DEPDIR)/parser_cat-iso2022.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='iso2022.cc' object='parser_cat-iso2022.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-iso2022.obj `if test -f 'iso2022.cc'; then $(CYGPATH_W) 'iso2022.cc'; else $(CYGPATH_W) '$(srcdir)/iso2022.cc'; fi`
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-iso2022.obj `if test -f 'iso2022.cc'; then $(CYGPATH_W) 'iso2022.cc'; else $(CYGPATH_W) '$(srcdir)/iso2022.cc'; fi`
 
-interpret-matcher.o: matcher.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-matcher.o -MD -MP -MF $(DEPDIR)/interpret-matcher.Tpo -c -o interpret-matcher.o `test -f 'matcher.cc' || echo '$(srcdir)/'`matcher.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-matcher.Tpo $(DEPDIR)/interpret-matcher.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='matcher.cc' object='interpret-matcher.o' libtool=no @AMDEPBACKSLASH@
+parser_cat-parser.o: parser.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-parser.o -MD -MP -MF $(DEPDIR)/parser_cat-parser.Tpo -c -o parser_cat-parser.o `test -f 'parser.cc' || echo '$(srcdir)/'`parser.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-parser.Tpo $(DEPDIR)/parser_cat-parser.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='parser.cc' object='parser_cat-parser.o' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-matcher.o `test -f 'matcher.cc' || echo '$(srcdir)/'`matcher.cc
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-parser.o `test -f 'parser.cc' || echo '$(srcdir)/'`parser.cc
 
-interpret-matcher.obj: matcher.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-matcher.obj -MD -MP -MF $(DEPDIR)/interpret-matcher.Tpo -c -o interpret-matcher.obj `if test -f 'matcher.cc'; then $(CYGPATH_W) 'matcher.cc'; else $(CYGPATH_W) '$(srcdir)/matcher.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-matcher.Tpo $(DEPDIR)/interpret-matcher.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='matcher.cc' object='interpret-matcher.obj' libtool=no @AMDEPBACKSLASH@
+parser_cat-parser.obj: parser.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-parser.obj -MD -MP -MF $(DEPDIR)/parser_cat-parser.Tpo -c -o parser_cat-parser.obj `if test -f 'parser.cc'; then $(CYGPATH_W) 'parser.cc'; else $(CYGPATH_W) '$(srcdir)/parser.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-parser.Tpo $(DEPDIR)/parser_cat-parser.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='parser.cc' object='parser_cat-parser.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-matcher.obj `if test -f 'matcher.cc'; then $(CYGPATH_W) 'matcher.cc'; else $(CYGPATH_W) '$(srcdir)/matcher.cc'; fi`
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-parser.obj `if test -f 'parser.cc'; then $(CYGPATH_W) 'parser.cc'; else $(CYGPATH_W) '$(srcdir)/parser.cc'; fi`
 
-interpret-table.o: table.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-table.o -MD -MP -MF $(DEPDIR)/interpret-table.Tpo -c -o interpret-table.o `test -f 'table.cc' || echo '$(srcdir)/'`table.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-table.Tpo $(DEPDIR)/interpret-table.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='table.cc' object='interpret-table.o' libtool=no @AMDEPBACKSLASH@
+parser_cat-parser-cat.o: parser-cat.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-parser-cat.o -MD -MP -MF $(DEPDIR)/parser_cat-parser-cat.Tpo -c -o parser_cat-parser-cat.o `test -f 'parser-cat.cc' || echo '$(srcdir)/'`parser-cat.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-parser-cat.Tpo $(DEPDIR)/parser_cat-parser-cat.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='parser-cat.cc' object='parser_cat-parser-cat.o' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-table.o `test -f 'table.cc' || echo '$(srcdir)/'`table.cc
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-parser-cat.o `test -f 'parser-cat.cc' || echo '$(srcdir)/'`parser-cat.cc
 
-interpret-table.obj: table.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-table.obj -MD -MP -MF $(DEPDIR)/interpret-table.Tpo -c -o interpret-table.obj `if test -f 'table.cc'; then $(CYGPATH_W) 'table.cc'; else $(CYGPATH_W) '$(srcdir)/table.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-table.Tpo $(DEPDIR)/interpret-table.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='table.cc' object='interpret-table.obj' libtool=no @AMDEPBACKSLASH@
+parser_cat-parser-cat.obj: parser-cat.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-parser-cat.obj -MD -MP -MF $(DEPDIR)/parser_cat-parser-cat.Tpo -c -o parser_cat-parser-cat.obj `if test -f 'parser-cat.cc'; then $(CYGPATH_W) 'parser-cat.cc'; else $(CYGPATH_W) '$(srcdir)/parser-cat.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-parser-cat.Tpo $(DEPDIR)/parser_cat-parser-cat.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='parser-cat.cc' object='parser_cat-parser-cat.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-table.obj `if test -f 'table.cc'; then $(CYGPATH_W) 'table.cc'; else $(CYGPATH_W) '$(srcdir)/table.cc'; fi`
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-parser-cat.obj `if test -f 'parser-cat.cc'; then $(CYGPATH_W) 'parser-cat.cc'; else $(CYGPATH_W) '$(srcdir)/parser-cat.cc'; fi`
 
-interpret-vteconv.o: vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-vteconv.o -MD -MP -MF $(DEPDIR)/interpret-vteconv.Tpo -c -o interpret-vteconv.o `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-vteconv.Tpo $(DEPDIR)/interpret-vteconv.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteconv.cc' object='interpret-vteconv.o' libtool=no @AMDEPBACKSLASH@
+parser_cat-vteconv.o: vteconv.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-vteconv.o -MD -MP -MF $(DEPDIR)/parser_cat-vteconv.Tpo -c -o parser_cat-vteconv.o `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-vteconv.Tpo $(DEPDIR)/parser_cat-vteconv.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteconv.cc' object='parser_cat-vteconv.o' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-vteconv.o `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-vteconv.o `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
 
-interpret-vteconv.obj: vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-vteconv.obj -MD -MP -MF $(DEPDIR)/interpret-vteconv.Tpo -c -o interpret-vteconv.obj `if test -f 'vteconv.cc'; then $(CYGPATH_W) 'vteconv.cc'; else $(CYGPATH_W) '$(srcdir)/vteconv.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-vteconv.Tpo $(DEPDIR)/interpret-vteconv.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteconv.cc' object='interpret-vteconv.obj' libtool=no @AMDEPBACKSLASH@
+parser_cat-vteconv.obj: vteconv.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-vteconv.obj -MD -MP -MF $(DEPDIR)/parser_cat-vteconv.Tpo -c -o parser_cat-vteconv.obj `if test -f 'vteconv.cc'; then $(CYGPATH_W) 'vteconv.cc'; else $(CYGPATH_W) '$(srcdir)/vteconv.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-vteconv.Tpo $(DEPDIR)/parser_cat-vteconv.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteconv.cc' object='parser_cat-vteconv.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-vteconv.obj `if test -f 'vteconv.cc'; then $(CYGPATH_W) 'vteconv.cc'; else $(CYGPATH_W) '$(srcdir)/vteconv.cc'; fi`
-
-interpret-interpret.o: interpret.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-interpret.o -MD -MP -MF $(DEPDIR)/interpret-interpret.Tpo -c -o interpret-interpret.o `test -f 'interpret.cc' || echo '$(srcdir)/'`interpret.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-interpret.Tpo $(DEPDIR)/interpret-interpret.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='interpret.cc' object='interpret-interpret.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-interpret.o `test -f 'interpret.cc' || echo '$(srcdir)/'`interpret.cc
-
-interpret-interpret.obj: interpret.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -MT interpret-interpret.obj -MD -MP -MF $(DEPDIR)/interpret-interpret.Tpo -c -o interpret-interpret.obj `if test -f 'interpret.cc'; then $(CYGPATH_W) 'interpret.cc'; else $(CYGPATH_W) '$(srcdir)/interpret.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/interpret-interpret.Tpo $(DEPDIR)/interpret-interpret.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='interpret.cc' object='interpret-interpret.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-interpret.obj `if test -f 'interpret.cc'; then $(CYGPATH_W) 'interpret.cc'; else $(CYGPATH_W) '$(srcdir)/interpret.cc'; fi`
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-vteconv.obj `if test -f 'vteconv.cc'; then $(CYGPATH_W) 'vteconv.cc'; else $(CYGPATH_W) '$(srcdir)/vteconv.cc'; fi`
 
 reaper-debug.o: debug.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -MT reaper-debug.o -MD -MP -MF $(DEPDIR)/reaper-debug.Tpo -c -o reaper-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
@@ -1710,6 +1844,76 @@ reaper-reaper.obj: reaper.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='reaper.cc' object='reaper-reaper.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -c -o reaper-reaper.obj `if test -f 'reaper.cc'; then $(CYGPATH_W) 'reaper.cc'; else $(CYGPATH_W) '$(srcdir)/reaper.cc'; fi`
+
+test_modes-modes-test.o: modes-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_modes_CPPFLAGS) $(CPPFLAGS) $(test_modes_CXXFLAGS) $(CXXFLAGS) -MT test_modes-modes-test.o -MD -MP -MF $(DEPDIR)/test_modes-modes-test.Tpo -c -o test_modes-modes-test.o `test -f 'modes-test.cc' || echo '$(srcdir)/'`modes-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_modes-modes-test.Tpo $(DEPDIR)/test_modes-modes-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='modes-test.cc' object='test_modes-modes-test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_modes_CPPFLAGS) $(CPPFLAGS) $(test_modes_CXXFLAGS) $(CXXFLAGS) -c -o test_modes-modes-test.o `test -f 'modes-test.cc' || echo '$(srcdir)/'`modes-test.cc
+
+test_modes-modes-test.obj: modes-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_modes_CPPFLAGS) $(CPPFLAGS) $(test_modes_CXXFLAGS) $(CXXFLAGS) -MT test_modes-modes-test.obj -MD -MP -MF $(DEPDIR)/test_modes-modes-test.Tpo -c -o test_modes-modes-test.obj `if test -f 'modes-test.cc'; then $(CYGPATH_W) 'modes-test.cc'; else $(CYGPATH_W) '$(srcdir)/modes-test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_modes-modes-test.Tpo $(DEPDIR)/test_modes-modes-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='modes-test.cc' object='test_modes-modes-test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_modes_CPPFLAGS) $(CPPFLAGS) $(test_modes_CXXFLAGS) $(CXXFLAGS) -c -o test_modes-modes-test.obj `if test -f 'modes-test.cc'; then $(CYGPATH_W) 'modes-test.cc'; else $(CYGPATH_W) '$(srcdir)/modes-test.cc'; fi`
+
+test_parser-parser-test.o: parser-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_parser_CPPFLAGS) $(CPPFLAGS) $(test_parser_CXXFLAGS) $(CXXFLAGS) -MT test_parser-parser-test.o -MD -MP -MF $(DEPDIR)/test_parser-parser-test.Tpo -c -o test_parser-parser-test.o `test -f 'parser-test.cc' || echo '$(srcdir)/'`parser-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_parser-parser-test.Tpo $(DEPDIR)/test_parser-parser-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='parser-test.cc' object='test_parser-parser-test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_parser_CPPFLAGS) $(CPPFLAGS) $(test_parser_CXXFLAGS) $(CXXFLAGS) -c -o test_parser-parser-test.o `test -f 'parser-test.cc' || echo '$(srcdir)/'`parser-test.cc
+
+test_parser-parser-test.obj: parser-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_parser_CPPFLAGS) $(CPPFLAGS) $(test_parser_CXXFLAGS) $(CXXFLAGS) -MT test_parser-parser-test.obj -MD -MP -MF $(DEPDIR)/test_parser-parser-test.Tpo -c -o test_parser-parser-test.obj `if test -f 'parser-test.cc'; then $(CYGPATH_W) 'parser-test.cc'; else $(CYGPATH_W) '$(srcdir)/parser-test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_parser-parser-test.Tpo $(DEPDIR)/test_parser-parser-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='parser-test.cc' object='test_parser-parser-test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_parser_CPPFLAGS) $(CPPFLAGS) $(test_parser_CXXFLAGS) $(CXXFLAGS) -c -o test_parser-parser-test.obj `if test -f 'parser-test.cc'; then $(CYGPATH_W) 'parser-test.cc'; else $(CYGPATH_W) '$(srcdir)/parser-test.cc'; fi`
+
+test_parser-parser.o: parser.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_parser_CPPFLAGS) $(CPPFLAGS) $(test_parser_CXXFLAGS) $(CXXFLAGS) -MT test_parser-parser.o -MD -MP -MF $(DEPDIR)/test_parser-parser.Tpo -c -o test_parser-parser.o `test -f 'parser.cc' || echo '$(srcdir)/'`parser.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_parser-parser.Tpo $(DEPDIR)/test_parser-parser.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='parser.cc' object='test_parser-parser.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_parser_CPPFLAGS) $(CPPFLAGS) $(test_parser_CXXFLAGS) $(CXXFLAGS) -c -o test_parser-parser.o `test -f 'parser.cc' || echo '$(srcdir)/'`parser.cc
+
+test_parser-parser.obj: parser.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_parser_CPPFLAGS) $(CPPFLAGS) $(test_parser_CXXFLAGS) $(CXXFLAGS) -MT test_parser-parser.obj -MD -MP -MF $(DEPDIR)/test_parser-parser.Tpo -c -o test_parser-parser.obj `if test -f 'parser.cc'; then $(CYGPATH_W) 'parser.cc'; else $(CYGPATH_W) '$(srcdir)/parser.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_parser-parser.Tpo $(DEPDIR)/test_parser-parser.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='parser.cc' object='test_parser-parser.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_parser_CPPFLAGS) $(CPPFLAGS) $(test_parser_CXXFLAGS) $(CXXFLAGS) -c -o test_parser-parser.obj `if test -f 'parser.cc'; then $(CYGPATH_W) 'parser.cc'; else $(CYGPATH_W) '$(srcdir)/parser.cc'; fi`
+
+test_refptr-refptr-test.o: refptr-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_refptr_CPPFLAGS) $(CPPFLAGS) $(test_refptr_CXXFLAGS) $(CXXFLAGS) -MT test_refptr-refptr-test.o -MD -MP -MF $(DEPDIR)/test_refptr-refptr-test.Tpo -c -o test_refptr-refptr-test.o `test -f 'refptr-test.cc' || echo '$(srcdir)/'`refptr-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_refptr-refptr-test.Tpo $(DEPDIR)/test_refptr-refptr-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='refptr-test.cc' object='test_refptr-refptr-test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_refptr_CPPFLAGS) $(CPPFLAGS) $(test_refptr_CXXFLAGS) $(CXXFLAGS) -c -o test_refptr-refptr-test.o `test -f 'refptr-test.cc' || echo '$(srcdir)/'`refptr-test.cc
+
+test_refptr-refptr-test.obj: refptr-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_refptr_CPPFLAGS) $(CPPFLAGS) $(test_refptr_CXXFLAGS) $(CXXFLAGS) -MT test_refptr-refptr-test.obj -MD -MP -MF $(DEPDIR)/test_refptr-refptr-test.Tpo -c -o test_refptr-refptr-test.obj `if test -f 'refptr-test.cc'; then $(CYGPATH_W) 'refptr-test.cc'; else $(CYGPATH_W) '$(srcdir)/refptr-test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_refptr-refptr-test.Tpo $(DEPDIR)/test_refptr-refptr-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='refptr-test.cc' object='test_refptr-refptr-test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_refptr_CPPFLAGS) $(CPPFLAGS) $(test_refptr_CXXFLAGS) $(CXXFLAGS) -c -o test_refptr-refptr-test.obj `if test -f 'refptr-test.cc'; then $(CYGPATH_W) 'refptr-test.cc'; else $(CYGPATH_W) '$(srcdir)/refptr-test.cc'; fi`
+
+test_tabstops-tabstops-test.o: tabstops-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_tabstops_CPPFLAGS) $(CPPFLAGS) $(test_tabstops_CXXFLAGS) $(CXXFLAGS) -MT test_tabstops-tabstops-test.o -MD -MP -MF $(DEPDIR)/test_tabstops-tabstops-test.Tpo -c -o test_tabstops-tabstops-test.o `test -f 'tabstops-test.cc' || echo '$(srcdir)/'`tabstops-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_tabstops-tabstops-test.Tpo $(DEPDIR)/test_tabstops-tabstops-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='tabstops-test.cc' object='test_tabstops-tabstops-test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_tabstops_CPPFLAGS) $(CPPFLAGS) $(test_tabstops_CXXFLAGS) $(CXXFLAGS) -c -o test_tabstops-tabstops-test.o `test -f 'tabstops-test.cc' || echo '$(srcdir)/'`tabstops-test.cc
+
+test_tabstops-tabstops-test.obj: tabstops-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_tabstops_CPPFLAGS) $(CPPFLAGS) $(test_tabstops_CXXFLAGS) $(CXXFLAGS) -MT test_tabstops-tabstops-test.obj -MD -MP -MF $(DEPDIR)/test_tabstops-tabstops-test.Tpo -c -o test_tabstops-tabstops-test.obj `if test -f 'tabstops-test.cc'; then $(CYGPATH_W) 'tabstops-test.cc'; else $(CYGPATH_W) '$(srcdir)/tabstops-test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_tabstops-tabstops-test.Tpo $(DEPDIR)/test_tabstops-tabstops-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='tabstops-test.cc' object='test_tabstops-tabstops-test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_tabstops_CPPFLAGS) $(CPPFLAGS) $(test_tabstops_CXXFLAGS) $(CXXFLAGS) -c -o test_tabstops-tabstops-test.obj `if test -f 'tabstops-test.cc'; then $(CYGPATH_W) 'tabstops-test.cc'; else $(CYGPATH_W) '$(srcdir)/tabstops-test.cc'; fi`
 
 test_vtetypes-vtetypes.o: vtetypes.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_vtetypes_CPPFLAGS) $(CPPFLAGS) $(test_vtetypes_CXXFLAGS) $(CXXFLAGS) -MT test_vtetypes-vtetypes.o -MD -MP -MF $(DEPDIR)/test_vtetypes-vtetypes.Tpo -c -o test_vtetypes-vtetypes.o `test -f 'vtetypes.cc' || echo '$(srcdir)/'`vtetypes.cc
@@ -2090,6 +2294,34 @@ recheck: all $(check_PROGRAMS) $(dist_check_SCRIPTS)
 	        am__force_recheck=am--force-recheck \
 	        TEST_LOGS="$$log_list"; \
 	exit $$?
+test-modes.log: test-modes$(EXEEXT)
+	@p='test-modes$(EXEEXT)'; \
+	b='test-modes'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-parser.log: test-parser$(EXEEXT)
+	@p='test-parser$(EXEEXT)'; \
+	b='test-parser'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-refptr.log: test-refptr$(EXEEXT)
+	@p='test-refptr$(EXEEXT)'; \
+	b='test-refptr'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-tabstops.log: test-tabstops$(EXEEXT)
+	@p='test-tabstops$(EXEEXT)'; \
+	b='test-tabstops'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 reaper.log: reaper$(EXEEXT)
 	@p='reaper$(EXEEXT)'; \
 	b='reaper'; \

@@ -42,7 +42,7 @@
 #include "vteconv.h"
 #include "vtedraw.hh"
 #include "reaper.hh"
-#include "ring.h"
+#include "ring.hh"
 #include "caps.hh"
 
 #ifdef HAVE_WCHAR_H
@@ -62,7 +62,6 @@
 #include "iso2022.h"
 #include "keymap.h"
 #include "marshal.h"
-#include "matcher.hh"
 #include "vteaccess.h"
 #include "vtepty.h"
 #include "vtepty-private.h"
@@ -263,7 +262,7 @@ VteTerminalPrivate::ring_remove(vte::grid::row_t position)
 void
 VteTerminalPrivate::reset_default_attributes(bool reset_hyperlink)
 {
-        hyperlink_idx_t hyperlink_idx_save = m_defaults.attr.hyperlink_idx;
+        auto const hyperlink_idx_save = m_defaults.attr.hyperlink_idx;
         m_defaults = m_color_defaults = m_fill_defaults = basic_cell;
         if (!reset_hyperlink)
                 m_defaults.attr.hyperlink_idx = hyperlink_idx_save;
@@ -361,8 +360,7 @@ VteTerminalPrivate::invalidate_cells(vte::grid::column_t column_start,
 	 * Always include the extra pixel border and overlap pixel.
 	 */
         rect.x = column_start * m_cell_width - 1;
-        /* The extra + 1 is for the faux-bold overdraw */
-        int xend = (column_start + n_columns) * m_cell_width + 1 + 1;
+        int xend = (column_start + n_columns) * m_cell_width + 1;
         rect.width = xend - rect.x;
 
         rect.y = row_to_pixel(row_start) - 1;
@@ -572,19 +570,17 @@ VteTerminalPrivate::get_preedit_width(bool left_only)
 {
 	gssize ret = 0;
 
-	if (m_im_preedit != NULL) {
-		char const *preedit = m_im_preedit;
-		for (int i = 0;
-                     // FIXMEchpe preddit is != NULL at the start, and next_char never returns NULL either
-		     (preedit != NULL) &&
+        char const *preedit = m_im_preedit.c_str();
+        for (int i = 0;
+             // FIXMEchpe preddit is != NULL at the start, and next_char never returns NULL either
+             (preedit != NULL) &&
 		     (preedit[0] != '\0') &&
 		     (!left_only || (i < m_im_preedit_cursor));
-		     i++) {
-                        gunichar c = g_utf8_get_char(preedit);
-                        ret += _vte_unichar_width(c, m_utf8_ambiguous_width);
-			preedit = g_utf8_next_char(preedit);
-		}
-	}
+             i++) {
+                gunichar c = g_utf8_get_char(preedit);
+                ret += _vte_unichar_width(c, m_utf8_ambiguous_width);
+                preedit = g_utf8_next_char(preedit);
+        }
 
 	return ret;
 }
@@ -595,19 +591,17 @@ VteTerminalPrivate::get_preedit_width(bool left_only)
 gssize
 VteTerminalPrivate::get_preedit_length(bool left_only)
 {
-	int i = 0;
+	ssize_t i = 0;
 
-	if (m_im_preedit != NULL) {
-		char const *preedit = m_im_preedit;
-		for (i = 0;
-                     // FIXMEchpe useless check, see above
-		     (preedit != NULL) &&
+        char const *preedit = m_im_preedit.c_str();
+        for (i = 0;
+             // FIXMEchpe useless check, see above
+             (preedit != NULL) &&
 		     (preedit[0] != '\0') &&
 		     (!left_only || (i < m_im_preedit_cursor));
-		     i++) {
-			preedit = g_utf8_next_char(preedit);
-		}
-	}
+             i++) {
+                preedit = g_utf8_next_char(preedit);
+        }
 
 	return i;
 }
@@ -668,7 +662,7 @@ VteTerminalPrivate::invalidate_cursor_once(bool periodic)
 		}
 	}
 
-	if (m_cursor_visible) {
+	if (m_modes_private.DEC_TEXT_CURSOR()) {
 		auto preedit_width = get_preedit_width(false);
                 auto row = m_screen->cursor.row;
                 auto column = m_screen->cursor.col;
@@ -950,57 +944,6 @@ VteTerminalPrivate::deselect_all()
 				MIN (sx, ex), MAX (sx, ex) + extra,
 				MIN (sy, ey),   MAX (sy, ey),
 				false);
-	}
-}
-
-// FIXMEchpe make m_tabstops a hashset
-
-/* Remove a tabstop. */
-void
-VteTerminalPrivate::clear_tabstop(int column)
-{
-	if (m_tabstops) {
-		/* Remove a tab stop from the hash table. */
-		g_hash_table_remove(m_tabstops,
-				    GINT_TO_POINTER(2 * column + 1));
-	}
-}
-
-/* Check if we have a tabstop at a given position. */
-bool
-VteTerminalPrivate::get_tabstop(int column)
-{
-	if (m_tabstops != NULL) {
-		auto hash = g_hash_table_lookup(m_tabstops,
-					   GINT_TO_POINTER(2 * column + 1));
-		return hash != nullptr;
-	}
-
-        return false;
-}
-
-/* Reset the set of tab stops to the default. */
-void
-VteTerminalPrivate::set_tabstop(int column)
-{
-	if (m_tabstops != NULL) {
-		/* Just set a non-NULL pointer for this column number. */
-		g_hash_table_insert(m_tabstops,
-				    GINT_TO_POINTER(2 * column + 1),
-				    m_terminal);
-	}
-}
-
-/* Reset the set of tab stops to the default. */
-void
-VteTerminalPrivate::set_default_tabstops()
-{
-	if (m_tabstops) {
-		g_hash_table_destroy(m_tabstops);
-	}
-	m_tabstops = g_hash_table_new(nullptr, nullptr);
-        for (int i = 0; i <= VTE_TAB_MAX; i += VTE_TAB_WIDTH) {
-		set_tabstop(i);
 	}
 }
 
@@ -2285,7 +2228,7 @@ VteTerminalPrivate::apply_mouse_cursor()
                 if (m_hyperlink_hover_idx != 0) {
                         _vte_debug_print(VTE_DEBUG_CURSOR,
                                         "Setting hyperlink mouse cursor.\n");
-                        gdk_window_set_cursor(m_event_window, m_mouse_hyperlink_cursor);
+                        gdk_window_set_cursor(m_event_window, m_mouse_hyperlink_cursor.get());
                 } else if ((guint)m_match_tag < m_match_regexes->len) {
                         struct vte_match_regex *regex =
                                 &g_array_index(m_match_regexes,
@@ -2295,16 +2238,16 @@ VteTerminalPrivate::apply_mouse_cursor()
                 } else if (m_mouse_tracking_mode) {
 			_vte_debug_print(VTE_DEBUG_CURSOR,
 					"Setting mousing cursor.\n");
-			gdk_window_set_cursor(m_event_window, m_mouse_mousing_cursor);
+			gdk_window_set_cursor(m_event_window, m_mouse_mousing_cursor.get());
 		} else {
 			_vte_debug_print(VTE_DEBUG_CURSOR,
 					"Setting default mouse cursor.\n");
-			gdk_window_set_cursor(m_event_window, m_mouse_default_cursor);
+			gdk_window_set_cursor(m_event_window, m_mouse_default_cursor.get());
 		}
 	} else {
 		_vte_debug_print(VTE_DEBUG_CURSOR,
 				"Setting to invisible cursor.\n");
-		gdk_window_set_cursor(m_event_window, m_mouse_inviso_cursor);
+		gdk_window_set_cursor(m_event_window, m_mouse_inviso_cursor.get());
 	}
 }
 
@@ -2891,11 +2834,11 @@ VteTerminalPrivate::restore_cursor(VteScreen *screen__)
         screen__->cursor.row = screen__->insert_delta + CLAMP(screen__->saved.cursor.row,
                                                               0, m_row_count - 1);
 
-        m_reverse_mode = screen__->saved.reverse_mode;
-        m_origin_mode = screen__->saved.origin_mode;
-        m_sendrecv_mode = screen__->saved.sendrecv_mode;
-        m_insert_mode = screen__->saved.insert_mode;
-        m_linefeed_mode = screen__->saved.linefeed_mode;
+        m_modes_ecma.set_modes(screen__->saved.modes_ecma);
+
+        m_modes_private.set_DEC_REVERSE_IMAGE(screen__->saved.reverse_mode);
+        m_modes_private.set_DEC_ORIGIN(screen__->saved.origin_mode);
+
         m_defaults = screen__->saved.defaults;
         m_color_defaults = screen__->saved.color_defaults;
         m_fill_defaults = screen__->saved.fill_defaults;
@@ -2911,11 +2854,11 @@ VteTerminalPrivate::save_cursor(VteScreen *screen__)
         screen__->saved.cursor.col = screen__->cursor.col;
         screen__->saved.cursor.row = screen__->cursor.row - screen__->insert_delta;
 
-        screen__->saved.reverse_mode = m_reverse_mode;
-        screen__->saved.origin_mode = m_origin_mode;
-        screen__->saved.sendrecv_mode = m_sendrecv_mode;
-        screen__->saved.insert_mode = m_insert_mode;
-        screen__->saved.linefeed_mode = m_linefeed_mode;
+        screen__->saved.modes_ecma = m_modes_ecma.get_modes();
+
+        screen__->saved.reverse_mode = m_modes_private.DEC_REVERSE_IMAGE();
+        screen__->saved.origin_mode = m_modes_private.DEC_ORIGIN();
+
         screen__->saved.defaults = m_defaults;
         screen__->saved.color_defaults = m_color_defaults;
         screen__->saved.fill_defaults = m_fill_defaults;
@@ -2925,7 +2868,7 @@ VteTerminalPrivate::save_cursor(VteScreen *screen__)
 }
 
 /* Insert a single character into the stored data array. */
-bool
+void
 VteTerminalPrivate::insert_char(gunichar c,
                                 bool insert,
                                 bool invalidate_now)
@@ -2938,7 +2881,7 @@ VteTerminalPrivate::insert_char(gunichar c,
         gunichar c_unmapped = c;
 
         /* DEC Special Character and Line Drawing Set.  VT100 and higher (per XTerm docs). */
-        static gunichar line_drawing_map[31] = {
+        static const gunichar line_drawing_map[31] = {
                 0x25c6,  /* ` => diamond */
                 0x2592,  /* a => checkerboard */
                 0x2409,  /* b => HT symbol */
@@ -2972,7 +2915,7 @@ VteTerminalPrivate::insert_char(gunichar c,
                 0x00b7,  /* ~ => bullet */
         };
 
-        insert |= m_insert_mode;
+        insert |= m_modes_ecma.IRM();
 	invalidate_now |= insert;
 
 	/* If we've enabled the special drawing set, map the characters to
@@ -2991,7 +2934,7 @@ VteTerminalPrivate::insert_char(gunichar c,
 	/* If we're autowrapping here, do it. */
         col = m_screen->cursor.col;
 	if (G_UNLIKELY (columns && col + columns > m_column_count)) {
-		if (m_autowrap) {
+		if (m_modes_private.DEC_AUTOWRAP()) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
 					"Autowrapping before character\n");
 			/* Wrap. */
@@ -3009,12 +2952,16 @@ VteTerminalPrivate::insert_char(gunichar c,
 		line_wrapped = true;
 	}
 
-	_vte_debug_print(VTE_DEBUG_PARSE,
-			"Inserting %ld '%c' (colors %" G_GUINT64_FORMAT ") (%ld+%d, %ld), delta = %ld; ",
-			(long)c, c < 256 ? c : ' ',
+	_vte_debug_print(VTE_DEBUG_PARSER,
+			"Inserting U+%04X '%lc' (colors %" G_GUINT64_FORMAT ") (%ld+%d, %ld), delta = %ld; ",
+                         (unsigned int)c, g_unichar_isprint(c) ? c : 0xfffd,
                          m_color_defaults.attr.colors(),
                         col, columns, (long)m_screen->cursor.row,
 			(long)m_screen->insert_delta);
+
+        //FIXMEchpe
+        if (G_UNLIKELY(c == 0))
+                goto not_inserted;
 
 	if (G_UNLIKELY (columns == 0)) {
 
@@ -3023,7 +2970,7 @@ VteTerminalPrivate::insert_char(gunichar c,
 		long row_num;
 		VteCell *cell;
 
-		_vte_debug_print(VTE_DEBUG_PARSE, "combining U+%04X", c);
+		_vte_debug_print(VTE_DEBUG_PARSER, "combining U+%04X", c);
 
                 row_num = m_screen->cursor.row;
 		row = NULL;
@@ -3136,10 +3083,11 @@ done:
 	m_text_inserted_flag = TRUE;
 
 not_inserted:
-	_vte_debug_print(VTE_DEBUG_ADJ|VTE_DEBUG_PARSE,
+	_vte_debug_print(VTE_DEBUG_ADJ|VTE_DEBUG_PARSER,
 			"insertion delta => %ld.\n",
 			(long)m_screen->insert_delta);
-	return line_wrapped;
+
+        m_line_wrapped = line_wrapped;
 }
 
 static void
@@ -3473,10 +3421,9 @@ VteTerminalPrivate::im_reset()
 	if (widget_realized() && m_im_context)
 		gtk_im_context_reset(m_im_context);
 
-        if (m_im_preedit) {
-                g_free(m_im_preedit);
-                m_im_preedit = nullptr;
-        }
+        m_im_preedit.clear();
+        m_im_preedit.shrink_to_fit();
+
         if (m_im_preedit_attrs) {
                 pango_attr_list_unref(m_im_preedit_attrs);
                 m_im_preedit_attrs = nullptr;
@@ -3492,9 +3439,9 @@ VteTerminalPrivate::process_incoming()
 	gboolean saved_cursor_visible;
         VteCursorStyle saved_cursor_style;
 	GdkPoint bbox_topleft, bbox_bottomright;
-	gunichar *wbuf, c;
-	long wcount, start;
-	gboolean leftovers, modified, bottom, again;
+	gunichar *wbuf;
+	gsize wcount;
+	gboolean modified, bottom;
 	gboolean invalidated_text;
 	gboolean in_scroll_region;
 	GArray *unichars;
@@ -3516,7 +3463,7 @@ VteTerminalPrivate::process_incoming()
 
 	/* Save the current cursor position. */
         saved_cursor = m_screen->cursor;
-	saved_cursor_visible = m_cursor_visible;
+	saved_cursor_visible = m_modes_private.DEC_TEXT_CURSOR();
         saved_cursor_style = m_cursor_style;
 
         in_scroll_region = m_scrolling_restricted
@@ -3594,42 +3541,122 @@ skip_chunk:
 	wbuf = &g_array_index(unichars, gunichar, 0);
 	wcount = unichars->len;
 
-	/* Try initial substrings. */
-	start = 0;
-	modified = leftovers = again = FALSE;
+	modified = FALSE;
 	invalidated_text = FALSE;
 
 	bbox_bottomright.x = bbox_bottomright.y = -G_MAXINT;
 	bbox_topleft.x = bbox_topleft.y = G_MAXINT;
 
-	while (start < wcount && !leftovers) {
-		const gunichar *next;
-                vte::parser::Params params{nullptr};
+        vte::parser::Sequence seq{m_parser};
 
-		/* Try to match any control sequences. */
-                sequence_handler_t handler = nullptr;
-                auto match_result = _vte_matcher_match(m_matcher,
-                                                       &wbuf[start],
-                                                       wcount - start,
-                                                       &handler,
-                                                       &next,
-                                                       &params.m_values);
-                switch (match_result) {
-		/* We're in one of three possible situations now.
-		 * First, the match returned a handler, and next
-		 * points to the first character which isn't part of this
-		 * sequence. */
-                case VTE_MATCHER_RESULT_MATCH: {
-                        _VTE_DEBUG_IF(VTE_DEBUG_PARSE)
-                                params.print();
+        m_line_wrapped = false;
 
-			/* Call the sequence handler */
-                        (this->*handler)(params);
+        auto const *wp = wbuf;
+        auto const* wend = wbuf + wcount;
+        for ( ; wp < wend; ++wp) {
+
+                auto rv = m_parser.feed(*wp);
+                if (G_UNLIKELY(rv < 0)) {
+                        char c_buf[7];
+                        g_snprintf(c_buf, sizeof(c_buf), "%lc", *wp);
+                        char const* wp_str = g_unichar_isprint(*wp) ? c_buf : _vte_debug_sequence_to_string(c_buf, -1);
+                        _vte_debug_print(VTE_DEBUG_PARSER, "Parser error on U+%04X [%s]!\n",
+                                         *wp, wp_str);
+                        break;
+                }
+
+                if (rv != VTE_SEQ_NONE)
+                        g_assert((bool)seq);
+
+                _VTE_DEBUG_IF(VTE_DEBUG_PARSER) {
+                        if (rv != VTE_SEQ_NONE) {
+                                seq.print();
+                        }
+                }
+
+                // FIXMEchpe this assumes that the only handler inserting
+                // a character is GRAPHIC, which isn't true (at least ICH, REP, SUB
+                // also do, and invalidate directly for now)...
+
+                switch (rv) {
+                case VTE_SEQ_GRAPHIC: {
+
+			bbox_topleft.x = MIN(bbox_topleft.x,
+                                             m_screen->cursor.col);
+			bbox_topleft.y = MIN(bbox_topleft.y,
+                                             m_screen->cursor.row);
+
+			// does insert_char(c, false, false)
+                        GRAPHIC(seq);
+                        _vte_debug_print(VTE_DEBUG_PARSER,
+                                         "Last graphic is now U+%04X %lc\n",
+                                         m_last_graphic_character,
+                                         g_unichar_isprint(m_last_graphic_character) ? m_last_graphic_character : 0xfffd);
+
+                        if (m_line_wrapped) {
+                                m_line_wrapped = false;
+				/* line wrapped, correct bbox */
+				if (invalidated_text &&
+                                                (m_screen->cursor.col > bbox_bottomright.x + VTE_CELL_BBOX_SLACK	||
+                                                 m_screen->cursor.col < bbox_topleft.x - VTE_CELL_BBOX_SLACK	||
+                                                 m_screen->cursor.row > bbox_bottomright.y + VTE_CELL_BBOX_SLACK	||
+                                                 m_screen->cursor.row < bbox_topleft.y - VTE_CELL_BBOX_SLACK)) {
+					/* Clip off any part of the box which isn't already on-screen. */
+					bbox_topleft.x = MAX(bbox_topleft.x, 0);
+                                        bbox_topleft.y = MAX(bbox_topleft.y, top_row);
+					bbox_bottomright.x = MIN(bbox_bottomright.x,
+							m_column_count);
+					/* lazily apply the +1 to the cursor_row */
+					bbox_bottomright.y = MIN(bbox_bottomright.y + 1,
+                                                        bottom_row + 1);
+
+					invalidate_cells(
+							bbox_topleft.x,
+							bbox_bottomright.x - bbox_topleft.x,
+							bbox_topleft.y,
+							bbox_bottomright.y - bbox_topleft.y);
+					bbox_bottomright.x = bbox_bottomright.y = -G_MAXINT;
+					bbox_topleft.x = bbox_topleft.y = G_MAXINT;
+
+				}
+				bbox_topleft.x = MIN(bbox_topleft.x, 0);
+				bbox_topleft.y = MIN(bbox_topleft.y,
+                                                     m_screen->cursor.row);
+			}
+			/* Add the cells over which we have moved to the region
+			 * which we need to refresh for the user. */
+			bbox_bottomright.x = MAX(bbox_bottomright.x,
+                                                 m_screen->cursor.col);
+                        /* cursor.row + 1 (defer until inv.) */
+			bbox_bottomright.y = MAX(bbox_bottomright.y,
+                                                 m_screen->cursor.row);
+			invalidated_text = TRUE;
+
+			/* We *don't* emit flush pending signals here. */
+			modified = TRUE;
+
+                        break;
+                }
+
+                case VTE_SEQ_NONE:
+                case VTE_SEQ_IGNORE:
+                        break;
+
+                default: {
+                        switch (seq.command()) {
+#define _VTE_CMD(cmd)   case VTE_CMD_##cmd: cmd(seq); break;
+#define _VTE_NOP(cmd)
+#include "parser-cmd.hh"
+#undef _VTE_CMD
+#undef _VTE_NOP
+                        default:
+                                _vte_debug_print(VTE_DEBUG_PARSER,
+                                                 "Unknown parser command %d\n", seq.command());
+                                break;
+                        }
 
                         m_last_graphic_character = 0;
 
-			/* Skip over the proper number of unicode chars. */
-			start = (next - wbuf);
 			modified = TRUE;
 
                         // FIXME m_screen may be != previous_screen, check for that!
@@ -3675,135 +3702,6 @@ skip_chunk:
 
                         break;
 		}
-		/* Second, we have no match, and next points to the very
-		 * next character in the buffer.  Insert the character which
-		 * we're currently examining into the screen. */
-		case VTE_MATCHER_RESULT_NO_MATCH: {
-			c = wbuf[start];
-			/* If it's a control character, permute the order, per
-			 * vttest. */
-			if ((c != *next) &&
-			    ((*next & 0x1f) == *next) &&
-                            //FIXMEchpe what about C1 controls
-			    (start + 1 < next - wbuf)) {
-				const gunichar *tnext = NULL;
-				gunichar ctrl;
-				int i;
-				/* We don't want to permute it if it's another
-				 * control sequence, so check if it is. */
-                                sequence_handler_t thandler;
-				_vte_matcher_match(m_matcher,
-						   next,
-						   wcount - (next - wbuf),
-                                                   &thandler,
-						   &tnext,
-						   NULL);
-				/* We only do this for non-control-sequence
-				 * characters and random garbage. */
-				if (tnext == next + 1) {
-					/* Save the control character. */
-					ctrl = *next;
-					/* Move everything before it up a
-					 * slot.  */
-                                        // FIXMEchpe memmove!
-					for (i = next - wbuf; i > start; i--) {
-						wbuf[i] = wbuf[i - 1];
-					}
-					/* Move the control character to the
-					 * front. */
-					wbuf[i] = ctrl;
-					goto next_match;
-				}
-			}
-			_VTE_DEBUG_IF(VTE_DEBUG_PARSE) {
-                                if (c > 255) {
-                                        g_printerr("U+%04lx\n", (long) c);
-				} else {
-                                        if (c > 127) {
-						g_printerr("%ld = ",
-                                                                (long) c);
-					}
-                                        if (c < 32) {
-						g_printerr("^%c\n", c + 64);
-					} else {
-						g_printerr("`%c'\n", c);
-					}
-				}
-			}
-
-			bbox_topleft.x = MIN(bbox_topleft.x,
-                                             m_screen->cursor.col);
-			bbox_topleft.y = MIN(bbox_topleft.y,
-                                             m_screen->cursor.row);
-
-			/* Insert the character. */
-                        // FIXMEchpe should not use UNLIKELY here
-			if (G_UNLIKELY(insert_char(c, false, false))) {
-				/* line wrapped, correct bbox */
-				if (invalidated_text &&
-                                                (m_screen->cursor.col > bbox_bottomright.x + VTE_CELL_BBOX_SLACK	||
-                                                 m_screen->cursor.col < bbox_topleft.x - VTE_CELL_BBOX_SLACK	||
-                                                 m_screen->cursor.row > bbox_bottomright.y + VTE_CELL_BBOX_SLACK	||
-                                                 m_screen->cursor.row < bbox_topleft.y - VTE_CELL_BBOX_SLACK)) {
-					/* Clip off any part of the box which isn't already on-screen. */
-					bbox_topleft.x = MAX(bbox_topleft.x, 0);
-                                        bbox_topleft.y = MAX(bbox_topleft.y, top_row);
-					bbox_bottomright.x = MIN(bbox_bottomright.x,
-							m_column_count);
-					/* lazily apply the +1 to the cursor_row */
-					bbox_bottomright.y = MIN(bbox_bottomright.y + 1,
-                                                        bottom_row + 1);
-
-					invalidate_cells(
-							bbox_topleft.x,
-							bbox_bottomright.x - bbox_topleft.x,
-							bbox_topleft.y,
-							bbox_bottomright.y - bbox_topleft.y);
-					bbox_bottomright.x = bbox_bottomright.y = -G_MAXINT;
-					bbox_topleft.x = bbox_topleft.y = G_MAXINT;
-
-				}
-				bbox_topleft.x = MIN(bbox_topleft.x, 0);
-				bbox_topleft.y = MIN(bbox_topleft.y,
-                                                     m_screen->cursor.row);
-			}
-			/* Add the cells over which we have moved to the region
-			 * which we need to refresh for the user. */
-			bbox_bottomright.x = MAX(bbox_bottomright.x,
-                                                 m_screen->cursor.col);
-                        /* cursor.row + 1 (defer until inv.) */
-			bbox_bottomright.y = MAX(bbox_bottomright.y,
-                                                 m_screen->cursor.row);
-			invalidated_text = TRUE;
-
-			/* We *don't* emit flush pending signals here. */
-			modified = TRUE;
-			start++;
-
-                        break;
-		}
-                case VTE_MATCHER_RESULT_PARTIAL: {
-			/* Case three: the read broke in the middle of a
-			 * control sequence, so we're undecided with no more
-			 * data to consult. If we have data following the
-			 * middle of the sequence, then it's just garbage data,
-			 * and for compatibility, we should discard it. */
-			if (wbuf + wcount > next) {
-				_vte_debug_print(VTE_DEBUG_PARSE,
-						"Invalid control "
-						"sequence, discarding %ld "
-						"characters.\n",
-						(long)(next - (wbuf + start)));
-				/* Discard. */
-				start = next - wbuf + 1;
-			} else {
-				/* Pause processing here and wait for more
-				 * data before continuing. */
-				leftovers = TRUE;
-			}
-
-                        break;
-		}
                 }
 
 #ifdef VTE_DEBUG
@@ -3815,15 +3713,11 @@ skip_chunk:
 		 * part of the display buffer. */
                 g_assert_cmpint(m_screen->cursor.row, >=, m_screen->insert_delta);
 #endif
-
-next_match:
-                /* Free any parameters we don't care about any more. */
-                params.recycle(m_matcher);
 	}
 
 	/* Remove most of the processed characters. */
-	if (start < wcount) {
-		g_array_remove_range(m_pending, 0, start);
+	if (wp < wend) {
+		g_array_remove_range(m_pending, 0, wp - wbuf);
 	} else {
 		g_array_set_size(m_pending, 0);
 		/* If we're out of data, we needn't pause to let the
@@ -3888,7 +3782,7 @@ next_match:
 		check_cursor_blink();
 		/* Signal that the cursor moved. */
 		queue_cursor_moved();
-        } else if ((saved_cursor_visible != m_cursor_visible) ||
+        } else if ((saved_cursor_visible != m_modes_private.DEC_TEXT_CURSOR()) ||
                    (saved_cursor_style != m_cursor_style)) {
 		invalidate_cell(saved_cursor.col, saved_cursor.row);
 		check_cursor_blink();
@@ -4178,15 +4072,14 @@ VteTerminalPrivate::pty_io_write(GIOChannel *channel,
 void
 VteTerminalPrivate::send_child(char const* data,
                                gssize length,
-                               bool local_echo,
-                               bool newline_stuff)
+                               bool local_echo) noexcept
 {
 	gsize icount, ocount;
 	const guchar *ibuf;
 	guchar *obuf, *obufptr;
 	gchar *cooked;
 	VteConv conv;
-	long crcount, cooked_length, i;
+	long cooked_length, i;
 
         if (!m_input_enabled)
                 return;
@@ -4205,36 +4098,9 @@ VteTerminalPrivate::send_child(char const* data,
 		g_warning(_("Error (%s) converting data for child, dropping."),
 			  g_strerror(errno));
 	} else {
-		crcount = 0;
-		if (newline_stuff) {
-			for (i = 0; i < obuf - obufptr; i++) {
-				switch (obufptr[i]) {
-				case '\015':
-					crcount++;
-					break;
-				default:
-					break;
-				}
-			}
-		}
-		if (crcount > 0) {
-			cooked = (char *)g_malloc(obuf - obufptr + crcount);
-			cooked_length = 0;
-			for (i = 0; i < obuf - obufptr; i++) {
-				switch (obufptr[i]) {
-				case '\015':
-					cooked[cooked_length++] = '\015';
-					cooked[cooked_length++] = '\012';
-					break;
-				default:
-					cooked[cooked_length++] = obufptr[i];
-					break;
-				}
-			}
-		} else {
-			cooked = (gchar *)obufptr;
-			cooked_length = obuf - obufptr;
-		}
+                cooked = (gchar *)obufptr;
+                cooked_length = obuf - obufptr;
+
 		/* Tell observers that we're sending this to the child. */
 		if (cooked_length > 0) {
 			emit_commit(cooked, cooked_length);
@@ -4281,11 +4147,7 @@ VteTerminalPrivate::send_child(char const* data,
 			 * become available for writing, set that up here. */
 			connect_pty_write();
 		}
-		if (crcount > 0) {
-			g_free(cooked);
-		}
 	}
-	return;
 }
 
 /*
@@ -4309,7 +4171,7 @@ VteTerminalPrivate::feed_child(char const *text,
 		length = strlen(text);
 
 	if (length > 0) {
-		send_child(text, length, false, false);
+		send_child(text, length, false);
 	}
 }
 
@@ -4353,9 +4215,91 @@ VteTerminalPrivate::feed_child_using_modes(char const* data,
 		length = strlen(data);
 
 	if (length > 0)
-		send_child(data, length,
-                           !m_sendrecv_mode,
-                           m_linefeed_mode);
+		send_child(data, length, !m_modes_ecma.SRM());
+}
+
+void
+VteTerminalPrivate::send(vte::parser::u8SequenceBuilder const& builder,
+                         bool c1,
+                         vte::parser::u8SequenceBuilder::Introducer introducer,
+                         vte::parser::u8SequenceBuilder::ST st) noexcept
+{
+        std::string str;
+        builder.to_string(str, c1, -1, introducer, st);
+        feed_child(str.data(), str.size());
+}
+
+void
+VteTerminalPrivate::send(vte::parser::Sequence const& seq,
+                         vte::parser::u8SequenceBuilder const& builder) noexcept
+{
+        // FIXMEchpe take c1 & ST from @seq
+        send(builder, false);
+}
+
+void
+VteTerminalPrivate::send(unsigned int type,
+                         std::initializer_list<int> params) noexcept
+{
+        // FIXMEchpe take c1 & ST from @seq
+        send(vte::parser::ReplyBuilder{type, params}, false);
+}
+
+void
+VteTerminalPrivate::reply(vte::parser::Sequence const& seq,
+                          unsigned int type,
+                          std::initializer_list<int> params) noexcept
+{
+        send(seq, vte::parser::ReplyBuilder{type, params});
+}
+
+#if 0
+void
+VteTerminalPrivate::reply(vte::parser::Sequence const& seq,
+                          unsigned int type,
+                          std::initializer_list<int> params,
+                          std::string const& str) noexcept
+{
+        vte::parser::ReplyBuilder reply_builder{type, params};
+        reply_builder.set_string(str);
+        send(seq, reply_builder);
+}
+#endif
+
+void
+VteTerminalPrivate::reply(vte::parser::Sequence const& seq,
+                          unsigned int type,
+                          std::initializer_list<int> params,
+                          vte::parser::ReplyBuilder const& builder) noexcept
+{
+        std::string str;
+        builder.to_string(str, true, -1,
+                          vte::parser::ReplyBuilder::Introducer::NONE,
+                          vte::parser::ReplyBuilder::ST::NONE);
+
+        vte::parser::ReplyBuilder reply_builder{type, params};
+        reply_builder.set_string(std::move(str));
+        send(seq, reply_builder);
+}
+
+void
+VteTerminalPrivate::reply(vte::parser::Sequence const& seq,
+                          unsigned int type,
+                          std::initializer_list<int> params,
+                          char const* format,
+                          ...) noexcept
+{
+        char buf[128];
+        va_list vargs;
+        va_start(vargs, format);
+        auto len = g_vsnprintf(buf, sizeof(buf), format, vargs);
+        va_end(vargs);
+        g_assert_cmpint(len, <, sizeof(buf));
+
+        vte::parser::ReplyBuilder builder{type, params};
+        builder.set_string(std::string{buf});
+
+        send(seq, builder);
 }
 
 /* Send text from the input method to the child. */
@@ -4436,8 +4380,8 @@ VteTerminalPrivate::im_preedit_changed()
 	 * for repainting. */
 	invalidate_cursor_once();
 
-	g_free(m_im_preedit);
 	m_im_preedit = str;
+        g_free(str);
 
 	if (m_im_preedit_attrs != NULL) {
 		pango_attr_list_unref(m_im_preedit_attrs);
@@ -4573,7 +4517,7 @@ VteTerminalPrivate::check_cursor_blink()
 {
 	if (m_has_focus &&
 	    m_cursor_blinks &&
-	    m_cursor_visible)
+	    m_modes_private.DEC_TEXT_CURSOR())
 		add_cursor_timeout();
 	else
 		remove_cursor_timeout();
@@ -4989,8 +4933,8 @@ VteTerminalPrivate::widget_key_press(GdkEventKey *event)
 		 * it to a literal or capability name. */
                 if (handled == FALSE) {
 			_vte_keymap_map(keyval, m_modifiers,
-					m_cursor_mode == VTE_KEYMODE_APPLICATION,
-					m_keypad_mode == VTE_KEYMODE_APPLICATION,
+                                        m_modes_private.DEC_APPLICATION_CURSOR_KEYS(),
+                                        m_modes_private.DEC_APPLICATION_KEYPAD(),
 					&normal,
 					&normal_length);
 			/* If we found something this way, suppress
@@ -5047,11 +4991,11 @@ VteTerminalPrivate::widget_key_press(GdkEventKey *event)
                         if (add_modifiers) {
                                 _vte_keymap_key_add_key_modifiers(keyval,
                                                                   m_modifiers,
-                                                                  m_cursor_mode == VTE_KEYMODE_APPLICATION,
+                                                                  m_modes_private.DEC_APPLICATION_CURSOR_KEYS(),
                                                                   &normal,
                                                                   &normal_length);
                         }
-			if (m_meta_sends_escape &&
+			if (m_modes_private.XTERM_META_SENDS_ESCAPE() &&
 			    !suppress_meta_esc &&
 			    (normal_length > 0) &&
 			    (m_modifiers & VTE_META_MASK)) {
@@ -5089,8 +5033,8 @@ static int
 compare_unichar_p(const void *u1p,
                   const void *u2p)
 {
-        const gunichar u1 = *(gunichar*)u1p;
-        const gunichar u2 = *(gunichar*)u2p;
+        const char32_t u1 = *(char32_t*)u1p;
+        const char32_t u2 = *(char32_t*)u2p;
         return u1 < u2 ? -1 : u1 > u2 ? 1 : 0;
 }
 
@@ -5145,10 +5089,10 @@ VteTerminalPrivate::is_word_char(gunichar c) const
 
         /* Do we have an exception? */
         return bsearch(&c,
-                       m_word_char_exceptions,
-                       m_word_char_exceptions_len,
-                       sizeof(gunichar),
-                       compare_unichar_p) != NULL;
+                       m_word_char_exceptions.data(),
+                       m_word_char_exceptions.size(),
+                       sizeof(std::u32string::value_type),
+                       compare_unichar_p) != nullptr;
 }
 
 /* Check if the characters in the two given locations are in the same class
@@ -5335,11 +5279,14 @@ VteTerminalPrivate::widget_paste_received(char const* text)
                         break;
                 }
         }
-        if (m_bracketed_paste_mode)
+
+        bool const bracketed_paste = m_modes_private.XTERM_READLINE_BRACKETED_PASTE();
+        // FIXMEchpe can we not hardcode C0 controls here?
+        if (bracketed_paste)
                 feed_child("\e[200~", -1);
         // FIXMEchpe add a way to avoid the extra string copy done here
         feed_child(paste, p - paste);
-        if (m_bracketed_paste_mode)
+        if (bracketed_paste)
                 feed_child("\e[201~", -1);
         g_free(paste);
 }
@@ -5386,7 +5333,7 @@ VteTerminalPrivate::feed_mouse_event(vte::grid::coords const& rowcol /* confined
 
 	/* With the exception of the 1006 mode, button release is also encoded here. */
 	/* Note that if multiple extensions are enabled, the 1006 is used, so it's okay to check for only that. */
-	if (is_release && !m_mouse_xterm_extension) {
+	if (is_release && !m_modes_private.XTERM_MOUSE_EXT_SGR()) {
 		cb = 3;
 	}
 
@@ -5407,19 +5354,21 @@ VteTerminalPrivate::feed_mouse_event(vte::grid::coords const& rowcol /* confined
 	}
 
 	/* Check the extensions in decreasing order of preference. Encoding the release event above assumes that 1006 comes first. */
-	if (m_mouse_xterm_extension) {
+	if (m_modes_private.XTERM_MOUSE_EXT_SGR()) {
 		/* xterm's extended mode (1006) */
-		len = g_snprintf(buf, sizeof(buf), _VTE_CAP_CSI "<%d;%ld;%ld%c", cb, cx, cy, is_release ? 'm' : 'M');
-	} else if (m_mouse_urxvt_extension) {
+                send(is_release ? VTE_REPLY_XTERM_MOUSE_EXT_SGR_REPORT_BUTTON_RELEASE
+                                : VTE_REPLY_XTERM_MOUSE_EXT_SGR_REPORT_BUTTON_PRESS,
+                     {cb, (int)cx, (int)cy});
+	} else if (m_modes_private.URXVT_MOUSE_EXT()) {
 		/* urxvt's extended mode (1015) */
-		len = g_snprintf(buf, sizeof(buf), _VTE_CAP_CSI "%d;%ld;%ldM", 32 + cb, cx, cy);
+                send(VTE_REPLY_URXVT_MOUSE_EXT_REPORT, {32 + cb, (int)cx, (int)cy});
 	} else if (cx <= 231 && cy <= 231) {
 		/* legacy mode */
 		len = g_snprintf(buf, sizeof(buf), _VTE_CAP_CSI "M%c%c%c", 32 + cb, 32 + (guchar)cx, 32 + (guchar)cy);
-	}
 
-	/* Send event direct to the child, this is binary not text data */
-	feed_child_binary((guint8*) buf, len);
+                /* Send event direct to the child, this is binary not text data */
+                feed_child_binary((guint8*) buf, len);
+	}
 
         return true;
 }
@@ -5427,11 +5376,7 @@ VteTerminalPrivate::feed_mouse_event(vte::grid::coords const& rowcol /* confined
 void
 VteTerminalPrivate::feed_focus_event(bool in)
 {
-        char buf[8];
-        gsize len;
-
-        len = g_snprintf(buf, sizeof(buf), _VTE_CAP_CSI "%c", in ? 'I' : 'O');
-        feed_child_binary((guint8 *)buf, len);
+        send(in ? VTE_REPLY_XTERM_FOCUS_IN : VTE_REPLY_XTERM_FOCUS_OUT, {});
 }
 
 void
@@ -5446,7 +5391,7 @@ VteTerminalPrivate::feed_focus_event_initial()
 void
 VteTerminalPrivate::maybe_feed_focus_event(bool in)
 {
-        if (m_focus_tracking_mode)
+        if (m_modes_private.XTERM_FOCUS())
                 feed_focus_event(in);
 }
 
@@ -5554,7 +5499,8 @@ VteTerminalPrivate::maybe_send_mouse_drag(vte::grid::coords const& unconfined_ro
  * the new one. Optionally stores the coordinates of the bounding box.
  */
 void
-VteTerminalPrivate::hyperlink_invalidate_and_get_bbox(hyperlink_idx_t idx, GdkRectangle *bbox)
+VteTerminalPrivate::hyperlink_invalidate_and_get_bbox(vte::base::Ring::hyperlink_idx_t idx,
+                                                      GdkRectangle *bbox)
 {
         auto first_row = first_displayed_row();
         auto end_row = last_displayed_row() + 1;
@@ -5607,7 +5553,7 @@ VteTerminalPrivate::hyperlink_hilite_update()
         const VteRowData *rowdata;
         bool do_check_hilite;
         vte::grid::coords rowcol;
-        hyperlink_idx_t new_hyperlink_hover_idx = 0;
+        vte::base::Ring::hyperlink_idx_t new_hyperlink_hover_idx = 0;
         GdkRectangle bbox;
         const char *separator;
 
@@ -7730,14 +7676,19 @@ VteTerminalPrivate::refresh_size()
                 return;
 
 	int rows, columns;
-        if (vte_pty_get_size(m_pty, &rows, &columns, NULL)) {
-                m_row_count = rows;
-                m_column_count = columns;
-        } else {
+        if (!vte_pty_get_size(m_pty, &rows, &columns, nullptr)) {
                 /* Error reading PTY size, use defaults */
-                m_row_count = VTE_ROWS;
-                m_column_count = VTE_COLUMNS;
+                rows = VTE_ROWS;
+                columns = VTE_COLUMNS;
 	}
+
+        if (m_row_count == rows &&
+            m_column_count == columns)
+                return;
+
+        m_row_count = rows;
+        m_column_count = columns;
+        m_tabstops.resize(columns);
 }
 
 /* Resize the given screen (normal or alternate) of the terminal. */
@@ -7904,6 +7855,7 @@ VteTerminalPrivate::set_size(long columns,
 	} else {
 		m_row_count = rows;
 		m_column_count = columns;
+                m_tabstops.resize(columns);
 	}
 	if (old_rows != m_row_count || old_columns != m_column_count) {
                 m_scrolling_restricted = FALSE;
@@ -8010,7 +7962,12 @@ VteTerminalPrivate::widget_set_vadjustment(GtkAdjustment *adjustment)
 
 VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         m_terminal(t),
-        m_widget(&t->widget)
+        m_widget(&t->widget),
+        m_row_count(VTE_ROWS),
+        m_column_count(VTE_COLUMNS),
+        m_normal_screen(VTE_SCROLLBACK_INIT, true),
+        m_alternate_screen(VTE_ROWS, false),
+        m_screen(&m_normal_screen)
 {
         /* Inits allocation to 1x1 @ -1,-1 */
         cairo_rectangle_int_t allocation;
@@ -8065,15 +8022,6 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         m_regex_underline_position = 1;
         m_regex_underline_thickness = 1;
 
-        m_row_count = VTE_ROWS;
-        m_column_count = VTE_COLUMNS;
-
-	/* Initialize the screens and histories. */
-	_vte_ring_init (m_alternate_screen.row_data, m_row_count, FALSE);
-	m_screen = &m_alternate_screen;
-	_vte_ring_init (m_normal_screen.row_data, VTE_SCROLLBACK_INIT, TRUE);
-	m_screen = &m_normal_screen;
-
         reset_default_attributes(true);
 
         /* Initialize charset modes. */
@@ -8101,14 +8049,6 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	g_assert_cmpstr(m_encoding, ==, "UTF-8");
         m_last_graphic_character = 0;
 
-        /* Set up the emulation. */
-	m_keypad_mode = VTE_KEYMODE_NORMAL;
-	m_cursor_mode = VTE_KEYMODE_NORMAL;
-        m_autowrap = TRUE;
-        m_sendrecv_mode = TRUE;
-	m_dec_saved = g_hash_table_new(NULL, NULL);
-        m_matcher = _vte_matcher_new();
-
 	/* Setting the terminal type and size requires the PTY master to
 	 * be set up properly first. */
         m_pty = nullptr;
@@ -8119,7 +8059,6 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 
 	/* Scrolling options. */
 	m_scroll_on_keystroke = TRUE;
-	m_alternate_screen_scroll = TRUE;
         m_scrollback_lines = -1; /* force update in vte_terminal_set_scrollback_lines */
 	set_scrollback_lines(VTE_SCROLLBACK_INIT);
 
@@ -8133,14 +8072,11 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
 	/* Miscellaneous options. */
 	set_backspace_binding(VTE_ERASE_AUTO);
 	set_delete_binding(VTE_ERASE_AUTO);
-	m_meta_sends_escape = TRUE;
 	m_audible_bell = TRUE;
         m_text_blink_mode = VTE_TEXT_BLINK_ALWAYS;
 	m_allow_bold = TRUE;
         m_bold_is_bright = TRUE;
-        m_deccolm_mode = FALSE;
         m_rewrap_on_resize = TRUE;
-	set_default_tabstops();
 
         m_input_enabled = TRUE;
 
@@ -8149,7 +8085,6 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         m_cursor_aspect_ratio = 0.04;
 
 	/* Cursor blinking. */
-	m_cursor_visible = TRUE;
 	m_cursor_blink_timeout = 500;
         m_cursor_blinks = FALSE;
         m_cursor_blink_mode = VTE_CURSOR_BLINK_SYSTEM;
@@ -8213,7 +8148,7 @@ VteTerminalPrivate::VteTerminalPrivate(VteTerminal *t) :
         char buf[1024];
         auto len = g_snprintf(buf, sizeof(buf), "\e[1m\e[31m%s:\e[39m %s\e[0m\n\e[G",
                               _("WARNING"),
-                              _("GNUTLS not enabled; data will be written to disk unencrypted!"));
+                              _("GnuTLS not enabled; data will be written to disk unencrypted!"));
         feed(buf, len, false);
  }
 #endif
@@ -8349,14 +8284,10 @@ VteTerminalPrivate::widget_unrealize()
 
 	/* Deallocate the cursors. */
         m_mouse_cursor_over_widget = FALSE;
-	g_object_unref(m_mouse_default_cursor);
-	m_mouse_default_cursor = NULL;
-	g_object_unref(m_mouse_mousing_cursor);
-	m_mouse_mousing_cursor = NULL;
-        g_object_unref(m_mouse_hyperlink_cursor);
-        m_mouse_hyperlink_cursor = NULL;
-	g_object_unref(m_mouse_inviso_cursor);
-	m_mouse_inviso_cursor = NULL;
+        m_mouse_default_cursor.reset();
+        m_mouse_mousing_cursor.reset();
+        m_mouse_hyperlink_cursor.reset();
+        m_mouse_inviso_cursor.reset();
 
 	match_hilite_clear();
 
@@ -8372,10 +8303,8 @@ VteTerminalPrivate::widget_unrealize()
 		m_im_context = nullptr;
 	}
 	m_im_preedit_active = FALSE;
-	if (m_im_preedit != nullptr) {
-		g_free(m_im_preedit);
-		m_im_preedit = NULL;
-	}
+        m_im_preedit.clear();
+        m_im_preedit.shrink_to_fit();
 	if (m_im_preedit_attrs != NULL) {
 		pango_attr_list_unref(m_im_preedit_attrs);
 		m_im_preedit_attrs = NULL;
@@ -8542,11 +8471,6 @@ VteTerminalPrivate::~VteTerminalPrivate()
 	/* Cancel pending adjustment change notifications. */
 	m_adjustment_changed_pending = FALSE;
 
-	/* Tabstop information. */
-	if (m_tabstops) {
-		g_hash_table_destroy(m_tabstops);
-	}
-
 	/* Free any selected text, but if we currently own the selection,
 	 * throw the text onto the clipboard without an owner so that it
 	 * doesn't just disappear. */
@@ -8563,10 +8487,6 @@ VteTerminalPrivate::~VteTerminalPrivate()
                         m_selection[sel] = nullptr;
 		}
 	}
-
-	/* Clear the output histories. */
-	_vte_ring_fini(m_normal_screen.row_data);
-	_vte_ring_fini(m_alternate_screen.row_data);
 
 	/* Free conversion descriptors. */
 	if (m_outgoing_conv != VTE_INVALID_CONV) {
@@ -8611,33 +8531,9 @@ VteTerminalPrivate::~VteTerminalPrivate()
                 g_object_unref(m_pty);
 	}
 
-	/* Remove hash tables. */
-	if (m_dec_saved != NULL) {
-		g_hash_table_destroy(m_dec_saved);
-	}
-
-	/* Clean up emulation structures. */
-	if (m_matcher != NULL) {
-		_vte_matcher_free(m_matcher);
-	}
-
 	remove_update_timeout(this);
 
-	/* discard title updates */
-        g_free(m_window_title);
-        g_free(m_window_title_changed);
-	g_free(m_icon_title_changed);
-        g_free(m_current_directory_uri_changed);
-        g_free(m_current_directory_uri);
-        g_free(m_current_file_uri_changed);
-        g_free(m_current_file_uri);
-
-        /* Word char exceptions */
-        g_free(m_word_char_exceptions_string);
-        g_free(m_word_char_exceptions);
-
 	/* Free public-facing data. */
-	g_free(m_icon_title);
 	if (m_vadjustment != NULL) {
 		/* Disconnect our signal handlers from this object. */
 		g_signal_handlers_disconnect_by_func(m_vadjustment,
@@ -8694,7 +8590,7 @@ VteTerminalPrivate::widget_realize()
 				GDK_LEAVE_NOTIFY_MASK |
 				GDK_KEY_PRESS_MASK |
 				GDK_KEY_RELEASE_MASK;
-	attributes.cursor = m_mouse_default_cursor;
+	attributes.cursor = m_mouse_default_cursor.get();
 	guint attributes_mask = GDK_WA_X |
                                 GDK_WA_Y |
                                 (attributes.visual ? GDK_WA_VISUAL : 0) |
@@ -8780,7 +8676,7 @@ VteTerminalPrivate::determine_colors(VteCellAttr const* attr,
         vte_color_triple_get(attr->colors(), &fore, &back, &deco);
 
 	/* Reverse-mode switches default fore and back colors */
-        if (G_UNLIKELY (m_reverse_mode)) {
+        if (G_UNLIKELY (m_modes_private.DEC_REVERSE_IMAGE())) {
 		if (fore == VTE_DEFAULT_FG)
 			fore = VTE_DEFAULT_BG;
 		if (back == VTE_DEFAULT_BG)
@@ -8926,7 +8822,6 @@ VteTerminalPrivate::draw_cells(struct _vte_draw_text_request *items,
 	}
 #endif
 
-	auto bold = (attr & VTE_ATTR_BOLD) != 0;
         rgb_from_index<8, 8, 8>(fore, fg);
         rgb_from_index<8, 8, 8>(back, bg);
         // FIXMEchpe defer resolving deco color until we actually need to draw an underline?
@@ -8944,11 +8839,10 @@ VteTerminalPrivate::draw_cells(struct _vte_draw_text_request *items,
 			columns += items[i].columns;
 		}
 		if (clear && (draw_default_bg || back != VTE_DEFAULT_BG)) {
-                        gint bold_offset = (bold && !_vte_draw_has_bold(m_draw, VTE_DRAW_BOLD)) ? 1 : 0;
 			_vte_draw_fill_rectangle(m_draw,
 					x,
                                         y,
-					columns * column_width + bold_offset, row_height,
+                                        columns * column_width, row_height,
 					&bg, VTE_DRAW_OPAQUE);
 		}
 	} while (i < n);
@@ -9392,7 +9286,6 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 				selected = cell_is_selected(i, row);
                                 determine_colors(cell, selected, &fore, &back, &deco);
 
-				bool bold = cell && cell->attr.bold();
 				j = i + (cell ? cell->attr.columns() : 1);
 
 				while (j < end_column){
@@ -9413,18 +9306,16 @@ VteTerminalPrivate::draw_rows(VteScreen *screen_,
 					if (nback != back) {
 						break;
 					}
-					bold = cell && cell->attr.bold();
 					j += cell ? cell->attr.columns() : 1;
 				}
 				if (back != VTE_DEFAULT_BG) {
 					vte::color::rgb bg;
-                                        gint bold_offset = (bold && !_vte_draw_has_bold(m_draw, VTE_DRAW_BOLD)) ? 1 : 0;
                                         rgb_from_index<8, 8, 8>(back, bg);
 					_vte_draw_fill_rectangle (
 							m_draw,
 							x + i * column_width,
 							y,
-							(j - i) * column_width + bold_offset,
+                                                        (j - i) * column_width,
 							row_height,
 							&bg, VTE_DRAW_OPAQUE);
 				}
@@ -9736,11 +9627,18 @@ VteTerminalPrivate::paint_cursor()
 	int x, y;
 	gboolean blink, selected, focus;
 
-	if (!m_cursor_visible)
+        //FIXMEchpe this should already be reflected in the m_cursor_blink_state below
+	if (!m_modes_private.DEC_TEXT_CURSOR())
 		return;
 
         if (m_im_preedit_active)
                 return;
+
+	focus = m_has_focus;
+	blink = m_cursor_blink_state;
+
+	if (focus && !blink)
+		return;
 
         col = m_screen->cursor.col;
         drow = m_screen->cursor.row;
@@ -9749,12 +9647,6 @@ VteTerminalPrivate::paint_cursor()
 
         /* TODOegmont: clamp on rows? tricky... */
 	if (CLAMP(col, 0, m_column_count - 1) != col)
-		return;
-
-	focus = m_has_focus;
-	blink = m_cursor_blink_state;
-
-	if (focus && !blink)
 		return;
 
         /* Find the first cell of the character "under" the cursor.
@@ -9885,7 +9777,7 @@ VteTerminalPrivate::paint_im_preedit_string()
 	long width, height;
 	int i, len;
 
-	if (!m_im_preedit)
+	if (m_im_preedit.empty())
 		return;
 
 	/* Keep local copies of rendering information. */
@@ -9906,7 +9798,7 @@ VteTerminalPrivate::paint_im_preedit_string()
 	/* Draw the preedit string, boxed. */
 	if (len > 0) {
 		struct _vte_draw_text_request *items;
-		const char *preedit = m_im_preedit;
+		const char *preedit = m_im_preedit.c_str();
 		int preedit_cursor;
 
 		items = g_new(struct _vte_draw_text_request, len);
@@ -10194,7 +10086,7 @@ VteTerminalPrivate::widget_scroll(GdkEventScroll *event)
 			"Scroll speed is %d lines per non-smooth scroll unit\n",
 			(int) v);
 	if (m_screen == &m_alternate_screen &&
-            m_alternate_screen_scroll) {
+            m_modes_private.XTERM_ALTBUF_SCROLL()) {
 		char *normal;
 		gssize normal_length;
 
@@ -10212,8 +10104,8 @@ VteTerminalPrivate::widget_scroll(GdkEventScroll *event)
 		_vte_keymap_map (
 				cnt > 0 ? GDK_KEY_Down : GDK_KEY_Up,
 				m_modifiers,
-				m_cursor_mode == VTE_KEYMODE_APPLICATION,
-				m_keypad_mode == VTE_KEYMODE_APPLICATION,
+                                m_modes_private.DEC_APPLICATION_CURSOR_KEYS(),
+                                m_modes_private.DEC_APPLICATION_KEYPAD(),
 				&normal,
 				&normal_length);
 		if (cnt < 0)
@@ -10573,21 +10465,28 @@ VteTerminalPrivate::reset(bool clear_tabstops,
         m_iso2022 = _vte_iso2022_state_new(nullptr);
 	_vte_iso2022_state_set_codeset(m_iso2022,
 				       m_encoding);
+
+        /* Reset parser */
+        m_parser.reset();
         m_last_graphic_character = 0;
-	/* Reset keypad/cursor key modes. */
-	m_keypad_mode = VTE_KEYMODE_NORMAL;
-	m_cursor_mode = VTE_KEYMODE_NORMAL;
-        /* Enable autowrap. */
-        m_autowrap = TRUE;
-	/* Enable meta-sends-escape. */
-	m_meta_sends_escape = TRUE;
-        /* Disable DECCOLM mode. */
-        m_deccolm_mode = FALSE;
-	/* Reset saved settings. */
-	if (m_dec_saved != NULL) {
-		g_hash_table_destroy(m_dec_saved);
-		m_dec_saved = g_hash_table_new(NULL, NULL);
-	}
+
+        /* Reset modes */
+        m_modes_ecma.reset();
+        m_modes_private.clear_saved();
+        m_modes_private.reset();
+
+        /* Reset tabstops */
+        if (clear_tabstops) {
+                m_tabstops.reset();
+        }
+
+        /* Window title stack */
+        if (clear_history) {
+                m_window_title_stack.clear();
+        }
+
+        update_mouse_protocol();
+
 	/* Reset the color palette. Only the 256 indexed colors, not the special ones, as per xterm. */
 	for (int i = 0; i < 256; i++)
 		m_palette[i].sources[VTE_COLOR_SOURCE_ESCAPE].is_set = FALSE;
@@ -10618,21 +10517,9 @@ VteTerminalPrivate::reset(bool clear_tabstops,
 	}
         /* DECSCUSR cursor style */
         set_cursor_style(VTE_CURSOR_STYLE_TERMINAL_DEFAULT);
-	/* Do more stuff we refer to as a "full" reset. */
-	if (clear_tabstops) {
-		set_default_tabstops();
-	}
 	/* Reset restricted scrolling regions, leave insert mode, make
 	 * the cursor visible again. */
         m_scrolling_restricted = FALSE;
-        m_sendrecv_mode = TRUE;
-        m_insert_mode = FALSE;
-        m_linefeed_mode = FALSE;
-        m_origin_mode = FALSE;
-        m_reverse_mode = FALSE;
-	m_cursor_visible = TRUE;
-        /* For some reason, xterm doesn't reset alternateScroll, but we do. */
-        m_alternate_screen_scroll = TRUE;
         /* Reset the visual bits of selection on hard reset, see bug 789954. */
         if (clear_history) {
                 deselect_all();
@@ -10651,19 +10538,12 @@ VteTerminalPrivate::reset(bool clear_tabstops,
         }
 
 	/* Reset mouse motion events. */
-	m_mouse_tracking_mode = MOUSE_TRACKING_NONE;
-        apply_mouse_cursor();
         m_mouse_pressed_buttons = 0;
         m_mouse_handled_buttons = 0;
-	m_mouse_xterm_extension = FALSE;
-	m_mouse_urxvt_extension = FALSE;
+	m_mouse_last_position = vte::view::coords(-1, -1);
 	m_mouse_smooth_scroll_delta = 0.;
-        /* Reset focus tracking */
-        m_focus_tracking_mode = FALSE;
 	/* Clear modifiers. */
 	m_modifiers = 0;
-	/* Reset miscellaneous stuff. */
-	m_bracketed_paste_mode = FALSE;
         /* Reset the saved cursor. */
         save_cursor(&m_normal_screen);
         save_cursor(&m_alternate_screen);
@@ -10886,64 +10766,49 @@ VteTerminalPrivate::emit_pending_signals()
 {
 	GObject *object = G_OBJECT(m_terminal);
         g_object_freeze_notify(object);
-        gboolean really_changed;
 
 	emit_adjustment_changed();
 
 	if (m_window_title_changed) {
-                really_changed = (g_strcmp0(m_window_title, m_window_title_changed) != 0);
-		g_free (m_window_title);
-		m_window_title = m_window_title_changed;
-		m_window_title_changed = NULL;
+                if (m_window_title != m_window_title_pending) {
+                        m_window_title.swap(m_window_title_pending);
 
-                if (really_changed) {
                         _vte_debug_print(VTE_DEBUG_SIGNALS,
                                          "Emitting `window-title-changed'.\n");
                         g_signal_emit(object, signals[SIGNAL_WINDOW_TITLE_CHANGED], 0);
                         g_object_notify_by_pspec(object, pspecs[PROP_WINDOW_TITLE]);
                 }
-	}
 
-	if (m_icon_title_changed) {
-                really_changed = (g_strcmp0(m_icon_title, m_icon_title_changed) != 0);
-		g_free (m_icon_title);
-		m_icon_title = m_icon_title_changed;
-		m_icon_title_changed = NULL;
-
-                if (really_changed) {
-                        _vte_debug_print(VTE_DEBUG_SIGNALS,
-                                         "Emitting `icon-title-changed'.\n");
-                        g_signal_emit(object, signals[SIGNAL_ICON_TITLE_CHANGED], 0);
-                        g_object_notify_by_pspec(object, pspecs[PROP_ICON_TITLE]);
-                }
+                m_window_title_pending.clear();
+                m_window_title_changed = false;
 	}
 
 	if (m_current_directory_uri_changed) {
-                really_changed = (g_strcmp0(m_current_directory_uri, m_current_directory_uri_changed) != 0);
-                g_free (m_current_directory_uri);
-                m_current_directory_uri = m_current_directory_uri_changed;
-                m_current_directory_uri_changed = NULL;
+                if (m_current_directory_uri != m_current_directory_uri_pending) {
+                        m_current_directory_uri.swap(m_current_directory_uri_pending);
 
-                if (really_changed) {
                         _vte_debug_print(VTE_DEBUG_SIGNALS,
                                          "Emitting `current-directory-uri-changed'.\n");
                         g_signal_emit(object, signals[SIGNAL_CURRENT_DIRECTORY_URI_CHANGED], 0);
                         g_object_notify_by_pspec(object, pspecs[PROP_CURRENT_DIRECTORY_URI]);
                 }
+
+                m_current_directory_uri_pending.clear();
+                m_current_directory_uri_changed = false;
         }
 
         if (m_current_file_uri_changed) {
-                really_changed = (g_strcmp0(m_current_file_uri, m_current_file_uri_changed) != 0);
-                g_free (m_current_file_uri);
-                m_current_file_uri = m_current_file_uri_changed;
-                m_current_file_uri_changed = NULL;
+                if (m_current_file_uri != m_current_file_uri_pending) {
+                        m_current_file_uri.swap(m_current_file_uri_pending);
 
-                if (really_changed) {
                         _vte_debug_print(VTE_DEBUG_SIGNALS,
                                          "Emitting `current-file-uri-changed'.\n");
                         g_signal_emit(object, signals[SIGNAL_CURRENT_FILE_URI_CHANGED], 0);
                         g_object_notify_by_pspec(object, pspecs[PROP_CURRENT_FILE_URI]);
                 }
+
+                m_current_file_uri_pending.clear();
+                m_current_file_uri_changed = false;
         }
 
 	/* Flush any pending "inserted" signals. */
@@ -11574,22 +11439,15 @@ VteTerminalPrivate::set_input_enabled (bool enabled)
 
 bool
 VteTerminalPrivate::process_word_char_exceptions(char const *str,
-                                                 gunichar **arrayp,
-                                                 gsize *lenp)
+                                                 std::u32string& array) const noexcept
 {
-        const char *p;
-        gunichar *array, c;
-        gsize len, i;
-
-        if (str == NULL)
+        if (str == nullptr)
                 str = WORD_CHAR_EXCEPTIONS_DEFAULT;
 
-        len = g_utf8_strlen(str, -1);
-        array = g_new(gunichar, len);
-        i = 0;
+        array.reserve(g_utf8_strlen(str, -1));
 
-        for (p = str; *p; p = g_utf8_next_char(p)) {
-                c = g_utf8_get_char(p);
+        for (auto const* p = str; *p; p = g_utf8_next_char(p)) {
+                auto const c = g_utf8_get_char(p);
 
                 /* For forward compatibility reasons, we skip
                  * characters that aren't supposed to be here,
@@ -11605,36 +11463,34 @@ VteTerminalPrivate::process_word_char_exceptions(char const *str,
                 if (g_unichar_isalnum(c))
                         continue;
 
-                array[i++] = g_utf8_get_char(p);
+                array.push_back(c);
         }
 
-        g_assert(i <= len);
-        len = i; /* we may have skipped some characters */
-
         /* Sort the result since we want to use bsearch on it */
-        qsort(array, len, sizeof(gunichar), compare_unichar_p);
+        // FIXME remove the const cast when upgrading to C++17
+        qsort(const_cast<char32_t*>(array.data()),
+              array.size(),
+              sizeof(std::u32string::value_type),
+              compare_unichar_p);
 
         /* Check that no character occurs twice */
-        for (i = 1; i < len; i++) {
+        for (size_t i = 1; i < array.size(); ++i) {
                 if (array[i-1] != array[i])
                         continue;
 
-                g_free(array);
                 return false;
         }
 
 #if 0
         /* Debug */
-        for (i = 0; i < len; i++) {
+        for (size_t i = 0; i < array.size(); i++) {
                 char utf[7];
-                c = array[i];
+                auto const c = array[i];
                 utf[g_unichar_to_utf8(c, utf)] = '\0';
                 g_printerr("Word char exception: U+%04X %s\n", c, utf);
         }
 #endif
 
-        *lenp = len;
-        *arrayp = array;
         return true;
 }
 
@@ -11658,21 +11514,15 @@ VteTerminalPrivate::process_word_char_exceptions(char const *str,
 bool
 VteTerminalPrivate::set_word_char_exceptions(char const* exceptions)
 {
-        gunichar *array;
-        gsize len;
-
-        if (g_strcmp0(exceptions, m_word_char_exceptions_string) == 0)
+        if (g_strcmp0(exceptions, m_word_char_exceptions_string.data()) == 0)
                 return false;
 
-        if (!process_word_char_exceptions(exceptions, &array, &len))
+        std::u32string array;
+        if (!process_word_char_exceptions(exceptions, array))
                 return false;
 
-        g_free(m_word_char_exceptions_string);
-        m_word_char_exceptions_string = g_strdup(exceptions);
-
-        g_free(m_word_char_exceptions);
-        m_word_char_exceptions = array;
-        m_word_char_exceptions_len = len;
+        m_word_char_exceptions_string = exceptions ? exceptions : "";
+        m_word_char_exceptions.swap(array);
 
         return true;
 }

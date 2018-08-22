@@ -795,7 +795,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal::icon-title-changed:
          * @vteterminal: the object which received the signal
          *
-         * Emitted when the terminal's %icon_title field is modified.
+         * Deprecated: 0.54: This signal is never emitted.
          */
         signals[SIGNAL_ICON_TITLE_CHANGED] =
                 g_signal_new(I_("icon-title-changed"),
@@ -1458,7 +1458,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
         /**
          * VteTerminal:icon-title:
          *
-         * The terminal's so-called icon title, or %NULL if no icon title has been set.
+         * Deprecated: 0.54: This property is always %NULL.
          */
         pspecs[PROP_ICON_TITLE] =
                 g_param_spec_string ("icon-title", NULL, NULL,
@@ -2088,7 +2088,7 @@ vte_terminal_event_check_gregex_simple(VteTerminal *terminal,
  * Sets which cursor the terminal will use if the pointer is over the pattern
  * specified by @tag.  The terminal keeps a reference to @cursor.
  *
- * Deprecated: 0.40: Use vte_terminal_match_set_cursor_type() or vte_terminal_match_set_cursor_named() instead.
+ * Deprecated: 0.40: Use vte_terminal_match_set_cursor_name() instead.
  */
 void
 vte_terminal_match_set_cursor(VteTerminal *terminal,
@@ -2107,6 +2107,8 @@ vte_terminal_match_set_cursor(VteTerminal *terminal,
  *
  * Sets which cursor the terminal will use if the pointer is over the pattern
  * specified by @tag.
+ *
+ * Deprecated: 0.54: Use vte_terminal_match_set_cursor_name() instead.
  */
 void
 vte_terminal_match_set_cursor_type(VteTerminal *terminal,
@@ -3447,7 +3449,8 @@ const char *
 vte_terminal_get_current_directory_uri(VteTerminal *terminal)
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
-        return IMPL(terminal)->m_current_directory_uri;
+        auto impl = IMPL(terminal);
+        return impl->m_current_directory_uri.size() ? impl->m_current_directory_uri.data() : nullptr;
 }
 
 /**
@@ -3462,7 +3465,8 @@ const char *
 vte_terminal_get_current_file_uri(VteTerminal *terminal)
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
-        return IMPL(terminal)->m_current_file_uri;
+        auto impl = IMPL(terminal);
+        return impl->m_current_file_uri.size() ? impl->m_current_file_uri.data() : nullptr;
 }
 
 /**
@@ -3871,13 +3875,15 @@ vte_terminal_get_has_selection(VteTerminal *terminal)
  * vte_terminal_get_icon_title:
  * @terminal: a #VteTerminal
  *
- * Returns: (transfer none): the icon title
+ * Returns: (transfer none): %NULL
+ *
+ * Deprecated: 0.54:
  */
 const char *
 vte_terminal_get_icon_title(VteTerminal *terminal)
 {
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), "");
-	return IMPL(terminal)->m_icon_title;
+	return nullptr;
 }
 
 /**
@@ -4163,7 +4169,7 @@ const char *
 vte_terminal_get_window_title(VteTerminal *terminal)
 {
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), "");
-	return IMPL(terminal)->m_window_title;
+	return IMPL(terminal)->m_window_title.data();
 }
 
 /**
@@ -4185,7 +4191,8 @@ vte_terminal_get_word_char_exceptions(VteTerminal *terminal)
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
 
-        return IMPL(terminal)->m_word_char_exceptions_string;
+        auto impl = IMPL(terminal);
+        return impl->m_word_char_exceptions_string.empty() ? nullptr : impl->m_word_char_exceptions_string.data();
 }
 
 /**

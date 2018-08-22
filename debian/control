@@ -22,8 +22,9 @@ Build-Depends: debhelper (>= 11),
                libgladeui-dev,
                intltool (>= 0.35),
                valac (>= 0.31.1)
+Rules-Requires-Root: no
 Build-Depends-Indep: libglib2.0-doc, libgtk-3-doc, libatk1.0-doc
-Standards-Version: 4.1.4
+Standards-Version: 4.2.0
 Vcs-Browser: https://salsa.debian.org/gnome-team/vte2.91
 Vcs-Git: https://salsa.debian.org/gnome-team/vte2.91.git
 Homepage: https://wiki.gnome.org/Apps/Terminal/VTE
