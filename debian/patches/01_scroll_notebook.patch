@@ -12,10 +12,10 @@ Corresponding GTK+ bug: GNOME #145244
  1 file changed, 7 insertions(+)
 
 diff --git a/src/vte.cc b/src/vte.cc
-index bc7ff14..aa41095 100644
+index 732959d..fa1faa8 100644
 --- a/src/vte.cc
 +++ b/src/vte.cc
-@@ -10180,6 +10180,13 @@ VteTerminalPrivate::widget_scroll(GdkEventScroll *event)
+@@ -10030,6 +10030,13 @@ VteTerminalPrivate::widget_scroll(GdkEventScroll *event)
  
  	read_modifiers(base_event);
  

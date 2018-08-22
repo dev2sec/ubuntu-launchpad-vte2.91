@@ -48,7 +48,7 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	attr.hh \
 	buffer.h \
 	caps.hh \
-	caps-list.hh \
+	cell.hh \
 	color-triple.hh \
 	debug.cc \
 	debug.h \
@@ -56,15 +56,29 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	iso2022.h \
 	keymap.cc \
 	keymap.h \
-	matcher.cc \
-	matcher.hh \
+	modes.hh \
+	modes-ecma.hh \
+	modes-private.hh \
+	parser.cc \
+	parser.hh \
+	parser-arg.hh \
+	parser-charset.hh \
+	parser-charset-tables.hh \
+	parser-cmd.hh \
+	parser-c01.hh \
+	parser-csi.hh \
+	parser-dcs.hh \
+	parser-esc.hh \
+	parser-glue.hh \
+	parser-osc.hh \
+	parser-reply.hh \
+	parser-string.hh \
 	pty.cc \
 	reaper.cc \
 	reaper.hh \
+	refptr.hh \
 	ring.cc \
-	ring.h \
-	table.cc \
-	table.hh \
+	ring.hh \
 	vte.cc \
 	vteaccess.cc \
 	vteaccess.h \
@@ -81,11 +95,10 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	vteregex.cc \
 	vteregexinternal.hh \
 	vterowdata.cc \
-	vterowdata.h \
+	vterowdata.hh \
 	vtespawn.cc \
 	vtespawn.hh \
 	vteseq.cc \
-	vteseq-list.hh \
 	vtestream.cc \
 	vtestream.h \
 	vtestream-base.h \
@@ -116,6 +129,7 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS = \
 	-DLOCALEDIR='"$(localedir)"' \
 	-DGLIB_DISABLE_DEPRECATION_WARNINGS \
 	-DVTE_COMPILATION \
+	-UPARSER_INCLUDE_NOP \
 	-I$(builddir)/vte \
 	-I$(srcdir)/vte \
 	$(AM_CPPFLAGS)
@@ -142,7 +156,7 @@ BUILT_SOURCES = \
 	vte/vtetypebuiltins.h \
 	vteresources.cc \
 	$(NULL)
-EXTRA_DIST += box_drawing.txt box_drawing_generate.sh iso2022.txt
+EXTRA_DIST += box_drawing.txt box_drawing_generate.sh
 CLEANFILES += $(BUILT_SOURCES) stamp-vtetypebuiltins.h
 
 box_drawing.h: box_drawing.txt box_drawing_generate.sh
@@ -173,7 +187,7 @@ vteresources.cc: vte.gresource.xml Makefile $(shell $(GLIB_COMPILE_RESOURCES) --
 
 # Misc unit tests and utilities
 
-noinst_PROGRAMS += interpret slowcat
+noinst_PROGRAMS += parser-cat slowcat test-modes test-tabstops test-parser test-refptr
 noinst_SCRIPTS = decset osc window
 EXTRA_DIST += $(noinst_SCRIPTS)
 
@@ -194,6 +208,10 @@ dist_check_SCRIPTS = \
 	$(NULL)
 
 TESTS = \
+	test-modes \
+	test-parser \
+	test-refptr \
+	test-tabstops \
 	reaper \
 	test-vtetypes \
 	vteconv \
@@ -227,40 +245,44 @@ reflect_vte_CFLAGS = $(VTE_CFLAGS) $(AM_CFLAGS)
 reflect_vte_SOURCES = reflect.c
 reflect_vte_LDADD = libvte-$(VTE_API_VERSION).la $(VTE_LIBS)
 
-interpret_SOURCES = \
+parser_cat_SOURCES = \
 	buffer.h \
 	caps.hh \
-	caps-list.hh \
 	debug.cc \
 	debug.h \
 	iso2022.cc \
 	iso2022.h \
-	matcher.cc \
-	matcher.hh \
-	table.cc \
-	table.hh \
+	parser.cc \
+	parser.hh \
+	parser-arg.hh \
+	parser-charset.hh \
+	parser-charset-tables.hh \
+	parser-cmd.hh \
+	parser-c01.hh \
+	parser-csi.hh \
+	parser-dcs.hh \
+	parser-esc.hh \
+	parser-glue.hh \
+	parser-osc.hh \
+	parser-reply.hh \
+	parser-string.hh \
+	parser-cat.cc \
 	vteconv.cc \
 	vteconv.h \
-	interpret.cc
-interpret_CPPFLAGS = \
-	-DINTERPRET_MAIN \
-	-DVTE_API_VERSION=\"$(VTE_API_VERSION)\" \
+	$(NULL)
+parser_cat_CPPFLAGS = \
 	-I$(builddir) \
 	-I$(srcdir) \
+	-DPARSER_INCLUDE_NOP \
 	$(AM_CPPFLAGS)
-interpret_CFLAGS = \
+parser_cat_CFLAGS = \
 	$(GLIB_CFLAGS) \
-	$(GOBJECT_CFLAGS) \
-	$(GTK_CFLAGS) \
 	$(AM_CFLAGS)
-interpret_CXXFLAGS = \
+parser_cat_CXXFLAGS = \
 	$(GLIB_CFLAGS) \
-	$(GOBJECT_CFLAGS) \
-	$(GTK_CFLAGS) \
 	$(AM_CXXFLAGS)
-interpret_LDADD = \
-	$(GLIB_LIBS) \
-	$(GOBJECT_LIBS)
+parser_cat_LDADD = \
+	$(GLIB_LIBS)
 
 slowcat_SOURCES = \
 	slowcat.c \
@@ -268,6 +290,82 @@ slowcat_SOURCES = \
 slowcat_CPPFLAGS = -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
 slowcat_CFLAGS = $(GLIB_CFLAGS) $(AM_CFLAGS)
 slowcat_LDADD = $(GLIB_LIBS)
+
+test_parser_SOURCES = \
+	parser-test.cc \
+	parser.cc \
+	parser.hh \
+	parser-arg.hh \
+	parser-charset.hh \
+	parser-charset-tables.hh \
+	parser-cmd.hh \
+	parser-c01.hh \
+	parser-csi.hh \
+	parser-dcs.hh \
+	parser-esc.hh \
+	parser-glue.hh \
+	parser-osc.hh \
+	parser-reply.hh \
+	parser-string.hh \
+	$(NULL)
+test_parser_CPPFLAGS = \
+	-I$(builddir) \
+	-I$(srcdir) \
+	-DPARSER_INCLUDE_NOP \
+	$(AM_CPPFLAGS)
+test_parser_CXXFLAGS = \
+	$(VTE_CFLAGS) \
+	$(AM_CXXFLAGS)
+test_parser_LDADD = \
+	$(VTE_LIBS) \
+	$(NULL)
+
+test_modes_SOURCES = \
+	modes-test.cc \
+	modes.hh \
+	modes-ecma.hh \
+	modes-private.hh \
+	$(NULL)
+test_modes_CPPFLAGS = \
+	-I$(builddir) \
+	-I$(srcdir) \
+	$(AM_CPPFLAGS)
+test_modes_CXXFLAGS = \
+	$(GLIB_CFLAGS) \
+	$(AM_CXXFLAGS)
+test_modes_LDADD = \
+	$(GLIB_LIBS) \
+	$(NULL)
+
+test_tabstops_SOURCES = \
+	tabstops-test.cc \
+	tabstops.hh \
+	$(NULL)
+test_tabstops_CPPFLAGS = \
+	-I$(builddir) \
+	-I$(srcdir) \
+	$(AM_CPPFLAGS)
+test_tabstops_CXXFLAGS = \
+	$(GLIB_CFLAGS) \
+	$(AM_CXXFLAGS)
+test_tabstops_LDADD = \
+	$(GLIB_LIBS) \
+	$(NULL)
+
+test_refptr_SOURCES = \
+	refptr.hh \
+	refptr-test.cc \
+	$(NULL)
+test_refptr_CPPFLAGS = \
+	-I$(builddir) \
+	-I$(srcdir) \
+	$(AM_CPPFLAGS)
+test_refptr_CXXFLAGS = \
+	$(GOBJECT_CFLAGS) \
+	$(AM_CXXFLAGS)
+test_refptr_LDADD = \
+	$(GOBJECT_LIBS) \
+	$(NULL)
 
 test_vtetypes_SOURCES = \
 	vtetypes.cc \

@@ -141,3 +141,4 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_write_contents_sync@Base 0
  vte_text_blink_mode_get_type@Base 0.51.90
  vte_write_flags_get_type@Base 0
+ (optional=template|regex)"_ZN.*@Base" 0

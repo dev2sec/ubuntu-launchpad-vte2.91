@@ -1,3 +1,20 @@
+vte2.91 (0.53.0-1) experimental; urgency=medium
+
+  * Team upload
+  * New upstream development release
+  * d/watch: Watch for development versions
+  * d/copyright: Update
+  * Set Rules-Requires-Root to no
+  * Stop installing AUTHORS file, which just points to git history
+  * Stop installing README, which no longer exists
+  * Standards-Version: 4.2.0
+  * Refresh patch series
+  * d/libvte-2.91-0.symbols: Ignore C++ symbols.
+    These are template instantiations, and are not part of vte's
+    public ABI.
+
+ -- Simon McVittie <smcv@debian.org>  Wed, 22 Aug 2018 11:17:41 +0100
+
 vte2.91 (0.52.2-1) unstable; urgency=medium
 
   [ Iain Lane ]

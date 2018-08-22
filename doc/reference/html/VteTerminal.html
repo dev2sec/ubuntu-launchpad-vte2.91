@@ -583,14 +583,6 @@
 <span class="returnvalue">void</span>
 </td>
 <td class="function_name">
-<a class="link" href="VteTerminal.html#vte-terminal-match-set-cursor-type" title="vte_terminal_match_set_cursor_type ()">vte_terminal_match_set_cursor_type</a> <span class="c_punctuation">()</span>
-</td>
-</tr>
-<tr>
-<td class="function_type">
-<span class="returnvalue">void</span>
-</td>
-<td class="function_name">
 <a class="link" href="VteTerminal.html#vte-terminal-match-set-cursor-name" title="vte_terminal_match_set_cursor_name ()">vte_terminal_match_set_cursor_name</a> <span class="c_punctuation">()</span>
 </td>
 </tr>
@@ -816,13 +808,6 @@
 </td>
 </tr>
 <tr>
-<td class="function_type">const <span class="returnvalue">char</span> *
-</td>
-<td class="function_name">
-<a class="link" href="VteTerminal.html#vte-terminal-get-icon-title" title="vte_terminal_get_icon_title ()">vte_terminal_get_icon_title</a> <span class="c_punctuation">()</span>
-</td>
-</tr>
-<tr>
 <td class="function_type">
 <a href="/usr/share/gtk-doc/html/glib/glib-Basic-Types.html#glong"><span class="returnvalue">glong</span></a>
 </td>
@@ -865,6 +850,14 @@
 </td>
 <td class="function_name">
 <a class="link" href="VteTerminal.html#vte-terminal-match-set-cursor" title="vte_terminal_match_set_cursor ()">vte_terminal_match_set_cursor</a> <span class="c_punctuation">()</span>
+</td>
+</tr>
+<tr>
+<td class="function_type">
+<span class="returnvalue">void</span>
+</td>
+<td class="function_name">
+<a class="link" href="VteTerminal.html#vte-terminal-match-set-cursor-type" title="vte_terminal_match_set_cursor_type ()">vte_terminal_match_set_cursor_type</a> <span class="c_punctuation">()</span>
 </td>
 </tr>
 <tr>
@@ -921,6 +914,13 @@
 </td>
 <td class="function_name">
 <a class="link" href="VteTerminal.html#vte-terminal-set-geometry-hints-for-window" title="vte_terminal_set_geometry_hints_for_window ()">vte_terminal_set_geometry_hints_for_window</a> <span class="c_punctuation">()</span>
+</td>
+</tr>
+<tr>
+<td class="function_type">const <span class="returnvalue">char</span> *
+</td>
+<td class="function_name">
+<a class="link" href="VteTerminal.html#vte-terminal-get-icon-title" title="vte_terminal_get_icon_title ()">vte_terminal_get_icon_title</a> <span class="c_punctuation">()</span>
 </td>
 </tr>
 </tbody>
@@ -3559,44 +3559,6 @@ set regular expressions. </p>
 </div>
 <hr>
 <div class="refsect2">
-<a name="vte-terminal-match-set-cursor-type"></a><h3>vte_terminal_match_set_cursor_type ()</h3>
-<pre class="programlisting"><span class="returnvalue">void</span>
-vte_terminal_match_set_cursor_type (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                    <em class="parameter"><code><span class="type">int</span> tag</code></em>,
-                                    <em class="parameter"><code><a href="/usr/share/gtk-doc/html/gdk3/gdk3-Cursors.html#GdkCursorType"><span class="type">GdkCursorType</span></a> cursor_type</code></em>);</pre>
-<p>Sets which cursor the terminal will use if the pointer is over the pattern
-specified by <em class="parameter"><code>tag</code></em>
-.</p>
-<div class="refsect3">
-<a name="vte-terminal-match-set-cursor-type.parameters"></a><h4>Parameters</h4>
-<div class="informaltable"><table class="informaltable" width="100%" border="0">
-<colgroup>
-<col width="150px" class="parameters_name">
-<col class="parameters_description">
-<col width="200px" class="parameters_annotations">
-</colgroup>
-<tbody>
-<tr>
-<td class="parameter_name"><p>terminal</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr>
-<tr>
-<td class="parameter_name"><p>tag</p></td>
-<td class="parameter_description"><p>the tag of the regex which should use the specified cursor</p></td>
-<td class="parameter_annotations"> </td>
-</tr>
-<tr>
-<td class="parameter_name"><p>cursor_type</p></td>
-<td class="parameter_description"><p>a <a href="/usr/share/gtk-doc/html/gdk3/gdk3-Cursors.html#GdkCursorType"><span class="type">GdkCursorType</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr>
-</tbody>
-</table></div>
-</div>
-</div>
-<hr>
-<div class="refsect2">
 <a name="vte-terminal-match-set-cursor-name"></a><h3>vte_terminal_match_set_cursor_name ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_match_set_cursor_name (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
@@ -4659,32 +4621,6 @@ vte_terminal_get_column_count (<em class="parameter"><code><a class="link" href=
 </div>
 <hr>
 <div class="refsect2">
-<a name="vte-terminal-get-icon-title"></a><h3>vte_terminal_get_icon_title ()</h3>
-<pre class="programlisting">const <span class="returnvalue">char</span> *
-vte_terminal_get_icon_title (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
-<div class="refsect3">
-<a name="vte-terminal-get-icon-title.parameters"></a><h4>Parameters</h4>
-<div class="informaltable"><table class="informaltable" width="100%" border="0">
-<colgroup>
-<col width="150px" class="parameters_name">
-<col class="parameters_description">
-<col width="200px" class="parameters_annotations">
-</colgroup>
-<tbody><tr>
-<td class="parameter_name"><p>terminal</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr></tbody>
-</table></div>
-</div>
-<div class="refsect3">
-<a name="vte-terminal-get-icon-title.returns"></a><h4>Returns</h4>
-<p>the icon title. </p>
-<p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
-</div>
-</div>
-<hr>
-<div class="refsect2">
 <a name="vte-terminal-get-row-count"></a><h3>vte_terminal_get_row_count ()</h3>
 <pre class="programlisting"><a href="/usr/share/gtk-doc/html/glib/glib-Basic-Types.html#glong"><span class="returnvalue">glong</span></a>
 vte_terminal_get_row_count (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
@@ -4827,7 +4763,7 @@ vte_terminal_match_set_cursor (<em class="parameter"><code><a class="link" href=
                                <em class="parameter"><code><a href="/usr/share/gtk-doc/html/gdk3/gdk3-Cursors.html#GdkCursor-struct"><span class="type">GdkCursor</span></a> *cursor</code></em>);</pre>
 <div class="warning">
 <p><code class="literal">vte_terminal_match_set_cursor</code> has been deprecated since version 0.40 and should not be used in newly-written code.</p>
-<p>Use <a class="link" href="VteTerminal.html#vte-terminal-match-set-cursor-type" title="vte_terminal_match_set_cursor_type ()"><code class="function">vte_terminal_match_set_cursor_type()</code></a> or <code class="function">vte_terminal_match_set_cursor_named()</code> instead.</p>
+<p>Use <a class="link" href="VteTerminal.html#vte-terminal-match-set-cursor-name" title="vte_terminal_match_set_cursor_name ()"><code class="function">vte_terminal_match_set_cursor_name()</code></a> instead.</p>
 </div>
 <p>Sets which cursor the terminal will use if the pointer is over the pattern
 specified by <em class="parameter"><code>tag</code></em>
@@ -4857,6 +4793,48 @@ specified by <em class="parameter"><code>tag</code></em>
 <td class="parameter_description"><p>the <a href="/usr/share/gtk-doc/html/gdk3/gdk3-Cursors.html#GdkCursor-struct"><span class="type">GdkCursor</span></a> which the terminal should use when the pattern is
 highlighted, or <a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#NULL:CAPS"><code class="literal">NULL</code></a> to use the standard cursor. </p></td>
 <td class="parameter_annotations"><span class="annotation">[<acronym title="NULL is OK, both for passing and for returning."><span class="acronym">allow-none</span></acronym>]</span></td>
+</tr>
+</tbody>
+</table></div>
+</div>
+</div>
+<hr>
+<div class="refsect2">
+<a name="vte-terminal-match-set-cursor-type"></a><h3>vte_terminal_match_set_cursor_type ()</h3>
+<pre class="programlisting"><span class="returnvalue">void</span>
+vte_terminal_match_set_cursor_type (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
+                                    <em class="parameter"><code><span class="type">int</span> tag</code></em>,
+                                    <em class="parameter"><code><a href="/usr/share/gtk-doc/html/gdk3/gdk3-Cursors.html#GdkCursorType"><span class="type">GdkCursorType</span></a> cursor_type</code></em>);</pre>
+<div class="warning">
+<p><code class="literal">vte_terminal_match_set_cursor_type</code> has been deprecated since version 0.54 and should not be used in newly-written code.</p>
+<p>Use <a class="link" href="VteTerminal.html#vte-terminal-match-set-cursor-name" title="vte_terminal_match_set_cursor_name ()"><code class="function">vte_terminal_match_set_cursor_name()</code></a> instead.</p>
+</div>
+<p>Sets which cursor the terminal will use if the pointer is over the pattern
+specified by <em class="parameter"><code>tag</code></em>
+.</p>
+<div class="refsect3">
+<a name="vte-terminal-match-set-cursor-type.parameters"></a><h4>Parameters</h4>
+<div class="informaltable"><table class="informaltable" width="100%" border="0">
+<colgroup>
+<col width="150px" class="parameters_name">
+<col class="parameters_description">
+<col width="200px" class="parameters_annotations">
+</colgroup>
+<tbody>
+<tr>
+<td class="parameter_name"><p>terminal</p></td>
+<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
+<td class="parameter_annotations"> </td>
+</tr>
+<tr>
+<td class="parameter_name"><p>tag</p></td>
+<td class="parameter_description"><p>the tag of the regex which should use the specified cursor</p></td>
+<td class="parameter_annotations"> </td>
+</tr>
+<tr>
+<td class="parameter_name"><p>cursor_type</p></td>
+<td class="parameter_description"><p>a <a href="/usr/share/gtk-doc/html/gdk3/gdk3-Cursors.html#GdkCursorType"><span class="type">GdkCursorType</span></a></p></td>
+<td class="parameter_annotations"> </td>
 </tr>
 </tbody>
 </table></div>
@@ -5248,6 +5226,33 @@ vte_terminal_set_geometry_hints_for_window
 </tr>
 </tbody>
 </table></div>
+</div>
+</div>
+<hr>
+<div class="refsect2">
+<a name="vte-terminal-get-icon-title"></a><h3>vte_terminal_get_icon_title ()</h3>
+<pre class="programlisting">const <span class="returnvalue">char</span> *
+vte_terminal_get_icon_title (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
+<div class="warning"><p><code class="literal">vte_terminal_get_icon_title</code> has been deprecated since version 0.54 and should not be used in newly-written code.</p></div>
+<div class="refsect3">
+<a name="vte-terminal-get-icon-title.parameters"></a><h4>Parameters</h4>
+<div class="informaltable"><table class="informaltable" width="100%" border="0">
+<colgroup>
+<col width="150px" class="parameters_name">
+<col class="parameters_description">
+<col width="200px" class="parameters_annotations">
+</colgroup>
+<tbody><tr>
+<td class="parameter_name"><p>terminal</p></td>
+<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
+<td class="parameter_annotations"> </td>
+</tr></tbody>
+</table></div>
+</div>
+<div class="refsect3">
+<a name="vte-terminal-get-icon-title.returns"></a><h4>Returns</h4>
+<p><a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#NULL:CAPS"><code class="literal">NULL</code></a>. </p>
+<p><span class="annotation">[<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
 </div>
 </div>
 </div>
@@ -5663,7 +5668,10 @@ and columns.</p>
 <div class="refsect2">
 <a name="VteTerminal--icon-title"></a><h3>The <code class="literal">“icon-title”</code> property</h3>
 <pre class="programlisting">  “icon-title”               <a href="/usr/share/gtk-doc/html/glib/glib-Basic-Types.html#gchar"><span class="type">gchar</span></a> *</pre>
-<p>The terminal's so-called icon title, or <a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#NULL:CAPS"><code class="literal">NULL</code></a> if no icon title has been set.</p>
+<div class="warning">
+<p><code class="literal">VteTerminal:icon-title</code> has been deprecated since version 0.54 and should not be used in newly-written code.</p>
+<p>This property is always <a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#NULL:CAPS"><code class="literal">NULL</code></a>.</p>
+</div>
 <p>Flags: Read</p>
 <p>Default value: NULL</p>
 </div>
@@ -6267,7 +6275,10 @@ same hyperlink. This might change in a future VTE version without notice.</p>
 <pre class="programlisting"><span class="returnvalue">void</span>
 user_function (<a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *vteterminal,
                <a href="/usr/share/gtk-doc/html/glib/glib-Basic-Types.html#gpointer"><span class="type">gpointer</span></a>     user_data)</pre>
-<p>Emitted when the terminal's <code class="literal">icon_title</code> field is modified.</p>
+<div class="warning">
+<p><code class="literal">VteTerminal::icon-title-changed</code> has been deprecated since version 0.54 and should not be used in newly-written code.</p>
+<p>This signal is never emitted.</p>
+</div>
 <div class="refsect3">
 <a name="VteTerminal-icon-title-changed.parameters"></a><h4>Parameters</h4>
 <div class="informaltable"><table class="informaltable" width="100%" border="0">
