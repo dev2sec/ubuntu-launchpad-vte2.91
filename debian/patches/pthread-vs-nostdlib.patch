@@ -8,7 +8,7 @@ https://bugzilla.gnome.org/show_bug.cgi?id=761444
  1 file changed, 14 insertions(+)
 
 diff --git a/configure.ac b/configure.ac
-index 43d09c7..f1cb799 100644
+index 3d73a4a..56de0ea 100644
 --- a/configure.ac
 +++ b/configure.ac
 @@ -242,6 +242,20 @@ fi

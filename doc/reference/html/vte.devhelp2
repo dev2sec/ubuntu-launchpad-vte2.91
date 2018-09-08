@@ -24,6 +24,7 @@
     <sub name="Index of new symbols in 0.48" link="api-index-0-48.html"/>
     <sub name="Index of new symbols in 0.50" link="api-index-0-50.html"/>
     <sub name="Index of new symbols in 0.52" link="api-index-0-52.html"/>
+    <sub name="Index of new symbols in 0.54" link="api-index-0-54.html"/>
     <sub name="Annotation Glossary" link="annotation-glossary.html"/>
     <sub name="Licence" link="licence.html"/>
   </chapters>
@@ -98,8 +99,6 @@
     <keyword type="function" name="vte_terminal_match_set_cursor_name ()" link="VteTerminal.html#vte-terminal-match-set-cursor-name"/>
     <keyword type="function" name="vte_terminal_set_cjk_ambiguous_width ()" link="VteTerminal.html#vte-terminal-set-cjk-ambiguous-width"/>
     <keyword type="function" name="vte_terminal_get_cjk_ambiguous_width ()" link="VteTerminal.html#vte-terminal-get-cjk-ambiguous-width"/>
-    <keyword type="function" name="vte_terminal_set_encoding ()" link="VteTerminal.html#vte-terminal-set-encoding"/>
-    <keyword type="function" name="vte_terminal_get_encoding ()" link="VteTerminal.html#vte-terminal-get-encoding"/>
     <keyword type="function" name="vte_terminal_set_word_char_exceptions ()" link="VteTerminal.html#vte-terminal-set-word-char-exceptions" since="0.40"/>
     <keyword type="function" name="vte_terminal_get_word_char_exceptions ()" link="VteTerminal.html#vte-terminal-get-word-char-exceptions" since="0.40"/>
     <keyword type="function" name="vte_terminal_set_input_enabled ()" link="VteTerminal.html#vte-terminal-set-input-enabled"/>
@@ -121,6 +120,7 @@
     <keyword type="function" name="vte_terminal_pty_new_sync ()" link="VteTerminal.html#vte-terminal-pty-new-sync"/>
     <keyword type="function" name="vte_terminal_watch_child ()" link="VteTerminal.html#vte-terminal-watch-child"/>
     <keyword type="function" name="vte_terminal_set_clear_background ()" link="VteTerminal.html#vte-terminal-set-clear-background" since="0.52"/>
+    <keyword type="function" name="vte_terminal_get_color_background_for_draw ()" link="VteTerminal.html#vte-terminal-get-color-background-for-draw" since="0.54"/>
     <keyword type="function" name="vte_terminal_get_char_height ()" link="VteTerminal.html#vte-terminal-get-char-height"/>
     <keyword type="function" name="vte_terminal_get_char_width ()" link="VteTerminal.html#vte-terminal-get-char-width"/>
     <keyword type="function" name="vte_terminal_get_column_count ()" link="VteTerminal.html#vte-terminal-get-column-count"/>
@@ -139,6 +139,8 @@
     <keyword type="function" name="vte_terminal_get_geometry_hints ()" link="VteTerminal.html#vte-terminal-get-geometry-hints" deprecated="0.52"/>
     <keyword type="function" name="vte_terminal_set_geometry_hints_for_window ()" link="VteTerminal.html#vte-terminal-set-geometry-hints-for-window" deprecated="0.52"/>
     <keyword type="function" name="vte_terminal_get_icon_title ()" link="VteTerminal.html#vte-terminal-get-icon-title" deprecated="0.54:"/>
+    <keyword type="function" name="vte_terminal_set_encoding ()" link="VteTerminal.html#vte-terminal-set-encoding" deprecated="0.54: Support for non-UTF-8 is deprecated."/>
+    <keyword type="function" name="vte_terminal_get_encoding ()" link="VteTerminal.html#vte-terminal-get-encoding" deprecated="0.54: Support for non-UTF-8 is deprecated."/>
     <keyword type="struct" name="struct VteTerminal" link="VteTerminal.html#VteTerminal-struct"/>
     <keyword type="enum" name="enum VteCursorBlinkMode" link="VteTerminal.html#VteCursorBlinkMode"/>
     <keyword type="enum" name="enum VteCursorShape" link="VteTerminal.html#VteCursorShape"/>
