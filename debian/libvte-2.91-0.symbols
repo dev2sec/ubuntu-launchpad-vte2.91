@@ -31,6 +31,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_regex_new_for_search@Base 0.45.90
  vte_regex_ref@Base 0.45.90
  vte_regex_unref@Base 0.45.90
+ (optional=useful only for debugging, skipped by introspection too)vte_set_test_flags@Base 0.54.0
  vte_terminal_copy_clipboard@Base 0
  vte_terminal_copy_clipboard_format@Base 0.49.92
  vte_terminal_copy_primary@Base 0
@@ -48,6 +49,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_get_char_height@Base 0
  vte_terminal_get_char_width@Base 0
  vte_terminal_get_cjk_ambiguous_width@Base 0
+ vte_terminal_get_color_background_for_draw@Base 0.54.0
  vte_terminal_get_column_count@Base 0
  vte_terminal_get_current_directory_uri@Base 0
  vte_terminal_get_current_file_uri@Base 0
