@@ -68,6 +68,7 @@
 
 struct _VteTerminalClassPrivate {
         GtkStyleProvider *style_provider;
+        GtkStyleProvider *style_provider_padding;
 };
 
 #ifdef VTE_DEBUG
@@ -394,6 +395,9 @@ vte_terminal_init(VteTerminal *terminal)
         context = gtk_widget_get_style_context(&terminal->widget);
         gtk_style_context_add_provider (context,
                                         VTE_TERMINAL_GET_CLASS (terminal)->priv->style_provider,
+                                        GTK_STYLE_PROVIDER_PRIORITY_FALLBACK);
+        gtk_style_context_add_provider (context,
+                                        VTE_TERMINAL_GET_CLASS (terminal)->priv->style_provider_padding,
                                         GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 
 	/* Initialize private data. NOTE: place is zeroed */
@@ -442,6 +446,7 @@ vte_terminal_get_property (GObject *object,
                 case PROP_HADJUSTMENT:
                         g_value_set_object (value, widget->get_hadjustment());
                         break;
+
                 case PROP_VADJUSTMENT:
                         g_value_set_object (value, widget->get_vadjustment());
                         break;
@@ -1669,6 +1674,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
         klass->priv = G_TYPE_CLASS_GET_PRIVATE (klass, VTE_TYPE_TERMINAL, VteTerminalClassPrivate);
 
         klass->priv->style_provider = GTK_STYLE_PROVIDER (gtk_css_provider_new ());
+        klass->priv->style_provider_padding = GTK_STYLE_PROVIDER (gtk_css_provider_new ());
         gtk_css_provider_load_from_data (GTK_CSS_PROVIDER (klass->priv->style_provider),
                                          "VteTerminal, " VTE_TERMINAL_CSS_NAME " {\n"
                                          "padding: 1px 1px 1px 1px;\n"
@@ -1677,6 +1683,11 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                          "}\n",
                                          -1, NULL);
 
+        gtk_css_provider_load_from_data (GTK_CSS_PROVIDER (klass->priv->style_provider_padding),
+                                         "VteTerminal, " VTE_TERMINAL_CSS_NAME " {\n"
+                                           "padding: 1px 1px 1px 1px;\n"
+                                         "}\n",
+                                         -1, NULL);
         /* a11y */
         gtk_widget_class_set_accessible_type(widget_class, VTE_TYPE_TERMINAL_ACCESSIBLE);
 }
@@ -1700,6 +1711,12 @@ vte_get_features (void)
                 "+GNUTLS"
 #else
                 "-GNUTLS"
+#endif
+                " "
+#ifdef WITH_PCRE2
+                "+PCRE2"
+#else
+                "-PCRE2"
 #endif
                 ;
 }
@@ -1916,7 +1933,7 @@ vte_terminal_paste_primary(VteTerminal *terminal)
  * this expression, the text will be highlighted.
  *
  * Returns: an integer associated with this expression, or -1 if @gregex could not be
- *   transformed into a #VteRegex or @gflags were incompatible
+ *   transformed into a #VteRegex or @flags were incompatible
  *
  * Deprecated: 0.46: Use vte_terminal_match_add_regex() or vte_terminal_match_add_regex_full() instead.
  */
@@ -1925,16 +1942,24 @@ vte_terminal_match_add_gregex(VteTerminal *terminal,
                               GRegex *gregex,
                               GRegexMatchFlags gflags)
 {
+	struct vte_match_regex new_regex_match;
+
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), -1);
         g_return_val_if_fail(gregex != NULL, -1);
 
-        auto regex = _vte_regex_new_gregex(VteRegexPurpose::match, gregex);
-        if (regex == NULL)
-                return -1;
+        auto impl = IMPL(terminal);
+        /* Can't mix GRegex and PCRE2 */
+        g_return_val_if_fail(impl->m_match_regex_mode != VTE_REGEX_PCRE2, -1);
 
-        auto rv = vte_terminal_match_add_regex(terminal, regex,
-                                               _vte_regex_translate_gregex_match_flags(gflags));
-        vte_regex_unref(regex);
-        return rv;
+        g_warn_if_fail(g_regex_get_compile_flags(gregex) & G_REGEX_MULTILINE);
+
+        new_regex_match.regex.mode = VTE_REGEX_GREGEX;
+        new_regex_match.regex.gregex.regex = g_regex_ref(gregex);
+        new_regex_match.regex.gregex.match_flags = gflags;
+        new_regex_match.cursor_mode = VTE_REGEX_CURSOR_GDKCURSORTYPE;
+        new_regex_match.cursor.cursor_type = VTE_DEFAULT_CURSOR;
+
+        return impl->regex_match_add(&new_regex_match);
 }
 
 /**
@@ -1961,12 +1986,14 @@ vte_terminal_match_add_regex(VteTerminal *terminal,
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), -1);
 	g_return_val_if_fail(regex != NULL, -1);
         g_return_val_if_fail(_vte_regex_has_purpose(regex, VteRegexPurpose::match), -1);
-        g_warn_if_fail(_vte_regex_get_compile_flags(regex) & PCRE2_MULTILINE);
 
         auto impl = IMPL(terminal);
+        /* Can't mix GRegex and PCRE2 */
+        g_return_val_if_fail(impl->m_match_regex_mode != VTE_REGEX_GREGEX, -1);
 
-        new_regex_match.regex.regex = vte_regex_ref(regex);
-        new_regex_match.regex.match_flags = flags;
+        new_regex_match.regex.mode = VTE_REGEX_PCRE2;
+        new_regex_match.regex.pcre.regex = vte_regex_ref(regex);
+        new_regex_match.regex.pcre.match_flags = flags;
         new_regex_match.cursor_mode = VTE_REGEX_CURSOR_GDKCURSORTYPE;
         new_regex_match.cursor.cursor_type = VTE_DEFAULT_CURSOR;
 
@@ -2085,10 +2112,8 @@ vte_terminal_event_check_regex_simple(VteTerminal *terminal,
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
         g_return_val_if_fail(event != NULL, FALSE);
         g_return_val_if_fail(regexes != NULL || n_regexes == 0, FALSE);
-        for (gsize i = 0; i < n_regexes; i++) {
+        for (gsize i = 0; i < n_regexes; i++)
                 g_return_val_if_fail(_vte_regex_has_purpose(regexes[i], VteRegexPurpose::match), -1);
-                g_warn_if_fail(_vte_regex_get_compile_flags(regexes[i]) & PCRE2_MULTILINE);
-        }
         g_return_val_if_fail(matches != NULL, FALSE);
 
         return IMPL(terminal)->regex_match_check_extra(event, regexes, n_regexes, match_flags, matches);
@@ -2103,9 +2128,12 @@ vte_terminal_event_check_regex_simple(VteTerminal *terminal,
  * @match_flags: the #GRegexMatchFlags to use when matching the regexes
  * @matches: (out caller-allocates) (array length=n_regexes): a location to store the matches
  *
- * This function does nothing.
+ * Checks each regex in @regexes if the text in and around the position of
+ * the event matches the regular expressions.  If a match exists, the matched
+ * text is stored in @matches at the position of the regex in @regexes; otherwise
+ * %NULL is stored there.
  *
- * Returns: %FALSE
+ * Returns: %TRUE iff any of the regexes produced a match
  *
  * Since: 0.44
  * Deprecated: 0.46: Use vte_terminal_event_check_regex_simple() instead.
@@ -2123,7 +2151,7 @@ vte_terminal_event_check_gregex_simple(VteTerminal *terminal,
         g_return_val_if_fail(regexes != NULL || n_regexes == 0, FALSE);
         g_return_val_if_fail(matches != NULL, FALSE);
 
-        return FALSE;
+        return IMPL(terminal)->regex_match_check_extra(event, regexes, n_regexes, match_flags, matches);
 }
 
 /**
@@ -2222,7 +2250,7 @@ vte_terminal_match_remove_all(VteTerminal *terminal)
  * @terminal: a #VteTerminal
  *
  * Searches the previous string matching the search regex set with
- * vte_terminal_search_set_regex().
+ * vte_terminal_search_set_gregex().
  *
  * Returns: %TRUE if a match was found
  */
@@ -2238,7 +2266,7 @@ vte_terminal_search_find_previous (VteTerminal *terminal)
  * @terminal: a #VteTerminal
  *
  * Searches the next string matching the search regex set with
- * vte_terminal_search_set_regex().
+ * vte_terminal_search_set_gregex().
  *
  * Returns: %TRUE if a match was found
  */
@@ -2264,11 +2292,12 @@ vte_terminal_search_set_regex (VteTerminal *terminal,
                                VteRegex    *regex,
                                guint32      flags)
 {
+#ifdef WITH_PCRE2
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
-        g_return_if_fail(regex == nullptr || _vte_regex_has_purpose(regex, VteRegexPurpose::search));
-        g_warn_if_fail(regex == nullptr || _vte_regex_get_compile_flags(regex) & PCRE2_MULTILINE);
+        g_return_if_fail(regex == NULL || _vte_regex_has_purpose(regex, VteRegexPurpose::search));
 
         IMPL(terminal)->search_set_regex(regex, flags);
+#endif
 }
 
 /**
@@ -2285,7 +2314,10 @@ vte_terminal_search_get_regex(VteTerminal *terminal)
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
 
         auto impl = IMPL(terminal);
-        return impl->m_search_regex.regex;
+        if (G_LIKELY(impl->m_search_regex.mode == VTE_REGEX_PCRE2))
+                return impl->m_search_regex.pcre.regex;
+        else
+                return NULL;
 }
 
 /**
@@ -2303,22 +2335,16 @@ vte_terminal_search_set_gregex (VteTerminal *terminal,
 				GRegex      *gregex,
                                 GRegexMatchFlags gflags)
 {
-        VteRegex *regex = nullptr;
-        if (gregex)
-                regex = _vte_regex_new_gregex(VteRegexPurpose::search, gregex);
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
 
-        vte_terminal_search_set_regex(terminal, regex,
-                                      _vte_regex_translate_gregex_match_flags(gflags));
-
-        if (regex)
-                vte_regex_unref(regex);
+        IMPL(terminal)->search_set_gregex(gregex, gflags);
 }
 
 /**
  * vte_terminal_search_get_gregex:
  * @terminal: a #VteTerminal
  *
- * Returns: (transfer none): %NULL
+ * Returns: (transfer none): the search #GRegex regex set in @terminal, or %NULL
  *
  * Deprecated: 0.46: use vte_terminal_search_get_regex() instead.
  */
@@ -2327,7 +2353,11 @@ vte_terminal_search_get_gregex (VteTerminal *terminal)
 {
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
 
-        return NULL;
+        auto impl = IMPL(terminal);
+        if (G_LIKELY(impl->m_search_regex.mode == VTE_REGEX_GREGEX))
+                return impl->m_search_regex.gregex.regex;
+        else
+                return NULL;
 }
 
 /**
