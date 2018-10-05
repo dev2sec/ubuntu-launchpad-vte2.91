@@ -1967,6 +1967,8 @@ Terminal::set_encoding(char const* codeset)
                         g_iconv_close(m_incoming_conv);
                 if (m_outgoing_conv != ((GIConv)-1))
                         g_iconv_close(m_outgoing_conv);
+                m_incoming_conv = (GIConv)-1;
+                m_outgoing_conv = (GIConv)-1;
         } else {
                 auto outconv = g_iconv_open(codeset, "UTF-8");
                 if (outconv == ((GIConv)-1))
@@ -3588,18 +3590,15 @@ Terminal::process_incoming()
                 for ( ; ip < iend; ++ip) {
 
                         switch (m_utf8_decoder.decode(*ip)) {
-                        case vte::base::UTF8Decoder::REJECT:
-                                m_utf8_decoder.reset();
-
-                                /* If a start byte occurred in the middle of a sequence,
-                                 * rewind the stream so we try to start a new character
-                                 * with it.
+                        case vte::base::UTF8Decoder::REJECT_REWIND:
+                                /* Rewind the stream.
                                  * Note that this will never lead to a loop, since in the
                                  * next round this byte *will* be consumed.
                                  */
-                                if (m_utf8_decoder.is_start_byte(*ip))
-                                        --ip;
-
+                                --ip;
+                                /* [[fallthrough]]; */
+                        case vte::base::UTF8Decoder::REJECT:
+                                m_utf8_decoder.reset();
                                 /* Fall through to insert the U+FFFD replacement character. */
                                 /* [[fallthrough]]; */
                         case vte::base::UTF8Decoder::ACCEPT: {
@@ -3614,8 +3613,10 @@ Terminal::process_incoming()
                                         break;
                                 }
 
+#ifdef VTE_DEBUG
                                 if (rv != VTE_SEQ_NONE)
                                         g_assert((bool)seq);
+#endif
 
                                 _VTE_DEBUG_IF(VTE_DEBUG_PARSER) {
                                         if (rv != VTE_SEQ_NONE) {
@@ -5342,7 +5343,7 @@ Terminal::feed_mouse_event(vte::grid::coords const& rowcol /* confined */,
 	} else if (m_modes_private.URXVT_MOUSE_EXT()) {
 		/* urxvt's extended mode (1015) */
                 send(VTE_REPLY_URXVT_MOUSE_EXT_REPORT, {32 + cb, (int)cx, (int)cy});
-	} else if (cx <= 231 && cy <= 231) {
+	} else if (cx <= 223 && cy <= 223) {
 		/* legacy mode */
 		len = g_snprintf(buf, sizeof(buf), _VTE_CAP_CSI "M%c%c%c", 32 + cb, 32 + (guchar)cx, 32 + (guchar)cy);
 
@@ -5597,7 +5598,8 @@ Terminal::hyperlink_hilite_update()
 
         /* Underlining hyperlinks has precedence over regex matches. So when the hovered hyperlink changes,
          * the regex match might need to become or stop being underlined. */
-        invalidate_match_span();
+        if (m_match != nullptr)
+                invalidate_match_span();
 
         apply_mouse_cursor();
 

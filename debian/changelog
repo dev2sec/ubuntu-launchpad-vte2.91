@@ -1,3 +1,12 @@
+vte2.91 (0.54.1-1) unstable; urgency=medium
+
+  * Team upload
+  * d/copyright: Update
+  * New upstream release
+    - Fixes a crash on repeated encoding changes (Closes: #910208)
+
+ -- Simon McVittie <smcv@debian.org>  Fri, 05 Oct 2018 10:20:37 +0100
+
 vte2.91 (0.54.0-1) unstable; urgency=medium
 
   [ Marco Trevisan (Treviño) ]
