@@ -1,3 +1,14 @@
+vte2.91 (0.54.2-1) unstable; urgency=medium
+
+  * Team upload
+  * New upstream release
+  * Standards-Version: 4.2.1
+  * Normalize dependency lists (wrap-and-sort -a)
+  * Normalize installed file lists (wrap-and-sort -a)
+  * Add a compile/link/execute autopkgtest
+
+ -- Simon McVittie <smcv@debian.org>  Fri, 02 Nov 2018 14:02:46 +0000
+
 vte2.91 (0.54.1-1) unstable; urgency=medium
 
   * Team upload
