@@ -1,3 +1,10 @@
+vte2.91 (0.54.2-2) unstable; urgency=medium
+
+  * Restore -Wl,-O1 to our LDFLAGS
+  * Bump Standards-Version to 4.3.0
+
+ -- Jeremy Bicha <jbicha@debian.org>  Thu, 27 Dec 2018 19:41:38 -0500
+
 vte2.91 (0.54.2-1) unstable; urgency=medium
 
   * Team upload
@@ -1901,4 +1908,3 @@ vte (0.5.1-1) unstable; urgency=low
   * Initial Release (Closes: #153740)
 
  -- Christian Marillat <marillat@debian.org>  Sun, 21 Jul 2002 16:30:57 +0200
-
