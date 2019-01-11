@@ -31,7 +31,9 @@
 #include <gtk/gtk.h>
 #include <cairo/cairo-gobject.h>
 #include <vte/vte.h>
+#ifdef WITH_PCRE2
 #include "vtepcre2.h"
+#endif
 
 #include <algorithm>
 
@@ -59,7 +61,9 @@ public:
         gboolean object_notifications{false};
         gboolean reverse{false};
         gboolean test_mode{false};
+#ifdef WITH_PCRE2
         gboolean use_gregex{false};
+#endif
         gboolean version{false};
         gboolean whole_window_transparent{false};
         bool bg_color_set{false};
@@ -367,8 +371,10 @@ public:
                           "Specify a font to use", nullptr },
                         { "foreground-color", 0, 0, G_OPTION_ARG_CALLBACK, (void*)parse_fg_color,
                           "Set default foreground color", "COLOR" },
+#ifdef WITH_PCRE2
                         { "gregex", 0, 0, G_OPTION_ARG_NONE, &use_gregex,
                           "Use GRegex instead of PCRE2", nullptr },
+#endif
                         { "geometry", 'g', 0, G_OPTION_ARG_STRING, &geometry,
                           "Set the size (in characters) and position", "GEOMETRY" },
                         { "highlight-background-color", 0, 0, G_OPTION_ARG_CALLBACK, (void*)parse_hl_bg_color,
@@ -517,6 +523,7 @@ compile_gregex(char const* pattern,
         return g_regex_new(pattern, flags, GRegexMatchFlags(0), error);
 }
 
+#ifdef WITH_PCRE2
 static void
 jit_regex(VteRegex* regex,
           char const* pattern)
@@ -561,6 +568,7 @@ compile_regex_for_match(char const* pattern,
 
         return regex;
 }
+#endif
 
 /* search popover */
 
@@ -648,17 +656,23 @@ vteapp_search_popover_update_regex(VteappSearchPopover* popover)
         if (search_text[0] != '\0') {
                 GError* error = nullptr;
 
-                if (options.use_gregex) {
+#ifdef WITH_PCRE2
+                if (options.use_gregex)
+#endif
+                {
                         auto regex = compile_gregex(pattern, caseless, &error);
                         vte_terminal_search_set_gregex(popover->terminal, regex, GRegexMatchFlags(0));
                         if (regex != nullptr)
                                 g_regex_unref(regex);
-                } else {
+                }
+#ifdef WITH_PCRE2
+                else {
                         auto regex = compile_regex_for_search(pattern, caseless, &error);
                         vte_terminal_search_set_regex(popover->terminal, regex, 0);
                         if (regex != nullptr)
                                 vte_regex_unref(regex);
                 }
+#endif
 
                 if (error == nullptr) {
                         popover->has_regex = true;
@@ -1005,20 +1019,26 @@ vteapp_window_add_dingus(VteappWindow* window,
         for (auto i = 0; dingus[i] != nullptr; i++) {
                 int tag = -1;
                 GError* error = nullptr;
-                if (options.use_gregex) {
+#ifdef WITH_PCRE2
+                if (options.use_gregex)
+#endif
+                {
                         auto regex = compile_gregex(dingus[i], true, &error);
                         if (regex) {
                                 tag = vte_terminal_match_add_gregex(window->terminal, regex,
                                                                     GRegexMatchFlags(0));
                                 g_regex_unref(regex);
                         }
-                } else {
+                }
+#ifdef WITH_PCRE2
+                else {
                         auto regex = compile_regex_for_match(dingus[i], true, &error);
                         if (regex) {
                                 tag = vte_terminal_match_add_regex(window->terminal, regex, 0);
                                 vte_regex_unref(regex);
                         }
                 }
+#endif
 
                 if (error != nullptr) {
                         verbose_printerr("Failed to compile regex \"%s\": %s\n", dingus[i], error->message);
@@ -1466,20 +1486,26 @@ vteapp_window_show_context_menu(VteappWindow* window,
 
                 /* Test extra match API */
                 char* extra_match = nullptr;
-                if (options.use_gregex) {
+#ifdef WITH_PCRE2
+                if (options.use_gregex)
+#endif
+                {
                         auto regex = compile_gregex("\\d+", false, nullptr);
                         vte_terminal_event_check_gregex_simple(window->terminal, event,
                                                                &regex, 1,
                                                                GRegexMatchFlags(0),
                                                                &extra_match);
                         g_regex_unref(regex);
-                } else {
+                }
+#ifdef WITH_PCRE2
+                else {
                         auto regex = compile_regex_for_match("\\d+", false, nullptr);
                         vte_terminal_event_check_regex_simple(window->terminal, event,
                                                               &regex, 1, 0,
                                                               &extra_match);
                         vte_regex_unref(regex);
                 }
+#endif
 
                 if (extra_match != nullptr) {
                         verbose_print("\\d+ match: %s\n", extra_match);
