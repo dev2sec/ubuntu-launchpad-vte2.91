@@ -27,6 +27,12 @@ gboolean _vte_regex_has_purpose(VteRegex *regex,
 
 gboolean _vte_regex_get_jited(VteRegex *regex);
 
-#ifdef WITH_PCRE2
+guint32 _vte_regex_get_compile_flags (VteRegex *regex);
+
 const pcre2_code_8 *_vte_regex_get_pcre (VteRegex *regex);
-#endif
+
+/* GRegex translation */
+VteRegex *_vte_regex_new_gregex(VteRegexPurpose purpose,
+                                GRegex *gregex);
+
+guint32 _vte_regex_translate_gregex_match_flags(GRegexMatchFlags flags);

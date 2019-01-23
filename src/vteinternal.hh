@@ -32,16 +32,8 @@
 #include "tabstops.hh"
 #include "refptr.hh"
 
-#ifdef WITH_PCRE2
 #include "vtepcre2.h"
 #include "vteregexinternal.hh"
-#endif
-
-typedef enum {
-        VTE_REGEX_UNDECIDED,
-        VTE_REGEX_PCRE2,
-        VTE_REGEX_GREGEX
-} VteRegexMode;
 
 #include "chunk.hh"
 #include "utf8.hh"
@@ -131,17 +123,8 @@ enum {
 };
 
 struct vte_regex_and_flags {
-        VteRegexMode mode;
-        union { /* switched on @mode */
-                struct {
-                        VteRegex *regex;
-                        guint32 match_flags;
-                } pcre;
-                struct {
-                        GRegex *regex;
-                        GRegexMatchFlags match_flags;
-                } gregex;
-        };
+        VteRegex *regex;
+        guint32 match_flags;
 };
 
 /* A match regex, with a tag. */
@@ -523,7 +506,6 @@ public:
 	/* State variables for handling match checks. */
         char* m_match_contents;
         GArray* m_match_attributes;
-        VteRegexMode m_match_regex_mode;
         GArray* m_match_regexes;
         char* m_match;
         int m_match_tag;
@@ -1083,11 +1065,6 @@ public:
                                      gsize n_regexes,
                                      guint32 match_flags,
                                      char **matches);
-        bool regex_match_check_extra(GdkEvent *event,
-                                     GRegex **regexes,
-                                     gsize n_regexes,
-                                     GRegexMatchFlags match_flags,
-                                     char **matches);
 
         int regex_match_add(struct vte_match_regex *new_regex_match);
         struct vte_match_regex *regex_match_get(int tag);
@@ -1109,7 +1086,7 @@ public:
                                     gsize *offset_ptr,
                                     gsize *sattr_ptr,
                                     gsize *eattr_ptr);
-#ifdef WITH_PCRE2
+
         pcre2_match_context_8 *create_match_context();
         bool match_check_pcre(pcre2_match_data_8 *match_data,
                               pcre2_match_context_8 *match_context,
@@ -1128,22 +1105,6 @@ public:
                                         int *tag,
                                         gsize *start,
                                         gsize *end);
-#endif
-        bool match_check_gregex(GRegex *regex,
-                                GRegexMatchFlags match_flags,
-                                gsize sattr,
-                                gsize eattr,
-                                gsize offset,
-                                char **result,
-                                gsize *start,
-                                gsize *end,
-                                gsize *sblank_ptr,
-                                gsize *eblank_ptr);
-        char *match_check_internal_gregex(vte::grid::column_t column,
-                                          vte::grid::row_t row,
-                                          int *tag,
-                                          gsize *start,
-                                          gsize *end);
 
         char *match_check_internal(vte::grid::column_t column,
                                    vte::grid::row_t row,
@@ -1165,26 +1126,16 @@ public:
         void feed_focus_event_initial();
         void maybe_feed_focus_event(bool in);
 
-#ifdef WITH_PCRE2
         bool search_set_regex (VteRegex *regex,
                                guint32 flags);
-#endif
-        bool search_set_gregex (GRegex *gregex,
-                                GRegexMatchFlags gflags);
 
-        bool search_rows(
-#ifdef WITH_PCRE2
-                         pcre2_match_context_8 *match_context,
+        bool search_rows(pcre2_match_context_8 *match_context,
                          pcre2_match_data_8 *match_data,
-#endif
                          vte::grid::row_t start_row,
                          vte::grid::row_t end_row,
                          bool backward);
-        bool search_rows_iter(
-#ifdef WITH_PCRE2
-                              pcre2_match_context_8 *match_context,
+        bool search_rows_iter(pcre2_match_context_8 *match_context,
                               pcre2_match_data_8 *match_data,
-#endif
                               vte::grid::row_t start_row,
                               vte::grid::row_t end_row,
                               bool backward);

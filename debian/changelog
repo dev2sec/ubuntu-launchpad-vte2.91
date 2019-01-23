@@ -1,3 +1,10 @@
+vte2.91 (0.54.2-2ubuntu2) disco; urgency=medium
+
+  * Build with pcre2 support instead of older pcre3 (LP: #1636666)
+  * Drop revert-pcre2.patch
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 23 Jan 2019 09:26:46 -0500
+
 vte2.91 (0.54.2-2ubuntu1) disco; urgency=medium
 
   * Merge with debian. Remaining changes:

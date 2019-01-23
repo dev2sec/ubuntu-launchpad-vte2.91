@@ -73,10 +73,6 @@ if HAVE_GTK_3_16
 app_valaflags += -D GTK_3_16
 endif
 
-if WITH_PCRE2
-app_valaflags += -D WITH_PCRE2
-endif
-
 CLEANFILES += \
 	app.c \
 	appresources.c \
