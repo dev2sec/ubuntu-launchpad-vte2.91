@@ -511,14 +511,6 @@
 <span class="returnvalue">char</span> *
 </td>
 <td class="function_name">
-<a class="link" href="VteTerminal.html#vte-terminal-get-text-include-trailing-spaces" title="vte_terminal_get_text_include_trailing_spaces ()">vte_terminal_get_text_include_trailing_spaces</a> <span class="c_punctuation">()</span>
-</td>
-</tr>
-<tr>
-<td class="function_type">
-<span class="returnvalue">char</span> *
-</td>
-<td class="function_name">
 <a class="link" href="VteTerminal.html#vte-terminal-get-text-range" title="vte_terminal_get_text_range ()">vte_terminal_get_text_range</a> <span class="c_punctuation">()</span>
 </td>
 </tr>
@@ -929,6 +921,14 @@
 </td>
 <td class="function_name">
 <a class="link" href="VteTerminal.html#vte-terminal-get-encoding" title="vte_terminal_get_encoding ()">vte_terminal_get_encoding</a> <span class="c_punctuation">()</span>
+</td>
+</tr>
+<tr>
+<td class="function_type">
+<span class="returnvalue">char</span> *
+</td>
+<td class="function_name">
+<a class="link" href="VteTerminal.html#vte-terminal-get-text-include-trailing-spaces" title="vte_terminal_get_text_include_trailing_spaces ()">vte_terminal_get_text_include_trailing_spaces</a> <span class="c_punctuation">()</span>
 </td>
 </tr>
 </tbody>
@@ -3141,63 +3141,6 @@ the character's position, colors, and other characteristics.</p>
 </div>
 <hr>
 <div class="refsect2">
-<a name="vte-terminal-get-text-include-trailing-spaces"></a><h3>vte_terminal_get_text_include_trailing_spaces ()</h3>
-<pre class="programlisting"><span class="returnvalue">char</span> *
-vte_terminal_get_text_include_trailing_spaces
-                               (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                <em class="parameter"><code><a class="link" href="VteTerminal.html#VteSelectionFunc" title="VteSelectionFunc ()"><span class="type">VteSelectionFunc</span></a> is_selected</code></em>,
-                                <em class="parameter"><code><a href="/usr/share/gtk-doc/html/glib/glib-Basic-Types.html#gpointer"><span class="type">gpointer</span></a> user_data</code></em>,
-                                <em class="parameter"><code><a href="/usr/share/gtk-doc/html/glib/glib-Arrays.html#GArray"><span class="type">GArray</span></a> *attributes</code></em>);</pre>
-<p>Extracts a view of the visible part of the terminal.  If <em class="parameter"><code>is_selected</code></em>
- is not
-<a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#NULL:CAPS"><code class="literal">NULL</code></a>, characters will only be read if <em class="parameter"><code>is_selected</code></em>
- returns <a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#TRUE:CAPS"><code class="literal">TRUE</code></a> after being
-passed the column and row, respectively.  A <span class="type">VteCharAttributes</span> structure
-is added to <em class="parameter"><code>attributes</code></em>
- for each byte added to the returned string detailing
-the character's position, colors, and other characteristics. This function
-differs from <a class="link" href="VteTerminal.html#vte-terminal-get-text" title="vte_terminal_get_text ()"><code class="function">vte_terminal_get_text()</code></a> in that trailing spaces at the end of
-lines are included.</p>
-<div class="refsect3">
-<a name="vte-terminal-get-text-include-trailing-spaces.parameters"></a><h4>Parameters</h4>
-<div class="informaltable"><table class="informaltable" width="100%" border="0">
-<colgroup>
-<col width="150px" class="parameters_name">
-<col class="parameters_description">
-<col width="200px" class="parameters_annotations">
-</colgroup>
-<tbody>
-<tr>
-<td class="parameter_name"><p>terminal</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
-<td class="parameter_annotations"> </td>
-</tr>
-<tr>
-<td class="parameter_name"><p>is_selected</p></td>
-<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html#VteSelectionFunc" title="VteSelectionFunc ()"><span class="type">VteSelectionFunc</span></a> callback. </p></td>
-<td class="parameter_annotations"><span class="annotation">[<acronym title="The callback is valid only during the call to the method."><span class="acronym">scope call</span></acronym>][<acronym title="NULL is OK, both for passing and for returning."><span class="acronym">allow-none</span></acronym>]</span></td>
-</tr>
-<tr>
-<td class="parameter_name"><p>user_data</p></td>
-<td class="parameter_description"><p>user data to be passed to the callback. </p></td>
-<td class="parameter_annotations"><span class="annotation">[<acronym title="This parameter is a 'user_data', for callbacks; many bindings can pass NULL here."><span class="acronym">closure</span></acronym>]</span></td>
-</tr>
-<tr>
-<td class="parameter_name"><p>attributes</p></td>
-<td class="parameter_description"><p>location for storing text attributes. </p></td>
-<td class="parameter_annotations"><span class="annotation">[<acronym title="Out parameter, where caller must allocate storage."><span class="acronym">out caller-allocates</span></acronym>][<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>][<acronym title="Parameter points to an array of items."><span class="acronym">array</span></acronym>][<acronym title="Generics and defining elements of containers and arrays."><span class="acronym">element-type</span></acronym> Vte.CharAttributes]</span></td>
-</tr>
-</tbody>
-</table></div>
-</div>
-<div class="refsect3">
-<a name="vte-terminal-get-text-include-trailing-spaces.returns"></a><h4>Returns</h4>
-<p>a newly allocated text string, or <a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#NULL:CAPS"><code class="literal">NULL</code></a>. </p>
-<p><span class="annotation">[<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>]</span></p>
-</div>
-</div>
-<hr>
-<div class="refsect2">
 <a name="vte-terminal-get-text-range"></a><h3>vte_terminal_get_text_range ()</h3>
 <pre class="programlisting"><span class="returnvalue">char</span> *
 vte_terminal_get_text_range (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
@@ -5315,6 +5258,65 @@ encoded, or <a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#NULL
 <p><span class="annotation">[<acronym title="NULL may be passed as the value in, out, in-out; or as a return value."><span class="acronym">nullable</span></acronym>][<acronym title="Don't free data after the code is done."><span class="acronym">transfer none</span></acronym>]</span></p>
 </div>
 </div>
+<hr>
+<div class="refsect2">
+<a name="vte-terminal-get-text-include-trailing-spaces"></a><h3>vte_terminal_get_text_include_trailing_spaces ()</h3>
+<pre class="programlisting"><span class="returnvalue">char</span> *
+vte_terminal_get_text_include_trailing_spaces
+                               (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
+                                <em class="parameter"><code><a class="link" href="VteTerminal.html#VteSelectionFunc" title="VteSelectionFunc ()"><span class="type">VteSelectionFunc</span></a> is_selected</code></em>,
+                                <em class="parameter"><code><a href="/usr/share/gtk-doc/html/glib/glib-Basic-Types.html#gpointer"><span class="type">gpointer</span></a> user_data</code></em>,
+                                <em class="parameter"><code><a href="/usr/share/gtk-doc/html/glib/glib-Arrays.html#GArray"><span class="type">GArray</span></a> *attributes</code></em>);</pre>
+<div class="warning">
+<p><code class="literal">vte_terminal_get_text_include_trailing_spaces</code> has been deprecated since version 0.56 and should not be used in newly-written code.</p>
+<p>Use <a class="link" href="VteTerminal.html#vte-terminal-get-text" title="vte_terminal_get_text ()"><code class="function">vte_terminal_get_text()</code></a> instead.</p>
+</div>
+<p>Extracts a view of the visible part of the terminal.  If <em class="parameter"><code>is_selected</code></em>
+ is not
+<a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#NULL:CAPS"><code class="literal">NULL</code></a>, characters will only be read if <em class="parameter"><code>is_selected</code></em>
+ returns <a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#TRUE:CAPS"><code class="literal">TRUE</code></a> after being
+passed the column and row, respectively.  A <span class="type">VteCharAttributes</span> structure
+is added to <em class="parameter"><code>attributes</code></em>
+ for each byte added to the returned string detailing
+the character's position, colors, and other characteristics.</p>
+<div class="refsect3">
+<a name="vte-terminal-get-text-include-trailing-spaces.parameters"></a><h4>Parameters</h4>
+<div class="informaltable"><table class="informaltable" width="100%" border="0">
+<colgroup>
+<col width="150px" class="parameters_name">
+<col class="parameters_description">
+<col width="200px" class="parameters_annotations">
+</colgroup>
+<tbody>
+<tr>
+<td class="parameter_name"><p>terminal</p></td>
+<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a></p></td>
+<td class="parameter_annotations"> </td>
+</tr>
+<tr>
+<td class="parameter_name"><p>is_selected</p></td>
+<td class="parameter_description"><p>a <a class="link" href="VteTerminal.html#VteSelectionFunc" title="VteSelectionFunc ()"><span class="type">VteSelectionFunc</span></a> callback. </p></td>
+<td class="parameter_annotations"><span class="annotation">[<acronym title="The callback is valid only during the call to the method."><span class="acronym">scope call</span></acronym>][<acronym title="NULL is OK, both for passing and for returning."><span class="acronym">allow-none</span></acronym>]</span></td>
+</tr>
+<tr>
+<td class="parameter_name"><p>user_data</p></td>
+<td class="parameter_description"><p>user data to be passed to the callback. </p></td>
+<td class="parameter_annotations"><span class="annotation">[<acronym title="This parameter is a 'user_data', for callbacks; many bindings can pass NULL here."><span class="acronym">closure</span></acronym>]</span></td>
+</tr>
+<tr>
+<td class="parameter_name"><p>attributes</p></td>
+<td class="parameter_description"><p>location for storing text attributes. </p></td>
+<td class="parameter_annotations"><span class="annotation">[<acronym title="Out parameter, where caller must allocate storage."><span class="acronym">out caller-allocates</span></acronym>][<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>][<acronym title="Parameter points to an array of items."><span class="acronym">array</span></acronym>][<acronym title="Generics and defining elements of containers and arrays."><span class="acronym">element-type</span></acronym> Vte.CharAttributes]</span></td>
+</tr>
+</tbody>
+</table></div>
+</div>
+<div class="refsect3">
+<a name="vte-terminal-get-text-include-trailing-spaces.returns"></a><h4>Returns</h4>
+<p>a newly allocated text string, or <a href="/usr/share/gtk-doc/html/glib/glib-Standard-Macros.html#NULL:CAPS"><code class="literal">NULL</code></a>. </p>
+<p><span class="annotation">[<acronym title="Free data after the code is done."><span class="acronym">transfer full</span></acronym>]</span></p>
+</div>
+</div>
 </div>
 <div class="refsect1">
 <a name="VteTerminal.other_details"></a><h2>Types and Values</h2>
@@ -5606,7 +5608,7 @@ when the user presses the backspace key.</p>
 of the first 8 palette colors, in addition to making them bold (legacy behavior)
 or if SGR 1 only enables bold and leaves the color intact.</p>
 <p>Flags: Read / Write</p>
-<p>Default value: TRUE</p>
+<p>Default value: FALSE</p>
 <p class="since">Since: <a class="link" href="api-index-0-52.html#api-index-0.52">0.52</a></p>
 </div>
 <hr>
