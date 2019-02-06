@@ -31,6 +31,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_regex_new_for_match@Base 0.45.90
  vte_regex_new_for_search@Base 0.45.90
  vte_regex_ref@Base 0.45.90
+ vte_regex_substitute@Base 0.55.90
  vte_regex_unref@Base 0.45.90
  (optional=useful only for debugging, skipped by introspection too)vte_set_test_flags@Base 0.54.0
  vte_terminal_copy_clipboard@Base 0

@@ -33,6 +33,9 @@
 /* NOTE: 4/8 'H' for IR(11) (SWEDISH_NRCS) conflicts with the
  * primary choice on ISO_HEBREW_SUPPLEMENTAL.
  * VT510 always chooses HEBREW; the table below prefers IR #11.
+ * Also note that ARIB STD-B24 defines charsets with 03/01..03/08
+ * which conflict with the DEC and NRCS charsets below; so they
+ * have not been added here.
  */
 static uint8_t const charset_graphic_94[] = {
         /* 3/0..3/15 */
@@ -143,6 +146,8 @@ static uint8_t const charset_graphic_96[] = {
  *
  * Note that exceptionally, ESC 2/4 4/0, ESC 2/4 4/1 and ESC 2/4 4/2 designate
  * G0 sets for compatibility with an earlier version of ISO-2022.
+ * Also note that ARIB STD-B24 defines 2-byte charsets with 03/09..03/11
+ * which have not been added here.
  */
 static uint8_t const charset_graphic_94_n[] = {
         /* 3/0..3/15 */
@@ -207,16 +212,27 @@ static uint8_t const charset_control_single[] = {
 /* Non-ISO-2022 coding systems, with standard return:
  * ESC 2/5 F
  */
-static uint8_t const charset_ocs_with_return[] = {
+static uint8_t const charset_ocs[] = {
+        /* 3/0..3/15 */
+        NA, NA, NA, NA, NA, NA, NA, NA,
+        DEC(HPPCL), NA, NA, NA, NA, DEC(IBM_PROPRINTER), NA, NA,
         /* 4/0..4/8 */
         RET, IR(108), IR(178), IR(131), IR(145), IR(160), IR(161), IR(196),
         IR(188)
 };
 
+/* Non-ISO-2022 coding systems, with standard return:
+ * ESC 2/5 SP F
+ */
+static uint8_t const charset_ocs_with_2_0[] = {
+        /* 03/00 */
+        DEC(BARCODE)
+};
+
 /* Non-ISO-2022 coding systems, without standard return:
  * ESC 2/5 2/15 F
  */
-static uint8_t const charset_ocs_without_return[] = {
+static uint8_t const charset_ocs_with_2_15[] = {
         /* 4/0..4/12 */
         IR(162), IR(163), IR(125), IR(174), IR(175), IR(176), IR(177), IR(190),
         IR(191), IR(192), IR(193), IR(194), IR(195)

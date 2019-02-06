@@ -1,3 +1,10 @@
+vte2.91 (0.55.90-1) experimental; urgency=medium
+
+  * New upstream development release
+  * debian/libvte-2.91-0.symbols: Add new symbol
+
+ -- Jeremy Bicha <jbicha@debian.org>  Wed, 06 Feb 2019 09:12:59 -0500
+
 vte2.91 (0.54.2-2) unstable; urgency=medium
 
   * Restore -Wl,-O1 to our LDFLAGS

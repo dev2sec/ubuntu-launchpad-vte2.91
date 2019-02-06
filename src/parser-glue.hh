@@ -59,7 +59,7 @@ public:
         }
 
 protected:
-        struct vte_parser m_parser;
+        vte_parser_t m_parser;
 }; // class Parser
 
 class Sequence {
@@ -160,6 +160,17 @@ public:
         inline constexpr bool is_c1() const noexcept
         {
                 return (introducer() & 0x80) != 0;
+        }
+
+        /* intermediates:
+         *
+         * This is the pintro and intermediate characters in the sequence, if any.
+         *
+         * Returns: the intermediates
+         */
+        inline constexpr unsigned int intermediates() const noexcept
+        {
+                return m_seq->intermediates;
         }
 
         // FIXMEchpe: upgrade to C++17 and use the u32string_view version below, instead
@@ -270,7 +281,7 @@ public:
                                    int max_v) const noexcept
         {
                 auto v = param(idx, default_v);
-                return std::min(std::max(v, min_v), max_v);
+                return std::clamp(v, min_v, max_v);
         }
 
         /* param_nonfinal:
@@ -370,7 +381,7 @@ public:
                                       int max_v) const noexcept
         {
                 int v = __builtin_expect(idx < size(), 1) ? vte_seq_arg_value_final(m_seq->args[idx], default_v) : default_v;
-                return std::min(std::max(v, min_v), max_v);
+                return std::clamp(v, min_v, max_v);
         }
 
         /* collect_subparams:
@@ -395,10 +406,10 @@ public:
         inline explicit operator bool() const { return m_seq != nullptr; }
 
         /* This is only used in the test suite */
-        struct vte_seq** seq_ptr() { return &m_seq; }
+        vte_seq_t** seq_ptr() { return &m_seq; }
 
 private:
-        struct vte_seq *m_seq{nullptr};
+        vte_seq_t* m_seq{nullptr};
 
         char const* type_string() const;
         char const* command_string() const;
@@ -435,7 +446,7 @@ public:
         using encoder_type = E;
 
 private:
-        struct vte_seq m_seq;
+        vte_seq_t m_seq;
         string_type m_arg_str;
         unsigned char m_intermediates[4];
         unsigned char m_n_intermediates{0};
@@ -476,6 +487,8 @@ public:
 
         SequenceBuilder& operator= (SequenceBuilder const&) = delete;
         SequenceBuilder& operator= (SequenceBuilder&&) = delete;
+
+        inline constexpr unsigned int type() const noexcept { return m_seq.type; }
 
         inline void set_type(unsigned int type) noexcept
         {

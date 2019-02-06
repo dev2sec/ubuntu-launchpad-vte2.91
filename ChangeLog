@@ -1,47 +1,629 @@
-commit 6c37e5164aef8b2ac3dea02f6c1a3152dad93fda
+commit 6bbff58a518ead0850b4c1e3ef942f2827f92f11
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Feb 4 23:40:48 2019 +0100
+
+    Version 0.55.90
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 2bc606c8dc093c93a7909230da7c2235e3bb062f
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Feb 4 23:32:55 2019 +0100
+
+    perf: Add files to EXTRA_DIST
+
+ perf/Makefile.am | 3 +++
+ 1 file changed, 3 insertions(+)
+
+commit 5cff1f231cbc2d59f13298cdaa106b39c1875762
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Feb 4 23:31:21 2019 +0100
+
+    devanagari.txt: New test file
+
+ perf/devanagari.txt | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+commit 0765088c7710d7c48083efdb1ebf958df742a0b8
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Feb 4 23:06:39 2019 +0100
+
+    widget: Handle spacing combining marks
+    
+    Spacing combining marks are now combined with the preceding base letter
+    for display purposes. This significantly improves the rendering of
+    Devanagari and similar scripts.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=584160
+
+ src/vte.cc | 32 +++++++++++++++++++++++++++++---
+ 1 file changed, 29 insertions(+), 3 deletions(-)
+
+commit 27411d1642d3bbafe5986e4f406db361a326a31e
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Feb 4 23:05:45 2019 +0100
+
+    vteunistr: Add method to concatenate two unistrs
+
+ src/vteunistr.cc | 13 +++++++++++++
+ src/vteunistr.h  | 13 +++++++++++++
+ 2 files changed, 26 insertions(+)
+
+commit 5a01bf95904148a06baf7f908f7321ff3fc7d1a8
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Thu Jan 3 13:51:27 2019 +0100
+
+    build: Add -Wvla
+
+ configure.ac | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit f00344ba6ffee12ad79c6bf62aa65dc2fe2374dc
+Author: Andre Klapper <a9016009@gmx.de>
+Date:   Sat Dec 15 23:58:58 2018 +0100
+
+    Replace Bugzilla by Gitlab URL in DOAP file
+
+ vte.doap | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 72648d140b7e9d50dc0d0139dcd846fa21116d71
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Dec 10 22:06:50 2018 +0100
+
+    parser: charset: Mention some more charsets
+
+ src/parser-charset-tables.hh | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+commit 76c7dcab5ea80ca3fc6338765eaf7a49b4833b56
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Dec 9 22:20:29 2018 +0100
+
+    widget: Disconnect GtkSettings signals in destructor
+    
+    This fixes a crash when the cursor blink settings are modified
+    after a terminal exits.
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/77
+
+ src/vte.cc    | 4 ----
+ src/widget.cc | 5 +++++
+ 2 files changed, 5 insertions(+), 4 deletions(-)
+
+commit 53690d5cee51bdb7c3f7680d3c22b316b1086f2c
+Author: Rico Tzschichholz <ricotz@ubuntu.com>
+Date:   Sat Dec 1 19:04:59 2018 +0100
+
+    vala: Fix build with vala 0.43+ git master due to empty struct definition
+    
+    This should get a proper refactoring as the FIXME suggests.
+    
+    See https://gitlab.gnome.org/GNOME/vte/issues/76
+
+ bindings/vala/app.vala | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit 748547ef4c1c44942a45e5724d82993e325dbd04
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Nov 28 21:58:24 2018 +0100
+
+    parser: Document some known deviations from VT100
+
+ src/parser.cc | 23 +++++++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+commit 072274d0ef5a0a3729a51ad14f6a9d32c445b505
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Nov 28 20:36:47 2018 +0100
+
+    parser: Assert that the parser is not in an unknown state
+    
+    Don't print a useless warning, but use an assertion instead.
+
+ src/parser.cc | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 3f81d804ccf19d700bfcf6caf2c07d7887f4d5ae
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Nov 28 20:36:47 2018 +0100
+
+    parser: Code style fixes
+
+ src/parser-glue.hh |   8 +--
+ src/parser.cc      | 198 ++++++++++++++++++++++++++++++++++++-----------------
+ src/parser.hh      |  18 ++---
+ 3 files changed, 147 insertions(+), 77 deletions(-)
+
+commit 75b4f8440bc00fecec0286a452e7b182c46079bb
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Tue Nov 27 23:13:57 2018 +0100
+
+    widget: Don't show the cursor occasionally over the scrollback data
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/75
+
+ src/vte.cc | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+commit 8e35ff4ae7b4b10ab9b1c01ea35e0743d7542f5f
+Author: Peter Wu <peter@lekensteyn.nl>
+Date:   Mon Nov 26 12:28:50 2018 +0100
+
+    spawn: Fix g_spawn deadlock in a multi-threaded program on linux
+    
+    Ported from glib@f2917459f745bebf931bccd5cc2c33aa81ef4d12
+    
+    Issues: glib#945 and glib#1014
+
+ src/vtespawn.cc | 94 +++++++++++++++++++++++++++++++++++++++------------------
+ 1 file changed, 65 insertions(+), 29 deletions(-)
+
+commit e229ea34cadd21a5afcded56bc7b794e14e86649
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Nov 26 00:38:13 2018 +0100
+
+    widget: Fix mouse selection to skip trailing unused cells
+    
+    Regression from commit 4005f653ac7df5475066da7245b87d71f11e2c8b.
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/68
+
+ src/vte.cc        | 16 ++++++++--------
+ src/vterowdata.cc | 13 +++++++++++++
+ src/vterowdata.hh |  1 +
+ 3 files changed, 22 insertions(+), 8 deletions(-)
+
+commit 7124ade774e73d9a4210607e8666dc98ab200acb
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Nov 26 00:37:11 2018 +0100
+
+    widget: Strip off trailing unused cells in get_text()
+    
+    Restore the behavior of not including trailing unused cells as spaces,
+    not even when they have a custom background. This corresponds to the
+    false value of the former include_trailing_spaces flag.
+    
+    This partially reverts commit 138baedc50bbbc455bbc16e76919af2d6f6d7492
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/38
+    https://gitlab.gnome.org/GNOME/vte/issues/68
+
+ src/vte.cc | 39 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 39 insertions(+)
+
+commit cfd75ab69f221259e1c15a6b6957a88ef5b91ebc
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Nov 26 00:21:57 2018 +0100
+
+    widget: Fix URL recognition after dragging the scrollbar
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/74
+
+ src/vte.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 8d45f5ff950131d1d9724b62628b4e81a8461462
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Nov 25 23:46:43 2018 +0100
+
+    regex: Add vte_regex_substitute
+    
+    Add VteRegex API to substitute a string match with a replacement.
+    
+    Based on a patch by Rodolfo Granata <warlock.cc@gmail.com>.
+    
+    https://gitlab.gnome.org/GNOME/gnome-terminal/issues/43
+
+ doc/reference/vte-sections.txt |  1 +
+ src/app/app.cc                 | 25 +++++++++++++---
+ src/vte/vteregex.h             |  7 +++++
+ src/vteregex.cc                | 67 +++++++++++++++++++++++++++++++++++++++++-
+ src/vteregexinternal.hh        |  2 +-
+ 5 files changed, 96 insertions(+), 6 deletions(-)
+
+commit 3df8290b4c90d3794ed00cff7f284fbeb6b0ef72
+Author: Iñigo Martínez <inigomartinez@gmail.com>
+Date:   Mon Jul 3 09:36:14 2017 +0200
+
+    build: Use input file as parameter in box drawing script
+    
+    Changed box_drawing_generate.sh script to read from a file passed as
+    parameter explicitly instead of using input redirection.
+
+ src/Makefile.am             | 2 +-
+ src/box_drawing_generate.sh | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+commit ecb62ea5a5b24a5bff38356ab3575b1d9852938b
+Author: Ting-Wei Lan <lantw@src.gnome.org>
+Date:   Sun Nov 18 23:09:45 2018 +0800
+
+    parser: cat: Fix clang build error
+    
+    seq.param returns int, so param should not be declared as unsigned int.
+
+ src/parser-cat.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit fe664c53ed8e43437a10c3699a5870a10132ac32
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Nov 12 22:11:00 2018 +0100
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 8b9cc7d79afe7d8d399840d1d269b04c71df28df
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 10 11:08:12 2018 +0100
+
+    parser: Complete SCI infrastructure
+    
+    Add (empty) list of known CSI functions, and test for them.
+
+ src/Makefile.am    |  3 +++
+ src/parser-sci.hh  | 20 ++++++++++++++++++++
+ src/parser-test.cc | 24 ++++++++++++++++++++++++
+ src/parser.cc      |  8 +++++++-
+ 4 files changed, 54 insertions(+), 1 deletion(-)
+
+commit 9dabb0f46623b9c7987b3a4c6ee0a67bf43bac71
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 10 11:08:12 2018 +0100
+
+    parser: cat: Add linter for SGR sequences
+    
+    Warn on unknown and unsupported SGR values, and on unknown
+    and deprecated colour parameters for SGR 38, 48 and 58.
+
+ src/parser-cat.cc | 173 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 173 insertions(+)
+
+commit ca6956bc653fa1804053d9e3af0f5b4c61aad5aa
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 10 11:08:12 2018 +0100
+
+    parser: cat: Use the parser glue
+
+ src/parser-cat.cc  | 129 ++++++++++++++++++++++++++++++-----------------------
+ src/parser-glue.hh |  11 +++++
+ 2 files changed, 84 insertions(+), 56 deletions(-)
+
+commit 01ad89c6c8926fba966f4333241359afe84c7ee0
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 10 11:08:12 2018 +0100
+
+    emulation: Treat rapid blink like blink
+
+ src/vteseq.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 38ea0414a411650f5b59b8ecd89f9c453f188690
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 10 11:08:12 2018 +0100
+
+    parser: Define SGR enum from include files
+
+ src/Makefile.am      |  6 +++++
+ src/parser-decsgr.hh | 35 ++++++++++++++++++++++++
+ src/parser-sgr.hh    | 76 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/parser.hh        | 16 +++++++++++
+ src/vteinternal.hh   | 36 -------------------------
+ 5 files changed, 133 insertions(+), 36 deletions(-)
+
+commit f51e0bf23a1b0cbc65e76272eed8d74ec13eba3e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 10 11:08:12 2018 +0100
+
+    parser: Fix licence template sed job mistake
+
+ src/parser-osc.hh | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+commit 8c034b3839c2d3c6b1b947fd167c711e97dc374a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 10 11:08:12 2018 +0100
+
+    app: Add new terminal to main menu
+    
+    When there's nothing displaying the app menu, New Terminal
+    wasn't accessible. Add it to the main menu.
+
+ src/app/window.ui | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+commit 4005f653ac7df5475066da7245b87d71f11e2c8b
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Nov 7 14:00:40 2018 +0100
+
+    widget: Rewrite the tracking of selection endpoints
+    
+    Track mouse click and drag positions as pointing to the left or right half
+    of a character cell, rather than between cells. This change is required for
+    forthcoming BiDi support.
+    
+    Refactor the methods and their responsibilities.
+    
+    Fixes and improvements of corner cases as listed in the bugreport.
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/34
+
+ src/vte.cc         | 1058 ++++++++++++++++++++++++++--------------------------
+ src/vteaccess.cc   |    9 +-
+ src/vtegtk.cc      |    2 +-
+ src/vteinternal.hh |   31 +-
+ src/vtetypes.cc    |   73 +++-
+ src/vtetypes.hh    |   57 ++-
+ 6 files changed, 659 insertions(+), 571 deletions(-)
+
+commit 1d4eab2e8e098830aafb1001ce4b5a4100db9f4f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 3 22:25:48 2018 +0100
+
+    lib: Fix clang build error
+    
+    Explicitly cast to integer to avoid a narrowing error.
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/67
+
+ src/vteseq.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit ad078eb4fec6ba5ec7c2c220fe987b45f87798eb
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Nov 2 20:27:20 2018 +0100
+
+    regex: Check whether PCRE2 was compiled with JIT support
+    
+    ... and only warn once if it was not.
+
+ src/vteregex.cc | 48 ++++++++++++++++++++++++++++++++++++++----------
+ 1 file changed, 38 insertions(+), 10 deletions(-)
+
+commit 8717ef9d2ec206fe36b758fe9098387c0c3351b2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Oct 28 19:44:28 2018 +0100
+
+    emulation: Make OSC replies with same terminator as request
+    
+    When replying to an OSC request with an OSC reply, use
+    the same string terminator (ST or BEL) as the request.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=722446
+    https://gitlab.gnome.org/GNOME/vte/issues/65
+
+ src/parser-glue.hh |  2 ++
+ src/vte.cc         | 20 ++++++++++++++++----
+ 2 files changed, 18 insertions(+), 4 deletions(-)
+
+commit a25b6339bcf3a328ec3aed63141970a75bce813f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Oct 28 19:44:28 2018 +0100
+
+    parser: charset: Add a DEC private OCS
+
+ src/parser-charset-tables.hh | 2 +-
+ src/parser-charset.hh        | 1 +
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+commit fe8b0649d58dea2fc614e617776bc8794f9d6323
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Oct 28 19:44:28 2018 +0100
+
+    emulation: Document two more DECSGR values
+
+ src/vteseq.cc | 3 +++
+ 1 file changed, 3 insertions(+)
+
+commit c67376c8e95eee50687e00dd409f62e47c65ec8e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Oct 28 19:44:28 2018 +0100
+
+    emulation: Document two DEC private ACS value
+
+ src/vteseq.cc | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+commit da28e9007b2ad10ef9d200a999997fc228ea88b9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Oct 28 19:44:28 2018 +0100
+
+    parser: charset: Add a DEC private OCS
+
+ src/parser-charset-tables.hh | 12 ++++++++++--
+ src/parser-charset.hh        |  1 +
+ src/parser-test.cc           | 16 +++++++++++-----
+ src/parser.cc                | 18 ++++++++++++++----
+ 4 files changed, 36 insertions(+), 11 deletions(-)
+
+commit 05d7324a8cf9cb5af32a4ced094a308139cfd34e
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Oct 21 00:25:52 2018 +0200
+
+    hyperlink-demo.txt: Prefer ST to BEL
+
+ perf/hyperlink-demo.txt | 104 ++++++++++++++++++++++++------------------------
+ 1 file changed, 52 insertions(+), 52 deletions(-)
+
+commit 668173e13e22d840fe418a2276f81161f82bcdb2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Oct 19 23:46:03 2018 +0200
+
+    parser: charset: Add a DEC private OCS
+
+ src/parser-charset-tables.hh | 3 +++
+ src/parser-charset.hh        | 4 ++++
+ src/parser-test.cc           | 2 +-
+ src/parser.cc                | 4 ++--
+ 4 files changed, 10 insertions(+), 3 deletions(-)
+
+commit d3d9ce88326b0b0d94341de70a73b114e004fdcf
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Oct 19 23:46:03 2018 +0200
+
+    parser: Add another sequence
+
+ src/parser-cmd.hh |  1 +
+ src/parser-csi.hh |  1 +
+ src/vteseq.cc     | 25 +++++++++++++++++++++++++
+ 3 files changed, 27 insertions(+)
+
+commit c164518011ace939a74b689ac0487dd939dde7fb
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Oct 19 23:46:03 2018 +0200
+
+    tabstops: Cleanup includes
+
+ src/tabstops.hh | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+
+commit 4edf989337664452b988a5273a24f9b0355cdb27
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Oct 19 23:46:03 2018 +0200
+
+    parser: cat: Restructure options parsing
+    
+    Also fixes narrowing error with clang:
+    https://gitlab.gnome.org/GNOME/vte/issues/58
+
+ src/parser-cat.cc | 148 ++++++++++++++++++++++++++++++++++++------------------
+ 1 file changed, 100 insertions(+), 48 deletions(-)
+
+commit 7c988b9e1ca4a96bd759d52370e6b43cbf572160
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Oct 19 23:46:03 2018 +0200
+
+    parser: cat: Code style fixes
+
+ src/parser-cat.cc | 12 +++++++-----
+ 1 file changed, 7 insertions(+), 5 deletions(-)
+
+commit 1a84c427cd2ea05939b86eb47c21a437d0ce6d79
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Oct 19 23:46:03 2018 +0200
+
+    parser: glue: Use std::clamp
+
+ src/parser-glue.hh | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 441ea0ed2c06bfe716c390c825031024eee065ee
 Author: Akira Nakajima <argebam2a@yahoo.co.jp>
 Date:   Fri Oct 19 22:12:48 2018 +0200
 
     ring: Fix thawing combining accents over a double-wide character
     
     https://bugzilla.gnome.org/show_bug.cgi?id=795192
-    (cherry picked from commit 441ea0ed2c06bfe716c390c825031024eee065ee)
 
  src/ring.cc | 4 ++++
  1 file changed, 4 insertions(+)
 
-commit 2b376efd2c2bb0700f2374695a643d5874bddfe8
+commit 5c7bf233c78969d4b92f71c077a118d51bed3187
+Author: Anish Sheela <aneesh.nl@gmail.com>
+Date:   Mon Oct 15 14:29:06 2018 +0000
+
+    Update Malayalam translation
+
+ po/ml.po | 137 ++++++++++++++++++++++++++-------------------------------------
+ 1 file changed, 56 insertions(+), 81 deletions(-)
+
+commit db83de67084387a73031deaf984b21626879d6be
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sun Oct 7 00:26:19 2018 +0200
+Date:   Sat Oct 6 23:08:28 2018 +0200
+
+    parser: cat: Refactor and implement lint mode
+    
+    Refactor the parser cat to make it easier plugging in
+    a linter instead of a pretty printer, and implement a basic
+    linter.
+
+ src/parser-cat.cc | 792 ++++++++++++++++++++++++++++++++----------------------
+ 1 file changed, 466 insertions(+), 326 deletions(-)
+
+commit 86e1d0883b88d4899c9b398d9f0a1c51b9d86e8d
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Oct 6 23:08:28 2018 +0200
 
     emulation: Make dispatch of SCORC symmetrical to SCOSC
     
     Only dispatch either when DECLRMM is reset.
-    
-    (cherry picked from commit 86e1d0883b88d4899c9b398d9f0a1c51b9d86e8d)
 
  src/vteseq.cc | 3 +++
  1 file changed, 3 insertions(+)
 
-commit 85f8e4958702b296ceab12dd93616f2e549427b6
+commit e9129cb8f408d7970e8fb32c845075aa52233e26
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sun Oct 7 00:26:19 2018 +0200
+Date:   Sat Oct 6 23:08:28 2018 +0200
 
     modes: Use parentheses in macro
-    
-    (cherry picked from commit e9129cb8f408d7970e8fb32c845075aa52233e26)
 
  src/modes.hh | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 429e15367e405d9bf993be38937e73c1fe52d3c0
+commit 58f451a52cb7b3fa68202d6756538731235cb0f1
 Author: Egmont Koblinger <egmont@gmail.com>
-Date:   Sun Oct 7 00:26:19 2018 +0200
+Date:   Fri Oct 5 14:54:30 2018 +0200
+
+    widget: Convert vte::grid::span to end-exclusive
+    
+    Also fix highlighting when the last character of a match is of double width.
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/34
+
+ src/vte.cc            |  8 +++++---
+ src/vte/vteterminal.h |  2 +-
+ src/vtetypes.cc       | 25 ++++++++++++-------------
+ src/vtetypes.hh       |  9 +++++----
+ 4 files changed, 23 insertions(+), 21 deletions(-)
+
+commit 79f74ded5a87103426902e21f0d6000086806ffb
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Fri Oct 5 13:57:16 2018 +0200
+
+    widget: Always invalidate entire rows
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/26
+
+ src/vte.cc         | 396 ++++++++++++-----------------------------------------
+ src/vteinternal.hh |  15 +-
+ src/vteseq.cc      |  33 ++---
+ 3 files changed, 106 insertions(+), 338 deletions(-)
+
+commit b8756bef93778aed0c6f3e3290a95c8773c30f0d
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Fri Oct 5 13:56:48 2018 +0200
+
+    widget: Always draw entire rows
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/26
+
+ src/vte.cc         | 46 +++++++++++++++-------------------------------
+ src/vteinternal.hh |  3 ---
+ 2 files changed, 15 insertions(+), 34 deletions(-)
+
+commit f4fd7fde0984f6e6ae8a7de265f15025b68f4ef6
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Fri Oct 5 13:55:43 2018 +0200
+
+    widget: Simplify draw_rows()
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/26
+
+ src/vte.cc     | 412 ++++++++++++++++++++-------------------------------------
+ src/vtedraw.cc |   3 -
+ src/vtedraw.hh |   1 -
+ 3 files changed, 140 insertions(+), 276 deletions(-)
+
+commit f86cae603b23d34e36ab95fde6612bfc4d5eeca8
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Oct 1 23:31:26 2018 +0200
 
     emulation: Implement SCOSC/SCORC
     
     https://gitlab.gnome.org/GNOME/vte/issues/48
-    (cherry picked from commit f86cae603b23d34e36ab95fde6612bfc4d5eeca8)
 
  src/modes-private.hh |  3 ++-
  src/modes.hh         | 11 ++++++++--
@@ -50,62 +632,204 @@ Date:   Sun Oct 7 00:26:19 2018 +0200
  src/vteseq.cc        | 61 +++++++++++++++++++++++++++++++++++++++++-----------
  5 files changed, 66 insertions(+), 19 deletions(-)
 
-commit 69bba5b114571b7d5a7457cc762905b753ffaa8c
+commit b4107da616c069bdff5c275fa37145a36cb9a373
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Sep 28 12:17:40 2018 +0200
+
+    stream: test: Silence warning
+    
+    clang generates weird warnings for this from -Wstring-plus-int;
+    silence that warning.
+
+ src/vtestream-file.h | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+commit f6c7c9e9ac6d1121c3ca6f1e0e0e4dfe4253eb3f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Sep 28 12:17:40 2018 +0200
+
+    tests: Silence unused variable warning
+
+ src/vtetypes.cc | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit c6c029152090c772b51291531871abc8e818e4e9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Sep 28 12:17:40 2018 +0200
+
+    mev: Add noreturn attribute
+
+ src/mev.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit f88efe23e25f88b2ade06f6c4a4f0dde3d6070a4
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Sep 28 12:17:40 2018 +0200
+
+    regex: Only silence warning on GCC
+    
+    clang doesn't know this warning, so silencing it results in
+    another warning.
+
+ src/vteregex.cc | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit 228a2850fa9da2e3ee1ce807363405c485c323b9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Sep 28 12:17:40 2018 +0200
+
+    spawn: Add noreturn attribute
+
+ src/vtespawn.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 74810de1329073b0dcda36a2f4c227106891e051
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Sep 28 12:17:40 2018 +0200
+
+    chunk: Remove erroneous std::move calls
+
+ src/chunk.cc | 2 +-
+ src/vte.cc   | 8 ++++----
+ 2 files changed, 5 insertions(+), 5 deletions(-)
+
+commit 089b7964997123917f07c5d82bae301ac7364f6a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Sep 28 12:17:40 2018 +0200
+
+    cell: Silence an incorrect warning
+    
+    Compiling cell.hh with clang generates lots of warnings of the form:
+    
+    ./cell.hh:102:9: warning: taking address of packed member 'm_colors'
+    of class or structure 'VteCellAttr' may result in an unaligned pointer
+    value [-Waddress-of-packed-member]
+            CELL_ATTR_COLOR(fore)
+            ^~~~~~~~~~~~~~~~~~~~~
+    ./cell.hh:94:46: note: expanded from macro 'CELL_ATTR_COLOR'
+                    vte_color_triple_set_##name(&m_colors, value); \
+                                                 ^~~~~~~~
+    
+    However, VteCellAttr is only ever used as a member of VteCell,
+    where it has offset 4, resulting in the pointers being aligned
+    sufficiently.
+
+ src/cell.hh | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+commit 4e7fe2f2fc02cc008f67d80ef3cd9b41a8f17129
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Thu Sep 27 21:25:50 2018 +0200
 
     widget: Add missing exception specification
     
-    (cherry picked from commit 4e7fe2f2fc02cc008f67d80ef3cd9b41a8f17129)
+    This fixes compiling with clang.
 
  src/widget.cc | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 3481c9ec8cb3f799c8c0322e05b68a7ca023bda2
+commit a688882382d6484e790ea87aa713c012970280b0
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Mon Sep 24 20:58:18 2018 +0200
+Date:   Thu Sep 27 20:15:24 2018 +0200
 
-    Post release version bump
+    parser: Improve documentation of XTERM_CHECKSUM_MODE
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/24
+
+ src/vteseq.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit db2127025b742da895a416d7053b3e09589b2fa4
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Thu Sep 27 20:15:24 2018 +0200
+
+    parser: Recognise new xterm sequence
+    
+    xterm 335 adds XTERM_CHECKSUM_MODE sequence to set
+    how DECRQCRA calculates the area checksum. Make our
+    parser recognise it, but we won't implement it unless
+    esctest starts requiring it.
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/24
+
+ src/parser-cmd.hh |  1 +
+ src/parser-csi.hh |  1 +
+ src/vteseq.cc     | 24 ++++++++++++++++++++++++
+ 3 files changed, 26 insertions(+)
+
+commit 28b24ba1850b1dad4215697a58f91c8313ce1b23
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Thu Sep 27 18:07:50 2018 +0200
+
+    all: Fix implicit-fallthrough warnings
+    
+    Use [[fallthrough]] attribute to make it clear where
+    fallthrough is expected.
+
+ configure.ac      | 2 ++
+ src/parser-cat.cc | 4 ++--
+ src/parser.cc     | 3 ++-
+ src/utf8-test.cc  | 4 ++--
+ src/vte.cc        | 4 ++--
+ 5 files changed, 10 insertions(+), 7 deletions(-)
+
+commit 12e0145329cc4f16ea1bc6ba5f2075109a84eef6
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Thu Sep 27 18:07:50 2018 +0200
+
+    build: Require C++17
 
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit e3ed022308860a6c90935d4c663e9e90be3883c0
+commit 549166627c077412b3fee2a248a33e497bd24b34
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Thu Sep 27 18:07:50 2018 +0200
+
+    regex: Silence compiler warning
+    
+    The function cast is fine, but -Wcast-function-type warns about it
+    with recent gcc / recent glib.
+
+ src/vteregex.cc | 3 +++
+ 1 file changed, 3 insertions(+)
+
+commit cb315a4c4162a543f910cb0c11a8cf91bd17b0e4
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Sun Sep 23 12:55:46 2018 +0200
 
     conv: Fix crash after multiple encoding changes
     
     https://gitlab.gnome.org/GNOME/vte/issues/50
-    (cherry picked from commit cb315a4c4162a543f910cb0c11a8cf91bd17b0e4)
 
  src/vte.cc | 2 ++
  1 file changed, 2 insertions(+)
 
-commit a39489aa11044b572c6bc5141770a989881c3686
+commit bca1cd274c1ffafea98f5b9e586b9069a781a318
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Wed Sep 12 13:04:28 2018 +0200
 
     widget: Avoid unnecessary invalidations at hyperlinks
     
     https://gitlab.gnome.org/GNOME/vte/issues/44
-    (cherry picked from commit bca1cd274c1ffafea98f5b9e586b9069a781a318)
 
  src/vte.cc | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
-commit 94082c9736405c1fb2d7a71da943ca52d21c130f
+commit 02e5fc3ea9c8fd0a39559bc9f1ef63d56be562db
 Author: Stas Solovey <whats_up@tut.by>
 Date:   Mon Sep 10 20:13:11 2018 +0000
 
     Update Russian translation
+    
+    (cherry picked from commit 94082c9736405c1fb2d7a71da943ca52d21c130f)
 
  po/ru.po | 32 +++++++++++++++-----------------
  1 file changed, 15 insertions(+), 17 deletions(-)
 
-commit 95684b1ff44b9d0adb33fe9d648d67430a2c5956
+commit 5a3cb742fca2d3d5a995e7a3c3cb4204d3aef511
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Mon Sep 10 14:09:19 2018 +0200
+Date:   Mon Sep 10 14:07:12 2018 +0200
 
     parser: Remove extraneous sequence
     
@@ -113,46 +837,76 @@ Date:   Mon Sep 10 14:09:19 2018 +0200
     it as DECRQSS itself.
     
     https://gitlab.gnome.org/GNOME/vte/issues/35#note_312259
-    (cherry picked from commit 5a3cb742fca2d3d5a995e7a3c3cb4204d3aef511)
 
  src/parser-dcs.hh | 1 -
  1 file changed, 1 deletion(-)
 
-commit c946112da87d920d5fe049097aec010fecb1c919
+commit b3b3c3585528754a0923fcfc7a74126cd839784f
 Author: Egmont Koblinger <egmont@gmail.com>
-Date:   Mon Sep 10 14:09:19 2018 +0200
+Date:   Sun Sep 9 23:39:45 2018 +0200
 
     vte.sh: Revert to C0 controls in OSC sequences
-    
-    (cherry picked from commit b3b3c3585528754a0923fcfc7a74126cd839784f)
 
  src/vte.sh | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-commit dace9988710869d0a3a02e6a1f3904f7d2289bf5
+commit 138baedc50bbbc455bbc16e76919af2d6f6d7492
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Fri Sep 7 23:13:37 2018 +0200
+
+    widget: Deprecate vte_terminal_get_text_include_trailing_spaces()
+    
+    Also remove the include_trailing_spaces flag internally.
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/38
+
+ doc/reference/vte-sections.txt |  2 +-
+ src/vte.cc                     | 47 ++----------------------------------------
+ src/vte/vtedeprecated.h        |  6 ++++++
+ src/vte/vteterminal.h          |  5 -----
+ src/vteaccess.cc               |  1 -
+ src/vtegtk.cc                  | 17 ++++-----------
+ src/vteinternal.hh             |  3 ---
+ 7 files changed, 13 insertions(+), 68 deletions(-)
+
+commit ab5161c7df07e09bc7796812d6fa6fdf79f61830
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Fri Sep 7 17:50:02 2018 +0200
+
+    widget: Disable "bold is bright" by default
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=762247#c25
+
+ src/app/app.cc | 8 ++++----
+ src/vte.cc     | 2 +-
+ src/vtegtk.cc  | 2 +-
+ 3 files changed, 6 insertions(+), 6 deletions(-)
+
+commit ae7a52101554487f58f8d55325ef8e27136df242
 Author: Yuras Shumovich <shumovichy@gmail.com>
 Date:   Fri Sep 7 11:20:48 2018 +0000
 
     Update Belarusian translation
+    
+    (cherry picked from commit dace9988710869d0a3a02e6a1f3904f7d2289bf5)
 
  po/be.po | 39 +++++++++++++++++----------------------
  1 file changed, 17 insertions(+), 22 deletions(-)
 
-commit 9d2802b49664a67369fdeaf5c371f9c6ab40f121
+commit 8f4e3c199064adca159daa475774a9ce4be9df36
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 3 16:10:51 2018 +0200
 
     parser: Fix incorrect sequence
     
     https://gitlab.gnome.org/GNOME/vte/issues/35
-    (cherry picked from commit 8f4e3c199064adca159daa475774a9ce4be9df36)
 
  src/parser-cmd.hh |  9 +++++----
  src/parser-csi.hh |  6 +++---
  src/vteseq.cc     | 22 ++++++++++++++++++----
  3 files changed, 26 insertions(+), 11 deletions(-)
 
-commit 1fa0d217ccffec3f39aea921c950e16552299389
+commit b8b1aa4ed5ef12368c5c3f6d85ebf3e1d72f91a8
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 3 16:10:51 2018 +0200
 
@@ -163,7 +917,6 @@ Date:   Mon Sep 3 16:10:51 2018 +0200
     from §3.9 of the Unicode core spec.
     
     https://gitlab.gnome.org/GNOME/vte/issues/30
-    (cherry picked from commit b8b1aa4ed5ef12368c5c3f6d85ebf3e1d72f91a8)
 
  src/parser-cat.cc | 15 ++++++--------
  src/utf8-test.cc  | 58 ++++++++++---------------------------------------------
@@ -172,7 +925,7 @@ Date:   Mon Sep 3 16:10:51 2018 +0200
  src/vte.cc        | 15 ++++++--------
  5 files changed, 63 insertions(+), 79 deletions(-)
 
-commit 1af5e37f97468cb712007bd702445bd7ad66c250
+commit 9bda7de4baf75fd81b8d9a4c745cf46898273477
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 3 16:10:51 2018 +0200
 
@@ -181,62 +934,66 @@ Date:   Mon Sep 3 16:10:51 2018 +0200
     Use a short abbreviation, so that the table doesn't need
     to be reformatted when the next commit introduces a new
     3-digit state.
-    
-    (cherry picked from commit 9bda7de4baf75fd81b8d9a4c745cf46898273477)
 
  src/utf8.cc | 20 +++++++++++---------
  1 file changed, 11 insertions(+), 9 deletions(-)
 
-commit f8ae6139bc495de40d81d584e1d64c31c1d52ef1
+commit 765f59f1c3c5881b43292223a9cb7545c0764c95
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 3 16:10:51 2018 +0200
 
     utf8: Reformat data table
     
     Make the table more readable and add comments.
-    
-    (cherry picked from commit 765f59f1c3c5881b43292223a9cb7545c0764c95)
 
  src/utf8.cc | 63 ++++++++++++++++++++++++++++++++++++++++++++++---------------
  1 file changed, 48 insertions(+), 15 deletions(-)
 
-commit e6f66fba00d553d99799bf81721a73b7b555a8f1
+commit a7cf5d57115ed3b6ffd62b375c12a6c3eae5ee73
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 3 16:10:51 2018 +0200
 
     lib: Make debug assertion conditional on VTE_DEBUG
-    
-    (cherry picked from commit a7cf5d57115ed3b6ffd62b375c12a6c3eae5ee73)
 
  src/vte.cc | 2 ++
  1 file changed, 2 insertions(+)
 
-commit 11a9378438981003e26e49faa19e3f43c5edaf93
+commit dba065d10fedcadeab5b825a9ac2739509929798
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Sep 3 13:40:17 2018 +0200
+
+    widget: Clean up overly complex vte_cell_is_between()
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/33
+
+ src/vte.cc | 73 ++++++--------------------------------------------------------
+ 1 file changed, 7 insertions(+), 66 deletions(-)
+
+commit dabedec3df2134e8888e9c4f9a003473c561611f
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Mon Sep 3 13:34:45 2018 +0200
 
     emulation: Fix upper coordinate limit for legacy mouse events
     
     https://gitlab.gnome.org/GNOME/vte/issues/36
-    (cherry picked from commit dabedec3df2134e8888e9c4f9a003473c561611f)
 
  src/vte.cc | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 0851d3598ccc67b904094f046d4222b1dc8b43aa
+commit 78d07374fc46895487afa02b4644a9451e297a53
 Author: gogo <trebelnik2@gmail.com>
-Date:   Sun Sep 2 18:28:53 2018 +0000
+Date:   Sun Sep 2 17:00:36 2018 +0000
 
     Update Croatian translation
 
- po/hr.po | 38 +++++++++++++++++---------------------
- 1 file changed, 17 insertions(+), 21 deletions(-)
+ po/hr.po | 36 ++++++++++++++++--------------------
+ 1 file changed, 16 insertions(+), 20 deletions(-)
 
-commit 5f4a478c7306bd037330000b09cd0af8ca4df32f
+commit f95c35b95dd77376f71f071de0e089b2a20d8ac2
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sun Sep 2 11:42:50 2018 +0200
+Date:   Sun Sep 2 11:43:27 2018 +0200
 
-    Post release version bump
+    Post branch version bump
 
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
