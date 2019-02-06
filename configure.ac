@@ -1,6 +1,6 @@
 m4_define([version_major],0)
-m4_define([version_minor],54)
-m4_define([version_micro],2)
+m4_define([version_minor],55)
+m4_define([version_micro],90)
 m4_define([version_triplet],version_major.version_minor.version_micro)
 
 AC_PREREQ([2.63])
@@ -97,7 +97,7 @@ AC_HEADER_STDC
 AM_PROG_CC_C_O
 AC_PROG_SED
 
-AX_CXX_COMPILE_STDCXX([14])
+AX_CXX_COMPILE_STDCXX([17])
 
 AC_SYS_LARGEFILE
 
@@ -170,6 +170,7 @@ m4_define([compiler_flags_common],[ dnl
   -Wundef dnl
   -Wuninitialized dnl
   -Wunsafe-loop-optimizations dnl
+  -Wvla dnl
   -Wwrite-strings dnl
   -fno-common dnl
   -fdiagnostics-show-option dnl
@@ -183,6 +184,7 @@ m4_define([compiler_flags_common],[ dnl
 m4_define([compiler_flags_only_c],[ dnl
   -Waggregate-return dnl
   -Wimplicit dnl
+  -Wimplicit-fallthrough=3 dnl
   -Wnested-externs dnl
   -Wold-style-definition dnl
   -Wstrict-prototypes dnl
@@ -190,6 +192,7 @@ m4_define([compiler_flags_only_c],[ dnl
 
 m4_define([compiler_flags_only_cxx],[ dnl
   -Wstrict-null-sentinel dnl
+  -Wimplicit-fallthrough=5 dnl
   -fno-rtti dnl
   -fno-exceptions dnl
   -fvisibility=hidden dnl
