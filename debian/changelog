@@ -1,3 +1,9 @@
+vte2.91 (0.56.0-1) experimental; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bicha <jbicha@debian.org>  Wed, 13 Mar 2019 18:53:20 -0400
+
 vte2.91 (0.55.90-1) experimental; urgency=medium
 
   * New upstream development release
