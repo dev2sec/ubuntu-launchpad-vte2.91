@@ -1,3 +1,18 @@
+vte2.91 (0.56.0-1ubuntu1) disco; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 13 Mar 2019 18:54:42 -0400
+
+vte2.91 (0.56.0-1) experimental; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bicha <jbicha@debian.org>  Wed, 13 Mar 2019 18:53:20 -0400
+
 vte2.91 (0.55.90-1ubuntu1) disco; urgency=medium
 
   * Sync with Debian. Remaining changes:
