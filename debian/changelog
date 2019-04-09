@@ -1,3 +1,10 @@
+vte2.91 (0.56.1-1) experimental; urgency=medium
+
+  * New upstream release
+    + widget: Cancel autoscroll on ending selecting
+
+ -- Iain Lane <laney@debian.org>  Tue, 09 Apr 2019 13:10:42 +0100
+
 vte2.91 (0.56.0-1) experimental; urgency=medium
 
   * New upstream release

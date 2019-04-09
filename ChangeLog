@@ -1,3 +1,23 @@
+commit 52e546badeedf12dbbd7706042f1d0f3a9e4f0b3
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Apr 8 22:58:54 2019 +0200
+
+    widget: Cancel autoscroll on ending selecting
+    
+    https://gitlab.gnome.org/GNOME/vte/issues/105
+
+ src/vte.cc | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit 33821ccd2923f86ff4246ec7f486cabb7931d1ca
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Mar 11 22:11:08 2019 +0100
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 commit 9328a04c3e57e80889a6252d3df2289e1d8c6ef0
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Mar 4 16:39:30 2019 +0100
