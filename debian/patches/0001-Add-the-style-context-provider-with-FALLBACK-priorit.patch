@@ -15,7 +15,7 @@ Bug-Upstream: https://bugzilla.gnome.org/show_bug.cgi?id=740123
  1 file changed, 11 insertions(+)
 
 diff --git a/src/vtegtk.cc b/src/vtegtk.cc
-index 89e3d7a..0e26909 100644
+index ea8b320..638ad2d 100644
 --- a/src/vtegtk.cc
 +++ b/src/vtegtk.cc
 @@ -68,6 +68,7 @@
