@@ -1,3 +1,9 @@
+vte2.91 (0.56.2-1) experimental; urgency=medium
+
+  * New upstream bugfix release
+
+ -- Iain Lane <laney@debian.org>  Wed, 01 May 2019 12:31:17 +0100
+
 vte2.91 (0.56.1-1) experimental; urgency=medium
 
   * New upstream release
