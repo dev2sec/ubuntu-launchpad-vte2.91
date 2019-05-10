@@ -8084,7 +8084,7 @@ Terminal::~Terminal()
 	guint i;
 
         terminate_child();
-        set_pty(nullptr);
+        set_pty(nullptr, false /* don't process remaining data */);
         remove_update_timeout(this);
 
         /* Stop processing input. */
@@ -9365,7 +9365,17 @@ Terminal::widget_draw(cairo_t *cr)
 
         /* and now paint them */
         for (n = 0; n < n_rectangles; n++) {
+                /* paint_area() paints more than asked to (entire rows). Without an individual
+                 * cropping rectangle around each invocation we might end up with text getting
+                 * overstriked with itself, thus appearing bolder. See vte#4.
+                 * TODO: refactor so that paint_area() is called at most once for each row, see vte#56. */
+                cairo_save(cr);
+                cairo_rectangle(cr, rectangles[n].x, rectangles[n].y, rectangles[n].width, rectangles[n].height);
+                cairo_clip(cr);
+
                 paint_area(&rectangles[n]);
+
+                cairo_restore(cr);
         }
         g_free (rectangles);
 
@@ -9984,7 +9994,8 @@ Terminal::reset(bool clear_tabstops,
 }
 
 bool
-Terminal::set_pty(VtePty *new_pty)
+Terminal::set_pty(VtePty *new_pty,
+                  bool process_remaining)
 {
         if (new_pty == m_pty)
                 return false;
@@ -10001,7 +10012,7 @@ Terminal::set_pty(VtePty *new_pty)
 		/* Take one last shot at processing whatever data is pending,
 		 * then flush the buffers in case we're about to run a new
 		 * command, disconnecting the timeout. */
-		if (!m_incoming_queue.empty()) {
+		if (!m_incoming_queue.empty() && process_remaining) {
 			process_incoming();
                         while (!m_incoming_queue.empty())
                                 m_incoming_queue.pop();
