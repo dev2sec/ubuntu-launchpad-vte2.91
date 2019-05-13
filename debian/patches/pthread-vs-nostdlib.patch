@@ -8,10 +8,10 @@ https://bugzilla.gnome.org/show_bug.cgi?id=761444
  1 file changed, 14 insertions(+)
 
 diff --git a/configure.ac b/configure.ac
-index a43be10..d4c2026 100644
+index d7687d1..258647a 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -242,6 +242,20 @@ fi
+@@ -245,6 +245,20 @@ fi
  AC_SUBST([VTE_LDFLAGS])
  AC_SUBST([VTE_CXXLDFLAGS])
  
