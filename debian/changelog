@@ -1,3 +1,29 @@
+vte2.91 (0.57.90-1ubuntu1) eoan; urgency=medium
+
+  * Merge with debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #1636666)
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Iain Lane <iain.lane@canonical.com>  Wed, 21 Aug 2019 16:08:37 +0100
+
+vte2.91 (0.57.90-1) experimental; urgency=medium
+
+  * debian/watch: Find unstable versions
+  * New upstream release
+  * control, rules, install: Update for meson and DH 12. The glade catalog
+    files have been dropped, and the static library is no longer created.
+  * pthread-vs-nostdlib.patch: Drop, not needed with meson
+  * rules: Don't install the demo program
+  * libvte-2.91-0.symbols: Update with new symbols
+
+ -- Iain Lane <laney@debian.org>  Wed, 21 Aug 2019 15:45:12 +0100
+
 vte2.91 (0.56.3-1ubuntu1) eoan; urgency=medium
 
   * Sync with Debian. Remaining changes:
