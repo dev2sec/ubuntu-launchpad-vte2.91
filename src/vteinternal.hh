@@ -25,6 +25,7 @@
 #include "vtedraw.hh"
 #include "reaper.hh"
 #include "ring.hh"
+#include "ringview.hh"
 #include "buffer.h"
 #include "parser.hh"
 #include "parser-glue.hh"
@@ -84,6 +85,14 @@ enum {
 enum {
         VTE_SGR_COLOR_SPEC_RGB    = 2,
         VTE_SGR_COLOR_SPEC_LEGACY = 5
+};
+
+enum {
+        VTE_BIDI_FLAG_IMPLICIT   = 1 << 0,
+        VTE_BIDI_FLAG_RTL        = 1 << 1,
+        VTE_BIDI_FLAG_AUTO       = 1 << 2,
+        VTE_BIDI_FLAG_BOX_MIRROR = 1 << 3,
+        VTE_BIDI_FLAG_ALL        = (1 << 4) - 1,
 };
 
 struct vte_regex_and_flags {
@@ -163,7 +172,6 @@ public:
                 bool origin_mode;
                 VteCell defaults;
                 VteCell color_defaults;
-                VteCell fill_defaults;
                 VteCharacterReplacement character_replacements[2];
                 VteCharacterReplacement *character_replacement;
         } saved;
@@ -369,16 +377,13 @@ public:
         VteScreen m_alternate_screen;
         VteScreen *m_screen; /* points to either m_normal_screen or m_alternate_screen */
 
-        VteCell m_defaults;       /* default characteristics
-                                     for insertion of any new
-                                     characters */
-        VteCell m_color_defaults; /* original defaults
-                                     plus the current
-                                     fore/back */
-        VteCell m_fill_defaults;  /* original defaults
-                                     plus the current
-                                     fore/back with no
-                                     character data */
+        VteCell m_defaults;        /* Default characteristics for insertion of new characters:
+                                      colors (fore, back, deco) and other attributes (bold, italic,
+                                      explicit hyperlink etc.). */
+        VteCell m_color_defaults;  /* Default characteristics for erasing characters:
+                                      colors (fore, back, deco) but no other attributes,
+                                      and the U+0000 character that denotes erased cells. */
+
         VteCharacterReplacement m_character_replacements[2];  /* charsets in the G0 and G1 slots */
         VteCharacterReplacement *m_character_replacement;     /* pointer to the active one */
 
@@ -392,7 +397,7 @@ public:
         gboolean m_selecting_had_delta;
         gboolean m_selection_block_mode;  // FIXMEegmont move it into a 4th value in vte_selection_type?
         enum vte_selection_type m_selection_type;
-        vte::grid::halfcoords m_selection_origin, m_selection_last;
+        vte::grid::halfcoords m_selection_origin, m_selection_last;  /* BiDi: logical in normal modes, visual in m_selection_block_mode */
         vte::grid::span m_selection_resolved;
 
 	/* Clipboard data information. */
@@ -512,6 +517,22 @@ public:
         glong m_cell_width;
         glong m_cell_height;
 
+        /* We allow the cell's text to draw a bit outside the cell at the top
+         * and bottom. The following two functions return how much is the
+         * maximally allowed overdraw (in px).
+         */
+        inline constexpr auto cell_overflow_top() const noexcept
+        {
+                /* Allow overdrawing up into the underline of the cell on top */
+                return int(m_cell_height - m_underline_position);
+        }
+
+        inline constexpr auto cell_overflow_bottom() const noexcept
+        {
+                /* Allow overdrawing up into the overline of the cell on bottom */
+                return int(m_overline_position + m_overline_thickness);
+        }
+
 	/* Data used when rendering the text which reflects server resources
 	 * and data, which should be dropped when unrealizing and (re)created
 	 * when realizing. */
@@ -592,6 +613,14 @@ public:
         const char *m_hyperlink_hover_uri; /* data is owned by the ring */
         long m_hyperlink_auto_id;
 
+        /* RingView and friends */
+        vte::base::RingView m_ringview;
+        bool m_enable_bidi{true};
+        bool m_enable_shaping{true};
+
+        /* BiDi parameters outside of ECMA and DEC private modes */
+        guint m_bidi_rtl : 1;
+
 public:
 
         // FIXMEchpe inline!
@@ -613,11 +642,15 @@ public:
         inline vte::view::coord_t row_to_pixel(vte::grid::row_t row) const;
         inline vte::grid::row_t first_displayed_row() const;
         inline vte::grid::row_t last_displayed_row() const;
+        inline bool cursor_is_onscreen() const noexcept;
 
         inline VteRowData *insert_rows (guint cnt);
         VteRowData *ensure_row();
         VteRowData *ensure_cursor();
         void update_insert_delta();
+
+        void set_hard_wrapped(vte::grid::row_t row);
+        void set_soft_wrapped(vte::grid::row_t row);
 
         void cleanup_fragments(long start,
                                long end);
@@ -635,10 +668,17 @@ public:
         void invalidate_row(vte::grid::row_t row);
         void invalidate_rows(vte::grid::row_t row_start,
                              vte::grid::row_t row_end /* inclusive */);
+        void invalidate_row_and_context(vte::grid::row_t row);
+        void invalidate_rows_and_context(vte::grid::row_t row_start,
+                                         vte::grid::row_t row_end /* inclusive */);
         void invalidate(vte::grid::span const& s);
         void invalidate_symmetrical_difference(vte::grid::span const& a, vte::grid::span const& b, bool block);
         void invalidate_match_span();
         void invalidate_all();
+
+        guint8 get_bidi_flags() const noexcept;
+        void apply_bidi_attributes(vte::grid::row_t start, guint8 bidi_flags, guint8 bidi_flags_mask);
+        void maybe_apply_bidi_attributes(guint8 bidi_flags_mask);
 
         void reset_update_rects();
         bool invalidate_dirty_rects_and_process_updates();
@@ -693,6 +733,7 @@ public:
 
         inline bool grid_coords_in_scrollback(vte::grid::coords const& rowcol) const { return rowcol.row() < m_screen->insert_delta; }
 
+        vte::grid::row_t confine_grid_row(vte::grid::row_t const& row) const;
         vte::grid::coords confine_grid_coords(vte::grid::coords const& rowcol) const;
         vte::grid::coords confined_grid_coords_from_event(GdkEvent const* event) const;
         vte::grid::coords confined_grid_coords_from_view_coords(vte::view::coords const& pos) const;
@@ -715,6 +756,7 @@ public:
         void widget_constructed();
         void widget_realize();
         void widget_unrealize();
+        void widget_unmap();
         void widget_style_updated();
         void widget_focus_in(GdkEventFocus *event);
         void widget_focus_out(GdkEventFocus *event);
@@ -737,8 +779,6 @@ public:
                                 int blink_time,
                                 int blink_timeout) noexcept;
 
-        void expand_rectangle(cairo_rectangle_int_t& rect) const;
-        void paint_area(GdkRectangle const* area);
         void paint_cursor();
         void paint_im_preedit_string();
         void draw_cells(struct _vte_draw_text_request *items,
@@ -769,6 +809,7 @@ public:
                                         int column_width,
                                         int height);
         void draw_rows(VteScreen *screen,
+                       cairo_region_t const* region,
                        vte::grid::row_t start_row,
                        long row_count,
                        gint start_y,
@@ -861,8 +902,6 @@ public:
                            vte::grid::column_t bcol,
                            vte::grid::row_t brow) const;
 
-        inline bool line_is_wrappable(vte::grid::row_t row) const;
-
         GString* get_text(vte::grid::row_t start_row,
                           vte::grid::column_t start_col,
                           vte::grid::row_t end_row,
@@ -917,8 +956,10 @@ public:
         void resolve_selection();
         void selection_maybe_swap_endpoints(vte::view::coords const& pos);
         void modify_selection(vte::view::coords const& pos);
-        bool cell_is_selected(vte::grid::column_t col,
-                              vte::grid::row_t) const;
+        bool cell_is_selected_log(vte::grid::column_t lcol,
+                                  vte::grid::row_t) const;
+        bool cell_is_selected_vis(vte::grid::column_t vcol,
+                                  vte::grid::row_t) const;
 
         void reset_default_attributes(bool reset_hyperlink);
 
@@ -1135,6 +1176,8 @@ public:
         bool set_cursor_shape(VteCursorShape shape);
         bool set_cursor_style(VteCursorStyle style);
         bool set_delete_binding(VteEraseBinding binding);
+        bool set_enable_bidi(bool setting);
+        bool set_enable_shaping(bool setting);
         bool set_encoding(char const* codeset);
         bool set_font_desc(PangoFontDescription const* desc);
         bool set_font_scale(double scale);
@@ -1293,6 +1336,8 @@ public:
         void set_current_hyperlink(vte::parser::Sequence const& seq,
                                    vte::parser::StringTokeniser::const_iterator& token,
                                    vte::parser::StringTokeniser::const_iterator const& endtoken) noexcept;
+
+        void ringview_update();
 
         /* Sequence handlers */
         bool m_line_wrapped; // signals line wrapped from character insertion

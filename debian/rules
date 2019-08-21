@@ -7,20 +7,18 @@ export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 export DEB_LDFLAGS_MAINT_APPEND = -Wl,-O1 -Wl,-z,defs -Wl,--as-needed
 
 %:
-	dh $@ --with gnome,gir
-
-override_dh_autoreconf:
-	dh_autoreconf --as-needed
+	dh $@
 
 CONFFLAGS_deb = \
-	--enable-glade-catalogue \
-	--enable-gtk-doc \
-	--enable-introspection \
-	--with-gnutls
+	-Ddocs=true \
+	-Dgir=true \
+	-Dgnutls=true
 
 CONFFLAGS_udeb = \
-	--disable-gtk-doc \
-	--without-gnutls
+	-Ddocs=false \
+	-Dgir=false \
+	-Dgnutls=false \
+	-Dvapi=false
 
 override_dh_auto_configure:
 	dh_auto_configure --builddirectory=build-deb -- $(CONFFLAGS_deb)
@@ -33,18 +31,16 @@ override_dh_auto_build:
 override_dh_auto_install:
 	dh_auto_install --builddirectory=build-deb \
 		--destdir=debian/tmp/deb
+	rm debian/tmp/deb/usr/bin/vte-2.91
 	dh_auto_install --builddirectory=build-udeb \
 		--destdir=debian/tmp/udeb
+	rm debian/tmp/udeb/usr/bin/vte-2.91
 	mv debian/tmp/deb/etc/profile.d/vte.sh \
 		debian/tmp/deb/etc/profile.d/vte-2.91.sh
 
 override_dh_auto_clean:
 	dh_auto_clean --builddirectory=build-deb
 	dh_auto_clean --builddirectory=build-udeb
-
-override_dh_clean:
-	dh_clean
-	rm -f src/app.c
 
 override_dh_auto_test:
 	dh_auto_test --builddirectory=build-deb
@@ -54,9 +50,8 @@ override_dh_makeshlibs:
 	dh_makeshlibs --remaining-packages
 
 override_dh_install:
-	find debian/tmp -name '*.la' -print -delete
 	dh_install -p$(UDEB_PKG) --sourcedir=debian/tmp/udeb
-	dh_install --remaining --sourcedir=debian/tmp/deb
+	dh_install --remaining-packages --sourcedir=debian/tmp/deb
 
 override_dh_missing:
-	dh_missing --list-missing
+	dh_missing --fail-missing
