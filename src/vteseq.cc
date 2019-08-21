@@ -313,10 +313,11 @@ Terminal::clear_current_line()
 		/* Remove it. */
 		_vte_row_data_shrink (rowdata, 0);
 		/* Add enough cells to the end of the line to fill out the row. */
-                _vte_row_data_fill (rowdata, &m_fill_defaults, m_column_count);
-		rowdata->attr.soft_wrapped = 0;
-		/* Repaint this row. */
-                invalidate_row(m_screen->cursor.row);
+                _vte_row_data_fill (rowdata, &m_color_defaults, m_column_count);
+                set_hard_wrapped(m_screen->cursor.row);
+                rowdata->attr.bidi_flags = get_bidi_flags();
+                /* Repaint this row's paragraph (might need to extend upwards). */
+                invalidate_row_and_context(m_screen->cursor.row);
 	}
 
 	/* We've modified the display.  Make a note of it. */
@@ -327,8 +328,11 @@ Terminal::clear_current_line()
 void
 Terminal::clear_above_current()
 {
-	/* If the cursor is actually on the screen, clear data in the row
-	 * which corresponds to the cursor. */
+        /* Make the line just above the writable area hard wrapped. */
+        if (m_screen->insert_delta > _vte_ring_delta(m_screen->row_data)) {
+                set_hard_wrapped(m_screen->insert_delta - 1);
+        }
+        /* Clear data in all the writable rows above (excluding) the cursor's. */
         for (auto i = m_screen->insert_delta; i < m_screen->cursor.row; i++) {
                 if (_vte_ring_next(m_screen->row_data) > i) {
 			/* Get the data for the row we're erasing. */
@@ -337,12 +341,14 @@ Terminal::clear_above_current()
 			/* Remove it. */
 			_vte_row_data_shrink (rowdata, 0);
 			/* Add new cells until we fill the row. */
-                        _vte_row_data_fill (rowdata, &m_fill_defaults, m_column_count);
-			rowdata->attr.soft_wrapped = 0;
-			/* Repaint the row. */
-                        invalidate_row(i);
+                        _vte_row_data_fill (rowdata, &m_color_defaults, m_column_count);
+                        set_hard_wrapped(i);
+                        rowdata->attr.bidi_flags = get_bidi_flags();
 		}
 	}
+        /* Repaint the cleared area. No need to extend, set_hard_wrapped() took care of
+         * invalidating the context lines if necessary. */
+        invalidate_rows(m_screen->insert_delta, m_screen->cursor.row - 1);
 	/* We've modified the display.  Make a note of it. */
         m_text_deleted_flag = TRUE;
 }
@@ -364,18 +370,29 @@ Terminal::scroll_text(vte::grid::row_t scroll_amount)
                 ring_append(false);
 
 	if (scroll_amount > 0) {
+                /* Scroll down. */
 		for (auto i = 0; i < scroll_amount; i++) {
                         ring_remove(end);
                         ring_insert(start, true);
 		}
+                /* Set the boundaries to hard wrapped where we tore apart the contents.
+                 * Need to do it after scrolling down, for the end row to be the desired one. */
+                set_hard_wrapped(start - 1);
+                set_hard_wrapped(end);
 	} else {
+                /* Set the boundaries to hard wrapped where we're about to tear apart the contents.
+                 * Need to do it before scrolling up, for the end row to be the desired one. */
+                set_hard_wrapped(start - 1);
+                set_hard_wrapped(end);
+                /* Scroll up. */
 		for (auto i = 0; i < -scroll_amount; i++) {
                         ring_remove(start);
                         ring_insert(end, true);
 		}
 	}
 
-	/* Update the display. */
+        /* Repaint the affected lines. No need to extend, set_hard_wrapped() took care of
+         * invalidating the context lines if necessary. */
         invalidate_rows(start, end);
 
 	/* Adjust the scrollbars if necessary. */
@@ -456,6 +473,13 @@ Terminal::set_mode_ecma(vte::parser::Sequence const& seq,
                         continue;
 
                 m_modes_ecma.set(mode, set);
+
+                if (mode == m_modes_ecma.eBDSM) {
+                        _vte_debug_print(VTE_DEBUG_BIDI,
+                                         "BiDi %s mode\n",
+                                         set ? "implicit" : "explicit");
+                        maybe_apply_bidi_attributes(VTE_BIDI_FLAG_IMPLICIT);
+                }
         }
 }
 
@@ -584,6 +608,20 @@ Terminal::set_mode_private(int mode,
                         feed_focus_event_initial();
                 break;
 
+        case vte::terminal::modes::Private::eVTE_BIDI_BOX_MIRROR:
+                _vte_debug_print(VTE_DEBUG_BIDI,
+                                 "BiDi box drawing mirroring %s\n",
+                                 set ? "enabled" : "disabled");
+                maybe_apply_bidi_attributes(VTE_BIDI_FLAG_BOX_MIRROR);
+                break;
+
+        case vte::terminal::modes::Private::eVTE_BIDI_AUTO:
+                        _vte_debug_print(VTE_DEBUG_BIDI,
+                                         "BiDi dir autodetection %s\n",
+                                         set ? "enabled" : "disabled");
+                maybe_apply_bidi_attributes(VTE_BIDI_FLAG_AUTO);
+                break;
+
         default:
                 break;
         }
@@ -677,8 +715,8 @@ Terminal::clear_to_bol()
                         _vte_row_data_append (rowdata, &m_color_defaults);
 		}
 	}
-	/* Repaint this row. */
-        invalidate_row(m_screen->cursor.row);
+        /* Repaint this row's paragraph. */
+        invalidate_row_and_context(m_screen->cursor.row);
 
 	/* We've modified the display.  Make a note of it. */
         m_text_deleted_flag = TRUE;
@@ -715,7 +753,7 @@ Terminal::clear_below_current()
 			_vte_row_data_shrink (rowdata, 0);
 	}
 	/* Now fill the cleared areas. */
-        bool const not_default_bg = (m_fill_defaults.attr.back() != VTE_DEFAULT_BG);
+        bool const not_default_bg = (m_color_defaults.attr.back() != VTE_DEFAULT_BG);
 
         for (i = m_screen->cursor.row;
 	     i < m_screen->insert_delta + m_row_count;
@@ -729,12 +767,14 @@ Terminal::clear_below_current()
 		}
 		/* Pad out the row. */
                 if (not_default_bg) {
-                        _vte_row_data_fill(rowdata, &m_fill_defaults, m_column_count);
+                        _vte_row_data_fill(rowdata, &m_color_defaults, m_column_count);
 		}
-		rowdata->attr.soft_wrapped = 0;
-		/* Repaint this row. */
-                invalidate_row(i);
+                set_hard_wrapped(i);
+                if (i > m_screen->cursor.row)
+                        rowdata->attr.bidi_flags = get_bidi_flags();
 	}
+        /* Repaint the cleared area (might need to extend upwards). */
+        invalidate_rows_and_context(m_screen->cursor.row, m_screen->insert_delta + m_row_count - 1);
 
 	/* We've modified the display.  Make a note of it. */
 	m_text_deleted_flag = TRUE;
@@ -764,15 +804,15 @@ Terminal::clear_to_eol()
 		/* We've modified the display.  Make a note of it. */
 		m_text_deleted_flag = TRUE;
 	}
-        bool const not_default_bg = (m_fill_defaults.attr.back() != VTE_DEFAULT_BG);
+        bool const not_default_bg = (m_color_defaults.attr.back() != VTE_DEFAULT_BG);
 
         if (not_default_bg) {
 		/* Add enough cells to fill out the row. */
-                _vte_row_data_fill(rowdata, &m_fill_defaults, m_column_count);
+                _vte_row_data_fill(rowdata, &m_color_defaults, m_column_count);
 	}
-	rowdata->attr.soft_wrapped = 0;
-	/* Repaint this row. */
-        invalidate_row(m_screen->cursor.row);
+        set_hard_wrapped(m_screen->cursor.row);
+        /* Repaint this row's paragraph. */
+        invalidate_row_and_context(m_screen->cursor.row);
 }
 
 /*
@@ -891,20 +931,26 @@ Terminal::delete_character()
 		g_assert(rowdata != NULL);
                 col = m_screen->cursor.col;
 		len = _vte_row_data_length (rowdata);
+
+                bool const not_default_bg = (m_color_defaults.attr.back() != VTE_DEFAULT_BG);
+                if (not_default_bg) {
+                        _vte_row_data_fill(rowdata, &basic_cell, m_column_count);
+                        len = m_column_count;
+                }
+
 		/* Remove the column. */
 		if (col < len) {
                         /* Clean up Tab/CJK fragments. */
                         cleanup_fragments(col, col + 1);
 			_vte_row_data_remove (rowdata, col);
-                        bool const not_default_bg = (m_fill_defaults.attr.back() != VTE_DEFAULT_BG);
 
                         if (not_default_bg) {
-                                _vte_row_data_fill(rowdata, &m_fill_defaults, m_column_count);
+                                _vte_row_data_fill(rowdata, &m_color_defaults, m_column_count);
                                 len = m_column_count;
 			}
-                        rowdata->attr.soft_wrapped = 0;
-			/* Repaint this row. */
-                        invalidate_row(m_screen->cursor.row);
+                        set_hard_wrapped(m_screen->cursor.row);
+                        /* Repaint this row's paragraph. */
+                        invalidate_row_and_context(m_screen->cursor.row);
 		}
 	}
 
@@ -947,6 +993,7 @@ Terminal::erase_characters(long count)
                 cleanup_fragments(m_screen->cursor.col, m_screen->cursor.col + count);
 		/* Write over the characters.  (If there aren't enough, we'll
 		 * need to create them.) */
+                _vte_row_data_fill (rowdata, &basic_cell, m_screen->cursor.col);
 		for (i = 0; i < count; i++) {
                         col = m_screen->cursor.col + i;
 			if (col >= 0) {
@@ -961,8 +1008,8 @@ Terminal::erase_characters(long count)
 				}
 			}
 		}
-		/* Repaint this row. */
-                invalidate_row(m_screen->cursor.row);
+                /* Repaint this row's paragraph. */
+                invalidate_row_and_context(m_screen->cursor.row);
 	}
 
 	/* We've modified the display.  Make a note of it. */
@@ -1010,6 +1057,7 @@ Terminal::line_feed()
 {
         ensure_cursor_is_onscreen();
         cursor_down(true);
+        maybe_apply_bidi_attributes(VTE_BIDI_FLAG_ALL);
 }
 
 void
@@ -1076,6 +1124,7 @@ Terminal::move_cursor_tab_forward(int count)
                 }
         }
 
+        /* Repaint the cursor. */
         invalidate_row(m_screen->cursor.row);
         m_screen->cursor.col = newcol;
 }
@@ -1290,8 +1339,16 @@ Terminal::insert_lines(vte::grid::row_t param)
                 ring_remove(end);
                 ring_insert(row, true);
 	}
+
+        /* Set the boundaries to hard wrapped where we tore apart the contents.
+         * Need to do it after scrolling down, for the end row to be the desired one. */
+        set_hard_wrapped(row - 1);
+        set_hard_wrapped(end);
+
         m_screen->cursor.col = 0;
-	/* Update the display. */
+
+        /* Repaint the affected lines. No need to extend, set_hard_wrapped() took care of
+         * invalidating the context lines if necessary. */
         invalidate_rows(row, end);
 	/* Adjust the scrollbars if necessary. */
         adjust_adjustments();
@@ -1312,6 +1369,11 @@ Terminal::delete_lines(vte::grid::row_t param)
                 end = m_screen->insert_delta + m_row_count - 1;
 	}
 
+        /* Set the boundaries to hard wrapped where we're about to tear apart the contents.
+         * Need to do it before scrolling up, for the end row to be the desired one. */
+        set_hard_wrapped(row - 1);
+        set_hard_wrapped(end);
+
         /* Only allow to delete as many lines as there are between this row
          * and the end of the scrolling region. See bug #676090.
          */
@@ -1326,7 +1388,9 @@ Terminal::delete_lines(vte::grid::row_t param)
                 ring_insert(end, true);
 	}
         m_screen->cursor.col = 0;
-	/* Update the display. */
+
+        /* Repaint the affected lines. No need to extend, set_hard_wrapped() took care of
+         * invalidating the context lines if necessary. */
         invalidate_rows(row, end);
 	/* Adjust the scrollbars if necessary. */
         adjust_adjustments();
@@ -1655,6 +1719,7 @@ Terminal::ACK(vte::parser::Sequence const& seq)
          * ACK - acknowledge
          *
          * References: ECMA-48 § 8.3.1
+         *             ECMA-16 § 3.1.6
          */
 
         m_bell_pending = true;
@@ -4722,7 +4787,7 @@ Terminal::DECSTBM(vte::parser::Sequence const& seq)
 	} else {
 		/* Maybe extend the ring -- bug 710483 */
                 while (_vte_ring_next(m_screen->row_data) < m_screen->insert_delta + m_row_count)
-                        _vte_ring_insert(m_screen->row_data, _vte_ring_next(m_screen->row_data));
+                        _vte_ring_insert(m_screen->row_data, _vte_ring_next(m_screen->row_data), get_bidi_flags());
 	}
 
         home_cursor();
@@ -4931,8 +4996,11 @@ Terminal::DL(vte::parser::Sequence const& seq)
          * DL - delete-line
          * Delete lines starting from the active line (presentation).
          *
-         * This function is affected by the DCSM, TSM and VEM modes,
-         * and the SLH and SEE functions.
+         * Depending on DCSM, this function works on the presentation
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
+         *
+         * Also affected by TSM and VEM modes, and the SLH and SEE
+         * functions.
          *
          * Arguments:
          *  args[0]: number of lines to delete
@@ -4941,6 +5009,7 @@ Terminal::DL(vte::parser::Sequence const& seq)
          *   args[0]: 1
          *
          * References: ECMA-48 § 8.3.32
+         *             Terminal-wg/bidi
          */
 #if 0
         unsigned int num = 1;
@@ -4967,7 +5036,8 @@ Terminal::DLE(vte::parser::Sequence const& seq)
          * Supplementary transmission control functions.
          *
          * References: ECMA-48 § 8.3.33
-         *             ISO 1745
+         *             ECMA-16 § 3.1.7
+         *             ECMA-37
          *
          * Not worth implementing.
          */
@@ -5267,9 +5337,10 @@ Terminal::EA(vte::parser::Sequence const& seq)
          * ERM is reset, erases all areas.
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * References: ECMA-48 § 8.3.37
+         *             Terminal-wg/bidi
          */
 
         switch (seq.collect1(0)) {
@@ -5300,9 +5371,10 @@ Terminal::ECH(vte::parser::Sequence const& seq)
          * ERM is reset, erases all characters.
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * References: ECMA-48 § 8.3.38
+         *             Terminal-wg/bidi
          */
 #if 0
         unsigned int num = 1;
@@ -5351,10 +5423,11 @@ Terminal::ED(vte::parser::Sequence const& seq)
          * ERM is reset, erases all characters.
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * References: ECMA-48 § 8.3.39
          *             VT525
+         *             Terminal-wg/bidi
          */
 
         erase_in_display(seq);
@@ -5382,9 +5455,10 @@ Terminal::EF(vte::parser::Sequence const& seq)
          * ERM is reset, erases all characters.
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * References: ECMA-48 § 8.3.40
+         *             Terminal-wg/bidi
          */
 }
 
@@ -5411,10 +5485,11 @@ Terminal::EL(vte::parser::Sequence const& seq)
          * ERM is reset, erases all characters.
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * References: ECMA-48 § 8.3.41
          *             VT525
+         *             Terminal-wg/bidi
          */
 
         erase_in_line(seq);
@@ -5450,7 +5525,7 @@ Terminal::ENQ(vte::parser::Sequence const& seq)
          * Transmit the answerback-string. If none is set, do nothing.
          *
          * References: ECMA-48 § 8.3.44
-         *             ISO 1745
+         *             ECMA-16 § 3.1.5
          */
 
         /* No-op for security reasons */
@@ -5463,7 +5538,7 @@ Terminal::EOT(vte::parser::Sequence const& seq)
          * EOT - end of transmission
          *
          * References: ECMA-48 § 8.3.45
-         *             ISO 1745
+         *             ECMA-16 § 3.1.4
          *
          * Not worth implementing.
          */
@@ -5506,7 +5581,7 @@ Terminal::ETB(vte::parser::Sequence const& seq)
          * ETB - end of transmission block
          *
          * References: ECMA-48 § 8.3.49
-         *             ISO 1745
+         *             ECMA-16 § 3.1.10
          *
          * Not worth implementing.
          */
@@ -5519,7 +5594,7 @@ Terminal::ETX(vte::parser::Sequence const& seq)
          * ETX - end of text
          *
          * References: ECMA-48 § 8.3.49
-         *             ISO 1745
+         *             ECMA-16 § 3.1.3
          *
          * Not worth implementing.
          */
@@ -5866,12 +5941,13 @@ Terminal::ICH(vte::parser::Sequence const& seq)
          *   args[0]: 1
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
 
          * Also affected by HEM mode, and the SLH, and SEE functions.
          *
          * References: ECMA-48 §8.3.64
          *             VT525
+         *             Terminal-wg/bidi
          */
 #if 0
         unsigned int num = 1;
@@ -5949,12 +6025,13 @@ Terminal::IL(vte::parser::Sequence const& seq)
          *   args[0]: 1
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * Also affected by the TSM and VEM modes,
          * and the SLH and SEE functions.
          *
          * References: ECMA-48 § 8.3.67
+         *             Terminal-wg/bidi
          */
 #if 0
         unsigned int num = 1;
@@ -6239,7 +6316,7 @@ Terminal::NAK(vte::parser::Sequence const& seq)
          * NAK - negative acknowledge
          *
          * References: ECMA-48 § 8.3.84
-         *             ISO 1745
+         *             ECMA-16 § 3.1.8
          *
          * Not worth implementing.
          */
@@ -6709,7 +6786,14 @@ Terminal::RI(vte::parser::Sequence const& seq)
 		 * line at the top to scroll the bottom off. */
 		ring_remove(end);
 		ring_insert(start, true);
-		/* Update the display. */
+
+                /* Set the boundaries to hard wrapped where we tore apart the contents.
+                 * Need to do it after scrolling down, for the end row to be the desired one. */
+                set_hard_wrapped(start - 1);
+                set_hard_wrapped(end);
+
+                /* Repaint the affected lines. No need to extend, set_hard_wrapped() took care of
+                 * invalidating the context lines if necessary. */
                 invalidate_rows(start, end);
 	} else {
 		/* Otherwise, just move the cursor up. */
@@ -6876,19 +6960,46 @@ Terminal::SCP(vte::parser::Sequence const& seq)
          *
          * Arguments:
          *   args[0]: path
+         *     0 in Terminal-wg/bidi and VTE = terminal's default
          *     1 = LTR or TTB (for horizontal/vertical line orientation)
          *     2 = RTL or BTT (for horizontal/vertical line orientation)
          *   args[1]: effect
-         *     0 = implementation-defined
+         *     0 in ECMA = implementation-defined
+         *     0 in Terminal-wg/bidi and VTE = see Terminal-wg/bidi
          *     1 = ...
          *     2 = ...
          *
          * Defaults:
-         *   args[0]: no default
-         *   args[1]: no default
+         *   args[0] in ECMA: no default
+         *   args[1] in ECMA: no default
+         *   args[0] in Terminal-wg/bidi: 0
+         *   args[1] in Terminal-wg/bidi: 0
          *
          * References: ECMA-48 § 8.3.111
+         *             Terminal-wg/bidi
          */
+
+        auto const param = seq.collect1(0);
+        switch (param) {
+        case -1:
+        case 0:
+                /* FIXME switch to the emulator's default, once we have that concept */
+                m_bidi_rtl = FALSE;
+                _vte_debug_print(VTE_DEBUG_BIDI, "BiDi: default direction restored\n");
+                break;
+        case 1:
+                m_bidi_rtl = FALSE;
+                _vte_debug_print(VTE_DEBUG_BIDI, "BiDi: switch to LTR\n");
+                break;
+        case 2:
+                m_bidi_rtl = TRUE;
+                _vte_debug_print(VTE_DEBUG_BIDI, "BiDi: switch to RTL\n");
+                break;
+        default:
+                return;
+        }
+
+        maybe_apply_bidi_attributes(VTE_BIDI_FLAG_RTL);
 }
 
 void
@@ -7160,7 +7271,6 @@ Terminal::SGR(vte::parser::Sequence const& seq)
 
 	/* Save the new colors. */
         m_color_defaults.attr.copy_colors(m_defaults.attr);
-        m_fill_defaults.attr.copy_colors(m_defaults.attr);
 }
 
 void
@@ -7230,9 +7340,10 @@ Terminal::SLH(vte::parser::Sequence const& seq)
          *   args[0]: no default
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * References: ECMA-48 § 8.3.122
+         *             Terminal-wg/bidi
          */
 }
 
@@ -7249,9 +7360,10 @@ Terminal::SLL(vte::parser::Sequence const& seq)
          *   args[0]: no default
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * References: ECMA-48 § 8.3.123
+         *             Terminal-wg/bidi
          */
 }
 
@@ -7309,6 +7421,7 @@ Terminal::SOH(vte::parser::Sequence const& seq)
          * SOH - start of heading
          *
          * References: ECMA-48 § 8.3.127
+         *             ECMA-16 § 3.1.1
          */
 }
 
@@ -7356,7 +7469,27 @@ Terminal::SPD(vte::parser::Sequence const& seq)
          *   args[1]: 0
          *
          * References: ECMA-48 § 8.3.130
+         *             Terminal-wg/bidi
          */
+
+        auto const param = seq.collect1(0);
+        switch (param) {
+        case -1:
+        case 0:
+                m_bidi_rtl = FALSE;
+                _vte_debug_print(VTE_DEBUG_BIDI, "BiDi: switch to LTR\n");
+                break;
+        case 3:
+                m_bidi_rtl = TRUE;
+                _vte_debug_print(VTE_DEBUG_BIDI, "BiDi: switch to RTL\n");
+                break;
+        default:
+                return;
+        }
+
+        maybe_apply_bidi_attributes(VTE_BIDI_FLAG_RTL);
+
+        /* FIXME maybe apply to all the onscreen lines? */
 }
 
 void
@@ -7372,9 +7505,10 @@ Terminal::SPH(vte::parser::Sequence const& seq)
          *   args[0]: no default
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * References: ECMA-48 § 8.3.131
+         *             Terminal-wg/bidi
          */
 }
 
@@ -7410,9 +7544,10 @@ Terminal::SPL(vte::parser::Sequence const& seq)
          *   args[0]: no default
          *
          * Depending on DCSM, this function works on the presentation
-         * or data position.
+         * or data position. Terminal-wg/bidi forces DCSM to DATA.
          *
          * References: ECMA-48 § 8.3.133
+         *             Terminal-wg/bidi
          */
 }
 
@@ -7616,7 +7751,7 @@ Terminal::STX(vte::parser::Sequence const& seq)
          * STX - start of text
          *
          * References: ECMA-48 § 8.3.146
-         *             ISO 1745
+         *             ECMA-16 § 3.1.2
          *
          * Not worth implementing.
          */
@@ -7696,7 +7831,7 @@ Terminal::SYN(vte::parser::Sequence const& seq)
          * SYN - synchronous idle
          *
          * References: ECMA-48 § 8.3.150
-         *             ISO 1745
+         *             ECMA-16 § 3.1.9
          *
          * Not worth implementing.
          */

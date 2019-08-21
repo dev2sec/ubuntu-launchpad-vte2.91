@@ -490,6 +490,12 @@ vte_terminal_get_property (GObject *object,
                 case PROP_DELETE_BINDING:
                         g_value_set_enum (value, impl->m_delete_binding);
                         break;
+                case PROP_ENABLE_BIDI:
+                        g_value_set_boolean (value, vte_terminal_get_enable_bidi (terminal));
+                        break;
+                case PROP_ENABLE_SHAPING:
+                        g_value_set_boolean (value, vte_terminal_get_enable_shaping (terminal));
+                        break;
                 case PROP_ENCODING:
                         g_value_set_string (value, vte_terminal_get_encoding (terminal));
                         break;
@@ -597,6 +603,12 @@ vte_terminal_set_property (GObject *object,
                 case PROP_DELETE_BINDING:
                         vte_terminal_set_delete_binding (terminal, (VteEraseBinding)g_value_get_enum (value));
                         break;
+                case PROP_ENABLE_BIDI:
+                        vte_terminal_set_enable_bidi (terminal, g_value_get_boolean (value));
+                        break;
+                case PROP_ENABLE_SHAPING:
+                        vte_terminal_set_enable_shaping (terminal, g_value_get_boolean (value));
+                        break;
                 case PROP_ENCODING:
                         vte_terminal_set_encoding (terminal, g_value_get_string (value), NULL);
                         break;
@@ -682,9 +694,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	_VTE_DEBUG_IF (VTE_DEBUG_UPDATES) gdk_window_set_debug_updates(TRUE);
 
 	bindtextdomain(GETTEXT_PACKAGE, LOCALEDIR);
-#ifdef HAVE_DECL_BIND_TEXTDOMAIN_CODESET
 	bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
-#endif
 
 	gobject_class = G_OBJECT_CLASS(klass);
 	widget_class = GTK_WIDGET_CLASS(klass);
@@ -784,6 +794,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_EOF],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::child-exited:
@@ -803,6 +816,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              g_cclosure_marshal_VOID__INT,
                              G_TYPE_NONE,
                              1, G_TYPE_INT);
+        g_signal_set_va_marshaller(signals[SIGNAL_CHILD_EXITED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__INTv);
 
         /**
          * VteTerminal::window-title-changed:
@@ -819,6 +835,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_WINDOW_TITLE_CHANGED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::icon-title-changed:
@@ -835,6 +854,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_ICON_TITLE_CHANGED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::current-directory-uri-changed:
@@ -851,6 +873,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_CURRENT_DIRECTORY_URI_CHANGED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::current-file-uri-changed:
@@ -867,6 +892,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_CURRENT_FILE_URI_CHANGED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::hyperlink-hover-uri-changed:
@@ -894,6 +922,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              _vte_marshal_VOID__STRING_BOXED,
                              G_TYPE_NONE,
                              2, G_TYPE_STRING, GDK_TYPE_RECTANGLE | G_SIGNAL_TYPE_STATIC_SCOPE);
+        g_signal_set_va_marshaller(signals[SIGNAL_HYPERLINK_HOVER_URI_CHANGED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   _vte_marshal_VOID__STRING_BOXEDv);
 
         /**
          * VteTerminal::encoding-changed:
@@ -912,6 +943,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_ENCODING_CHANGED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::commit:
@@ -932,6 +966,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              _vte_marshal_VOID__STRING_UINT,
                              G_TYPE_NONE, 2, G_TYPE_STRING, G_TYPE_UINT);
+        g_signal_set_va_marshaller(signals[SIGNAL_COMMIT],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   _vte_marshal_VOID__STRING_UINTv);
 
         /**
          * VteTerminal::char-size-changed:
@@ -953,6 +990,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              _vte_marshal_VOID__UINT_UINT,
                              G_TYPE_NONE, 2, G_TYPE_UINT, G_TYPE_UINT);
+        g_signal_set_va_marshaller(signals[SIGNAL_CHAR_SIZE_CHANGED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   _vte_marshal_VOID__UINT_UINTv);
 
         /**
          * VteTerminal::selection-changed:
@@ -969,6 +1009,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                               NULL,
                               g_cclosure_marshal_VOID__VOID,
                               G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_SELECTION_CHANGED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::contents-changed:
@@ -986,6 +1029,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_CONTENTS_CHANGED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::cursor-moved:
@@ -1003,6 +1049,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_CURSOR_MOVED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::deiconify-window:
@@ -1019,6 +1068,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_DEICONIFY_WINDOW],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::iconify-window:
@@ -1035,6 +1087,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_ICONIFY_WINDOW],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::raise-window:
@@ -1051,6 +1106,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_RAISE_WINDOW],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::lower-window:
@@ -1067,6 +1125,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_LOWER_WINDOW],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::refresh-window:
@@ -1083,6 +1144,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_REFRESH_WINDOW],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::restore-window:
@@ -1099,6 +1163,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_RESTORE_WINDOW],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::maximize-window:
@@ -1115,6 +1182,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_MAXIMIZE_WINDOW],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::resize-window:
@@ -1133,6 +1203,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              _vte_marshal_VOID__UINT_UINT,
                              G_TYPE_NONE, 2, G_TYPE_UINT, G_TYPE_UINT);
+        g_signal_set_va_marshaller(signals[SIGNAL_RESIZE_WINDOW],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   _vte_marshal_VOID__UINT_UINTv);
 
         /**
          * VteTerminal::move-window:
@@ -1151,6 +1224,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              _vte_marshal_VOID__UINT_UINT,
                              G_TYPE_NONE, 2, G_TYPE_UINT, G_TYPE_UINT);
+        g_signal_set_va_marshaller(signals[SIGNAL_MOVE_WINDOW],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   _vte_marshal_VOID__UINT_UINTv);
 
         /**
          * VteTerminal::increase-font-size:
@@ -1167,6 +1243,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_INCREASE_FONT_SIZE],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::decrease-font-size:
@@ -1183,6 +1262,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_DECREASE_FONT_SIZE],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::text-modified:
@@ -1201,6 +1283,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_TEXT_MODIFIED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::text-inserted:
@@ -1219,6 +1304,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_TEXT_INSERTED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::text-deleted:
@@ -1237,6 +1325,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_TEXT_DELETED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::text-scrolled:
@@ -1256,6 +1347,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__INT,
                              G_TYPE_NONE, 1, G_TYPE_INT);
+        g_signal_set_va_marshaller(signals[SIGNAL_TEXT_SCROLLED],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__INTv);
 
         /**
          * VteTerminal::copy-clipboard:
@@ -1272,6 +1366,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
 			     NULL,
                              g_cclosure_marshal_VOID__VOID,
 			     G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_COPY_CLIPBOARD],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::paste-clipboard:
@@ -1288,6 +1385,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
 			     NULL,
                              g_cclosure_marshal_VOID__VOID,
 			     G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_PASTE_CLIPBOARD],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal::bell:
@@ -1305,6 +1405,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
+        g_signal_set_va_marshaller(signals[SIGNAL_BELL],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__VOIDv);
 
         /**
          * VteTerminal:allow-bold:
@@ -1447,6 +1550,30 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                    (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
         /**
+         * VteTerminal:enable-bidi:
+         *
+         * Controls whether or not the terminal will perform bidirectional text rendering.
+         *
+         * Since: 0.58
+         */
+        pspecs[PROP_ENABLE_BIDI] =
+                g_param_spec_boolean ("enable-bidi", NULL, NULL,
+                                      TRUE,
+                                      (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
+         * VteTerminal:enable-shaping:
+         *
+         * Controls whether or not the terminal will shape Arabic text.
+         *
+         * Since: 0.58
+         */
+        pspecs[PROP_ENABLE_SHAPING] =
+                g_param_spec_boolean ("enable-shaping", NULL, NULL,
+                                      TRUE,
+                                      (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
          * VteTerminal:font-scale:
          *
          * The terminal's font scale.
@@ -1537,6 +1664,8 @@ vte_terminal_class_init(VteTerminalClass *klass)
          *
          * Controls whether or not the terminal will rewrap its contents, including
          * the scrollback buffer, whenever the terminal's width changes.
+         *
+         * Deprecated: 0.58
          */
         pspecs[PROP_REWRAP_ON_RESIZE] =
                 g_param_spec_boolean ("rewrap-on-resize", NULL, NULL,
@@ -1696,6 +1825,12 @@ const char *
 vte_get_features (void)
 {
         return
+#ifdef WITH_FRIBIDI
+                "+BIDI"
+#else
+                "-BIDI"
+#endif
+                " "
 #ifdef WITH_GNUTLS
                 "+GNUTLS"
 #else
@@ -2398,6 +2533,8 @@ vte_terminal_unselect_all(VteTerminal *terminal)
  *
  * Reads the location of the insertion cursor and returns it.  The row
  * coordinate is absolute.
+ *
+ * This method is unaware of BiDi. The returned column is logical column.
  */
 void
 vte_terminal_get_cursor_position(VteTerminal *terminal,
@@ -2659,8 +2796,8 @@ spawn_async_cb (GObject *source,
  * @child_setup_data_destroy: (destroy child_setup_data): a #GDestroyNotify for @child_setup_data, or %NULL
  * @timeout: a timeout value in ms, or -1 to wait indefinitely
  * @cancellable: (allow-none): a #GCancellable, or %NULL
- * @callback: a #VteTerminalSpawnAsyncCallback, or %NULL
- * @user_data: user data for @callback, or %NULL
+ * @callback: (scope async): a #VteTerminalSpawnAsyncCallback, or %NULL
+ * @user_data: (closure callback): user data for @callback, or %NULL
  *
  * A convenience function that wraps creating the #VtePty and spawning
  * the child process on it. See vte_pty_new_sync(), vte_pty_spawn_async(),
@@ -2840,6 +2977,9 @@ warn_if_callback(VteSelectionFunc func)
  * is added to @attributes for each byte added to the returned string detailing
  * the character's position, colors, and other characteristics.
  *
+ * This method is unaware of BiDi. The columns returned in @attributes are
+ * logical columns.
+ *
  * Returns: (transfer full): a newly allocated text string, or %NULL.
  */
 char *
@@ -2869,6 +3009,9 @@ vte_terminal_get_text(VteTerminal *terminal,
  * passed the column and row, respectively.  A #VteCharAttributes structure
  * is added to @attributes for each byte added to the returned string detailing
  * the character's position, colors, and other characteristics.
+ *
+ * This method is unaware of BiDi. The columns returned in @attributes are
+ * logical columns.
  *
  * Returns: (transfer full): a newly allocated text string, or %NULL.
  *
@@ -2901,6 +3044,9 @@ vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
  * the character's position, colors, and other characteristics.  The
  * entire scrollback buffer is scanned, so it is possible to read the entire
  * contents of the buffer using this function.
+ *
+ * This method is unaware of BiDi. The columns passed in @start_col and @end_row,
+ * and returned in @attributes are logical columns.
  *
  * Returns: (transfer full): a newly allocated text string, or %NULL.
  */
@@ -3600,6 +3746,78 @@ vte_terminal_set_delete_binding(VteTerminal *terminal,
 }
 
 /**
+ * vte_terminal_get_enable_bidi:
+ * @terminal: a #VteTerminal
+ *
+ * Checks whether the terminal performs bidirectional text rendering.
+ *
+ * Returns: %TRUE if BiDi is enabled, %FALSE if not
+ *
+ * Since: 0.58
+ */
+gboolean
+vte_terminal_get_enable_bidi(VteTerminal *terminal)
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
+        return IMPL(terminal)->m_enable_bidi;
+}
+
+/**
+ * vte_terminal_set_enable_bidi:
+ * @terminal: a #VteTerminal
+ * @enable_bidi: %TRUE to enable BiDi support
+ *
+ * Controls whether or not the terminal will perform bidirectional text rendering.
+ *
+ * Since: 0.58
+ */
+void
+vte_terminal_set_enable_bidi(VteTerminal *terminal,
+                             gboolean enable_bidi)
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (IMPL(terminal)->set_enable_bidi(enable_bidi != FALSE))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_ENABLE_BIDI]);
+}
+
+/**
+ * vte_terminal_get_enable_shaping:
+ * @terminal: a #VteTerminal
+ *
+ * Checks whether the terminal shapes Arabic text.
+ *
+ * Returns: %TRUE if Arabic shaping is enabled, %FALSE if not
+ *
+ * Since: 0.58
+ */
+gboolean
+vte_terminal_get_enable_shaping(VteTerminal *terminal)
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
+        return IMPL(terminal)->m_enable_shaping;
+}
+
+/**
+ * vte_terminal_set_enable_shaping:
+ * @terminal: a #VteTerminal
+ * @enable_shaping: %TRUE to enable Arabic shaping
+ *
+ * Controls whether or not the terminal will shape Arabic text.
+ *
+ * Since: 0.58
+ */
+void
+vte_terminal_set_enable_shaping(VteTerminal *terminal,
+                                gboolean enable_shaping)
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (IMPL(terminal)->set_enable_shaping(enable_shaping != FALSE))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_ENABLE_SHAPING]);
+}
+
+/**
  * vte_terminal_get_encoding:
  * @terminal: a #VteTerminal
  *
@@ -4052,6 +4270,8 @@ vte_terminal_get_pty(VteTerminal *terminal)
  * Checks whether or not the terminal will rewrap its contents upon resize.
  *
  * Returns: %TRUE if rewrapping is enabled, %FALSE if not
+ *
+ * Deprecated: 0.58
  */
 gboolean
 vte_terminal_get_rewrap_on_resize(VteTerminal *terminal)
@@ -4067,6 +4287,8 @@ vte_terminal_get_rewrap_on_resize(VteTerminal *terminal)
  *
  * Controls whether or not the terminal will rewrap its contents, including
  * the scrollback history, whenever the terminal's width changes.
+ *
+ * Deprecated: 0.58
  */
 void
 vte_terminal_set_rewrap_on_resize(VteTerminal *terminal,

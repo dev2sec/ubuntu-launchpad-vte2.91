@@ -1,3 +1,15 @@
+vte2.91 (0.57.90-1) experimental; urgency=medium
+
+  * debian/watch: Find unstable versions
+  * New upstream release
+  * control, rules, install: Update for meson and DH 12. The glade catalog
+    files have been dropped, and the static library is no longer created.
+  * pthread-vs-nostdlib.patch: Drop, not needed with meson
+  * rules: Don't install the demo program
+  * libvte-2.91-0.symbols: Update with new symbols
+
+ -- Iain Lane <laney@debian.org>  Wed, 21 Aug 2019 15:45:12 +0100
+
 vte2.91 (0.56.3-1) experimental; urgency=medium
 
   * New upstream bugfix release
