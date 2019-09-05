@@ -1,3 +1,9 @@
+vte2.91 (0.57.90-1ubuntu2) eoan; urgency=medium
+
+  * No-change upload with strops.h and sys/strops.h removed in glibc.
+
+ -- Matthias Klose <doko@ubuntu.com>  Thu, 05 Sep 2019 11:15:53 +0000
+
 vte2.91 (0.57.90-1ubuntu1) eoan; urgency=medium
 
   * Merge with debian. Remaining changes:
