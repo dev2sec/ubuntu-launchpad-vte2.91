@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.57.90',
+  version: '0.58.0',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -235,10 +235,8 @@ compiler_flags_common = [
   '-Wclobbered',
   '-Wempty-body',
   '-Wendif-labels',
-  '-Werror=implicit-function-declaration',
   '-Werror=init-self',
   '-Werror=missing-include-dirs',
-  '-Werror=missing-prototypes',
   '-Werror=pointer-arith',
   '-Wfloat-equal',
   '-Wignored-qualifiers',
@@ -295,6 +293,8 @@ compiler_flags_common_undesirable = [
 
 compiler_flags_c_only = [
   '-Waggregate-return',
+  '-Werror=implicit-function-declaration',
+  '-Werror=missing-prototypes',
   '-Wimplicit',
   '-Wimplicit-fallthrough=3',
   '-Wmissing-parameter-type',
