@@ -2910,8 +2910,9 @@ Terminal::cursor_down(bool explicit_sequence)
 			VteRowData *rowdata = ensure_row();
                         _vte_row_data_fill (rowdata, &m_color_defaults, m_column_count);
 		}
-	} else {
-		/* Otherwise, just move the cursor down. */
+        } else if (m_screen->cursor.row < m_screen->insert_delta + m_row_count - 1) {
+                /* Otherwise, just move the cursor down; unless it's already in the last
+                 * physical row (which is possible with scrolling region, see #176). */
                 m_screen->cursor.row++;
 	}
 }
@@ -4564,7 +4565,7 @@ Terminal::im_commit(char const* text)
 	feed_child_using_modes(text, -1);
 	/* Committed text was committed because the user pressed a key, so
 	 * we need to obey the scroll-on-keystroke setting. */
-	if (m_scroll_on_keystroke) {
+        if (m_scroll_on_keystroke && m_input_enabled) {
 		maybe_scroll_to_bottom();
 	}
 }
@@ -5242,7 +5243,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 		}
 		/* Keep the cursor on-screen. */
 		if (!scrolled && !modifier &&
-		    m_scroll_on_keystroke) {
+                    m_scroll_on_keystroke && m_input_enabled) {
 			maybe_scroll_to_bottom();
 		}
 		return true;

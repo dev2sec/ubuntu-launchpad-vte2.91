@@ -1,3 +1,13 @@
+vte2.91 (0.58.1-1) unstable; urgency=medium
+
+  * New upstream release
+    - Update Persian translation
+    - emulation: Ensure the cursor remains onscreen when moving down
+    - widget: Don't scroll to bottom on keystroke in read-only mode
+  * Drop obsolete Build-Depends on gnome-pkg-tools
+
+ -- Jeremy Bicha <jbicha@debian.org>  Wed, 09 Oct 2019 20:37:01 -0400
+
 vte2.91 (0.58.0-1) unstable; urgency=medium
 
   * New upstream release
