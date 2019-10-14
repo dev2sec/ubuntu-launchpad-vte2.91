@@ -1,3 +1,9 @@
+vte2.91 (0.58.2-1ubuntu2) eoan; urgency=medium
+
+  * No-change rebuild to avoid ABI dependency on now-removed glib2.0
+
+ -- Adam Conrad <adconrad@ubuntu.com>  Mon, 14 Oct 2019 02:15:55 -0600
+
 vte2.91 (0.58.2-1ubuntu1) eoan; urgency=medium
 
   * Merge with Debian (LP: #1847850). Remaining changes:
