@@ -1,3 +1,14 @@
+vte2.91 (0.58.3-1) unstable; urgency=medium
+
+  * Team upload
+  * New upstream release
+  * Standards-Version: 4.4.1 (no changes required)
+  * Mark -doc package as Multi-Arch: foreign
+  * d/tests/build: Fix shellcheck warnings
+  * d/tests/build: Make cross-test friendly
+
+ -- Simon McVittie <smcv@debian.org>  Mon, 30 Dec 2019 18:35:43 +0000
+
 vte2.91 (0.58.2-1) unstable; urgency=medium
 
   * New upstream release
