@@ -33,8 +33,15 @@ while true; do
 done
 
 WORKDIR=$(mktemp -d)
-trap "rm -rf $WORKDIR" 0 INT QUIT ABRT PIPE TERM
-cd $WORKDIR
+trap 'rm -rf "$WORKDIR"' 0 INT QUIT ABRT PIPE TERM
+cd "$WORKDIR"
+
+if [ -n "${DEB_HOST_GNU_TYPE:-}" ]; then
+    CROSS_COMPILE="${DEB_HOST_GNU_TYPE}-"
+else
+    CROSS_COMPILE=
+fi
+
 cat <<EOF > example.c
 #include <vte/vte.h>
 
@@ -55,8 +62,9 @@ case "$mode" in
     ;;
 esac
 
-gcc $cflags -o $mode example.c `pkg-config $pcflags --cflags --libs vte-2.91`
+# shellcheck disable=SC2046
+"${CROSS_COMPILE}gcc" $cflags -o "$mode" example.c $("${CROSS_COMPILE}pkg-config" $pcflags --cflags --libs vte-2.91)
 echo "build ($mode): OK"
-[ -x $mode ]
-foo=bar ./$mode
+[ -x "$mode" ]
+"./$mode"
 echo "run ($mode): OK"
