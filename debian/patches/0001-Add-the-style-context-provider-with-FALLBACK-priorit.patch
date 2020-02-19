@@ -36,14 +36,6 @@ index ea8b320..638ad2d 100644
                                          GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
  
  	/* Initialize private data. NOTE: place is zeroed */
-@@ -442,6 +446,7 @@ vte_terminal_get_property (GObject *object,
-                 case PROP_HADJUSTMENT:
-                         g_value_set_object (value, widget->get_hadjustment());
-                         break;
-+
-                 case PROP_VADJUSTMENT:
-                         g_value_set_object (value, widget->get_vadjustment());
-                         break;
 @@ -1669,6 +1674,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
          klass->priv = G_TYPE_CLASS_GET_PRIVATE (klass, VTE_TYPE_TERMINAL, VteTerminalClassPrivate);
  
@@ -61,6 +53,7 @@ index ea8b320..638ad2d 100644
 +                                           "padding: 1px 1px 1px 1px;\n"
 +                                         "}\n",
 +                                         -1, NULL);
+ #ifdef WITH_A11Y
          /* a11y */
          gtk_widget_class_set_accessible_type(widget_class, VTE_TYPE_TERMINAL_ACCESSIBLE);
- }
+ #endif

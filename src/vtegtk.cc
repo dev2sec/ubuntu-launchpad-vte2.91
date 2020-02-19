@@ -48,21 +48,27 @@
 #include "vte/vtetypebuiltins.h"
 
 #include "debug.h"
+#include "glib-glue.hh"
 #include "marshal.h"
 #include "reaper.hh"
 #include "vtedefines.hh"
 #include "vteinternal.hh"
-#include "vteaccess.h"
 #include "widget.hh"
 
 #include "vtegtk.hh"
+#include "vteptyinternal.hh"
 #include "vteregexinternal.hh"
 
-#if !GLIB_CHECK_VERSION(2, 42, 0)
-#define G_PARAM_EXPLICIT_NOTIFY 0
+#ifdef WITH_A11Y
+#include "vteaccess.h"
+#endif
+
+#ifdef WITH_ICU
+#include "icu-glue.hh"
 #endif
 
 #define I_(string) (g_intern_static_string(string))
+#define _VTE_PARAM_DEPRECATED (_vte_debug_on(VTE_DEBUG_SIGNALS) ? G_PARAM_DEPRECATED : 0)
 
 #define VTE_TERMINAL_CSS_NAME "vte-terminal"
 
@@ -127,7 +133,7 @@ vte_terminal_set_hadjustment(VteTerminal *terminal,
                              GtkAdjustment *adjustment)
 {
         g_return_if_fail(adjustment == nullptr || GTK_IS_ADJUSTMENT(adjustment));
-        WIDGET(terminal)->set_hadjustment(adjustment);
+        WIDGET(terminal)->set_hadjustment(vte::glib::make_ref_sink(adjustment));
 }
 
 static void
@@ -135,23 +141,22 @@ vte_terminal_set_vadjustment(VteTerminal *terminal,
                              GtkAdjustment *adjustment)
 {
         g_return_if_fail(adjustment == nullptr || GTK_IS_ADJUSTMENT(adjustment));
-        WIDGET(terminal)->set_vadjustment(adjustment);
+        WIDGET(terminal)->set_vadjustment(vte::glib::make_ref_sink(adjustment));
 }
 
 static void
 vte_terminal_set_hscroll_policy(VteTerminal *terminal,
                                 GtkScrollablePolicy policy)
 {
-        IMPL(terminal)->m_hscroll_policy = policy;
+        WIDGET(terminal)->set_hscroll_policy(policy);
         gtk_widget_queue_resize_no_redraw (GTK_WIDGET (terminal));
 }
-
 
 static void
 vte_terminal_set_vscroll_policy(VteTerminal *terminal,
                                 GtkScrollablePolicy policy)
 {
-        IMPL(terminal)->m_vscroll_policy = policy;
+        WIDGET(terminal)->set_vscroll_policy(policy);
         gtk_widget_queue_resize_no_redraw (GTK_WIDGET (terminal));
 }
 
@@ -444,11 +449,10 @@ vte_terminal_get_property (GObject *object,
 	switch (prop_id)
                 {
                 case PROP_HADJUSTMENT:
-                        g_value_set_object (value, widget->get_hadjustment());
+                        g_value_set_object (value, widget->hadjustment());
                         break;
-
                 case PROP_VADJUSTMENT:
-                        g_value_set_object (value, widget->get_vadjustment());
+                        g_value_set_object (value, widget->vadjustment());
                         break;
                 case PROP_HSCROLL_POLICY:
                         g_value_set_enum (value, widget->hscroll_policy());
@@ -466,7 +470,7 @@ vte_terminal_get_property (GObject *object,
                         g_value_set_boolean (value, vte_terminal_get_audible_bell (terminal));
                         break;
                 case PROP_BACKSPACE_BINDING:
-                        g_value_set_enum (value, impl->m_backspace_binding);
+                        g_value_set_enum (value, widget->backspace_binding());
                         break;
                 case PROP_BOLD_IS_BRIGHT:
                         g_value_set_boolean (value, vte_terminal_get_bold_is_bright (terminal));
@@ -493,7 +497,7 @@ vte_terminal_get_property (GObject *object,
                         g_value_set_enum (value, vte_terminal_get_cursor_shape (terminal));
                         break;
                 case PROP_DELETE_BINDING:
-                        g_value_set_enum (value, impl->m_delete_binding);
+                        g_value_set_enum (value, widget->delete_binding());
                         break;
                 case PROP_ENABLE_BIDI:
                         g_value_set_boolean (value, vte_terminal_get_enable_bidi (terminal));
@@ -731,13 +735,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	widget_class->size_allocate = vte_terminal_size_allocate;
         widget_class->screen_changed = vte_terminal_screen_changed;
 
-#if GTK_CHECK_VERSION(3, 19, 5)
         gtk_widget_class_set_css_name(widget_class, VTE_TERMINAL_CSS_NAME);
-#else
-        /* Bug #763538 */
-        if (gtk_check_version(3, 19, 5) == nullptr)
-                g_printerr("VTE needs to be recompiled against a newer gtk+ version.\n");
-#endif
 
 	/* Initialize default handlers. */
 	klass->eof = NULL;
@@ -959,8 +957,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * @size: the length of that string of text
          *
          * Emitted whenever the terminal receives input from the user and
-         * prepares to send it to the child process.  The signal is emitted even
-         * when there is no child process.
+         * prepares to send it to the child process.
          */
         signals[SIGNAL_COMMIT] =
                 g_signal_new(I_("commit"),
@@ -1062,7 +1059,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal::deiconify-window:
          * @vteterminal: the object which received the signal
          *
-         * Emitted at the child application's request.
+         * Never emitted.
+         *
+         * Deprecated: 0.60
          */
         signals[SIGNAL_DEICONIFY_WINDOW] =
                 g_signal_new(I_("deiconify-window"),
@@ -1081,7 +1080,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal::iconify-window:
          * @vteterminal: the object which received the signal
          *
-         * Emitted at the child application's request.
+         * Never emitted.
+         *
+         * Deprecated: 0.60
          */
         signals[SIGNAL_ICONIFY_WINDOW] =
                 g_signal_new(I_("iconify-window"),
@@ -1100,7 +1101,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal::raise-window:
          * @vteterminal: the object which received the signal
          *
-         * Emitted at the child application's request.
+         * Never emitted.
+         *
+         * Deprecated: 0.60
          */
         signals[SIGNAL_RAISE_WINDOW] =
                 g_signal_new(I_("raise-window"),
@@ -1119,7 +1122,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal::lower-window:
          * @vteterminal: the object which received the signal
          *
-         * Emitted at the child application's request.
+         * Never emitted.
+         *
+         * Deprecated: 0.60
          */
         signals[SIGNAL_LOWER_WINDOW] =
                 g_signal_new(I_("lower-window"),
@@ -1138,7 +1143,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal::refresh-window:
          * @vteterminal: the object which received the signal
          *
-         * Emitted at the child application's request.
+         * Never emitted.
+         *
+         * Deprecated: 0.60
          */
         signals[SIGNAL_REFRESH_WINDOW] =
                 g_signal_new(I_("refresh-window"),
@@ -1157,7 +1164,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal::restore-window:
          * @vteterminal: the object which received the signal
          *
-         * Emitted at the child application's request.
+         * Never emitted.
+         *
+         * Deprecated: 0.60
          */
         signals[SIGNAL_RESTORE_WINDOW] =
                 g_signal_new(I_("restore-window"),
@@ -1176,7 +1185,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal::maximize-window:
          * @vteterminal: the object which received the signal
          *
-         * Emitted at the child application's request.
+         * Never emitted.
+         *
+         * Deprecated: 0.60
          */
         signals[SIGNAL_MAXIMIZE_WINDOW] =
                 g_signal_new(I_("maximize-window"),
@@ -1218,7 +1229,9 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * @x: the terminal's desired location, X coordinate
          * @y: the terminal's desired location, Y coordinate
          *
-         * Emitted at the child application's request.
+         * Never emitted.
+         *
+         * Deprecated: 0.60
          */
         signals[SIGNAL_MOVE_WINDOW] =
                 g_signal_new(I_("move-window"),
@@ -1417,9 +1430,10 @@ vte_terminal_class_init(VteTerminalClass *klass)
         /**
          * VteTerminal:allow-bold:
          *
-         * Controls whether or not the terminal will attempt to draw bold text.
-         * This may happen either by using a bold font variant, or by
-         * repainting text with a different offset.
+         * Controls whether or not the terminal will attempt to draw bold text,
+         * by using a bold font variant.
+         *
+         * Deprecated: 0.60: There's probably no reason for this feature to exist.
          */
         pspecs[PROP_ALLOW_BOLD] =
                 g_param_spec_boolean ("allow-bold", NULL, NULL,
@@ -1604,7 +1618,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
         pspecs[PROP_ENCODING] =
                 g_param_spec_string ("encoding", NULL, NULL,
                                      NULL,
-                                     (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+                                     (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY | _VTE_PARAM_DEPRECATED));
 
         /**
          * VteTerminal:font-desc:
@@ -1817,8 +1831,10 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                            "padding: 1px 1px 1px 1px;\n"
                                          "}\n",
                                          -1, NULL);
+#ifdef WITH_A11Y
         /* a11y */
         gtk_widget_class_set_accessible_type(widget_class, VTE_TYPE_TERMINAL_ACCESSIBLE);
+#endif
 }
 
 /* public API */
@@ -1846,6 +1862,12 @@ vte_get_features (void)
                 "+GNUTLS"
 #else
                 "-GNUTLS"
+#endif
+                " "
+#ifdef WITH_ICU
+                "+ICU"
+#else
+                "-ICU"
 #endif
                 ;
 }
@@ -1939,6 +1961,61 @@ vte_set_test_flags(guint64 flags)
 {
 #ifdef VTE_DEBUG
         g_test_flags = flags;
+#endif
+}
+
+/**
+ * vte_get_encodings:
+ * @include_aliases: whether to include alias names
+ *
+ * Gets the list of supported legacy encodings.
+ *
+ * If ICU support is not available, this returns an empty vector.
+ * Note that UTF-8 is always supported; you can select it by
+ * passing %NULL to vte_terminal_set_encoding().
+ *
+ * Returns: (transfer full): the list of supported encodings; free with
+ *   g_strfreev()
+ *
+ * Since: 0.60
+ * Deprecated: 0.60
+ */
+char **
+vte_get_encodings(gboolean include_aliases)
+{
+#ifdef WITH_ICU
+        return vte::base::get_icu_charsets(include_aliases != FALSE);
+#else
+        char *empty[] = { nullptr };
+        return g_strdupv(empty);
+#endif
+}
+
+/**
+ * vte_get_encoding_supported:
+ * @encoding: the name of the legacy encoding
+ *
+ * Queries whether the legacy encoding @encoding is supported.
+ *
+ * If ICU support is not available, this function always returns %FALSE.
+ *
+ * Note that UTF-8 is always supported; you can select it by
+ * passing %NULL to vte_terminal_set_encoding().
+ *
+ * Returns: %TRUE iff the legacy encoding @encoding is supported
+ *
+ * Since: 0.60
+ * Deprecated: 0.60
+ */
+gboolean
+vte_get_encoding_supported(const char *encoding)
+{
+        g_return_val_if_fail(encoding != nullptr, false);
+
+#ifdef WITH_ICU
+        return vte::base::get_icu_charset_supported(encoding);
+#else
+        return false;
 #endif
 }
 
@@ -2057,12 +2134,9 @@ vte_terminal_paste_primary(VteTerminal *terminal)
  * @gregex: a #GRegex
  * @gflags: the #GRegexMatchFlags to use when matching the regex
  *
- * Adds the regular expression @regex to the list of matching expressions.  When the
- * user moves the mouse cursor over a section of displayed text which matches
- * this expression, the text will be highlighted.
+ * This function does nothing since version 0.60.
  *
- * Returns: an integer associated with this expression, or -1 if @gregex could not be
- *   transformed into a #VteRegex or @gflags were incompatible
+ * Returns: -1
  *
  * Deprecated: 0.46: Use vte_terminal_match_add_regex() or vte_terminal_match_add_regex_full() instead.
  */
@@ -2071,16 +2145,7 @@ vte_terminal_match_add_gregex(VteTerminal *terminal,
                               GRegex *gregex,
                               GRegexMatchFlags gflags)
 {
-        g_return_val_if_fail(gregex != NULL, -1);
-
-        auto regex = _vte_regex_new_gregex(VteRegexPurpose::match, gregex);
-        if (regex == NULL)
-                return -1;
-
-        auto rv = vte_terminal_match_add_regex(terminal, regex,
-                                               _vte_regex_translate_gregex_match_flags(gflags));
-        vte_regex_unref(regex);
-        return rv;
+        return -1;
 }
 
 /**
@@ -2102,21 +2167,16 @@ vte_terminal_match_add_regex(VteTerminal *terminal,
                              VteRegex    *regex,
                              guint32      flags)
 {
-	struct vte_match_regex new_regex_match;
-
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), -1);
 	g_return_val_if_fail(regex != NULL, -1);
-        g_return_val_if_fail(_vte_regex_has_purpose(regex, VteRegexPurpose::match), -1);
-        g_warn_if_fail(_vte_regex_get_compile_flags(regex) & PCRE2_MULTILINE);
+        g_return_val_if_fail(_vte_regex_has_purpose(regex, vte::base::Regex::Purpose::eMatch), -1);
+        g_warn_if_fail(_vte_regex_has_multiline_compile_flag(regex));
 
         auto impl = IMPL(terminal);
-
-        new_regex_match.regex.regex = vte_regex_ref(regex);
-        new_regex_match.regex.match_flags = flags;
-        new_regex_match.cursor_mode = VTE_REGEX_CURSOR_GDKCURSORTYPE;
-        new_regex_match.cursor.cursor_type = VTE_DEFAULT_CURSOR;
-
-        return impl->regex_match_add(&new_regex_match);
+        return impl->regex_match_add(vte::base::make_ref(regex_from_wrapper(regex)),
+                                     flags,
+                                     VTE_DEFAULT_CURSOR,
+                                     impl->regex_match_next_tag()).tag();
 }
 
 /**
@@ -2135,7 +2195,7 @@ vte_terminal_match_add_regex(VteTerminal *terminal,
  * vte_terminal_match_add(), then expressions are checked in the order in
  * which they were added.
  *
- * Returns: (transfer full): a newly allocated string which matches one of the previously
+ * Returns: (transfer full) (nullable): a newly allocated string which matches one of the previously
  *   set regular expressions
  *
  * Deprecated: 0.46: Use vte_terminal_match_check_event() instead.
@@ -2166,8 +2226,8 @@ vte_terminal_match_check(VteTerminal *terminal,
  * vte_terminal_match_add(), then expressions are checked in the order in
  * which they were added.
  *
- * Returns: (transfer full): a newly allocated string which matches one of the previously
- *   set regular expressions
+ * Returns: (transfer full) (nullable): a newly allocated string which matches one of the previously
+ *   set regular expressions, or %NULL if there is no match
  */
 char *
 vte_terminal_match_check_event(VteTerminal *terminal,
@@ -2190,7 +2250,8 @@ vte_terminal_match_check_event(VteTerminal *terminal,
  * like "http://", "https://", "file://", "mailto:" etc. This is, however, not enforced by VTE.
  * The caller must tolerate the returned string potentially not being a valid URI.
  *
- * Returns: (transfer full): a newly allocated string containing the target of the hyperlink
+ * Returns: (transfer full) (nullable): a newly allocated string containing the target of the hyperlink,
+ *  or %NULL
  *
  * Since: 0.50
  */
@@ -2232,12 +2293,16 @@ vte_terminal_event_check_regex_simple(VteTerminal *terminal,
         g_return_val_if_fail(event != NULL, FALSE);
         g_return_val_if_fail(regexes != NULL || n_regexes == 0, FALSE);
         for (gsize i = 0; i < n_regexes; i++) {
-                g_return_val_if_fail(_vte_regex_has_purpose(regexes[i], VteRegexPurpose::match), -1);
-                g_warn_if_fail(_vte_regex_get_compile_flags(regexes[i]) & PCRE2_MULTILINE);
+                g_return_val_if_fail(_vte_regex_has_purpose(regexes[i], vte::base::Regex::Purpose::eMatch), -1);
+                g_warn_if_fail(_vte_regex_has_multiline_compile_flag(regexes[i]));
         }
         g_return_val_if_fail(matches != NULL, FALSE);
 
-        return IMPL(terminal)->regex_match_check_extra(event, regexes, n_regexes, match_flags, matches);
+        return IMPL(terminal)->regex_match_check_extra(event,
+                                                       regex_array_from_wrappers(regexes),
+                                                       n_regexes,
+                                                       match_flags,
+                                                       matches);
 }
 
 /**
@@ -2264,11 +2329,6 @@ vte_terminal_event_check_gregex_simple(VteTerminal *terminal,
                                        GRegexMatchFlags match_flags,
                                        char **matches)
 {
-        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
-        g_return_val_if_fail(event != NULL, FALSE);
-        g_return_val_if_fail(regexes != NULL || n_regexes == 0, FALSE);
-        g_return_val_if_fail(matches != NULL, FALSE);
-
         return FALSE;
 }
 
@@ -2290,7 +2350,9 @@ vte_terminal_match_set_cursor(VteTerminal *terminal,
                               GdkCursor *cursor)
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
-        IMPL(terminal)->regex_match_set_cursor(tag, cursor);
+        g_return_if_fail(tag >= 0);
+        if (auto rem = IMPL(terminal)->regex_match_get(tag))
+                rem->set_cursor(vte::glib::make_ref<GdkCursor>(cursor));
 }
 
 /**
@@ -2310,7 +2372,9 @@ vte_terminal_match_set_cursor_type(VteTerminal *terminal,
                                    GdkCursorType cursor_type)
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
-        IMPL(terminal)->regex_match_set_cursor(tag, cursor_type);
+        g_return_if_fail(tag >= 0);
+        if (auto rem = IMPL(terminal)->regex_match_get(tag))
+                rem->set_cursor(cursor_type);
 }
 
 /**
@@ -2328,9 +2392,10 @@ vte_terminal_match_set_cursor_name(VteTerminal *terminal,
                                    const char *cursor_name)
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
-        IMPL(terminal)->regex_match_set_cursor(tag, cursor_name);
+        g_return_if_fail(tag >= 0);
+        if (auto rem = IMPL(terminal)->regex_match_get(tag))
+                rem->set_cursor(cursor_name);
 }
-
 
 /**
  * vte_terminal_match_remove:
@@ -2345,7 +2410,6 @@ void
 vte_terminal_match_remove(VteTerminal *terminal, int tag)
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
-        g_return_if_fail(tag != -1);
         IMPL(terminal)->regex_match_remove(tag);
 }
 
@@ -2411,10 +2475,10 @@ vte_terminal_search_set_regex (VteTerminal *terminal,
                                guint32      flags)
 {
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
-        g_return_if_fail(regex == nullptr || _vte_regex_has_purpose(regex, VteRegexPurpose::search));
-        g_warn_if_fail(regex == nullptr || _vte_regex_get_compile_flags(regex) & PCRE2_MULTILINE);
+        g_return_if_fail(regex == nullptr || _vte_regex_has_purpose(regex, vte::base::Regex::Purpose::eSearch));
+        g_warn_if_fail(regex == nullptr || _vte_regex_has_multiline_compile_flag(regex));
 
-        IMPL(terminal)->search_set_regex(regex, flags);
+        IMPL(terminal)->search_set_regex(vte::base::make_ref(regex_from_wrapper(regex)), flags);
 }
 
 /**
@@ -2428,10 +2492,9 @@ vte_terminal_search_set_regex (VteTerminal *terminal,
 VteRegex *
 vte_terminal_search_get_regex(VteTerminal *terminal)
 {
-	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
 
-        auto impl = IMPL(terminal);
-        return impl->m_search_regex.regex;
+        return wrapper_from_regex(IMPL(terminal)->search_regex());
 }
 
 /**
@@ -2440,7 +2503,7 @@ vte_terminal_search_get_regex(VteTerminal *terminal)
  * @gregex: (allow-none): a #GRegex, or %NULL
  * @gflags: flags from #GRegexMatchFlags
  *
- * Sets the #GRegex regex to search for. Unsets the search regex when passed %NULL.
+ * This function does nothing since version 0.60.
  *
  * Deprecated: 0.46: use vte_terminal_search_set_regex() instead.
  */
@@ -2449,15 +2512,6 @@ vte_terminal_search_set_gregex (VteTerminal *terminal,
 				GRegex      *gregex,
                                 GRegexMatchFlags gflags)
 {
-        VteRegex *regex = nullptr;
-        if (gregex)
-                regex = _vte_regex_new_gregex(VteRegexPurpose::search, gregex);
-
-        vte_terminal_search_set_regex(terminal, regex,
-                                      _vte_regex_translate_gregex_match_flags(gflags));
-
-        if (regex)
-                vte_regex_unref(regex);
 }
 
 /**
@@ -2570,8 +2624,9 @@ vte_terminal_get_cursor_position(VteTerminal *terminal,
  * @cancellable: (allow-none): a #GCancellable, or %NULL
  * @error: (allow-none): return location for a #GError, or %NULL
  *
- * Creates a new #VtePty, and sets the emulation property
- * from #VteTerminal:emulation.
+ * Creates a new #VtePty, sets the emulation property
+ * from #VteTerminal:emulation, and sets the size using
+ * @terminal's size.
  *
  * See vte_pty_new() for more information.
  *
@@ -2588,6 +2643,8 @@ vte_terminal_pty_new_sync(VteTerminal *terminal,
         VtePty *pty = vte_pty_new_sync(flags, cancellable, error);
         if (pty == NULL)
                 return NULL;
+
+        vte_pty_set_size(pty, IMPL(terminal)->m_row_count, IMPL(terminal)->m_column_count, NULL);
 
         return pty;
 }
@@ -2618,10 +2675,9 @@ vte_terminal_watch_child (VteTerminal *terminal,
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(child_pid != -1);
 
-        auto impl = IMPL(terminal);
-        g_return_if_fail(impl->m_pty != NULL);
+        g_return_if_fail(WIDGET(terminal)->pty() != nullptr);
 
-        impl->watch_child(child_pid);
+        IMPL(terminal)->watch_child(child_pid);
 }
 
 /**
@@ -2669,7 +2725,7 @@ vte_terminal_spawn_sync(VteTerminal *terminal,
                         const char *working_directory,
                         char **argv,
                         char **envv,
-                        GSpawnFlags spawn_flags_,
+                        GSpawnFlags spawn_flags,
                         GSpawnChildSetupFunc child_setup,
                         gpointer child_setup_data,
                         GPid *child_pid /* out */,
@@ -2678,19 +2734,38 @@ vte_terminal_spawn_sync(VteTerminal *terminal,
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
         g_return_val_if_fail(argv != NULL, FALSE);
+        g_return_val_if_fail((spawn_flags & (VTE_SPAWN_NO_SYSTEMD_SCOPE | VTE_SPAWN_REQUIRE_SYSTEMD_SCOPE)) == 0, FALSE);
         g_return_val_if_fail(child_setup_data == NULL || child_setup, FALSE);
         g_return_val_if_fail(error == NULL || *error == NULL, FALSE);
 
-        return IMPL(terminal)->spawn_sync(pty_flags,
-                                         working_directory,
-                                         argv,
-                                         envv,
-                                         spawn_flags_,
-                                         child_setup,
-                                         child_setup_data,
-                                         child_pid,
-                                         cancellable,
-                                         error);
+        auto new_pty = vte_terminal_pty_new_sync(terminal, pty_flags, cancellable, error);
+        if (new_pty == nullptr)
+                return false;
+
+        GPid pid;
+        if (!_vte_pty_spawn(new_pty,
+                            working_directory,
+                            argv,
+                            envv,
+                            spawn_flags,
+                            child_setup, child_setup_data,
+                            &pid,
+                            -1 /* no timeout */,
+                            cancellable,
+                            error)) {
+                g_object_unref(new_pty);
+                return false;
+        }
+
+        vte_terminal_set_pty(terminal, new_pty);
+        g_object_unref (new_pty);
+
+        vte_terminal_watch_child(terminal, pid);
+
+        if (child_pid)
+                *child_pid = pid;
+
+        return true;
 }
 
 typedef struct {
@@ -2729,8 +2804,8 @@ spawn_async_cb (GObject *source,
         VtePty *pty = VTE_PTY(source);
 
         GPid pid = -1;
-        GError *error = nullptr;
-        vte_pty_spawn_finish(pty, result, &pid, &error);
+        auto error = vte::glib::Error{};
+        vte_pty_spawn_finish(pty, result, &pid, error);
 
         /* Now get a ref to the terminal */
         VteTerminal* terminal = (VteTerminal*)g_weak_ref_get(&data->wref);
@@ -2755,19 +2830,15 @@ spawn_async_cb (GObject *source,
         if (terminal == nullptr) {
                 /* If the terminal was destroyed, we need to abort the child process, if any */
                 if (pid != -1) {
-#ifdef HAVE_GETPGID
                         pid_t pgrp;
                         pgrp = getpgid(pid);
                         if (pgrp != -1) {
                                 kill(-pgrp, SIGHUP);
                         }
-#endif
+
                         kill(pid, SIGHUP);
                 }
         }
-
-        if (error)
-                g_error_free(error);
 
         spawn_async_callback_data_free(data);
 
@@ -2821,6 +2892,14 @@ spawn_async_cb (GObject *source,
  * When the operation fails, @callback will be called with a -1 #GPid,
  * and a non-%NULL #GError containing the error information.
  *
+ * Beginning with 0.60, and on linux only, and unless %VTE_SPAWN_NO_SYSTEMD_SCOPE is
+ * passed in @spawn_flags, the newly created child process will be moved to its own
+ * systemd user scope; and if %VTE_SPAWN_REQUIRE_SYSTEMD_SCOPE is passed, and creation
+ * of the systemd user scope fails, the whole spawn will fail.
+ * You can override the options used for the systemd user scope by
+ * providing a systemd override file for 'vte-spawn-.scope' unit. See man:systemd.unit(5)
+ * for further information.
+ *
  * Note that if @terminal has been destroyed before the operation is called,
  * @callback will be called with a %NULL @terminal; you must not do anything
  * in the callback besides freeing any resources associated with @user_data,
@@ -2855,15 +2934,13 @@ vte_terminal_spawn_async(VteTerminal *terminal,
         g_return_if_fail(!child_setup_data_destroy || child_setup_data);
         g_return_if_fail(cancellable == nullptr || G_IS_CANCELLABLE (cancellable));
 
-        GError *error = NULL;
-        VtePty* pty = vte_terminal_pty_new_sync(terminal, pty_flags, cancellable, &error);
+        auto error = vte::glib::Error{};
+        auto pty = vte_terminal_pty_new_sync(terminal, pty_flags, cancellable, error);
         if (pty == nullptr) {
                 if (child_setup_data_destroy)
                         child_setup_data_destroy(child_setup_data);
 
                 callback(terminal, -1, error, user_data);
-
-                g_error_free(error);
                 return;
         }
 
@@ -2873,6 +2950,7 @@ vte_terminal_spawn_async(VteTerminal *terminal,
          * process, simply use a child setup function that unsets the CLOEXEC flag
          * on that FD.
          */
+        g_warn_if_fail((spawn_flags & G_SPAWN_LEAVE_DESCRIPTORS_OPEN) == 0);
         spawn_flags &= ~G_SPAWN_LEAVE_DESCRIPTORS_OPEN;
 
         vte_pty_spawn_async(pty,
@@ -2893,9 +2971,7 @@ vte_terminal_spawn_async(VteTerminal *terminal,
  * @data: (array length=length) (element-type guint8) (allow-none): a string in the terminal's current encoding
  * @length: the length of the string, or -1 to use the full length or a nul-terminated string
  *
- * Interprets @data as if it were data received from a child process.  This
- * can either be used to drive the terminal without a child process, or just
- * to mess with your users.
+ * Interprets @data as if it were data received from a child process.
  */
 void
 vte_terminal_feed(VteTerminal *terminal,
@@ -2905,13 +2981,17 @@ vte_terminal_feed(VteTerminal *terminal,
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(length == 0 || data != NULL);
 
-        IMPL(terminal)->feed(data, length);
+        if (length == 0)
+                return;
+
+        auto const len = size_t{length == -1 ? strlen(data) : size_t(length)};
+        WIDGET(terminal)->feed({data, len});
 }
 
 /**
  * vte_terminal_feed_child:
  * @terminal: a #VteTerminal
- * @text: (array length=length) (element-type gchar) (allow-none): data to send to the child
+ * @text: (array length=length) (element-type guint8) (allow-none): data to send to the child
  * @length: length of @text in bytes, or -1 if @text is NUL-terminated
  *
  * Sends a block of UTF-8 text to the child as if it were entered by the user
@@ -2925,7 +3005,11 @@ vte_terminal_feed_child(VteTerminal *terminal,
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(length == 0 || text != NULL);
 
-        IMPL(terminal)->feed_child(text, length);
+        if (length == 0)
+                return;
+
+        auto const len = size_t{length == -1 ? strlen(text) : size_t(length)};
+        WIDGET(terminal)->feed_child({text, len});
 }
 
 /**
@@ -2935,6 +3019,9 @@ vte_terminal_feed_child(VteTerminal *terminal,
  * @length: length of @data
  *
  * Sends a block of binary data to the child.
+ *
+ * Deprecated: 0.60: Don't send binary data. Use vte_terminal_feed_child() instead to send
+ *   UTF-8 text
  */
 void
 vte_terminal_feed_child_binary(VteTerminal *terminal,
@@ -2944,7 +3031,10 @@ vte_terminal_feed_child_binary(VteTerminal *terminal,
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(length == 0 || data != NULL);
 
-        IMPL(terminal)->feed_child_binary(data, length);
+        if (length == 0)
+                return;
+
+        WIDGET(terminal)->feed_child_binary({(char*)data, length});
 }
 
 /**
@@ -3138,7 +3228,7 @@ VteTextBlinkMode
 vte_terminal_get_text_blink_mode(VteTerminal *terminal)
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), VTE_TEXT_BLINK_ALWAYS);
-        return IMPL(terminal)->m_text_blink_mode;
+        return WIDGET(terminal)->text_blink_mode();
 }
 
 /**
@@ -3156,7 +3246,7 @@ vte_terminal_set_text_blink_mode(VteTerminal *terminal,
 {
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
 
-        if (IMPL(terminal)->set_text_blink_mode(text_blink_mode))
+        if (WIDGET(terminal)->set_text_blink_mode(text_blink_mode))
                 g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_TEXT_BLINK_MODE]);
 }
 
@@ -3165,10 +3255,11 @@ vte_terminal_set_text_blink_mode(VteTerminal *terminal,
  * @terminal: a #VteTerminal
  *
  * Checks whether or not the terminal will attempt to draw bold text,
- * either by using a bold font variant or by repainting text with a different
- * offset.
+ * by using a bold font variant.
  *
  * Returns: %TRUE if bolding is enabled, %FALSE if not
+ *
+ * Deprecated: 0.60: There's probably no reason for this feature to exist.
  */
 gboolean
 vte_terminal_get_allow_bold(VteTerminal *terminal)
@@ -3183,8 +3274,9 @@ vte_terminal_get_allow_bold(VteTerminal *terminal)
  * @allow_bold: %TRUE if the terminal should attempt to draw bold text
  *
  * Controls whether or not the terminal will attempt to draw bold text,
- * either by using a bold font variant or by repainting text with a different
- * offset.
+ * by using a bold font variant.
+ *
+ * Deprecated: 0.60: There's probably no reason for this feature to exist.
  */
 void
 vte_terminal_set_allow_bold(VteTerminal *terminal,
@@ -3282,7 +3374,7 @@ vte_terminal_set_backspace_binding(VteTerminal *terminal,
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(binding >= VTE_ERASE_AUTO && binding <= VTE_ERASE_TTY);
 
-        if (IMPL(terminal)->set_backspace_binding(binding))
+        if (WIDGET(terminal)->set_backspace_binding(binding))
                 g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_BACKSPACE_BINDING]);
 }
 
@@ -3681,7 +3773,7 @@ vte_terminal_get_cursor_blink_mode(VteTerminal *terminal)
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), VTE_CURSOR_BLINK_SYSTEM);
 
-        return IMPL(terminal)->m_cursor_blink_mode;
+        return WIDGET(terminal)->cursor_blink_mode();
 }
 
 /**
@@ -3699,7 +3791,7 @@ vte_terminal_set_cursor_blink_mode(VteTerminal *terminal,
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(mode >= VTE_CURSOR_BLINK_SYSTEM && mode <= VTE_CURSOR_BLINK_OFF);
 
-        if (IMPL(terminal)->set_cursor_blink_mode(mode))
+        if (WIDGET(terminal)->set_cursor_blink_mode(mode))
                 g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_CURSOR_BLINK_MODE]);
 }
 
@@ -3716,7 +3808,7 @@ vte_terminal_get_cursor_shape(VteTerminal *terminal)
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), VTE_CURSOR_SHAPE_BLOCK);
 
-        return IMPL(terminal)->m_cursor_shape;
+        return WIDGET(terminal)->cursor_shape();
 }
 
 /**
@@ -3732,7 +3824,7 @@ vte_terminal_set_cursor_shape(VteTerminal *terminal, VteCursorShape shape)
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(shape >= VTE_CURSOR_SHAPE_BLOCK && shape <= VTE_CURSOR_SHAPE_UNDERLINE);
 
-        if (IMPL(terminal)->set_cursor_shape(shape))
+        if (WIDGET(terminal)->set_cursor_shape(shape))
                 g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_CURSOR_SHAPE]);
 }
 
@@ -3752,7 +3844,7 @@ vte_terminal_set_delete_binding(VteTerminal *terminal,
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(binding >= VTE_ERASE_AUTO && binding <= VTE_ERASE_TTY);
 
-        if (IMPL(terminal)->set_delete_binding(binding))
+        if (WIDGET(terminal)->set_delete_binding(binding))
                 g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_DELETE_BINDING]);
 }
 
@@ -3849,7 +3941,7 @@ vte_terminal_get_encoding(VteTerminal *terminal)
 /**
  * vte_terminal_set_encoding:
  * @terminal: a #VteTerminal
- * @codeset: (allow-none): a valid #GIConv target, or %NULL to use UTF-8
+ * @codeset: (allow-none): target charset, or %NULL to use UTF-8
  * @error: (allow-none): return location for a #GError, or %NULL
  *
  * Changes the encoding the terminal will expect data from the child to
@@ -3876,13 +3968,9 @@ vte_terminal_set_encoding(VteTerminal *terminal,
         GObject *object = G_OBJECT(terminal);
         g_object_freeze_notify(object);
 
-        bool rv = IMPL(terminal)->set_encoding(codeset);
+        auto const rv = IMPL(terminal)->set_encoding(codeset, error);
         if (rv)
                 g_object_notify_by_pspec(object, pspecs[PROP_ENCODING]);
-        else
-                g_set_error(error, G_CONVERT_ERROR, G_CONVERT_ERROR_NO_CONVERSION,
-                            _("Unable to convert characters from %s to %s."),
-                            "UTF-8", codeset);
 
         g_object_thaw_notify(object);
         return rv;
@@ -3905,7 +3993,7 @@ vte_terminal_get_font(VteTerminal *terminal)
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
 
-        return IMPL(terminal)->m_unscaled_font_desc;
+        return IMPL(terminal)->unscaled_font_description();
 }
 
 /**
@@ -4122,11 +4210,7 @@ vte_terminal_set_geometry_hints_for_window(VteTerminal *terminal,
 
         vte_terminal_get_geometry_hints(terminal, &hints, MIN_ROWS, MIN_COLUMNS);
         gtk_window_set_geometry_hints(window,
-#if GTK_CHECK_VERSION (3, 19, 5)
                                       NULL,
-#else
-                                      &terminal->widget,
-#endif
                                       &hints,
                                       (GdkWindowHints)(GDK_HINT_RESIZE_INC |
                                                        GDK_HINT_MIN_SIZE |
@@ -4252,7 +4336,7 @@ vte_terminal_set_pty(VteTerminal *terminal,
         GObject *object = G_OBJECT(terminal);
         g_object_freeze_notify(object);
 
-        if (IMPL(terminal)->set_pty(pty))
+        if (WIDGET(terminal)->set_pty(pty))
                 g_object_notify_by_pspec(object, pspecs[PROP_PTY]);
 
         g_object_thaw_notify(object);
@@ -4271,7 +4355,7 @@ vte_terminal_get_pty(VteTerminal *terminal)
 {
         g_return_val_if_fail (VTE_IS_TERMINAL (terminal), NULL);
 
-        return IMPL(terminal)->m_pty;
+        return WIDGET(terminal)->pty();
 }
 
 /**
@@ -4473,8 +4557,7 @@ vte_terminal_get_word_char_exceptions(VteTerminal *terminal)
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
 
-        auto impl = IMPL(terminal);
-        return impl->m_word_char_exceptions_string.empty() ? nullptr : impl->m_word_char_exceptions_string.data();
+        return WIDGET(terminal)->word_char_exceptions();
 }
 
 /**
@@ -4501,7 +4584,8 @@ vte_terminal_set_word_char_exceptions(VteTerminal *terminal,
 {
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
 
-        if (IMPL(terminal)->set_word_char_exceptions(exceptions))
+        auto stropt = exceptions ? std::make_optional<std::string_view>(exceptions) : std::nullopt;
+        if (WIDGET(terminal)->set_word_char_exceptions(stropt))
                 g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_WORD_CHAR_EXCEPTIONS]);
 }
 

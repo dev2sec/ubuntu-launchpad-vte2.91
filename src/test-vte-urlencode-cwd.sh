@@ -1,4 +1,6 @@
+#!/usr/bin/env bash
 # Copyright © 2013 Christian Persch
+# Copyright © 2019 Red Hat, Inc.
 #
 # This program is free software; you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -13,24 +15,27 @@
 # You should have received a copy of the GNU General Public License along
 # with this program; if not, write to the Free Software Foundation, Inc.,
 # 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+#
+# Red Hat Author(s): Carlos Santos
 
 set -e
 
-export VTE_VERSION=9999
+vte_urlencode_cwd="$1"
 
-source "$1" || exit 126
+test -x "$vte_urlencode_cwd" || exit 126
 
-check_urlencode() (
-  set -e
-  input=$(echo -ne "$1")
-  encoded=$(__vte_urlencode "$input")
+export PWD
+
+check_urlencode() {
+  PWD=$(echo -ne "$1")
+  encoded=$("$vte_urlencode_cwd")
   if test "$encoded" != "$2"; then
     echo "FAILED:"
-    echo "Input   : \"$input\""
+    echo "Input   : \"$PWD\""
     echo "Output  : \"$encoded\""
     echo "Expected: \"$2\""
   fi
-)
+}
 
 # raw bytes
 
