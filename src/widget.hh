@@ -18,17 +18,25 @@
 #pragma once
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <variant>
 
 #include "vteterminal.h"
+#include "vtepty.h"
+
 #include "vteinternal.hh"
 
+#include "fwd.hh"
 #include "refptr.hh"
 
 namespace vte {
 
 namespace terminal {
+
 class Terminal;
-}
+
+} // namespace terminal
 
 namespace platform {
 
@@ -48,7 +56,7 @@ public:
         GtkWidget* gtk() const noexcept { return m_widget; }
         VteTerminal* vte() const noexcept { return reinterpret_cast<VteTerminal*>(m_widget); }
 
-        vte::terminal::Terminal* terminal() const noexcept { return m_terminal; }
+        inline constexpr vte::terminal::Terminal* terminal() const noexcept { return m_terminal; }
 
         void constructed() noexcept { m_terminal->widget_constructed(); }
         void dispose() noexcept;
@@ -89,24 +97,50 @@ public:
 
         void beep() noexcept;
 
-        void set_hadjustment(GtkAdjustment *adjustment) noexcept { m_terminal->widget_set_hadjustment(adjustment); }
-        GtkAdjustment* get_hadjustment() const noexcept { return m_terminal->m_hadjustment; }
-        void set_vadjustment(GtkAdjustment *adjustment) noexcept { m_terminal->widget_set_vadjustment(adjustment); }
-        GtkAdjustment* get_vadjustment() const noexcept { return m_terminal->m_vadjustment; }
+        void set_hadjustment(vte::glib::RefPtr<GtkAdjustment>&& adjustment) noexcept { m_hadjustment = std::move(adjustment); }
+        void set_vadjustment(vte::glib::RefPtr<GtkAdjustment>&& adjustment) { terminal()->widget_set_vadjustment(std::move(adjustment)); }
+        auto hadjustment() noexcept { return m_hadjustment.get(); }
+        auto vadjustment() noexcept { return terminal()->vadjustment(); }
+        void set_hscroll_policy(GtkScrollablePolicy policy) noexcept { m_hscroll_policy = policy; }
+        void set_vscroll_policy(GtkScrollablePolicy policy) noexcept { m_vscroll_policy = policy; }
+        auto hscroll_policy() const noexcept { return m_hscroll_policy; }
+        auto vscroll_policy() const noexcept { return m_vscroll_policy; }
 
-        int hscroll_policy() const noexcept { return m_terminal->m_hscroll_policy; }
-        int vscroll_policy() const noexcept { return m_terminal->m_vscroll_policy; }
+        bool set_cursor_blink_mode(VteCursorBlinkMode mode) { return terminal()->set_cursor_blink_mode(vte::terminal::Terminal::CursorBlinkMode(mode)); }
+        auto cursor_blink_mode() const noexcept { return VteCursorBlinkMode(terminal()->cursor_blink_mode()); }
 
-        char const* encoding() const noexcept
-        {
-                return m_terminal->m_encoding ? m_terminal->m_encoding : "UTF-8";
-        }
+        bool set_cursor_shape(VteCursorShape shape) { return terminal()->set_cursor_shape(vte::terminal::Terminal::CursorShape(shape)); }
+        auto cursor_shape() const noexcept { return VteCursorShape(terminal()->cursor_shape()); }
+
+        bool set_backspace_binding(VteEraseBinding mode) { return terminal()->set_backspace_binding(vte::terminal::Terminal::EraseMode(mode)); }
+        auto backspace_binding() const noexcept { return VteEraseBinding(terminal()->backspace_binding()); }
+
+        bool set_delete_binding(VteEraseBinding mode) { return terminal()->set_delete_binding(vte::terminal::Terminal::EraseMode(mode)); }
+        auto delete_binding() const noexcept { return VteEraseBinding(terminal()->delete_binding()); }
+
+        bool set_text_blink_mode(VteTextBlinkMode mode) { return terminal()->set_text_blink_mode(vte::terminal::Terminal::TextBlinkMode(mode)); }
+        auto text_blink_mode() const noexcept { return VteTextBlinkMode(terminal()->text_blink_mode()); }
+
+        bool set_word_char_exceptions(std::optional<std::string_view> stropt);
+        auto word_char_exceptions() const noexcept { return m_word_char_exceptions ? m_word_char_exceptions.value().c_str() : nullptr; }
+
+        char const* encoding() const noexcept { return m_terminal->encoding(); }
 
         void emit_child_exited(int status) noexcept;
+        void emit_eof() noexcept;
+
+        bool set_pty(VtePty* pty) noexcept;
+        inline auto pty() const noexcept { return m_pty.get(); }
+
+        void feed(std::string_view const& str) { terminal()->feed(str); }
+        void feed_child(std::string_view const& str) { terminal()->feed_child(str); }
+        void feed_child_binary(std::string_view const& str) { terminal()->feed_child_binary(str); }
+
+        bool should_emit_signal(int id) noexcept;
 
 protected:
 
-        enum class Cursor {
+        enum class CursorType {
                 eDefault,
                 eInvisible,
                 eMousing,
@@ -120,14 +154,11 @@ protected:
                 return gtk_widget_get_realized(m_widget);
         }
 
-        GdkCursor *create_cursor(GdkCursorType cursor_type) const noexcept;
+        vte::glib::RefPtr<GdkCursor> create_cursor(GdkCursorType cursor_type) const noexcept;
 
-        void set_cursor(Cursor type) noexcept;
-
-        void set_cursor(GdkCursor* cursor) noexcept
-        {
-                gdk_window_set_cursor(m_event_window, cursor);
-        }
+        void set_cursor(CursorType type) noexcept;
+        void set_cursor(GdkCursor* cursor) noexcept;
+        void set_cursor(Cursor const& cursor) noexcept;
 
         bool im_filter_keypress(GdkEventKey* event) noexcept;
 
@@ -141,6 +172,8 @@ protected:
         }
 
         void im_set_cursor_location(cairo_rectangle_int_t const* rect) noexcept;
+
+        void unset_pty() noexcept;
 
 public: // FIXMEchpe
         void im_preedit_changed() noexcept;
@@ -161,6 +194,16 @@ private:
 
         /* Input method */
         vte::glib::RefPtr<GtkIMContext> m_im_context;
+
+        /* PTY */
+        vte::glib::RefPtr<VtePty> m_pty;
+
+        /* Misc */
+        std::optional<std::string> m_word_char_exceptions{};
+
+        vte::glib::RefPtr<GtkAdjustment> m_hadjustment{};
+        uint32_t m_hscroll_policy : 1;
+        uint32_t m_vscroll_policy : 1;
 };
 
 } // namespace platform

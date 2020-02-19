@@ -17,29 +17,35 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.58.0',
+  version: '0.59.91',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
     'c_std=gnu11',
     'cpp_std=gnu++17',
-    'warning_level=' + (meson.version().version_compare('>= 0.50.0') ? '0' : '1'),
+    'warning_level=0',
     'b_ndebug=false',
   ],
-  meson_version: '>= 0.49.0',
+  meson_version: '>= 0.50.0',
 )
 
 # Requirements
 
-gtk3_req_version          = '3.8.0'
+gtk3_req_version          = '3.20.0'
+gtk3_min_req_version      = '3.18'
+gtk3_max_allowed_version  = '3.20'
 gtk4_req_version          = '4.0.0'
 
 fribidi_req_version       = '1.0.0'
-gio_req_version           = '2.40.0'
-glib_req_version          = '2.40.0'
+gio_req_version           = '2.52.0'
+glib_req_version          = '2.52.0'
+glib_min_req_version      = '2.52'
+glib_max_allowed_version  = '2.52'
 gnutls_req_version        = '3.2.7'
+icu_uc_req_version        = '4.8'
 pango_req_version         = '1.22.0'
 pcre2_req_version         = '10.21'
+systemd_req_version       = '220'
 
 # API
 
@@ -87,6 +93,10 @@ vte_localedir = get_option('localedir')
 vte_prefix = get_option('prefix')
 vte_sysconfdir = get_option('sysconfdir')
 
+# It is correct for this to be in ${prefix}/lib, even on systems where that
+# does not match ${libdir}. This is what systemd uses on such platforms.
+vte_systemduserunitdir = vte_prefix / 'lib' / 'systemd' / 'user'
+
 # Debug
 
 enable_debug = get_option('debugg') or get_option('debug') or get_option('buildtype').contains('debug')
@@ -110,9 +120,25 @@ config_h = configuration_data()
 config_h.set_quoted('GETTEXT_PACKAGE', vte_gettext_domain)
 config_h.set_quoted('VERSION', vte_version)
 config_h.set('VTE_DEBUG', enable_debug)
+config_h.set('WITH_A11Y', get_option('a11y'))
 config_h.set('WITH_FRIBIDI', get_option('fribidi'))
 config_h.set('WITH_GNUTLS', get_option('gnutls'))
-config_h.set('WITH_ICONV', get_option('iconv'))
+config_h.set('WITH_ICU', get_option('icu'))
+
+ver = glib_min_req_version.split('.')
+config_h.set('GLIB_VERSION_MIN_REQUIRED', '(G_ENCODE_VERSION(' + ver[0] + ',' + ver[1] + '))')
+ver = glib_max_allowed_version.split('.')
+config_h.set('GLIB_VERSION_MAX_ALLOWED', '(G_ENCODE_VERSION(' + ver[0] + ',' + ver[1] + '))')
+
+if get_option('gtk3')
+  gtk3_version_cppflags = []
+
+  ver = gtk3_min_req_version.split('.')
+  gtk3_version_cppflags += '-DGDK_VERSION_MIN_REQUIRED=(G_ENCODE_VERSION(' + ver[0] + ',' + ver[1] + '))'
+
+  ver = gtk3_max_allowed_version.split('.')
+  gtk3_version_cppflags += '-DGDK_VERSION_MAX_ALLOWED=(G_ENCODE_VERSION(' + ver[0] + ',' + ver[1] + '))'
+endif
 
 # FIXME AC_USE_SYSTEM_EXTENSIONS also supported non-gnu systems
 config_h.set10('_GNU_SOURCE', true)
@@ -164,12 +190,6 @@ foreach func: check_functions_required
 endforeach
 
 check_functions = [
-  # Misc PTY handling functions
-  'cfmakeraw',
-  'getpgid',
-  'setpgid',
-  'setsid',
-  'tcsetattr',
   # Misc I/O routines.
   'explicit_bzero',
   'pread',
@@ -225,6 +245,10 @@ endif
 
 assert(get_option('b_ndebug') == 'false', 'assertions may not be disabled')
 
+# LTO very much NOT supported
+
+assert(get_option('b_lto') == false, 'LTO not supported')
+
 # Compiler flags
 
 compiler_flags_common = [
@@ -249,7 +273,6 @@ compiler_flags_common = [
   '-Wmissing-include-dirs',
   '-Wmissing-noreturn',
   '-Wno-address-of-packed-member',
-  '-Wno-deprecated-declarations',
   '-Wno-missing-field-initializers',
   '-Wno-packed',
   '-Wno-switch-enum',
@@ -332,19 +355,25 @@ foreach flag: compiler_flags_cxx_required
 endforeach
 
 
-# Meson problem: GCC only accepts the latter 2 options of the 3 below
-# if the first is *also* passed, which doesn't work with get_supported_arguments()
-# above. So just add these unconditionally, since all compilers we support
-# accept these flags.
+# These flags have to be tested together
 
-compiler_flags_format_warnings = [
-  '-Werror=format=2',
-  '-Werror=format-nonliteral',
-  '-Werror=format-security',
+compiler_flags_common_multi = [
+  # These only work together with -Wformat
+  [
+    '-Werror=format=2',
+    '-Werror=format-nonliteral',
+    '-Werror=format-security',
+  ],
 ]
 
-global_cflags += compiler_flags_format_warnings
-global_cxxflags += compiler_flags_format_warnings
+foreach flags : compiler_flags_common_multi
+  if cc.has_multi_arguments(flags)
+    global_cflags += flags
+  endif
+  if cxx.has_multi_arguments(flags)
+    global_cxxflags += flags
+  endif
+endforeach
 
 # ... and now make these flags the default
 
@@ -354,15 +383,21 @@ add_project_arguments(global_cxxflags, language: 'cpp')
 # Linker flags
 
 linker_flags = [
-  '-Wl,-Bsymbolic-functions'
+  [ '-Wl,-Bsymbolic-functions', get_option('_b_symbolic_functions'),],
 ]
 
 foreach flag: linker_flags
-  assert(cc.has_link_argument(flag), flag + ' is required but not supported')
-  add_project_link_arguments(flag, language: 'c')
+  if cc.has_link_argument(flag[0])
+    add_project_link_arguments(flag[0], language: 'c')
+  elif flag[1]
+    assert(false, flag[0] + ' is required but not supported')
+  endif
 
-  assert(cxx.has_link_argument(flag), flag + ' is required but not supported')
-  add_project_link_arguments(flag, language: 'cpp')
+  if cxx.has_link_argument(flag[0])
+    add_project_link_arguments(flag[0], language: 'cpp')
+  elif flag[1]
+    assert(false, flag[0] + ' is required but not supported')
+  endif
 endforeach
 
 # Dependencies
@@ -397,6 +432,18 @@ if get_option('gtk4')
   gtk4_dep = dependency('gtk+-4.0', version: '>=' + gtk4_req_version)
 else
   gtk4_dep = dependency('', required: false)
+endif
+
+if get_option('icu')
+  icu_dep = dependency('icu-uc', version: '>=' + icu_uc_req_version)
+else
+  icu_dep = dependency('', required: false)
+endif
+
+if host_machine.system() == 'linux'
+  systemd_dep = dependency('libsystemd', version: '>=' + systemd_req_version)
+else
+  systemd_dep = dependency('', required: false)
 endif
 
 # Write config.h
@@ -445,17 +492,19 @@ output = '\n'
 output += 'Configuration for VTE:\n\n'
 output += '  Version:      ' + vte_version + '\n'
 output += '\n'
-output += '  C compiler:   ' + cc.get_id() + '\n'
-output += '  C++ compiler: ' + cxx.get_id() + '\n'
+output += '  C compiler:   ' + cc.get_id() + ' (version ' + cc.version() + ')\n'
+output += '  C++ compiler: ' + cxx.get_id() + ' (version ' + cxx.version() + ')\n'
 output += '\n'
 output += '  Coverage:     ' + get_option('b_coverage').to_string() + '\n'
 output += '  Debug:        ' + enable_debug.to_string() + '\n'
+output += '\n'
+output += '  A11y:         ' + get_option('a11y').to_string() + '\n'
 output += '  Docs:         ' + get_option('docs').to_string() + '\n'
 output += '  FRIBIDI:      ' + get_option('fribidi').to_string() + '\n'
 output += '  GNUTLS:       ' + get_option('gnutls').to_string() + '\n'
 output += '  GTK+ 3.0:     ' + get_option('gtk3').to_string() + '\n'
 output += '  GTK+ 4.0:     ' + get_option('gtk4').to_string() + '\n'
-output += '  IConv:        ' + get_option('iconv').to_string() + '\n'
+output += '  ICU:          ' + get_option('icu').to_string() + '\n'
 output += '  GIR:          ' + get_option('gir').to_string() + '\n'
 output += '  Vala:         ' + get_option('vapi').to_string() + '\n'
 output += '\n'

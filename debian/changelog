@@ -1,11 +1,19 @@
+vte2.91 (0.59.91-0ubuntu1) focal; urgency=medium
+
+  * New upstream release
+  * debian/control:
+    - Bump build-depends on libglib2.0-dev
+    - Add build-depends on libsystemd-dev, libicu-dev
+  * libvte-2.91-0.symbols:
+    - Updated with new symbols
+
+ -- Robert Ancell <robert.ancell@canonical.com>  Thu, 20 Feb 2020 11:19:41 +1300
+
 vte2.91 (0.58.0-1ubuntu1) eoan; urgency=medium
 
   * Merge with debian. Remaining changes:
     - debian/rules:
       + Use --without-pcre2
-    - Add revert-pcre2.patch:
-      + Revert changes that require PCRE2 since it's not in main
-        (see MIR #1636666)
     - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
     - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
       + Keep as it is required for the Ubuntu theming

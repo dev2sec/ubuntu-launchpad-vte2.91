@@ -18,9 +18,27 @@ subdir('vte')
 
 src_inc = include_directories('.')
 
+a11y_sources = files(
+  'vteaccess.cc',
+  'vteaccess.h',
+)
+
 debug_sources = files(
   'debug.cc',
   'debug.h',
+)
+
+glib_glue_sources = files(
+  'glib-glue.hh',
+)
+
+icu_sources = files(
+  'icu-converter.cc',
+  'icu-converter.hh',
+  'icu-decoder.cc',
+  'icu-decoder.hh',
+  'icu-glue.cc',
+  'icu-glue.hh',
 )
 
 modes_sources = files(
@@ -49,12 +67,29 @@ parser_sources = files(
   'parser.hh',
 )
 
+pty_sources = files(
+  'pty.cc',
+  'pty.hh',
+  'vtepty.cc',
+  'vteptyinternal.hh',
+)
+
+regex_sources = files(
+  'regex.cc',
+  'regex.hh'
+)
+
+systemd_sources = files(
+  'systemd.cc',
+  'systemd.hh',
+)
+
 utf8_sources = files(
   'utf8.cc',
   'utf8.hh',
 )
 
-libvte_common_sources = debug_sources + modes_sources + parser_sources + utf8_sources + files(
+libvte_common_sources = debug_sources + glib_glue_sources + modes_sources + parser_sources + pty_sources + regex_sources + utf8_sources + files(
   'attr.hh',
   'bidi.cc',
   'bidi.hh',
@@ -66,7 +101,6 @@ libvte_common_sources = debug_sources + modes_sources + parser_sources + utf8_so
   'color-triple.hh',
   'keymap.cc',
   'keymap.h',
-  'pty.cc',
   'reaper.cc',
   'reaper.hh',
   'refptr.hh',
@@ -77,8 +111,6 @@ libvte_common_sources = debug_sources + modes_sources + parser_sources + utf8_so
   'utf8.cc',
   'utf8.hh',
   'vte.cc',
-  'vteaccess.cc',
-  'vteaccess.h',
   'vtedefines.hh',
   'vtedraw.cc',
   'vtedraw.hh',
@@ -86,7 +118,6 @@ libvte_common_sources = debug_sources + modes_sources + parser_sources + utf8_so
   'vtegtk.hh',
   'vteinternal.hh',
   'vtepcre2.h',
-  'vtepty-private.h',
   'vteregex.cc',
   'vteregexinternal.hh',
   'vterowdata.cc',
@@ -107,6 +138,18 @@ libvte_common_sources = debug_sources + modes_sources + parser_sources + utf8_so
   'widget.cc',
   'widget.hh',
 )
+
+if get_option('a11y')
+  libvte_common_sources += a11y_sources
+endif
+
+if get_option('icu')
+  libvte_common_sources += icu_sources
+endif
+
+if host_machine.system() == 'linux'
+  libvte_common_sources += systemd_sources
+endif
 
 libvte_common_doc_sources = files(
   # These file contain gtk-doc comments to be extracted for docs and gir
@@ -150,9 +193,11 @@ libvte_common_public_deps = [
 libvte_common_deps = libvte_common_public_deps + [
   fribidi_dep,
   gnutls_dep,
+  icu_dep,
   pcre2_dep,
   libm_dep,
   pthreads_dep,
+  systemd_dep,
   zlib_dep,
 ]
 
@@ -164,13 +209,14 @@ incs = [
 libvte_common_cppflags = [
   '-DG_LOG_DOMAIN="VTE"',
   '-DLOCALEDIR="@0@"'.format(vte_prefix / vte_localedir),
-  '-DGLIB_DISABLE_DEPRECATION_WARNINGS',
+  '-DVTE_DISABLE_DEPRECATION_WARNINGS',
   '-DVTE_COMPILATION',
   '-UPARSER_INCLUDE_NOP',
 ]
 
 if get_option('gtk3')
   libvte_gtk3_sources = libvte_common_sources + libvte_gtk3_public_headers + libvte_gtk3_enum_sources
+  libvte_gtk3_cppflags = libvte_common_cppflags + gtk3_version_cppflags
   libvte_gtk3_deps = libvte_common_deps + [gtk3_dep]
   libvte_gtk3_public_deps = libvte_common_public_deps + [gtk3_dep]
 
@@ -180,7 +226,7 @@ if get_option('gtk3')
     version: libvte_gtk3_soversion,
     include_directories: incs,
     dependencies: libvte_gtk3_deps,
-    cpp_args: libvte_common_cppflags,
+    cpp_args: libvte_gtk3_cppflags,
     install: true,
   )
 
@@ -205,16 +251,31 @@ endif
 
 ## Tests
 
-# cat
+# decoder cat
 
-parser_cat_sources = parser_sources + utf8_sources + debug_sources + files(
-  'parser-cat.cc'
+decoder_cat_sources = glib_glue_sources + icu_sources + utf8_sources + debug_sources + files(
+  'decoder-cat.cc',
+)
+
+decoder_cat = executable(
+  'decoder-cat',
+  decoder_cat_sources,
+  dependencies: [glib_dep, icu_dep,],
+  cpp_args: [],
+  include_directories: top_inc,
+  install: false,
+)
+
+# parser cat
+
+parser_cat_sources = glib_glue_sources + parser_sources + utf8_sources + debug_sources + files(
+  'parser-cat.cc',
 )
 
 parser_cat = executable(
   'parser-cat',
   parser_cat_sources,
-  dependencies: [glib_dep],
+  dependencies: [glib_dep,],
   cpp_args: ['-DPARSER_INCLUDE_NOP'],
   include_directories: top_inc,
   install: false,
@@ -281,9 +342,29 @@ reflect_vte = executable(
   'reflect-vte',
   sources: reflect_sources,
   dependencies: [gtk3_dep, libvte_gtk3_dep],
-  c_args: ['-DUSE_VTE'],
+  c_args: [
+    '-DUSE_VTE',
+    '-DVTE_DISABLE_DEPRECATION_WARNINGS',
+  ],
   include_directories: top_inc,
   install: false,
+)
+
+# vte-urlencode-cwd
+
+vte_urlencode_cwd_sources = files(
+  'urlencode.cc',
+)
+
+vte_urlencode_cwd = executable(
+  'vte-urlencode-cwd',
+  cpp_args: [
+    '-nostdlib',
+  ],
+  include_directories: [top_inc,],
+  install: true,
+  install_dir: vte_libexecdir,
+  sources: vte_urlencode_cwd_sources,
 )
 
 # xticker
@@ -296,6 +377,7 @@ xticker = executable(
   'xticker',
   sources: xticker_sources,
   dependencies: [glib_dep],
+  c_args: ['-DVTE_DISABLE_DEPRECATION_WARNINGS',],
   include_directories: top_inc,
   install: false,
 )
@@ -436,11 +518,6 @@ foreach test: test_units
   )
 endforeach
 
-test_script_env = test_env + [
-  # srcdir is needed for the vte.sh test
-  'srcdir=@0@'.format(meson.current_source_dir()),
-]
-
 test_scripts = [
   ['doc syntax', 'check-doc-syntax.sh'],
 ]
@@ -449,33 +526,52 @@ foreach test: test_scripts
   test(
     test[0],
     files(test[1]),
-    env: test_script_env,
   )
 endforeach
 
-test_scripts_interactive = [
-  ['vte.sh', 'test-vte-sh.sh', files('vte.sh')],
+test_scripts_with_arg = [
+  ['vte-urlencode-cwd', 'test-vte-urlencode-cwd.sh', vte_urlencode_cwd],
 ]
 
-# vte.sh needs to be run in an interactive shell, but there is way to
-# specify that in test(), except by running bash itself explicitly with -i.
-bash = find_program('bash')
-
-foreach test: test_scripts_interactive
+foreach test: test_scripts_with_arg
   test(
     test[0],
-    bash,
-    args: ['-i', files(test[1]), test[2]],
-    env: test_script_env,
+    files(test[1]),
+    args: [test[2]],
   )
 endforeach
 
 # Shell integration
 
-install_data(
-  'vte.sh',
+vte_csh = configure_file(
+  input: 'vte.csh.in',
+  output: '@BASENAME@',
+  configuration: {
+    'libexecdir': vte_prefix / vte_libexecdir,
+  },
+  install: true,
   install_dir: vte_sysconfdir / 'profile.d',
 )
+
+vte_sh = configure_file(
+  input: 'vte.sh.in',
+  output: '@BASENAME@',
+  configuration: {
+    'libexecdir': vte_prefix / vte_libexecdir,
+  },
+  install: true,
+  install_dir: vte_sysconfdir / 'profile.d',
+)
+
+# Systemd integration
+
+if host_machine.system() == 'linux'
+  install_data(
+    sources: 'vte-spawn-.scope.conf',
+    install_dir: vte_systemduserunitdir / 'vte-spawn-.scope.d',
+    rename: 'defaults.conf'
+  )
+endif
 
 # Demo application
 
