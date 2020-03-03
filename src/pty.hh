@@ -37,6 +37,8 @@ private:
 
         VtePtyFlags m_flags{VTE_PTY_DEFAULT};
 
+        int keep_fd{0};
+
 public:
         constexpr Pty(int fd = -1,
                       VtePtyFlags flags = VTE_PTY_DEFAULT) noexcept
