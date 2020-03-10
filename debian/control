@@ -23,9 +23,9 @@ Build-Depends: debhelper-compat (= 12),
                meson (>= 0.50.0),
                valac (>= 0.31.1)
 Rules-Requires-Root: no
-Build-Depends-Indep: libatk1.0-doc,
-                     libglib2.0-doc,
-                     libgtk-3-doc
+Build-Depends-Indep: libatk1.0-doc <!nodoc>,
+                     libglib2.0-doc <!nodoc>,
+                     libgtk-3-doc <!nodoc>
 Standards-Version: 4.5.0
 Vcs-Browser: https://salsa.debian.org/gnome-team/vte2.91
 Vcs-Git: https://salsa.debian.org/gnome-team/vte2.91.git
@@ -119,6 +119,7 @@ Architecture: all
 Multi-Arch: foreign
 Section: doc
 Depends: ${misc:Depends}
+Build-Profiles: <!nodoc>
 Description: Terminal emulator widget for GTK+ 3.0 - documentation
  The VTE library provides a terminal emulator widget VteTerminal for
  applications using the GTK+ toolkit. It also provides the VtePTY object
