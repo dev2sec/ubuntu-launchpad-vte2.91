@@ -19,7 +19,8 @@ CONFFLAGS_udeb = \
 	-Ddocs=false \
 	-Dgir=false \
 	-Dgnutls=false \
-	-Dvapi=false
+	-Dvapi=false \
+	-D_systemd=false
 
 override_dh_auto_configure:
 	dh_auto_configure --builddirectory=build-deb -- $(CONFFLAGS_deb)
@@ -41,6 +42,7 @@ ifneq ($(filter %-udeb,$(binaries)),)
 	dh_auto_install --builddirectory=build-udeb \
 		--destdir=debian/tmp/udeb
 	rm debian/tmp/udeb/usr/bin/vte-2.91
+	rm debian/tmp/udeb/usr/libexec/vte-urlencode-cwd
 endif
 	mv debian/tmp/deb/etc/profile.d/vte.sh \
 		debian/tmp/deb/etc/profile.d/vte-2.91.sh
@@ -61,6 +63,10 @@ override_dh_makeshlibs:
 override_dh_install:
 ifneq ($(filter %-udeb,$(binaries)),)
 	dh_install -p$(UDEB_PKG) --sourcedir=debian/tmp/udeb
+endif
+ifeq ($(DEB_HOST_ARCH_OS),linux)
+	dh_install -plibvte-2.91-common --sourcedir=debian/tmp/deb  \
+		usr/lib/systemd/user/vte-spawn-.scope.d/
 endif
 	dh_install --remaining-packages --sourcedir=debian/tmp/deb
 

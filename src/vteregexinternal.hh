@@ -17,22 +17,24 @@
 
 #pragma once
 
-enum class VteRegexPurpose {
-        match,
-        search
-};
+#include "regex.hh"
 
-gboolean _vte_regex_has_purpose(VteRegex *regex,
-                                VteRegexPurpose purpose);
+static inline auto wrapper_from_regex(vte::base::Regex* regex)
+{
+        return reinterpret_cast<VteRegex*>(regex);
+}
 
-gboolean _vte_regex_get_jited(VteRegex *regex);
+static inline auto regex_from_wrapper(VteRegex* regex)
+{
+        return reinterpret_cast<vte::base::Regex*>(regex);
+}
 
-guint32 _vte_regex_get_compile_flags (VteRegex *regex);
+static inline auto regex_array_from_wrappers(VteRegex** regexes)
+{
+        return const_cast<vte::base::Regex const**>(reinterpret_cast<vte::base::Regex**>(regexes));
+}
 
-const pcre2_code_8 *_vte_regex_get_pcre (VteRegex const* regex);
+bool _vte_regex_has_purpose(VteRegex* regex,
+                            vte::base::Regex::Purpose purpose);
 
-/* GRegex translation */
-VteRegex *_vte_regex_new_gregex(VteRegexPurpose purpose,
-                                GRegex *gregex);
-
-guint32 _vte_regex_translate_gregex_match_flags(GRegexMatchFlags flags);
+bool _vte_regex_has_multiline_compile_flag(VteRegex* regex);

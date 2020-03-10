@@ -26,6 +26,7 @@
 #include <string>
 
 #include "vtegtk.hh"
+#include "vteptyinternal.hh"
 #include "debug.h"
 
 using namespace std::literals;
@@ -39,6 +40,9 @@ im_commit_cb(GtkIMContext* im_context,
              char const* text,
              Widget* that)
 {
+        if (text == nullptr)
+                return;
+
         that->terminal()->im_commit(text);
 }
 
@@ -94,8 +98,17 @@ settings_notify_cb(GtkSettings* settings,
 }
 
 Widget::Widget(VteTerminal* t) noexcept :
-        m_widget{&t->widget}
+        m_widget{&t->widget},
+        m_hscroll_policy{GTK_SCROLL_NATURAL},
+        m_vscroll_policy{GTK_SCROLL_NATURAL}
+
 {
+        gtk_widget_set_can_focus(gtk(), true);
+
+        /* We do our own redrawing. */
+        // FIXMEchpe is this still necessary?
+        gtk_widget_set_redraw_on_allocate(gtk(), false);
+
         /* Until Terminal init is completely fixed, use zero'd memory */
         auto place = g_malloc0(sizeof(vte::terminal::Terminal));
         m_terminal = new (place) vte::terminal::Terminal(this, t);
@@ -121,10 +134,47 @@ Widget::beep() noexcept
                 gdk_window_beep(gtk_widget_get_window(m_widget));
 }
 
-GdkCursor*
+vte::glib::RefPtr<GdkCursor>
 Widget::create_cursor(GdkCursorType cursor_type) const noexcept
 {
-	return gdk_cursor_new_for_display(gtk_widget_get_display(m_widget), cursor_type);
+	return vte::glib::take_ref(gdk_cursor_new_for_display(gtk_widget_get_display(m_widget), cursor_type));
+}
+
+void
+Widget::set_cursor(GdkCursor* cursor) noexcept
+{
+        gdk_window_set_cursor(m_event_window, cursor);
+}
+
+void
+Widget::set_cursor(Cursor const& cursor) noexcept
+{
+        if (!realized())
+                return;
+
+        auto display = gtk_widget_get_display(m_widget);
+        GdkCursor* gdk_cursor{nullptr};
+        switch (cursor.index()) {
+        case 0:
+                gdk_cursor = gdk_cursor_new_from_name(display, std::get<0>(cursor).c_str());
+                break;
+        case 1:
+                gdk_cursor = std::get<1>(cursor).get();
+                if (gdk_cursor != nullptr &&
+                    gdk_cursor_get_display(gdk_cursor) == display) {
+                        g_object_ref(gdk_cursor);
+                } else {
+                        gdk_cursor = nullptr;
+                }
+                break;
+        case 2:
+                gdk_cursor = gdk_cursor_new_for_display(display, std::get<2>(cursor));
+                break;
+        }
+
+        set_cursor(gdk_cursor);
+        if (gdk_cursor)
+                g_object_unref(gdk_cursor);
 }
 
 void
@@ -141,6 +191,13 @@ Widget::emit_child_exited(int status) noexcept
 {
         _vte_debug_print(VTE_DEBUG_SIGNALS, "Emitting `child-exited'.\n");
         g_signal_emit(object(), signals[SIGNAL_CHILD_EXITED], 0, status);
+}
+
+void
+Widget::emit_eof() noexcept
+{
+        _vte_debug_print(VTE_DEBUG_SIGNALS, "Emitting `eof'.\n");
+        g_signal_emit(object(), signals[SIGNAL_EOF], 0);
 }
 
 bool
@@ -166,15 +223,19 @@ Widget::im_focus_out() noexcept
 void
 Widget::im_preedit_changed() noexcept
 {
-        char* str;
-	PangoAttrList* attrs;
-	int cursorpos;
+        char* str = nullptr;
+	PangoAttrList* attrs = nullptr;
+	int cursorpos = 0;
 
         gtk_im_context_get_preedit_string(m_im_context.get(), &str, &attrs, &cursorpos);
         _vte_debug_print(VTE_DEBUG_EVENTS, "Input method pre-edit changed (%s,%d).\n",
                          str, cursorpos);
 
-        m_terminal->im_preedit_changed(str, cursorpos, attrs);
+        if (str != nullptr)
+                m_terminal->im_preedit_changed(str, cursorpos, {attrs, &pango_attr_list_unref});
+        else
+                pango_attr_list_unref(attrs);
+
         g_free(str);
 }
 
@@ -243,6 +304,11 @@ Widget::realize() noexcept
 
         assert(!m_im_context);
 	m_im_context = gtk_im_multicontext_new();
+#if GTK_CHECK_VERSION (3, 24, 14)
+        g_object_set(m_im_context.get(),
+                     "input-purpose", GTK_INPUT_PURPOSE_TERMINAL,
+                     nullptr);
+#endif
 	gtk_im_context_set_client_window(m_im_context.get(), m_event_window);
 	g_signal_connect(m_im_context.get(), "commit",
 			 G_CALLBACK(im_commit_cb), this);
@@ -308,14 +374,54 @@ Widget::settings_changed() noexcept
 }
 
 void
-Widget::set_cursor(Cursor type) noexcept
+Widget::set_cursor(CursorType type) noexcept
 {
         switch (type) {
-        case Cursor::eDefault:   return set_cursor(m_default_cursor.get());
-        case Cursor::eInvisible: return set_cursor(m_invisible_cursor.get());
-        case Cursor::eMousing:   return set_cursor(m_mousing_cursor.get());
-        case Cursor::eHyperlink: return set_cursor(m_hyperlink_cursor.get());
+        case CursorType::eDefault:   return set_cursor(m_default_cursor.get());
+        case CursorType::eInvisible: return set_cursor(m_invisible_cursor.get());
+        case CursorType::eMousing:   return set_cursor(m_mousing_cursor.get());
+        case CursorType::eHyperlink: return set_cursor(m_hyperlink_cursor.get());
         }
+}
+
+bool
+Widget::set_pty(VtePty* pty_obj) noexcept
+{
+        if (pty() == pty_obj)
+                return false;
+
+        m_pty = vte::glib::make_ref(pty_obj);
+        terminal()->set_pty(_vte_pty_get_impl(pty()));
+
+        return true;
+}
+
+bool
+Widget::set_word_char_exceptions(std::optional<std::string_view> stropt)
+{
+        if (m_word_char_exceptions == stropt)
+                return false;
+
+        if (terminal()->set_word_char_exceptions(stropt)) {
+                m_word_char_exceptions = stropt;
+                return true;
+        }
+
+        return false;
+}
+
+void
+Widget::unset_pty() noexcept
+{
+        if (!pty())
+                return;
+
+        /* This is only called from Terminal, so we need
+         * to explicitly notify the VteTerminal:pty property,
+         * but we do NOT need to call Terminal::set_pty(nullptr).
+         */
+        m_pty.reset();
+        g_object_notify_by_pspec(object(), pspecs[PROP_PTY]);
 }
 
 void
@@ -329,6 +435,15 @@ Widget::size_allocate(GtkAllocation* allocation) noexcept
                                        allocation->y,
                                        allocation->width,
                                        allocation->height);
+}
+
+bool
+Widget::should_emit_signal(int id) noexcept
+{
+        return g_signal_has_handler_pending(object(),
+                                            signals[id],
+                                            0 /* detail */,
+                                            false /* not interested in blocked handlers */) != FALSE;
 }
 
 void
