@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU Lesser General Public License
 # along with this library.  If not, see <https://www.gnu.org/licenses/>.
 
-app_sources = files(
+app_sources = glib_glue_sources + files(
   'app.cc',
 )
 
@@ -27,6 +27,7 @@ app_resource_data = files(
 app_common_cppflags = [
   '-DG_LOG_DOMAIN="VTE"',
   '-DLOCALEDIR="@0@"'.format(vte_prefix / vte_localedir),
+  '-DVTE_DISABLE_DEPRECATION_WARNINGS',
 ]
 
 app_common_deps = [
@@ -43,13 +44,14 @@ if get_option('gtk3')
   )
 
   app_gtk3_sources = app_sources + app_gtk3_resource_sources
+  app_gtk3_cppflags = app_common_cppflags + gtk3_version_cppflags
   app_gtk3_deps = app_common_deps + [libvte_gtk3_dep]
 
   app_gtk3 = executable(
     'vte-' + vte_gtk3_api_version,
     app_gtk3_sources,
     dependencies: app_gtk3_deps,
-    cpp_args: app_common_cppflags,
+    cpp_args: app_gtk3_cppflags,
     include_directories: top_inc,
     install: true,
   )

@@ -31,6 +31,7 @@
 #endif
 
 #include <glib.h>
+#include <glib-unix.h>
 #include <glib/gi18n-lib.h>
 
 #include <vte/vte.h>
@@ -61,12 +62,16 @@
 #include <pango/pango.h>
 #include "keymap.h"
 #include "marshal.h"
-#include "vteaccess.h"
 #include "vtepty.h"
-#include "vtepty-private.h"
 #include "vtegtk.hh"
 
+#ifdef WITH_A11Y
+#include "vteaccess.h"
+#endif
+
 #include <new> /* placement new */
+
+using namespace std::literals;
 
 #ifndef HAVE_ROUND
 static inline double round(double x) {
@@ -78,7 +83,7 @@ static inline double round(double x) {
 }
 #endif
 
-#define WORD_CHAR_EXCEPTIONS_DEFAULT "-#%&+,./=?@\\_~\302\267"
+#define WORD_CHAR_EXCEPTIONS_DEFAULT "-#%&+,./=?@\\_~\302\267"sv
 
 #define I_(string) (g_intern_static_string(string))
 
@@ -128,6 +133,14 @@ vte_g_array_fill(GArray *array, gconstpointer item, guint final_size)
 	do {
 		g_array_append_vals(array, item, 1);
 	} while (--final_size);
+}
+
+void
+Terminal::unset_widget() noexcept
+{
+        m_real_widget = nullptr;
+        m_terminal = nullptr;
+        m_widget = nullptr;
 }
 
 // FIXMEchpe replace this with a method on VteRing
@@ -674,20 +687,12 @@ Terminal::invalidate_cursor_once(bool periodic)
 
 /* Invalidate the cursor repeatedly. */
 // FIXMEchpe this continually adds and removes the blink timeout. Find a better solution
-static gboolean
-invalidate_cursor_periodic_cb(vte::terminal::Terminal* that)
-{
-        that->invalidate_cursor_periodic();
-        return G_SOURCE_REMOVE;
-}
-
-void
-Terminal::invalidate_cursor_periodic()
+bool
+Terminal::cursor_blink_timer_callback() noexcept
 {
 	m_cursor_blink_state = !m_cursor_blink_state;
 	m_cursor_blink_time += m_cursor_blink_cycle;
 
-        m_cursor_blink_tag = 0;
 	invalidate_cursor_once(true);
 
 	/* only disable the blink if the cursor is currently shown.
@@ -695,14 +700,11 @@ Terminal::invalidate_cursor_periodic()
 	 */
 	if (m_cursor_blink_time / 1000 >= m_cursor_blink_timeout &&
 	    m_cursor_blink_state) {
-		return;
+		return false;
         }
 
-	m_cursor_blink_tag = g_timeout_add_full(G_PRIORITY_LOW,
-                                                m_cursor_blink_cycle,
-                                                (GSourceFunc)invalidate_cursor_periodic_cb,
-                                                this,
-                                                NULL);
+        m_cursor_blink_timer.schedule(m_cursor_blink_cycle, vte::glib::Timer::Priority::eLOW);
+        return false;
 }
 
 /* Emit a "selection_changed" signal. */
@@ -714,31 +716,43 @@ Terminal::emit_selection_changed()
 	g_signal_emit(m_terminal, signals[SIGNAL_SELECTION_CHANGED], 0);
 }
 
-/* Emit a "commit" signal. */
+/* Emit a "commit" signal.
+ * FIXMEchpe: remove this function
+ */
 void
-Terminal::emit_commit(char const* text,
-                                gssize length)
+Terminal::emit_commit(std::string_view const& str)
 {
-	char const* result = NULL;
-	char *wrapped = NULL;
+        if (str.size() == 0)
+                return;
+
+        if (!widget() || !widget()->should_emit_signal(SIGNAL_COMMIT))
+                return;
 
 	_vte_debug_print(VTE_DEBUG_SIGNALS,
-			"Emitting `commit' of %" G_GSSIZE_FORMAT" bytes.\n", length);
+                         "Emitting `commit' of %" G_GSSIZE_FORMAT" bytes.\n", str.size());
 
-	if (length == -1) {
-		length = strlen(text);
-		result = text;
-	} else {
-                // FIXMEchpe why use the slice allocator here?
-		result = wrapped = (char *) g_slice_alloc(length + 1);
-		memcpy(wrapped, text, length);
-		wrapped[length] = '\0';
-	}
+        // FIXMEchpe we do know for a fact that all uses of this function
+        // actually passed a 0-terminated string, so we can use @str directly
+        std::string result{str}; // 0-terminated
 
-	g_signal_emit(m_terminal, signals[SIGNAL_COMMIT], 0, result, (guint)length);
+        _VTE_DEBUG_IF(VTE_DEBUG_KEYBOARD) {
+                for (size_t i = 0; i < result.size(); i++) {
+                        if ((((guint8) result[i]) < 32) ||
+                            (((guint8) result[i]) > 127)) {
+                                g_printerr(
+                                           "Sending <%02x> "
+                                           "to child.\n",
+                                           result[i]);
+                        } else {
+                                g_printerr(
+                                           "Sending '%c' "
+                                           "to child.\n",
+                                           result[i]);
+                        }
+                }
+        }
 
-	if(wrapped)
-		g_slice_free1(length+1, wrapped);
+	g_signal_emit(m_terminal, signals[SIGNAL_COMMIT], 0, result.c_str(), (guint)result.size());
 }
 
 void
@@ -758,40 +772,82 @@ Terminal::queue_cursor_moved()
 	m_cursor_moved_pending = true;
 }
 
+void
+Terminal::emit_eof()
+{
+        if (widget())
+                widget()->emit_eof();
+}
+
 static gboolean
 emit_eof_idle_cb(VteTerminal *terminal)
 {
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-	gdk_threads_enter ();
-        G_GNUC_END_IGNORE_DEPRECATIONS;
-
         _vte_terminal_get_impl(terminal)->emit_eof();
-
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-	gdk_threads_leave ();
-        G_GNUC_END_IGNORE_DEPRECATIONS;
+        // @terminal might be destroyed at this point
 
         return G_SOURCE_REMOVE;
 }
 
 void
-Terminal::emit_eof()
-{
-	_vte_debug_print(VTE_DEBUG_SIGNALS,
-			"Emitting `eof'.\n");
-	g_signal_emit(m_terminal, signals[SIGNAL_EOF], 0);
-}
-
-/* Emit a "eof" signal. */
-// FIXMEchpe any particular reason not to handle this immediately?
-void
 Terminal::queue_eof()
 {
         _vte_debug_print(VTE_DEBUG_SIGNALS, "Queueing `eof'.\n");
+
         g_idle_add_full(G_PRIORITY_HIGH,
                         (GSourceFunc)emit_eof_idle_cb,
                         g_object_ref(m_terminal),
                         g_object_unref);
+}
+
+void
+Terminal::emit_child_exited()
+{
+        auto const status = m_child_exit_status;
+        m_child_exit_status = -1;
+
+        if (widget())
+                widget()->emit_child_exited(status);
+}
+
+static gboolean
+emit_child_exited_idle_cb(VteTerminal *terminal)
+{
+        _vte_terminal_get_impl(terminal)->emit_child_exited();
+        // @terminal might be destroyed at this point
+
+        return G_SOURCE_REMOVE;
+}
+
+/* Emit a "child-exited" signal on idle, so that if the handler destroys
+ * the terminal, we're not deep within terminal code callstack
+ */
+void
+Terminal::queue_child_exited()
+{
+        _vte_debug_print(VTE_DEBUG_SIGNALS, "Queueing `child-exited'.\n");
+        m_child_exited_after_eos_pending = false;
+
+        g_idle_add_full(G_PRIORITY_HIGH,
+                        (GSourceFunc)emit_child_exited_idle_cb,
+                        g_object_ref(m_terminal),
+                        g_object_unref);
+}
+
+bool
+Terminal::child_exited_eos_wait_callback() noexcept
+{
+        /* If we get this callback, there has been some time elapsed
+         * after child-exited, but no EOS yet. This happens for example
+         * when the primary child started other processes in the background,
+         * which inherited the PTY, and thus keep it open, see
+         * https://gitlab.gnome.org/GNOME/vte/issues/204
+         *
+         * Force an EOS.
+         */
+        if (pty())
+                pty_io_read(pty()->fd(), G_IO_HUP);
+
+        return false; // don't run again
 }
 
 /* Emit a "char-size-changed" signal. */
@@ -828,42 +884,49 @@ Terminal::emit_decrease_font_size()
 void
 Terminal::emit_text_inserted()
 {
+#ifdef WITH_A11Y
 	if (!m_accessible_emit) {
 		return;
 	}
 	_vte_debug_print(VTE_DEBUG_SIGNALS,
 			"Emitting `text-inserted'.\n");
 	g_signal_emit(m_terminal, signals[SIGNAL_TEXT_INSERTED], 0);
+#endif
 }
 
 /* Emit a "text-deleted" signal. */
 void
 Terminal::emit_text_deleted()
 {
+#ifdef WITH_A11Y
 	if (!m_accessible_emit) {
 		return;
 	}
 	_vte_debug_print(VTE_DEBUG_SIGNALS,
 			"Emitting `text-deleted'.\n");
 	g_signal_emit(m_terminal, signals[SIGNAL_TEXT_DELETED], 0);
+#endif
 }
 
 /* Emit a "text-modified" signal. */
 void
 Terminal::emit_text_modified()
 {
+#ifdef WITH_A11Y
 	if (!m_accessible_emit) {
 		return;
 	}
 	_vte_debug_print(VTE_DEBUG_SIGNALS,
                          "Emitting `text-modified'.\n");
 	g_signal_emit(m_terminal, signals[SIGNAL_TEXT_MODIFIED], 0);
+#endif
 }
 
 /* Emit a "text-scrolled" signal. */
 void
 Terminal::emit_text_scrolled(long delta)
 {
+#ifdef WITH_A11Y
 	if (!m_accessible_emit) {
 		return;
 	}
@@ -871,6 +934,7 @@ Terminal::emit_text_scrolled(long delta)
 			"Emitting `text-scrolled'(%ld).\n", delta);
         // FIXMEchpe fix signal signature?
 	g_signal_emit(m_terminal, signals[SIGNAL_TEXT_SCROLLED], 0, (int)delta);
+#endif
 }
 
 void
@@ -943,205 +1007,24 @@ Terminal::match_contents_refresh()
 	m_match_attributes = array;
 }
 
-static void
-regex_match_clear_cursor (struct vte_match_regex *regex)
+void
+Terminal::regex_match_remove_all() noexcept
 {
-        switch (regex->cursor_mode) {
-                case VTE_REGEX_CURSOR_GDKCURSOR:
-                        if (regex->cursor.cursor != NULL) {
-                                g_object_unref(regex->cursor.cursor);
-                                regex->cursor.cursor = NULL;
-                        }
-                        break;
-                case VTE_REGEX_CURSOR_GDKCURSORTYPE:
-                        break;
-                case VTE_REGEX_CURSOR_NAME:
-                        g_free (regex->cursor.cursor_name);
-                        regex->cursor.cursor_name = NULL;
-                        break;
-		default:
-			g_assert_not_reached ();
-			return;
-        }
-}
+        auto& match_regexes = match_regexes_writable();
+        match_regexes.clear();
+        match_regexes.shrink_to_fit();
 
-static void
-regex_and_flags_clear(struct vte_regex_and_flags *regex)
-{
-        if (regex->regex) {
-                vte_regex_unref(regex->regex);
-                regex->regex = nullptr;
-        }
-}
-
-static void
-regex_match_clear (struct vte_match_regex *regex)
-{
-        regex_and_flags_clear(&regex->regex);
-        regex_match_clear_cursor(regex);
-
-        regex->tag = -1;
+	match_hilite_clear();
 }
 
 void
-Terminal::set_cursor_from_regex_match(struct vte_match_regex *regex)
+Terminal::regex_match_remove(int tag) noexcept
 {
-        GdkCursor *gdk_cursor = nullptr;
-
-        if (!widget_realized())
+        auto i = regex_match_get_iter(tag);
+        if (i == std::end(m_match_regexes))
                 return;
 
-        switch (regex->cursor_mode) {
-                case VTE_REGEX_CURSOR_GDKCURSOR:
-                        if (regex->cursor.cursor != NULL &&
-                            gdk_cursor_get_display(regex->cursor.cursor) == gtk_widget_get_display(m_widget)) {
-                                gdk_cursor = (GdkCursor *)g_object_ref(regex->cursor.cursor);
-                        }
-                        break;
-                case VTE_REGEX_CURSOR_GDKCURSORTYPE:
-                        gdk_cursor = gdk_cursor_new_for_display(gtk_widget_get_display(m_widget), regex->cursor.cursor_type);
-                        break;
-                case VTE_REGEX_CURSOR_NAME:
-                        gdk_cursor = gdk_cursor_new_from_name(gtk_widget_get_display(m_widget), regex->cursor.cursor_name);
-                        break;
-		default:
-			g_assert_not_reached ();
-			return;
-        }
-
-        m_real_widget->set_cursor(gdk_cursor);
-
-        if (gdk_cursor)
-                g_object_unref(gdk_cursor);
-}
-
-void
-Terminal::regex_match_remove_all()
-{
-	struct vte_match_regex *regex;
-	guint i;
-
-	for (i = 0; i < m_match_regexes->len; i++) {
-		regex = &g_array_index(m_match_regexes,
-				       struct vte_match_regex,
-				       i);
-		/* Unless this is a hole, clean it up. */
-		if (regex->tag >= 0) {
-                        regex_match_clear (regex);
-		}
-	}
-	g_array_set_size(m_match_regexes, 0);
-
-	match_hilite_clear();
-}
-
-void
-Terminal::regex_match_remove(int tag)
-{
-	struct vte_match_regex *regex;
-
-	if (m_match_regexes->len > (guint)tag) {
-		/* The tag is an index, so find the corresponding struct. */
-		regex = &g_array_index(m_match_regexes,
-				       struct vte_match_regex,
-				       tag);
-		/* If it's already been removed, return. */
-		if (regex->tag < 0) {
-			return;
-		}
-		/* Remove this item and leave a hole in its place. */
-                regex_match_clear (regex);
-	}
-	match_hilite_clear();
-}
-
-int
-Terminal::regex_match_add(struct vte_match_regex *new_regex_match)
-{
-        struct vte_match_regex *regex_match;
-        guint ret, len;
-
-        /* Search for a hole. */
-        len = m_match_regexes->len;
-        for (ret = 0; ret < len; ret++) {
-                regex_match = &g_array_index(m_match_regexes,
-                                             struct vte_match_regex,
-                                             ret);
-                if (regex_match->tag == -1) {
-                        break;
-                }
-        }
-
-        /* Set the tag to the insertion point. */
-        new_regex_match->tag = ret;
-
-        if (ret < len) {
-                /* Overwrite. */
-                g_array_index(m_match_regexes,
-                              struct vte_match_regex,
-                              ret) = *new_regex_match;
-        } else {
-                /* Append. */
-                g_array_append_vals(m_match_regexes, new_regex_match, 1);
-        }
-
-        /* FIXMEchpe: match_hilite_clear() so we can redo the highlighting with the new regex added? */
-
-        return ret;
-}
-
-struct vte_match_regex *
-Terminal::regex_match_get(int tag)
-{
-	if ((guint)tag >= m_match_regexes->len)
-                return nullptr;
-
-	return &g_array_index(m_match_regexes, struct vte_match_regex, tag);
-}
-
-void
-Terminal::regex_match_set_cursor(int tag,
-                                           GdkCursor *gdk_cursor)
-{
-        struct vte_match_regex *regex = regex_match_get(tag);
-        if (regex == nullptr)
-                return;
-
-        regex_match_clear_cursor(regex);
-        regex->cursor_mode = VTE_REGEX_CURSOR_GDKCURSOR;
-	regex->cursor.cursor = gdk_cursor ? (GdkCursor *)g_object_ref(gdk_cursor) : NULL;
-
-	match_hilite_clear();
-}
-
-void
-Terminal::regex_match_set_cursor(int tag,
-                                           GdkCursorType cursor_type)
-{
-        struct vte_match_regex *regex = regex_match_get(tag);
-        if (regex == nullptr)
-                return;
-
-        regex_match_clear_cursor(regex);
-        regex->cursor_mode = VTE_REGEX_CURSOR_GDKCURSORTYPE;
-	regex->cursor.cursor_type = cursor_type;
-
-	match_hilite_clear();
-}
-
-void
-Terminal::regex_match_set_cursor(int tag,
-                                           char const* cursor_name)
-{
-        struct vte_match_regex *regex = regex_match_get(tag);
-        if (regex == nullptr)
-                return;
-
-        regex_match_clear_cursor(regex);
-        regex->cursor_mode = VTE_REGEX_CURSOR_NAME;
-	regex->cursor.cursor_name = g_strdup (cursor_name);
-
-	match_hilite_clear();
+        match_regexes_writable().erase(i);
 }
 
 /*
@@ -1287,19 +1170,18 @@ Terminal::create_match_context()
 }
 
 bool
-Terminal::match_check_pcre(
-                 pcre2_match_data_8 *match_data,
-                 pcre2_match_context_8 *match_context,
-                 VteRegex *regex,
-                 guint32 match_flags,
-                 gsize sattr,
-                 gsize eattr,
-                 gsize offset,
-                 char **result_ptr,
-                 gsize *start,
-                 gsize *end,
-                 gsize *sblank_ptr,
-                 gsize *eblank_ptr)
+Terminal::match_check_pcre(pcre2_match_data_8 *match_data,
+                           pcre2_match_context_8 *match_context,
+                           vte::base::Regex const* regex,
+                           uint32_t match_flags,
+                           gsize sattr,
+                           gsize eattr,
+                           gsize offset,
+                           char **result_ptr,
+                           gsize *start,
+                           gsize *end,
+                           gsize *sblank_ptr,
+                           gsize *eblank_ptr)
 {
         int (* match_fn) (const pcre2_code_8 *,
                           PCRE2_SPTR8, PCRE2_SIZE, PCRE2_SIZE, uint32_t,
@@ -1309,7 +1191,7 @@ Terminal::match_check_pcre(
         const char *line;
         int r = 0;
 
-        if (_vte_regex_get_jited(regex))
+        if (regex->jited())
                 match_fn = pcre2_jit_match_8;
         else
                 match_fn = pcre2_match_8;
@@ -1327,7 +1209,7 @@ Terminal::match_check_pcre(
         pcre2_set_offset_limit_8(match_context, eattr);
         position = sattr;
         while (position < eattr &&
-               ((r = match_fn(_vte_regex_get_pcre(regex),
+               ((r = match_fn(regex->code(),
                               (PCRE2_SPTR8)line, line_length, /* subject, length */
                               position, /* start offset */
                               match_flags |
@@ -1407,17 +1289,14 @@ Terminal::match_check_pcre(
 
 char *
 Terminal::match_check_internal_pcre(vte::grid::column_t column,
-                                              vte::grid::row_t row,
-                                              int *tag,
-                                              gsize *start,
-                                              gsize *end)
+                                    vte::grid::row_t row,
+                                    MatchRegex const** match,
+                                    size_t* start,
+                                    size_t* end)
 {
-        struct vte_match_regex *regex;
-        guint i;
 	gsize offset, sattr, eattr, start_blank, end_blank;
         pcre2_match_data_8 *match_data;
         pcre2_match_context_8 *match_context;
-        char *dingu_match = nullptr;
 
 	_vte_debug_print(VTE_DEBUG_REGEX,
                          "Checking for pcre match at (%ld,%ld).\n", row, column);
@@ -1433,26 +1312,19 @@ Terminal::match_check_internal_pcre(vte::grid::column_t column,
         match_data = pcre2_match_data_create_8(256 /* should be plenty */, NULL /* general context */);
 
 	/* Now iterate over each regex we need to match against. */
-	for (i = 0; i < m_match_regexes->len; i++) {
+        char* dingu_match{nullptr};
+        for (auto const& rem : m_match_regexes) {
                 gsize sblank, eblank;
 
-		regex = &g_array_index(m_match_regexes,
-				       struct vte_match_regex,
-				       i);
-		/* Skip holes. */
-		if (regex->tag < 0) {
-			continue;
-		}
-
                 if (match_check_pcre(match_data, match_context,
-                                     regex->regex.regex,
-                                     regex->regex.match_flags,
+                                     rem.regex(),
+                                     rem.match_flags(),
                                      sattr, eattr, offset,
                                      &dingu_match,
                                      start, end,
                                      &sblank, &eblank)) {
-                        _vte_debug_print(VTE_DEBUG_REGEX, "Matched dingu with tag %d\n", regex->tag);
-                        *tag = regex->tag;
+                        _vte_debug_print(VTE_DEBUG_REGEX, "Matched dingu with tag %d\n", rem.tag());
+                        *match = std::addressof(rem);
                         break;
                 }
 
@@ -1470,6 +1342,7 @@ Terminal::match_check_internal_pcre(vte::grid::column_t column,
                  */
                 *start = start_blank;
                 *end = end_blank - 1;
+                *match = nullptr;
 
                 _VTE_DEBUG_IF(VTE_DEBUG_REGEX) {
                         struct _VteCharAttributes *_sattr, *_eattr;
@@ -1496,69 +1369,69 @@ Terminal::match_check_internal_pcre(vte::grid::column_t column,
  * @terminal:
  * @column:
  * @row:
- * @tag: (out):
+ * @match: (out):
  * @start: (out):
  * @end: (out):
  *
- * Checks m_match_contents for dingu matches, and returns the tag, start, and
- * end of the match in @tag, @start, @end. If no match occurs, @tag will be set to
- * -1, and if they are nonzero, @start and @end mark the smallest span in the @row
+ * Checks m_match_contents for dingu matches, and returns the start, and
+ * end of the match in @start, @end, and the matched regex in @match.
+ * If no match occurs, @match will be set to %nullptr,
+ * and if they are nonzero, @start and @end mark the smallest span in the @row
  * in which none of the dingus match.
  *
- * Returns: (transfer full): the matched string, or %NULL
+ * Returns: (transfer full): the matched string, or %nullptr
  */
 char *
 Terminal::match_check_internal(vte::grid::column_t column,
-                                         vte::grid::row_t row,
-                                         int *tag,
-                                         gsize *start,
-                                         gsize *end)
+                               vte::grid::row_t row,
+                               MatchRegex const** match,
+                               size_t* start,
+                               size_t* end)
 {
 	if (m_match_contents == nullptr) {
 		match_contents_refresh();
 	}
 
-        g_assert(tag != NULL);
-        g_assert(start != NULL);
-        g_assert(end != NULL);
+        assert(match != nullptr);
+        assert(start != nullptr);
+        assert(end != nullptr);
 
-        *tag = -1;
+        *match = nullptr;
         *start = 0;
         *end = 0;
 
-        return match_check_internal_pcre(column, row, tag, start, end);
+        return match_check_internal_pcre(column, row, match, start, end);
 }
 
-char *
+char*
 Terminal::regex_match_check(vte::grid::column_t column,
-                                      vte::grid::row_t row,
-                                      int *tag)
+                            vte::grid::row_t row,
+                            int* tag)
 {
-	char *ret;
-
 	long delta = m_screen->scroll_delta;
 	_vte_debug_print(VTE_DEBUG_EVENTS | VTE_DEBUG_REGEX,
 			"Checking for match at (%ld,%ld).\n",
 			row, column);
+
+        char* ret{nullptr};
+        Terminal::MatchRegex const* match{nullptr};
+
         if (m_match_span.contains(row + delta, column)) {
-		if (tag) {
-			*tag = m_match_tag;
-		}
-		ret = m_match != NULL ?
-			g_strdup (m_match) :
-			NULL;
+                match = regex_match_current(); /* may be nullptr */
+                ret = g_strdup(m_match);
 	} else {
                 gsize start, end;
-                int ltag;
 
-		ret = match_check_internal(
-                                                        column, row + delta,
-                                                        tag ? tag : &ltag,
-                                                        &start, &end);
+                ret = match_check_internal(column, row + delta,
+                                           &match,
+                                           &start, &end);
 	}
 	_VTE_DEBUG_IF(VTE_DEBUG_EVENTS | VTE_DEBUG_REGEX) {
 		if (ret != NULL) g_printerr("Matched `%s'.\n", ret);
 	}
+        if (tag != nullptr)
+                *tag = (match != nullptr) ? match->tag() : -1;
+
 	return ret;
 }
 
@@ -1861,8 +1734,8 @@ Terminal::hyperlink_check(GdkEvent *event)
 }
 
 char *
-Terminal::regex_match_check(GdkEvent *event,
-                                      int *tag)
+Terminal::regex_match_check(GdkEvent* event,
+                            int *tag)
 {
         long col, row;
 
@@ -1879,10 +1752,10 @@ Terminal::regex_match_check(GdkEvent *event,
 
 bool
 Terminal::regex_match_check_extra(GdkEvent *event,
-                                            VteRegex **regexes,
-                                            gsize n_regexes,
-                                            guint32 match_flags,
-                                            char **matches)
+                                  vte::base::Regex const** regexes,
+                                  size_t n_regexes,
+                                  uint32_t match_flags,
+                                  char** matches)
 {
 	gsize offset, sattr, eattr;
         pcre2_match_data_8 *match_data;
@@ -1891,9 +1764,9 @@ Terminal::regex_match_check_extra(GdkEvent *event,
         long col, row;
         guint i;
 
-        g_assert(event);
-        g_assert(regexes != nullptr || n_regexes == 0);
-        g_assert(matches != nullptr);
+        assert(event);
+        assert(regexes != nullptr || n_regexes == 0);
+        assert(matches != nullptr);
 
         /* Need to ensure the ringview is updated. */
         ringview_update();
@@ -1918,8 +1791,7 @@ Terminal::regex_match_check_extra(GdkEvent *event,
 
                 g_return_val_if_fail(regexes[i] != nullptr, false);
 
-                if (match_check_pcre(
-                                     match_data, match_context,
+                if (match_check_pcre(match_data, match_context,
                                      regexes[i], match_flags,
                                      sattr, eattr, offset,
                                      &match_string,
@@ -1946,63 +1818,65 @@ Terminal::emit_adjustment_changed()
 		bool changed = false;
 		gdouble current, v;
 
-		g_object_freeze_notify (G_OBJECT(m_vadjustment));
+                auto vadjustment = m_vadjustment.get();
+
+                g_object_freeze_notify(G_OBJECT(vadjustment));
 
 		v = _vte_ring_delta (m_screen->row_data);
-		current = gtk_adjustment_get_lower(m_vadjustment);
+                current = gtk_adjustment_get_lower(vadjustment);
 		if (!_vte_double_equal(current, v)) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
 					"Changing lower bound from %.0f to %f\n",
 					 current, v);
-			gtk_adjustment_set_lower(m_vadjustment, v);
+                        gtk_adjustment_set_lower(vadjustment, v);
 			changed = true;
 		}
 
 		v = m_screen->insert_delta + m_row_count;
-		current = gtk_adjustment_get_upper(m_vadjustment);
+                current = gtk_adjustment_get_upper(vadjustment);
 		if (!_vte_double_equal(current, v)) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
 					"Changing upper bound from %.0f to %f\n",
 					 current, v);
-			gtk_adjustment_set_upper(m_vadjustment, v);
+                        gtk_adjustment_set_upper(vadjustment, v);
 			changed = true;
 		}
 
 		/* The step increment should always be one. */
-		v = gtk_adjustment_get_step_increment(m_vadjustment);
+                v = gtk_adjustment_get_step_increment(vadjustment);
 		if (!_vte_double_equal(v, 1)) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
 					"Changing step increment from %.0lf to 1\n", v);
-			gtk_adjustment_set_step_increment(m_vadjustment, 1);
+                        gtk_adjustment_set_step_increment(vadjustment, 1);
 			changed = true;
 		}
 
 		/* Set the number of rows the user sees to the number of rows the
 		 * user sees. */
-		v = gtk_adjustment_get_page_size(m_vadjustment);
+                v = gtk_adjustment_get_page_size(vadjustment);
 		if (!_vte_double_equal(v, m_row_count)) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
 					"Changing page size from %.0f to %ld\n",
 					 v, m_row_count);
-			gtk_adjustment_set_page_size(m_vadjustment,
+                        gtk_adjustment_set_page_size(vadjustment,
 						     m_row_count);
 			changed = true;
 		}
 
 		/* Clicking in the empty area should scroll one screen, so set the
 		 * page size to the number of visible rows. */
-		v = gtk_adjustment_get_page_increment(m_vadjustment);
+                v = gtk_adjustment_get_page_increment(vadjustment);
 		if (!_vte_double_equal(v, m_row_count)) {
 			_vte_debug_print(VTE_DEBUG_ADJ,
 					"Changing page increment from "
 					"%.0f to %ld\n",
 					v, m_row_count);
-			gtk_adjustment_set_page_increment(m_vadjustment,
+                        gtk_adjustment_set_page_increment(vadjustment,
 							  m_row_count);
 			changed = true;
 		}
 
-		g_object_thaw_notify (G_OBJECT (m_vadjustment));
+                g_object_thaw_notify(G_OBJECT(vadjustment));
 
 		if (changed)
 			_vte_debug_print(VTE_DEBUG_SIGNALS,
@@ -2014,7 +1888,9 @@ Terminal::emit_adjustment_changed()
 		_vte_debug_print(VTE_DEBUG_SIGNALS,
 				"Emitting adjustment_value_changed.\n");
 		m_adjustment_value_changed_pending = FALSE;
-		v = gtk_adjustment_get_value(m_vadjustment);
+
+                auto vadjustment = m_vadjustment.get();
+                v = gtk_adjustment_get_value(vadjustment);
 		if (!_vte_double_equal(v, m_screen->scroll_delta)) {
 			/* this little dance is so that the scroll_delta is
 			 * updated immediately, but we still handled scrolling
@@ -2023,7 +1899,7 @@ Terminal::emit_adjustment_changed()
 			 */
 			delta = m_screen->scroll_delta;
 			m_screen->scroll_delta = v;
-			gtk_adjustment_set_value(m_vadjustment, delta);
+                        gtk_adjustment_set_value(vadjustment, delta);
 		}
 	}
 }
@@ -2053,8 +1929,9 @@ Terminal::queue_adjustment_value_changed(double v)
 void
 Terminal::queue_adjustment_value_changed_clamped(double v)
 {
-	double lower = gtk_adjustment_get_lower(m_vadjustment);
-	double upper = gtk_adjustment_get_upper(m_vadjustment);
+        auto vadjustment = m_vadjustment.get();
+        auto const lower = gtk_adjustment_get_lower(vadjustment);
+        auto const upper = gtk_adjustment_get_upper(vadjustment);
 
 	v = CLAMP(v, lower, MAX (lower, upper - m_row_count));
 
@@ -2130,97 +2007,53 @@ Terminal::maybe_scroll_to_bottom()
 
 /*
  * Terminal::set_encoding:
- * @codeset: (allow-none): a valid #GIConv target, or %NULL to use UTF-8
+ * @charset: (allow-none): target charset, or %NULL to use UTF-8
  *
  * Changes the encoding the terminal will expect data from the child to
- * be encoded with.  For certain terminal types, applications executing in the
- * terminal can change the encoding. If @codeset is %NULL, it uses "UTF-8".
+ * be encoded with.  If @charset is %NULL, it uses "UTF-8".
  *
  * Returns: %true if the encoding could be changed to the specified one
  */
 bool
-Terminal::set_encoding(char const* codeset)
+Terminal::set_encoding(char const* charset,
+                       GError** error)
 {
-#ifdef WITH_ICONV
-	if (codeset == nullptr) {
-                codeset = "UTF-8";
-	}
+#ifdef WITH_ICU
+        auto const using_utf8 = bool{charset == nullptr || g_ascii_strcasecmp(charset, "UTF-8") == 0};
+        auto const syntax = using_utf8 ? DataSyntax::eECMA48_UTF8 : DataSyntax::eECMA48_PCTERM;
 
-        bool const using_utf8 = g_str_equal(codeset, "UTF-8");
+        if (syntax == data_syntax())
+                return true;
+
+        /* Note: we DON'T convert any pending output from the previous charset to
+         * the new charset, since that is in general not possible without loss, and
+         * also the output may include binary data (Terminal::feed_child_binary()).
+         * So we just clear the outgoing queue. (FIXMEchpe: instead, we could flush
+         * the outgooing and only change charsets once it's empty.)
+         * Do not clear the incoming queue.
+         */
+
+        _vte_byte_array_clear(m_outgoing);
 
         if (using_utf8) {
-                if (m_incoming_conv != ((GIConv)-1))
-                        g_iconv_close(m_incoming_conv);
-                if (m_outgoing_conv != ((GIConv)-1))
-                        g_iconv_close(m_outgoing_conv);
-                m_incoming_conv = (GIConv)-1;
-                m_outgoing_conv = (GIConv)-1;
+                m_converter.reset();
         } else {
-                auto outconv = g_iconv_open(codeset, "UTF-8");
-                if (outconv == ((GIConv)-1))
+                m_converter = vte::base::ICUConverter::make(charset, error);
+                if (!m_converter)
                         return false;
-
-                auto inconv = g_iconv_open("UTF-8", codeset);
-                if (inconv == ((GIConv)-1)) {
-                        g_iconv_close(outconv);
-                        return FALSE;
-                }
-
-                if (m_outgoing_conv != ((GIConv)-1)) {
-                        g_iconv_close(m_outgoing_conv);
-                }
-                m_outgoing_conv = outconv; /* adopted */
-
-                if (m_incoming_conv != ((GIConv)-1)) {
-                        g_iconv_close(m_incoming_conv);
-                }
-                m_incoming_conv = inconv; /* adopted */
-
-                /* Set the terminal's encoding to the new value. */
-                auto old_codeset = m_encoding ? m_encoding : "UTF-8";
-                m_encoding = g_intern_string(codeset);
-
-                /* Convert any buffered output bytes. */
-                if ((_vte_byte_array_length(m_outgoing) > 0) &&
-                    (old_codeset != nullptr)) {
-                        char *obuf1, *obuf2;
-                        gsize bytes_written;
-
-                        /* Convert back to UTF-8. */
-                        obuf1 = g_convert((char *)m_outgoing->data,
-                                          _vte_byte_array_length(m_outgoing),
-                                          "UTF-8",
-                                          old_codeset,
-                                          NULL,
-                                          &bytes_written,
-                                          NULL);
-                        if (obuf1 != NULL) {
-                                /* Convert to the new encoding. */
-                                obuf2 = g_convert(obuf1,
-                                                  bytes_written,
-                                                  codeset,
-                                                  "UTF-8",
-                                                  NULL,
-                                                  &bytes_written,
-                                                  NULL);
-                                if (obuf2 != NULL) {
-                                        _vte_byte_array_clear(m_outgoing);
-                                        _vte_byte_array_append(m_outgoing,
-                                                               obuf2, bytes_written);
-                                        g_free(obuf2);
-                                }
-                                g_free(obuf1);
-                        }
-                }
         }
 
-        m_using_utf8 = using_utf8;
+        m_data_syntax = syntax;
+        reset_decoder();
+
+        if (pty())
+                pty()->set_utf8(using_utf8);
 
 	_vte_debug_print(VTE_DEBUG_IO,
-			"Set terminal encoding to `%s'.\n",
-			m_encoding);
+                         "Set terminal encoding to `%s'.\n",
+                         encoding());
 	_vte_debug_print(VTE_DEBUG_SIGNALS,
-			"Emitting `encoding-changed'.\n");
+                         "Emitting `encoding-changed'.\n");
 
         GObject *object = G_OBJECT(m_terminal);
 	g_signal_emit(object, signals[SIGNAL_ENCODING_CHANGED], 0);
@@ -2332,26 +2165,22 @@ Terminal::apply_mouse_cursor()
                 if (m_hyperlink_hover_idx != 0) {
                         _vte_debug_print(VTE_DEBUG_CURSOR,
                                         "Setting hyperlink mouse cursor.\n");
-                        m_real_widget->set_cursor(vte::platform::Widget::Cursor::eHyperlink);
-                } else if ((guint)m_match_tag < m_match_regexes->len) {
-                        struct vte_match_regex *regex =
-                                &g_array_index(m_match_regexes,
-					       struct vte_match_regex,
-					       m_match_tag);
-                        set_cursor_from_regex_match(regex);
-                } else if (m_mouse_tracking_mode) {
+                        m_real_widget->set_cursor(vte::platform::Widget::CursorType::eHyperlink);
+                } else if (regex_match_has_current()) {
+                        m_real_widget->set_cursor(regex_match_current()->cursor());
+                } else if (m_mouse_tracking_mode != MouseTrackingMode::eNONE) {
 			_vte_debug_print(VTE_DEBUG_CURSOR,
 					"Setting mousing cursor.\n");
-                        m_real_widget->set_cursor(vte::platform::Widget::Cursor::eMousing);
+                        m_real_widget->set_cursor(vte::platform::Widget::CursorType::eMousing);
 		} else {
 			_vte_debug_print(VTE_DEBUG_CURSOR,
 					"Setting default mouse cursor.\n");
-                        m_real_widget->set_cursor(vte::platform::Widget::Cursor::eDefault);
+                        m_real_widget->set_cursor(vte::platform::Widget::CursorType::eDefault);
 		}
 	} else {
 		_vte_debug_print(VTE_DEBUG_CURSOR,
 				"Setting to invisible cursor.\n");
-                m_real_widget->set_cursor(vte::platform::Widget::Cursor::eInvisible);
+                m_real_widget->set_cursor(vte::platform::Widget::CursorType::eInvisible);
 	}
 }
 
@@ -2984,7 +2813,8 @@ Terminal::insert_char(gunichar c,
         gunichar c_unmapped = c;
 
         /* DEC Special Character and Line Drawing Set.  VT100 and higher (per XTerm docs). */
-        static const gunichar line_drawing_map[31] = {
+        static const gunichar line_drawing_map[32] = {
+                0x0020,  /* _ => blank (space) */
                 0x25c6,  /* ` => diamond */
                 0x2592,  /* a => checkerboard */
                 0x2409,  /* b => HT symbol */
@@ -3023,11 +2853,8 @@ Terminal::insert_char(gunichar c,
 	/* If we've enabled the special drawing set, map the characters to
 	 * Unicode. */
         if (G_UNLIKELY (*m_character_replacement == VTE_CHARACTER_REPLACEMENT_LINE_DRAWING)) {
-                if (c >= 96 && c <= 126)
-                        c = line_drawing_map[c - 96];
-        } else if (G_UNLIKELY (*m_character_replacement == VTE_CHARACTER_REPLACEMENT_BRITISH)) {
-                if (G_UNLIKELY (c == '#'))
-                        c = 0x00a3;  /* pound sign */
+                if (c >= 95 && c <= 126)
+                        c = line_drawing_map[c - 95];
         }
 
 	/* Figure out how many columns this character should occupy. */
@@ -3268,14 +3095,8 @@ reaper_child_exited_cb(VteReaper *reaper,
                        int status,
                        vte::terminal::Terminal* that)
 {
-        pid_t pid = pid_t{ipid};
-
-        auto terminal = that->m_terminal;
-        /* keep the vte::terminal::Terminal in a death grip */
-        g_object_ref(terminal);
-        that->child_watch_done(pid, status);
-        g_object_unref(terminal);
-        /* Note: terminal may be destroyed at this point */
+        that->child_watch_done(pid_t{ipid}, status);
+        // @that might be destroyed at this point
 }
 
 void
@@ -3284,9 +3105,6 @@ Terminal::child_watch_done(pid_t pid,
 {
 	if (pid != m_pty_pid)
                 return;
-
-        GObject *object = G_OBJECT(m_terminal);
-        g_object_freeze_notify(object);
 
         _VTE_DEBUG_IF (VTE_DEBUG_LIFECYCLE) {
                 g_printerr ("Child[%d] exited with status %d\n",
@@ -3313,97 +3131,101 @@ Terminal::child_watch_done(pid_t pid,
 
         m_pty_pid = -1;
 
-        /* Close out the PTY. */
-        set_pty(nullptr);
+        /* If we still have a PTY, or data to process, defer emitting the signals
+         * until we have EOF on the PTY, so that we can process all pending data.
+         */
+        if (pty() || !m_incoming_queue.empty()) {
+                m_child_exit_status = status;
+                m_child_exited_after_eos_pending = true;
 
-        /* Tell observers what's happened. */
-        if (m_real_widget)
-                m_real_widget->emit_child_exited(status);
+                m_child_exited_eos_wait_timer.schedule_seconds(2); // FIXME: better value?
+        } else {
+                m_child_exited_after_eos_pending = false;
 
-        g_object_thaw_notify(object);
+                if (widget())
+                        widget()->emit_child_exited(status);
+        }
 }
 
 static void
 mark_input_source_invalid_cb(vte::terminal::Terminal* that)
 {
-	_vte_debug_print (VTE_DEBUG_IO, "removed poll of io_read_cb\n");
+	_vte_debug_print (VTE_DEBUG_IO, "Removed PTY input source\n");
 	that->m_pty_input_source = 0;
 }
 
 /* Read and handle data from the child. */
 static gboolean
-io_read_cb(GIOChannel *channel,
+io_read_cb(int fd,
            GIOCondition condition,
            vte::terminal::Terminal* that)
 {
-        return that->pty_io_read(channel, condition);
+        return that->pty_io_read(fd, condition);
 }
 
 void
 Terminal::connect_pty_read()
 {
-	if (m_pty_channel == NULL)
+	if (m_pty_input_source != 0 || !pty())
 		return;
 
-	if (m_pty_input_source == 0) {
-		_vte_debug_print (VTE_DEBUG_IO, "polling vte_terminal_io_read\n");
-		m_pty_input_source =
-			g_io_add_watch_full(m_pty_channel,
-					    VTE_CHILD_INPUT_PRIORITY,
-					    (GIOCondition)(G_IO_IN | G_IO_PRI | G_IO_HUP),
-					    (GIOFunc)io_read_cb,
-					    this,
-					    (GDestroyNotify)mark_input_source_invalid_cb);
-	}
+        _vte_debug_print (VTE_DEBUG_IO, "Adding PTY input source\n");
+
+        m_pty_input_source = g_unix_fd_add_full(VTE_CHILD_INPUT_PRIORITY,
+                                                pty()->fd(),
+                                                (GIOCondition)(G_IO_IN | G_IO_PRI | G_IO_HUP | G_IO_ERR),
+                                                (GUnixFDSourceFunc)io_read_cb,
+                                                this,
+                                                (GDestroyNotify)mark_input_source_invalid_cb);
 }
 
 static void
 mark_output_source_invalid_cb(vte::terminal::Terminal* that)
 {
-	_vte_debug_print (VTE_DEBUG_IO, "removed poll of io_write_cb\n");
+	_vte_debug_print (VTE_DEBUG_IO, "Removed PTY output source\n");
 	that->m_pty_output_source = 0;
 }
 
 /* Send locally-encoded characters to the child. */
 static gboolean
-io_write_cb(GIOChannel *channel,
+io_write_cb(int fd,
             GIOCondition condition,
             vte::terminal::Terminal* that)
 {
-        return that->pty_io_write(channel, condition);
+        return that->pty_io_write(fd, condition);
 }
 
 void
 Terminal::connect_pty_write()
 {
-        g_assert(m_pty != nullptr);
+        if (m_pty_output_source != 0 || !pty())
+                return;
+
         g_warn_if_fail(m_input_enabled);
 
-	if (m_pty_channel == nullptr) {
-		m_pty_channel =
-			g_io_channel_unix_new(vte_pty_get_fd(m_pty));
-	}
+        /* Anything to write? */
+        if (_vte_byte_array_length(m_outgoing) == 0)
+                return;
 
-	if (m_pty_output_source == 0) {
-		if (pty_io_write (m_pty_channel, G_IO_OUT))
-		{
-			_vte_debug_print (VTE_DEBUG_IO, "polling vte_terminal_io_write\n");
-			m_pty_output_source =
-				g_io_add_watch_full(m_pty_channel,
-						    VTE_CHILD_OUTPUT_PRIORITY,
-						    G_IO_OUT,
-						    (GIOFunc)io_write_cb,
-						    this,
-						    (GDestroyNotify)mark_output_source_invalid_cb);
-		}
-	}
+        /* Do one write. FIXMEchpe why? */
+        if (!pty_io_write (pty()->fd(), G_IO_OUT))
+                return;
+
+        _vte_debug_print (VTE_DEBUG_IO, "Adding PTY output source\n");
+
+        m_pty_output_source = g_unix_fd_add_full(VTE_CHILD_OUTPUT_PRIORITY,
+                                                 pty()->fd(),
+                                                 G_IO_OUT,
+                                                 (GUnixFDSourceFunc)io_write_cb,
+                                                 this,
+                                                 (GDestroyNotify)mark_output_source_invalid_cb);
 }
 
 void
 Terminal::disconnect_pty_read()
 {
 	if (m_pty_input_source != 0) {
-		_vte_debug_print (VTE_DEBUG_IO, "disconnecting poll of vte_terminal_io_read\n");
+		_vte_debug_print (VTE_DEBUG_IO, "Removing PTY input source\n");
 		g_source_remove(m_pty_input_source);
                 // FIXMEchpe the destroy notify should already have done this!
 		m_pty_input_source = 0;
@@ -3414,7 +3236,7 @@ void
 Terminal::disconnect_pty_write()
 {
 	if (m_pty_output_source != 0) {
-		_vte_debug_print (VTE_DEBUG_IO, "disconnecting poll of vte_terminal_io_write\n");
+		_vte_debug_print (VTE_DEBUG_IO, "Removing PTY output source\n");
 		g_source_remove(m_pty_output_source);
                 // FIXMEchpe the destroy notify should already have done this!
 		m_pty_output_source = 0;
@@ -3458,7 +3280,8 @@ Terminal::watch_child (pid_t child_pid)
 {
         // FIXMEchpe: support passing child_pid = -1 to remove the wathch
         g_assert(child_pid != -1);
-        g_assert(m_pty != nullptr);
+        if (!pty())
+                return;
 
         GObject *object = G_OBJECT(m_terminal);
         g_object_freeze_notify(object);
@@ -3489,293 +3312,39 @@ Terminal::watch_child (pid_t child_pid)
         g_object_thaw_notify(object);
 }
 
-/*
- * Terminal::spawn_sync:
- * @pty_flags: flags from #VtePtyFlags
- * @working_directory: (allow-none): the name of a directory the command should start
- *   in, or %NULL to use the current working directory
- * @argv: (array zero-terminated=1) (element-type filename): child's argument vector
- * @envv: (allow-none) (array zero-terminated=1) (element-type filename): a list of environment
- *   variables to be added to the environment before starting the process, or %NULL
- * @spawn_flags: flags from #GSpawnFlags
- * @child_setup: (allow-none) (scope call): an extra child setup function to run in the child just before exec(), or %NULL
- * @child_setup_data: user data for @child_setup
- * @child_pid: (out) (allow-none) (transfer full): a location to store the child PID, or %NULL
- * @cancellable: (allow-none): a #GCancellable, or %NULL
- * @error: (allow-none): return location for a #GError, or %NULL
- *
- * Starts the specified command under a newly-allocated controlling
- * pseudo-terminal.  The @argv and @envv lists should be %NULL-terminated.
- * The "TERM" environment variable is automatically set to a default value,
- * but can be overridden from @envv.
- * @pty_flags controls logging the session to the specified system log files.
- *
- * Note that %G_SPAWN_DO_NOT_REAP_CHILD will always be added to @spawn_flags.
- *
- * See vte_pty_new(), g_spawn_async() and vte_terminal_watch_child() for more information.
- *
- * Returns: %TRUE on success, or %FALSE on error with @error filled in
- */
-bool
-Terminal::spawn_sync(VtePtyFlags pty_flags,
-                               const char *working_directory,
-                               char **argv,
-                               char **envv,
-                               GSpawnFlags spawn_flags_,
-                               GSpawnChildSetupFunc child_setup,
-                               gpointer child_setup_data,
-                               GPid *child_pid /* out */,
-                               GCancellable *cancellable,
-                               GError **error)
-{
-        guint spawn_flags = (guint)spawn_flags_;
-        VtePty *new_pty;
-        GPid pid;
-
-        g_assert(argv != nullptr);
-        g_assert(child_setup_data == nullptr || child_setup != nullptr);
-        g_assert(error == nullptr || *error == nullptr);
-
-        new_pty = vte_terminal_pty_new_sync(m_terminal, pty_flags, cancellable, error);
-        if (new_pty == nullptr)
-                return false;
-
-        /* We do NOT support this flag. If you want to have some FD open in the child
-         * process, simply use a child setup function that unsets the CLOEXEC flag
-         * on that FD.
-         */
-        spawn_flags &= ~G_SPAWN_LEAVE_DESCRIPTORS_OPEN;
-
-        if (!__vte_pty_spawn(new_pty,
-                             working_directory,
-                             argv,
-                             envv,
-                             (GSpawnFlags)spawn_flags,
-                             child_setup, child_setup_data,
-                             &pid,
-                             -1 /* no timeout */, cancellable,
-                             error)) {
-                g_object_unref(new_pty);
-                return false;
-        }
-
-        set_pty(new_pty);
-        g_object_unref (new_pty);
-        watch_child(pid);
-
-        if (child_pid)
-                *child_pid = pid;
-
-        return true;
-}
-
-/* Handle an EOF from the client. */
-void
-Terminal::pty_channel_eof()
-{
-        GObject *object = G_OBJECT(m_terminal);
-
-        g_object_freeze_notify(object);
-
-        set_pty(nullptr);
-
-	/* Emit a signal that we read an EOF. */
-	queue_eof();
-
-        g_object_thaw_notify(object);
-}
-
 /* Reset the input method context. */
 void
 Terminal::im_reset()
 {
-        m_real_widget->im_reset();
+        if (widget())
+                widget()->im_reset();
 
-        m_im_preedit.clear();
-        m_im_preedit.shrink_to_fit();
-
-        if (m_im_preedit_attrs) {
-                pango_attr_list_unref(m_im_preedit_attrs);
-                m_im_preedit_attrs = nullptr;
-        }
+        im_preedit_reset();
 }
-
-#ifdef WITH_ICONV
-
-static size_t
-_vte_conv(GIConv conv,
-	  char **inbuf, gsize *inbytes_left,
-	  gchar **outbuf, gsize *outbytes_left)
-{
-	size_t ret, tmp;
-	gchar *work_inbuf_start, *work_inbuf_working;
-	gchar *work_outbuf_start, *work_outbuf_working;
-	gsize work_inbytes, work_outbytes;
-
-	g_assert(conv != (GIConv) -1);
-
-	work_inbuf_start = work_inbuf_working = *inbuf;
-	work_outbuf_start = work_outbuf_working = *outbuf;
-	work_inbytes = *inbytes_left;
-	work_outbytes = *outbytes_left;
-
-	/* Call the underlying conversion. */
-	ret = 0;
-	do {
-		tmp = g_iconv(conv,
-					 &work_inbuf_working,
-					 &work_inbytes,
-					 &work_outbuf_working,
-					 &work_outbytes);
-		if (tmp == (size_t) -1) {
-			/* Check for zero bytes, which we pass right through. */
-			if (errno == EILSEQ) {
-				if ((work_inbytes > 0) &&
-				    (work_inbuf_working[0] == '\0') &&
-				    (work_outbytes > 0)) {
-					work_outbuf_working[0] = '\0';
-					work_outbuf_working++;
-					work_inbuf_working++;
-					work_outbytes--;
-					work_inbytes--;
-					ret++;
-				} else {
-					/* No go. */
-					ret = -1;
-					break;
-				}
-			} else {
-				ret = -1;
-				break;
-			}
-		} else {
-			ret += tmp;
-			break;
-		}
-	} while (work_inbytes > 0);
-
-	/* We can't handle this particular failure, and it should
-	 * never happen.  (If it does, our caller needs fixing.)  */
-	g_assert((ret != (size_t)-1) || (errno != E2BIG));
-
-        /* Pass on the output results. */
-        *outbuf = work_outbuf_working;
-        *outbytes_left -= (work_outbuf_working - work_outbuf_start);
-
-        /* Pass on the input results. */
-        *inbuf = work_inbuf_working;
-        *inbytes_left -= (work_inbuf_working - work_inbuf_start);
-
-	return ret;
-}
-
-void
-Terminal::convert_incoming() noexcept
-{
-        /* This is for legacy applications, so efficiency is not
-         * of any concern. Flatten the chunks into one big buffer,
-         * process that, and put the resulting UTF-8 back into
-         * chunks.
-         */
-        auto buf = _vte_byte_array_new();
-        _vte_byte_array_append(buf, m_incoming_leftover->data, m_incoming_leftover->len);
-        _vte_byte_array_clear(m_incoming_leftover);
-        while (!m_incoming_queue.empty()) {
-                auto chunk = m_incoming_queue.front().get();
-                _vte_byte_array_append(buf, chunk->data, chunk->len);
-                m_incoming_queue.pop();
-        }
-
-        /* Convert the data to UTF-8 */
-        auto inbuf = (char*)buf->data;
-        size_t inbytes = buf->len;
-
-        _VTE_DEBUG_IF(VTE_DEBUG_IO) {
-                _vte_debug_hexdump("Incoming buffer before conversion to UTF-8",
-                                   (uint8_t const*)inbuf, inbytes);
-        }
-
-        auto unibuf = _vte_byte_array_new();
-        _vte_byte_array_set_minimum_size(unibuf, VTE_UTF8_BPC * inbytes);
-        auto outbuf = (char*)unibuf->data;
-        size_t outbytes = unibuf->len;
-
-        bool stop = false;
-        do {
-                auto converted = _vte_conv(m_incoming_conv,
-                                           &inbuf, &inbytes,
-                                           &outbuf, &outbytes);
-                switch (converted) {
-                case ((gsize)-1):
-                        switch (errno) {
-                        case EILSEQ: {
-                                /* Munge the input. */
-                                inbuf++;
-                                inbytes--;
-                                auto l = g_unichar_to_utf8(0xfffdU, (char*)outbuf);
-                                outbuf += l;
-                                outbytes -= l;
-                                break;
-                        }
-                        case EINVAL:
-                                /* Incomplete. Save for later. */
-                                stop = true;
-                                break;
-                        case E2BIG:
-                                /* Should never happen. */
-                                g_assert_not_reached();
-                                break;
-                        default:
-                                /* Should never happen. */
-                                g_assert_not_reached();
-                                break;
-                        }
-                default:
-                        break;
-                }
-        } while ((inbytes > 0) && !stop);
-
-        /* FIXMEchpe this code used to skip NUL bytes,
-         * while the _vte_conv call passes NUL bytes through
-         * specifically. What's goint on!?
-         */
-
-        /* Done. */
-        auto processed = buf->len - inbytes;
-        unibuf->len = unibuf->len - outbytes;
-
-        /* If anything is left unconverted, store it for the next processing round. */
-        if (processed != buf->len) {
-                _vte_byte_array_append(m_incoming_leftover,
-                                       buf->data + processed,
-                                       buf->len - processed);
-        }
-
-        auto outlen = unibuf->len;
-        while (outlen > 0) {
-                outbuf = (char*)unibuf->data;
-                while (outlen > 0) {
-                        m_incoming_queue.push(vte::base::Chunk::get());
-                        auto chunk = m_incoming_queue.back().get();
-                        auto len = std::min(size_t(outlen), chunk->capacity());
-                        memcpy(chunk->data, outbuf, len);
-                        chunk->len = len;
-                        outbuf += len;
-                        outlen -= len;
-                }
-
-                g_assert_cmpuint(outlen, ==, 0);
-        }
-}
-
-#endif /* WITH_ICONV */
 
 void
 Terminal::process_incoming()
 {
+        switch (data_syntax()) {
+        case DataSyntax::eECMA48_UTF8:   process_incoming_utf8();    break;
+#ifdef WITH_ICU
+        case DataSyntax::eECMA48_PCTERM: process_incoming_pcterm(); break;
+#endif
+        default: g_assert_not_reached(); break;
+        }
+}
+
+
+/* Note that this code is mostly copied to process_incoming_pcterm() below; any non-charset-decoding
+ * related changes made here need to be made there, too.
+ * FIXMEchpe: refactor this to share more code with process_incoming_pcterm().
+ */
+void
+Terminal::process_incoming_utf8()
+{
 	VteVisualPosition saved_cursor;
 	gboolean saved_cursor_visible;
-        VteCursorStyle saved_cursor_style;
+        CursorStyle saved_cursor_style;
         vte::grid::row_t bbox_top, bbox_bottom;
 	gboolean modified, bottom;
 	gboolean invalidated_text;
@@ -3802,14 +3371,6 @@ Terminal::process_incoming()
 
 	/* We should only be called when there's data to process. */
 	g_assert(!m_incoming_queue.empty());
-
-#ifdef WITH_ICONV
-        /* If we're using a legacy encoding for I/O, we need to
-         * convert the input to UTF-8 now.
-         */
-        if (G_UNLIKELY(!m_using_utf8))
-                convert_incoming();
-#endif
 
 	modified = FALSE;
 	invalidated_text = FALSE;
@@ -3855,12 +3416,14 @@ Terminal::process_incoming()
                         case vte::base::UTF8Decoder::ACCEPT: {
                                 auto rv = m_parser.feed(m_utf8_decoder.codepoint());
                                 if (G_UNLIKELY(rv < 0)) {
+#ifdef DEBUG
                                         uint32_t c = m_utf8_decoder.codepoint();
                                         char c_buf[7];
                                         g_snprintf(c_buf, sizeof(c_buf), "%lc", c);
                                         char const* wp_str = g_unichar_isprint(c) ? c_buf : _vte_debug_sequence_to_string(c_buf, -1);
                                         _vte_debug_print(VTE_DEBUG_PARSER, "Parser error on U+%04X [%s]!\n",
                                                          c, wp_str);
+#endif
                                         break;
                                 }
 
@@ -3966,6 +3529,16 @@ Terminal::process_incoming()
                         }
                         }
                 }
+
+                if (chunk->eos()) {
+                        m_eos_pending = true;
+                        /* If there's an unfinished character in the queue, insert a replacement character */
+                        if (m_utf8_decoder.flush()) {
+                                insert_char(m_utf8_decoder.codepoint(), false, true);
+                        }
+
+                        break;
+                }
         }
 
 #ifdef VTE_DEBUG
@@ -4040,21 +3613,317 @@ Terminal::process_incoming()
                           m_incoming_queue.size());
 }
 
-bool
-Terminal::pty_io_read(GIOChannel *channel,
-                                GIOCondition condition)
+#ifdef WITH_ICU
+
+/* Note that this is mostly a copy of process_incoming_utf8() above; any non-charset-decoding
+ * related changes made here need to be made there, too.
+ * FIXMEchpe: refactor this to share more code with process_incoming_utf8().
+ */
+void
+Terminal::process_incoming_pcterm()
 {
-	int err = 0;
-	gboolean eof, again = TRUE;
+	VteVisualPosition saved_cursor;
+	gboolean saved_cursor_visible;
+        CursorStyle saved_cursor_style;
+        vte::grid::row_t bbox_top, bbox_bottom;
+	gboolean modified, bottom;
+	gboolean invalidated_text;
+	gboolean in_scroll_region;
 
+	_vte_debug_print(VTE_DEBUG_IO,
+                         "Handler processing %" G_GSIZE_FORMAT " bytes over %" G_GSIZE_FORMAT " chunks.\n",
+                         m_input_bytes,
+                         m_incoming_queue.size());
+	_vte_debug_print (VTE_DEBUG_WORK, "(");
+
+        auto previous_screen = m_screen;
+
+        bottom = m_screen->insert_delta == (long)m_screen->scroll_delta;
+
+	/* Save the current cursor position. */
+        saved_cursor = m_screen->cursor;
+	saved_cursor_visible = m_modes_private.DEC_TEXT_CURSOR();
+        saved_cursor_style = m_cursor_style;
+
+        in_scroll_region = m_scrolling_restricted
+            && (m_screen->cursor.row >= (m_screen->insert_delta + m_scrolling_region.start))
+            && (m_screen->cursor.row <= (m_screen->insert_delta + m_scrolling_region.end));
+
+	/* We should only be called when there's data to process. */
+	g_assert(!m_incoming_queue.empty());
+
+	modified = FALSE;
+	invalidated_text = FALSE;
+
+        bbox_bottom = -G_MAXINT;
+        bbox_top = G_MAXINT;
+
+        vte::parser::Sequence seq{m_parser};
+
+        m_line_wrapped = false;
+
+        size_t bytes_processed = 0;
+
+        auto& decoder = m_converter->decoder();
+
+        while (!m_incoming_queue.empty()) {
+                auto chunk = std::move(m_incoming_queue.front());
+                m_incoming_queue.pop();
+
+                g_assert_nonnull(chunk.get());
+
+                _VTE_DEBUG_IF(VTE_DEBUG_IO) {
+                        _vte_debug_hexdump("Incoming buffer", chunk->data, chunk->len);
+                }
+
+                bytes_processed += chunk->len;
+
+                auto const* ip = chunk->data;
+                auto const* iend = chunk->data + chunk->len;
+
+                auto eos = bool{false};
+                auto flush = bool{false};
+
+        start:
+                while (ip < iend || flush) {
+                        switch (decoder.decode(&ip, flush)) {
+                        case vte::base::ICUDecoder::Result::eSomething: {
+                                auto rv = m_parser.feed(decoder.codepoint());
+                                if (G_UNLIKELY(rv < 0)) {
+#ifdef VTE_DEBUG
+                                        uint32_t c = decoder.codepoint();
+                                        char c_buf[7];
+                                        g_snprintf(c_buf, sizeof(c_buf), "%lc", c);
+                                        char const* wp_str = g_unichar_isprint(c) ? c_buf : _vte_debug_sequence_to_string(c_buf, -1);
+                                        _vte_debug_print(VTE_DEBUG_PARSER, "Parser error on U+%04X [%s]!\n",
+                                                         c, wp_str);
+#endif
+                                        break;
+                                }
+
+#ifdef VTE_DEBUG
+                                if (rv != VTE_SEQ_NONE)
+                                        g_assert((bool)seq);
+#endif
+
+                                _VTE_DEBUG_IF(VTE_DEBUG_PARSER) {
+                                        if (rv != VTE_SEQ_NONE) {
+                                                seq.print();
+                                        }
+                                }
+
+                                // FIXMEchpe this assumes that the only handler inserting
+                                // a character is GRAPHIC, which isn't true (at least ICH, REP, SUB
+                                // also do, and invalidate directly for now)...
+
+                                switch (rv) {
+                                case VTE_SEQ_GRAPHIC: {
+
+                                        bbox_top = std::min(bbox_top,
+                                                            m_screen->cursor.row);
+
+                                        // does insert_char(c, false, false)
+                                        GRAPHIC(seq);
+                                        _vte_debug_print(VTE_DEBUG_PARSER,
+                                                         "Last graphic is now U+%04X %lc\n",
+                                                         m_last_graphic_character,
+                                                         g_unichar_isprint(m_last_graphic_character) ? m_last_graphic_character : 0xfffd);
+
+                                        if (m_line_wrapped) {
+                                                m_line_wrapped = false;
+                                                /* line wrapped, correct bbox */
+                                                if (invalidated_text &&
+                                                    (m_screen->cursor.row > bbox_bottom + VTE_CELL_BBOX_SLACK ||
+                                                     m_screen->cursor.row < bbox_top - VTE_CELL_BBOX_SLACK)) {
+                                                        invalidate_rows_and_context(bbox_top, bbox_bottom);
+                                                        bbox_bottom = -G_MAXINT;
+                                                        bbox_top = G_MAXINT;
+                                                }
+                                                bbox_top = std::min(bbox_top,
+                                                                    m_screen->cursor.row);
+                                        }
+                                        /* Add the cells over which we have moved to the region
+                                         * which we need to refresh for the user. */
+                                        bbox_bottom = std::max(bbox_bottom,
+                                                               m_screen->cursor.row);
+                                        invalidated_text = TRUE;
+
+                                        /* We *don't* emit flush pending signals here. */
+                                        modified = TRUE;
+
+                                        break;
+                                }
+
+                                case VTE_SEQ_NONE:
+                                case VTE_SEQ_IGNORE:
+                                        break;
+
+                                default: {
+                                        switch (seq.command()) {
+#define _VTE_CMD(cmd)   case VTE_CMD_##cmd: cmd(seq); break;
+#define _VTE_NOP(cmd)
+#include "parser-cmd.hh"
+#undef _VTE_CMD
+#undef _VTE_NOP
+                                        default:
+                                                _vte_debug_print(VTE_DEBUG_PARSER,
+                                                                 "Unknown parser command %d\n", seq.command());
+                                                break;
+                                        }
+
+                                        m_last_graphic_character = 0;
+
+                                        modified = TRUE;
+
+                                        // FIXME m_screen may be != previous_screen, check for that!
+
+                                        gboolean new_in_scroll_region = m_scrolling_restricted
+                                                && (m_screen->cursor.row >= (m_screen->insert_delta + m_scrolling_region.start))
+                                                && (m_screen->cursor.row <= (m_screen->insert_delta + m_scrolling_region.end));
+
+                                        /* if we have moved greatly during the sequence handler, or moved
+                                         * into a scroll_region from outside it, restart the bbox.
+                                         */
+                                        if (invalidated_text &&
+                                            ((new_in_scroll_region && !in_scroll_region) ||
+                                             (m_screen->cursor.row > bbox_bottom + VTE_CELL_BBOX_SLACK ||
+                                              m_screen->cursor.row < bbox_top - VTE_CELL_BBOX_SLACK))) {
+                                                invalidate_rows_and_context(bbox_top, bbox_bottom);
+                                                invalidated_text = FALSE;
+                                                bbox_bottom = -G_MAXINT;
+                                                bbox_top = G_MAXINT;
+                                        }
+
+                                        in_scroll_region = new_in_scroll_region;
+
+                                        break;
+                                }
+                                }
+                                break;
+                        }
+                        case vte::base::ICUDecoder::Result::eNothing:
+                                flush = false;
+                                break;
+
+                        case vte::base::ICUDecoder::Result::eError:
+                                // FIXMEchpe do we need ++ip here?
+                                decoder.reset();
+                                break;
+
+                        }
+                }
+
+                if (eos) {
+                        /* Done processing the last chunk */
+                        m_eos_pending = true;
+                        break;
+                }
+
+                if (chunk->eos()) {
+                        /* On EOS, we still need to flush the decoder before we can finish */
+                        eos = flush = true;
+                        goto start;
+                }
+        }
+
+#ifdef VTE_DEBUG
+		/* Some safety checks: ensure the visible parts of the buffer
+		 * are all in the buffer. */
+		g_assert_cmpint(m_screen->insert_delta, >=, _vte_ring_delta(m_screen->row_data));
+
+		/* The cursor shouldn't be above or below the addressable
+		 * part of the display buffer. */
+                g_assert_cmpint(m_screen->cursor.row, >=, m_screen->insert_delta);
+#endif
+
+	if (modified) {
+		/* Keep the cursor on-screen if we scroll on output, or if
+		 * we're currently at the bottom of the buffer. */
+		update_insert_delta();
+		if (m_scroll_on_output || bottom) {
+			maybe_scroll_to_bottom();
+		}
+		/* Deselect the current selection if its contents are changed
+		 * by this insertion. */
+                if (!m_selection_resolved.empty()) {
+                        //FIXMEchpe: this is atrocious
+			auto selection = get_selected_text();
+			if ((selection == nullptr) ||
+			    (m_selection[VTE_SELECTION_PRIMARY] == nullptr) ||
+			    (strcmp(selection->str, m_selection[VTE_SELECTION_PRIMARY]->str) != 0)) {
+				deselect_all();
+			}
+                        if (selection)
+                                g_string_free(selection, TRUE);
+		}
+	}
+
+	if (modified || (m_screen != previous_screen)) {
+                m_ringview.invalidate();
+		/* Signal that the visible contents changed. */
+		queue_contents_changed();
+	}
+
+	emit_pending_signals();
+
+	if (invalidated_text) {
+                invalidate_rows_and_context(bbox_top, bbox_bottom);
+	}
+
+        if ((saved_cursor.col != m_screen->cursor.col) ||
+            (saved_cursor.row != m_screen->cursor.row)) {
+		/* invalidate the old and new cursor positions */
+		if (saved_cursor_visible)
+                        invalidate_row(saved_cursor.row);
+		invalidate_cursor_once();
+		check_cursor_blink();
+		/* Signal that the cursor moved. */
+		queue_cursor_moved();
+        } else if ((saved_cursor_visible != m_modes_private.DEC_TEXT_CURSOR()) ||
+                   (saved_cursor_style != m_cursor_style)) {
+                invalidate_row(saved_cursor.row);
+		check_cursor_blink();
+	}
+
+	/* Tell the input method where the cursor is. */
+        im_update_cursor();
+
+        /* After processing some data, do a hyperlink GC. The multiplier is totally arbitrary, feel free to fine tune. */
+        _vte_ring_hyperlink_maybe_gc(m_screen->row_data, bytes_processed * 8);
+
+	_vte_debug_print (VTE_DEBUG_WORK, ")");
+	_vte_debug_print (VTE_DEBUG_IO,
+                          "%" G_GSIZE_FORMAT " bytes in %" G_GSIZE_FORMAT " chunks left to process.\n",
+                          m_input_bytes,
+                          m_incoming_queue.size());
+}
+
+#endif /* WITH_ICU */
+
+bool
+Terminal::pty_io_read(int const fd,
+                      GIOCondition const condition)
+{
 	_vte_debug_print (VTE_DEBUG_WORK, ".");
+        _vte_debug_print(VTE_DEBUG_IO, "::pty_io_read condition %02x\n", condition);
 
-	/* Check for end-of-file. */
-	eof = condition & G_IO_HUP;
+        /* We need to check for EOS so that we can shut down the PTY.
+         * When we get G_IO_HUP without G_IO_IN, we can process the EOF now.
+         * However when we get G_IO_IN | G_IO_HUP, there is still data to be
+         * read in this round, and in potentially more rounds; read the data
+         * now, do *not* process the EOS (unless the read returns EIO, which
+         * does happen and appears to mean that despite G_IO_IN no data was
+         * actually available to be read, not even the cpkt header), and
+         * otherwise wait for further calls which will have G_IO_HUP (and
+         * possibly G_IO_IN again).
+         */
+        auto eos = bool{condition == G_IO_HUP};
 
-	/* Read some data in from this channel. */
+        /* There is data to read */
+	auto err = int{0};
+        auto again = bool{true};
+        vte::base::Chunk* chunk{nullptr};
 	if (condition & (G_IO_IN | G_IO_PRI)) {
-		const int fd = g_io_channel_unix_get_fd (channel);
 		guchar *bp;
 		int rem, len;
 		guint bytes, max_bytes;
@@ -4076,14 +3945,14 @@ Terminal::pty_io_read(GIOChannel *channel,
 		}
 		bytes = m_input_bytes;
 
-                vte::base::Chunk* chunk = nullptr;
                 /* If possible, try adding more data to the chunk at the back of the queue */
                 if (!m_incoming_queue.empty())
                         chunk = m_incoming_queue.back().get();
 
 		do {
-                        /* No chunk, or chunk at least ¾ full? Get a new chunk */
+                        /* No chunk, chunk sealed or at least ¾ full? Get a new chunk */
 			if (!chunk ||
+                            chunk->sealed() ||
                             chunk->len >= 3 * chunk->capacity() / 4) {
                                 m_incoming_queue.push(vte::base::Chunk::get());
 
@@ -4101,6 +3970,7 @@ Terminal::pty_io_read(GIOChannel *channel,
                                  */
                                 char pkt_header;
                                 char save = bp[-1];
+                                errno = 0;
                                 int ret = read (fd, bp - 1, rem + 1);
                                 pkt_header = bp[-1];
                                 bp[-1] = save;
@@ -4109,33 +3979,36 @@ Terminal::pty_io_read(GIOChannel *channel,
 						err = errno;
 						goto out;
 					case 0:
-						eof = TRUE;
+						eos = true;
 						goto out;
 					default:
                                                 ret--;
 
-                                                if (pkt_header & TIOCPKT_IOCTL) {
-                                                        /* We'd like to always be informed when the termios change,
-                                                         * so we can e.g. detect when no-echo is en/disabled and
-                                                         * change the cursor/input method/etc., but unfortunately
-                                                         * the kernel only sends this flag when (old or new) 'local flags'
-                                                         * include EXTPROC, which is not used often, and due to its side
-                                                         * effects, cannot be enabled by vte by default.
-                                                         *
-                                                         * FIXME: improve the kernel! see discussion in bug 755371
-                                                         * starting at comment 12
-                                                         */
-                                                        pty_termios_changed();
+                                                if (pkt_header == TIOCPKT_DATA) {
+                                                        bp += ret;
+                                                        rem -= ret;
+                                                        len += ret;
+                                                } else {
+                                                        if (pkt_header & TIOCPKT_IOCTL) {
+                                                                /* We'd like to always be informed when the termios change,
+                                                                 * so we can e.g. detect when no-echo is en/disabled and
+                                                                 * change the cursor/input method/etc., but unfortunately
+                                                                 * the kernel only sends this flag when (old or new) 'local flags'
+                                                                 * include EXTPROC, which is not used often, and due to its side
+                                                                 * effects, cannot be enabled by vte by default.
+                                                                 *
+                                                                 * FIXME: improve the kernel! see discussion in bug 755371
+                                                                 * starting at comment 12
+                                                                 */
+                                                                pty_termios_changed();
+                                                        }
+                                                        if (pkt_header & TIOCPKT_STOP) {
+                                                                pty_scroll_lock_changed(true);
+                                                        }
+                                                        if (pkt_header & TIOCPKT_START) {
+                                                                pty_scroll_lock_changed(false);
+                                                        }
                                                 }
-                                                if (pkt_header & TIOCPKT_STOP) {
-                                                        pty_scroll_lock_changed(true);
-                                                } else if (pkt_header & TIOCPKT_START) {
-                                                        pty_scroll_lock_changed(false);
-                                                }
-
-						bp += ret;
-						rem -= ret;
-						len += ret;
 						break;
 				}
 			} while (rem);
@@ -4150,15 +4023,7 @@ out:
                  */
 
 		if (!is_processing()) {
-                        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-			gdk_threads_enter ();
-                        G_GNUC_END_IGNORE_DEPRECATIONS;
-
 			add_process_timeout(this);
-
-                        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-			gdk_threads_leave ();
-                        G_GNUC_END_IGNORE_DEPRECATIONS;
 		}
 		m_pty_input_active = len != 0;
 		m_input_bytes = bytes;
@@ -4170,75 +4035,69 @@ out:
 				m_pty_input_active ? "yes" : "no");
 	}
 
+        if (condition & G_IO_ERR)
+                err = EIO;
+
 	/* Error? */
 	switch (err) {
-		case 0: /* no error */
-			break;
-		case EIO: /* Fake an EOF. */
-			eof = TRUE;
-			break;
-		case EAGAIN:
-		case EBUSY: /* do nothing */
-			break;
-		default:
-			/* Translators: %s is replaced with error message returned by strerror(). */
-			g_warning (_("Error reading from child: " "%s."),
-					g_strerror (err));
-			break;
+        case 0: /* no error */
+                break;
+        case EIO: /* EOS */
+                eos = true;
+                break;
+        case EAGAIN:
+        case EBUSY: /* do nothing */
+                break;
+        default:
+                _vte_debug_print (VTE_DEBUG_IO, "Error reading from child: %m");
+                break;
 	}
 
-	/* If we detected an eof condition, signal one. */
-	if (eof) {
-		/* potential deadlock ... */
+        if (eos) {
+		_vte_debug_print(VTE_DEBUG_IO, "got PTY EOF\n");
+
+                /* Make a note of the EOS; but do not process it since there may be data
+                 * to be processed first in the incomding queue.
+                 */
+                if (!chunk || chunk->sealed()) {
+                        m_incoming_queue.push(vte::base::Chunk::get());
+                        chunk = m_incoming_queue.back().get();
+                }
+
+                chunk->set_sealed();
+                chunk->set_eos();
+
+                /* Cancel wait timer */
+                m_child_exited_eos_wait_timer.abort();
+
+                /* Need to process the EOS */
 		if (!is_processing()) {
-                        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-			gdk_threads_enter ();
-                        G_GNUC_END_IGNORE_DEPRECATIONS;
-
-			pty_channel_eof();
-
-                        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-			gdk_threads_leave ();
-                        G_GNUC_END_IGNORE_DEPRECATIONS;
-		} else {
-			pty_channel_eof();
+			add_process_timeout(this);
 		}
 
-		again = FALSE;
-	}
+                again = false;
+        }
 
 	return again;
 }
 
 /*
  * Terminal::feed:
- * @data: (array length=length) (element-type guint8): a string in the terminal's current encoding
- * @length: the length of the string, or -1 to use the full length or a nul-terminated string
+ * @data: data
  *
- * Interprets @data as if it were data received from a child process.  This
- * can either be used to drive the terminal without a child process, or just
- * to mess with your users.
+ * Interprets @data as if it were data received from a child process.
  */
 void
-Terminal::feed(char const* data,
-                         gssize length_,
-                         bool start_processing_)
+Terminal::feed(std::string_view const& data,
+               bool start_processing_)
 {
-        g_assert(length_ == 0 || data != nullptr);
-
-        size_t length;
-	if (length_ == -1)
-		length = strlen(data);
-        else
-                length = size_t(length_);
-
-	if (length == 0)
-                return;
+        auto length = data.size();
+        auto ptr = data.data();
 
         vte::base::Chunk* chunk = nullptr;
         if (!m_incoming_queue.empty()) {
                 auto& achunk = m_incoming_queue.back();
-                if (length < achunk->remaining_capacity())
+                if (length < achunk->remaining_capacity() && !achunk->sealed())
                         chunk = achunk.get();
         }
         if (chunk == nullptr) {
@@ -4250,13 +4109,13 @@ Terminal::feed(char const* data,
         do {
                 auto rem = chunk->remaining_capacity();
                 auto len = std::min(length, rem);
-                memcpy (chunk->data + chunk->len, data, len);
+                memcpy (chunk->data + chunk->len, ptr, len);
                 chunk->len += len;
                 length -= len;
                 if (length == 0)
                         break;
 
-                data += len;
+                ptr += len;
 
                 /* Get another chunk for the remaining data */
                 m_incoming_queue.push(vte::base::Chunk::get());
@@ -4268,17 +4127,12 @@ Terminal::feed(char const* data,
 }
 
 bool
-Terminal::pty_io_write(GIOChannel *channel,
-                                 GIOCondition condition)
+Terminal::pty_io_write(int const fd,
+                       GIOCondition const condition)
 {
-	gssize count;
-	int fd;
-	gboolean leave_open;
-
-	fd = g_io_channel_unix_get_fd(channel);
-
-	count = write(fd, m_outgoing->data,
-		      _vte_byte_array_length(m_outgoing));
+        auto const count = write(fd,
+                                 m_outgoing->data,
+                                 _vte_byte_array_length(m_outgoing));
 	if (count != -1) {
 		_VTE_DEBUG_IF (VTE_DEBUG_IO) {
                         _vte_debug_hexdump("Outgoing buffer written",
@@ -4288,177 +4142,90 @@ Terminal::pty_io_write(GIOChannel *channel,
 		_vte_byte_array_consume(m_outgoing, count);
 	}
 
-	if (_vte_byte_array_length(m_outgoing) == 0) {
-		leave_open = FALSE;
-	} else {
-		leave_open = TRUE;
-	}
-
-	return leave_open;
+        /* Run again if there are more bytes to write */
+        return _vte_byte_array_length(m_outgoing) != 0;
 }
 
-/* Convert some UTF-8 data to send to the child. */
+/* Send some UTF-8 data to the child. */
 void
-Terminal::send_child(char const* data,
-                               gssize length,
-                               bool local_echo) noexcept
+Terminal::send_child(std::string_view const& data)
 {
-	gchar *cooked;
-	long cooked_length, i;
-
+        // FIXMEchpe remove
         if (!m_input_enabled)
                 return;
 
-        if (length == -1)
-                length = strlen(data);
-
-#ifdef WITH_ICONV
-        if (m_using_utf8) {
-#endif /* WITH_ICONV */
-                cooked = (char*)data;
-                cooked_length = length;
-#ifdef WITH_ICONV
-        } else {
-                if (m_outgoing_conv == ((GIConv)-1))
-                        return;
-
-                gsize icount;
-                icount = length;
-                auto ibuf = (char*)data;
-                gsize ocount = ((length + 1) * VTE_UTF8_BPC) + 1;
-                _vte_byte_array_set_minimum_size(m_conv_buffer, ocount);
-                char *obuf, *obufptr;
-                obuf = obufptr = (char*)m_conv_buffer->data;
-
-                if (_vte_conv(m_outgoing_conv, &ibuf, &icount, &obuf, &ocount) == (gsize)-1) {
-                        int errsv = errno;
-                        g_warning(_("Error (%s) converting data for child, dropping."),
-                                  g_strerror(errsv));
-                        return;
-                }
-
-                cooked = (gchar *)obufptr;
-                cooked_length = obuf - obufptr;
-        }
-#endif /* WITH_ICONV */
-
-        /* Tell observers that we're sending this to the child. */
-        if (cooked_length > 0) {
-                emit_commit(cooked, cooked_length);
-        }
-        /* Echo the text if we've been asked to do so. */
-        if ((cooked_length > 0) && local_echo) {
-                gunichar *ucs4;
-                // FIXMEchpe: if (!m_using_utf8), then cooked is NOT UTF-8 !!!
-                // So I think this should use (data, length) not (cooked, cooked_length)
-                ucs4 = g_utf8_to_ucs4(cooked, cooked_length,
-                                      NULL, NULL, NULL);
-                if (ucs4 != NULL) {
-                        int len;
-                        len = g_utf8_strlen(cooked, cooked_length);
-                        for (i = 0; i < len; i++) {
-                                insert_char(
-                                            ucs4[i],
-                                            false,
-                                            true);
-                        }
-                        g_free(ucs4);
-                }
-        }
-
         /* If there's a place for it to go, add the data to the
          * outgoing buffer. */
-        // FIXMEchpe: shouldn't require m_pty for this
-        if ((cooked_length > 0) && (m_pty != NULL)) {
-                _vte_byte_array_append(m_outgoing, cooked, cooked_length);
-                _VTE_DEBUG_IF(VTE_DEBUG_KEYBOARD) {
-                        for (i = 0; i < cooked_length; i++) {
-                                if ((((guint8) cooked[i]) < 32) ||
-                                    (((guint8) cooked[i]) > 127)) {
-                                        g_printerr(
-                                                   "Sending <%02x> "
-                                                   "to child.\n",
-                                                   cooked[i]);
-                                } else {
-                                        g_printerr(
-                                                   "Sending '%c' "
-                                                   "to child.\n",
-                                                   cooked[i]);
-                                }
-                        }
-                }
-                /* If we need to start waiting for the child pty to
-                 * become available for writing, set that up here. */
-                connect_pty_write();
-	}
+        if (!pty())
+                return;
+
+        switch (data_syntax()) {
+        case DataSyntax::eECMA48_UTF8:
+                emit_commit(data);
+                _vte_byte_array_append(m_outgoing, data.data(), data.size());
+                break;
+
+        case DataSyntax::eECMA48_PCTERM: {
+                auto converted = m_converter->convert(data);
+
+                emit_commit(converted);
+                _vte_byte_array_append(m_outgoing, converted.data(), converted.size());
+                break;
+        }
+
+        default:
+                g_assert_not_reached();
+                return;
+        }
+
+        /* If we need to start waiting for the child pty to
+         * become available for writing, set that up here. */
+        connect_pty_write();
 }
 
 /*
  * VteTerminal::feed_child:
- * @text: data to send to the child
- * @length: length of @text in bytes, or -1 if @text is NUL-terminated
+ * @str: data to send to the child
  *
- * Sends a block of UTF-8 text to the child as if it were entered by the user
+ * Sends UTF-8 text to the child as if it were entered by the user
  * at the keyboard.
+ *
+ * Does nothing if input is disabled.
  */
 void
-Terminal::feed_child(char const *text,
-                               gssize length)
+Terminal::feed_child(std::string_view const& str)
 {
-        g_assert(length == 0 || text != nullptr);
-
         if (!m_input_enabled)
                 return;
 
-	if (length == -1)
-		length = strlen(text);
-
-	if (length > 0) {
-		send_child(text, length, false);
-	}
+        send_child(str);
 }
 
 /*
  * Terminal::feed_child_binary:
  * @data: data to send to the child
- * @length: length of @data
  *
  * Sends a block of binary data to the child.
+ *
+ * Does nothing if input is disabled.
  */
 void
-Terminal::feed_child_binary(guint8 const* data,
-                                      gsize length)
+Terminal::feed_child_binary(std::string_view const& data)
 {
-        g_assert(length == 0 || data != nullptr);
-
         if (!m_input_enabled)
                 return;
 
-	/* Tell observers that we're sending this to the child. */
-	if (length > 0) {
-		emit_commit((char const*)data, length);
+        /* If there's a place for it to go, add the data to the
+         * outgoing buffer. */
+        if (!pty())
+                return;
 
-		/* If there's a place for it to go, add the data to the
-		 * outgoing buffer. */
-		if (m_pty != NULL) {
-			_vte_byte_array_append(m_outgoing,
-					   data, length);
-			/* If we need to start waiting for the child pty to
-			 * become available for writing, set that up here. */
-			connect_pty_write();
-		}
-	}
-}
+        emit_commit(data);
+        _vte_byte_array_append(m_outgoing, data.data(), data.size());
 
-void
-Terminal::feed_child_using_modes(char const* data,
-                                           gssize length)
-{
-	if (length == -1)
-		length = strlen(data);
-
-	if (length > 0)
-		send_child(data, length, !m_modes_ecma.SRM());
+        /* If we need to start waiting for the child pty to
+         * become available for writing, set that up here. */
+        connect_pty_write();
 }
 
 void
@@ -4469,7 +4236,7 @@ Terminal::send(vte::parser::u8SequenceBuilder const& builder,
 {
         std::string str;
         builder.to_string(str, c1, -1, introducer, st);
-        feed_child(str.data(), str.size());
+        feed_child(str);
 }
 
 void
@@ -4558,11 +4325,15 @@ Terminal::reply(vte::parser::Sequence const& seq,
 }
 
 void
-Terminal::im_commit(char const* text)
+Terminal::im_commit(std::string_view const& str)
 {
-	_vte_debug_print(VTE_DEBUG_EVENTS,
-			"Input method committed `%s'.\n", text);
-	feed_child_using_modes(text, -1);
+        if (!m_input_enabled)
+                return;
+
+        _vte_debug_print(VTE_DEBUG_EVENTS,
+                         "Input method committed `%s'.\n", std::string{str}.c_str());
+        send_child(str);
+
 	/* Committed text was committed because the user pressed a key, so
 	 * we need to obey the scroll-on-keystroke setting. */
         if (m_scroll_on_keystroke && m_input_enabled) {
@@ -4582,16 +4353,13 @@ Terminal::im_preedit_reset() noexcept
         m_im_preedit.clear();
         m_im_preedit.shrink_to_fit();
         m_im_preedit_cursor = 0;
-        if (m_im_preedit_attrs != nullptr) {
-                pango_attr_list_unref(m_im_preedit_attrs);
-                m_im_preedit_attrs = nullptr;
-        }
+        m_im_preedit_attrs.reset();
 }
 
 void
-Terminal::im_preedit_changed(char const* str,
+Terminal::im_preedit_changed(std::string_view const& str,
                              int cursorpos,
-                             PangoAttrList* attrs) noexcept
+                             pango_attr_list_unique_type&& attrs) noexcept
 {
 	/* Queue the area where the current preedit string is being displayed
 	 * for repainting. */
@@ -4599,7 +4367,7 @@ Terminal::im_preedit_changed(char const* str,
 
         im_preedit_reset();
 	m_im_preedit = str;
-        m_im_preedit_attrs = attrs;
+        m_im_preedit_attrs = std::move(attrs);
         m_im_preedit_cursor = cursorpos;
 
         /* Invalidate again with the new cursor position */
@@ -4642,7 +4410,7 @@ Terminal::im_update_cursor()
 void
 Terminal::widget_style_updated()
 {
-        set_font_desc(m_unscaled_font_desc);
+        set_font_desc(m_unscaled_font_desc.get());
 
         auto context = gtk_widget_get_style_context(m_widget);
         GtkBorder new_padding;
@@ -4677,25 +4445,20 @@ Terminal::widget_style_updated()
 void
 Terminal::add_cursor_timeout()
 {
-	if (m_cursor_blink_tag)
+	if (m_cursor_blink_timer)
 		return; /* already added */
 
 	m_cursor_blink_time = 0;
-	m_cursor_blink_tag = g_timeout_add_full(G_PRIORITY_LOW,
-                                                m_cursor_blink_cycle,
-                                                (GSourceFunc)invalidate_cursor_periodic_cb,
-                                                this,
-                                                NULL);
+        m_cursor_blink_timer.schedule(m_cursor_blink_cycle, vte::glib::Timer::Priority::eLOW);
 }
 
 void
 Terminal::remove_cursor_timeout()
 {
-	if (m_cursor_blink_tag == 0)
+	if (!m_cursor_blink_timer)
 		return; /* already removed */
 
-	g_source_remove(m_cursor_blink_tag);
-	m_cursor_blink_tag = 0;
+        m_cursor_blink_timer.abort();
         if (!m_cursor_blink_state) {
                 invalidate_cursor_once();
                 m_cursor_blink_state = true;
@@ -4712,16 +4475,6 @@ Terminal::check_cursor_blink()
 		add_cursor_timeout();
 	else
 		remove_cursor_timeout();
-}
-
-void
-Terminal::remove_text_blink_timeout()
-{
-        if (m_text_blink_tag == 0)
-                return;
-
-        g_source_remove (m_text_blink_tag);
-        m_text_blink_tag = 0;
 }
 
 void
@@ -4792,8 +4545,7 @@ bool
 Terminal::widget_key_press(GdkEventKey *event)
 {
 	char *normal = NULL;
-	gssize normal_length = 0;
-	int i;
+	gsize normal_length = 0;
 	struct termios tio;
 	gboolean scrolled = FALSE, steal = FALSE, modifier = FALSE, handled,
 		 suppress_meta_esc = FALSE, add_modifiers = FALSE;
@@ -4809,7 +4561,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 		read_modifiers((GdkEvent*)event);
 
                 // FIXMEchpe?
-		if (m_cursor_blink_tag != 0) {
+		if (m_cursor_blink_timer) {
 			remove_cursor_timeout();
 			add_cursor_timeout();
 		}
@@ -4931,38 +4683,38 @@ Terminal::widget_key_press(GdkEventKey *event)
 		switch (keyval) {
 		case GDK_KEY_BackSpace:
 			switch (m_backspace_binding) {
-			case VTE_ERASE_ASCII_BACKSPACE:
+			case EraseMode::eASCII_BACKSPACE:
 				normal = g_strdup("");
 				normal_length = 1;
 				suppress_meta_esc = FALSE;
 				break;
-			case VTE_ERASE_ASCII_DELETE:
+			case EraseMode::eASCII_DELETE:
 				normal = g_strdup("");
 				normal_length = 1;
 				suppress_meta_esc = FALSE;
 				break;
-			case VTE_ERASE_DELETE_SEQUENCE:
+			case EraseMode::eDELETE_SEQUENCE:
                                 normal = g_strdup("\e[3~");
                                 normal_length = 4;
                                 add_modifiers = TRUE;
 				suppress_meta_esc = TRUE;
 				break;
-			case VTE_ERASE_TTY:
-				if (m_pty != nullptr &&
-				    tcgetattr(vte_pty_get_fd(m_pty), &tio) != -1)
+			case EraseMode::eTTY:
+				if (pty() &&
+				    tcgetattr(pty()->fd(), &tio) != -1)
 				{
 					normal = g_strdup_printf("%c", tio.c_cc[VERASE]);
 					normal_length = 1;
 				}
 				suppress_meta_esc = FALSE;
 				break;
-			case VTE_ERASE_AUTO:
+			case EraseMode::eAUTO:
 			default:
 #ifndef _POSIX_VDISABLE
 #define _POSIX_VDISABLE '\0'
 #endif
-				if (m_pty != nullptr &&
-				    tcgetattr(vte_pty_get_fd(m_pty), &tio) != -1 &&
+				if (pty() &&
+				    tcgetattr(pty()->fd(), &tio) != -1 &&
 				    tio.c_cc[VERASE] != _POSIX_VDISABLE)
 				{
 					normal = g_strdup_printf("%c", tio.c_cc[VERASE]);
@@ -4989,25 +4741,25 @@ Terminal::widget_key_press(GdkEventKey *event)
 		case GDK_KEY_KP_Delete:
 		case GDK_KEY_Delete:
 			switch (m_delete_binding) {
-			case VTE_ERASE_ASCII_BACKSPACE:
+			case EraseMode::eASCII_BACKSPACE:
 				normal = g_strdup("\010");
 				normal_length = 1;
 				break;
-			case VTE_ERASE_ASCII_DELETE:
+			case EraseMode::eASCII_DELETE:
 				normal = g_strdup("\177");
 				normal_length = 1;
 				break;
-			case VTE_ERASE_TTY:
-				if (m_pty != nullptr &&
-				    tcgetattr(vte_pty_get_fd(m_pty), &tio) != -1)
+			case EraseMode::eTTY:
+				if (pty() &&
+				    tcgetattr(pty()->fd(), &tio) != -1)
 				{
 					normal = g_strdup_printf("%c", tio.c_cc[VERASE]);
 					normal_length = 1;
 				}
 				suppress_meta_esc = FALSE;
 				break;
-			case VTE_ERASE_DELETE_SEQUENCE:
-			case VTE_ERASE_AUTO:
+			case EraseMode::eDELETE_SEQUENCE:
+			case EraseMode::eAUTO:
 			default:
                                 normal = g_strdup("\e[3~");
                                 normal_length = 4;
@@ -5206,7 +4958,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 			    (m_modifiers & GDK_CONTROL_MASK)) {
 				/* Replace characters which have "control"
 				 * counterparts with those counterparts. */
-				for (i = 0; i < normal_length; i++) {
+				for (size_t i = 0; i < normal_length; i++) {
 					if ((((guint8)normal[i]) >= 0x40) &&
 					    (((guint8)normal[i]) <  0x80)) {
 						normal[i] &= (~(0x60));
@@ -5237,7 +4989,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 				feed_child(_VTE_CAP_ESC, 1);
 			}
 			if (normal_length > 0) {
-				feed_child_using_modes(normal, normal_length);
+				send_child({normal, normal_length});
 			}
 			g_free(normal);
 		}
@@ -5261,15 +5013,6 @@ Terminal::widget_key_release(GdkEventKey *event)
                 return true;
 
         return false;
-}
-
-static int
-compare_unichar_p(const void *u1p,
-                  const void *u2p)
-{
-        const char32_t u1 = *(char32_t*)u1p;
-        const char32_t u2 = *(char32_t*)u2p;
-        return u1 < u2 ? -1 : u1 > u2 ? 1 : 0;
 }
 
 static const guint8 word_char_by_category[] = {
@@ -5322,11 +5065,7 @@ Terminal::is_word_char(gunichar c) const
                 return v == 1;
 
         /* Do we have an exception? */
-        return bsearch(&c,
-                       m_word_char_exceptions.data(),
-                       m_word_char_exceptions.size(),
-                       sizeof(std::u32string::value_type),
-                       compare_unichar_p) != nullptr;
+        return std::find(std::begin(m_word_char_exceptions), std::end(m_word_char_exceptions), char32_t(c)) != std::end(m_word_char_exceptions);
 }
 
 /* Check if the characters in the two given locations are in the same class
@@ -5422,7 +5161,7 @@ Terminal::resolve_selection_endpoint(vte::grid::halfcoords const& rowcolhalf, bo
                 col = std::clamp (col, 0L, m_column_count);
         } else {
                 switch (m_selection_type) {
-                case selection_type_char:
+                case SelectionType::eCHAR:
                         /* Find the nearest actual character boundary, taking CJKs and TABs into account.
                          * If at least halfway through the first unused cell, or over the right margin
                          * then wrap to the beginning of the next line.
@@ -5470,7 +5209,7 @@ Terminal::resolve_selection_endpoint(vte::grid::halfcoords const& rowcolhalf, bo
                         }
                         break;
 
-                case selection_type_word:
+                case SelectionType::eWORD:
                         /* Initialization for the cumbersome cases where the click didn't occur over an actual used cell. */
                         rowdata = find_row_data(row);
                         if (col < 0) {
@@ -5599,7 +5338,7 @@ Terminal::resolve_selection_endpoint(vte::grid::halfcoords const& rowcolhalf, bo
                         }
                         break;
 
-                case selection_type_line:
+                case SelectionType::eLINE:
                         if (!after) {
                                 /* Back up as far as we can go. */
                                 while (row > 0 &&
@@ -5804,11 +5543,11 @@ Terminal::widget_paste_received(char const* text)
         bool const bracketed_paste = m_modes_private.XTERM_READLINE_BRACKETED_PASTE();
         // FIXMEchpe can we not hardcode C0 controls here?
         if (bracketed_paste)
-                feed_child("\e[200~", -1);
+                feed_child("\e[200~"sv);
         // FIXMEchpe add a way to avoid the extra string copy done here
         feed_child(paste, p - paste);
         if (bracketed_paste)
-                feed_child("\e[201~", -1);
+                feed_child("\e[201~"sv);
         g_free(paste);
 }
 
@@ -5819,8 +5558,6 @@ Terminal::feed_mouse_event(vte::grid::coords const& rowcol /* confined */,
                                      bool is_release)
 {
 	unsigned char cb = 0;
-	char buf[LINE_MAX];
-	gint len = 0;
 
         /* Don't send events on scrollback contents: bug 755187. */
         if (grid_coords_in_scrollback(rowcol))
@@ -5859,7 +5596,7 @@ Terminal::feed_mouse_event(vte::grid::coords const& rowcol /* confined */,
 	}
 
 	/* Encode the modifiers. */
-        if (m_mouse_tracking_mode >= MOUSE_TRACKING_SEND_XY_ON_BUTTON) {
+        if (m_mouse_tracking_mode >= MouseTrackingMode::eSEND_XY_ON_BUTTON) {
                 if (m_modifiers & GDK_SHIFT_MASK) {
                         cb |= 4;
                 }
@@ -5882,15 +5619,13 @@ Terminal::feed_mouse_event(vte::grid::coords const& rowcol /* confined */,
                 send(is_release ? VTE_REPLY_XTERM_MOUSE_EXT_SGR_REPORT_BUTTON_RELEASE
                                 : VTE_REPLY_XTERM_MOUSE_EXT_SGR_REPORT_BUTTON_PRESS,
                      {cb, (int)cx, (int)cy});
-	} else if (m_modes_private.URXVT_MOUSE_EXT()) {
-		/* urxvt's extended mode (1015) */
-                send(VTE_REPLY_URXVT_MOUSE_EXT_REPORT, {32 + cb, (int)cx, (int)cy});
 	} else if (cx <= 223 && cy <= 223) {
 		/* legacy mode */
-		len = g_snprintf(buf, sizeof(buf), _VTE_CAP_CSI "M%c%c%c", 32 + cb, 32 + (guchar)cx, 32 + (guchar)cy);
+                char buf[8];
+                size_t len = g_snprintf(buf, sizeof(buf), _VTE_CAP_CSI "M%c%c%c", 32 + cb, 32 + (guchar)cx, 32 + (guchar)cy);
 
                 /* Send event direct to the child, this is binary not text data */
-                feed_child_binary((guint8*) buf, len);
+                feed_child_binary({buf, len});
 	}
 
         return true;
@@ -5935,12 +5670,12 @@ Terminal::maybe_send_mouse_button(vte::grid::coords const& unconfined_rowcol,
 {
 	switch (event_type) {
 	case GDK_BUTTON_PRESS:
-		if (m_mouse_tracking_mode < MOUSE_TRACKING_SEND_XY_ON_CLICK) {
+		if (m_mouse_tracking_mode < MouseTrackingMode::eSEND_XY_ON_CLICK) {
 			return false;
 		}
 		break;
 	case GDK_BUTTON_RELEASE: {
-		if (m_mouse_tracking_mode < MOUSE_TRACKING_SEND_XY_ON_BUTTON) {
+		if (m_mouse_tracking_mode < MouseTrackingMode::eSEND_XY_ON_BUTTON) {
 			return false;
 		}
 		break;
@@ -5979,10 +5714,10 @@ Terminal::maybe_send_mouse_drag(vte::grid::coords const& unconfined_rowcol,
 	/* First determine if we even want to send notification. */
 	switch (event_type) {
 	case GDK_MOTION_NOTIFY:
-		if (m_mouse_tracking_mode < MOUSE_TRACKING_CELL_MOTION_TRACKING)
+		if (m_mouse_tracking_mode < MouseTrackingMode::eCELL_MOTION_TRACKING)
 			return false;
 
-		if (m_mouse_tracking_mode < MOUSE_TRACKING_ALL_MOTION_TRACKING) {
+		if (m_mouse_tracking_mode < MouseTrackingMode::eALL_MOTION_TRACKING) {
 
                         if (m_mouse_pressed_buttons == 0) {
 				return false;
@@ -6150,7 +5885,7 @@ Terminal::hyperlink_hilite_update()
 
         /* Underlining hyperlinks has precedence over regex matches. So when the hovered hyperlink changes,
          * the regex match might need to become or stop being underlined. */
-        if (m_match != nullptr)
+        if (regex_match_has_current())
                 invalidate_match_span();
 
         apply_mouse_cursor();
@@ -6166,16 +5901,14 @@ Terminal::hyperlink_hilite_update()
 void
 Terminal::match_hilite_clear()
 {
-        if (m_match != nullptr)
+        if (regex_match_has_current())
                 invalidate_match_span();
 
         m_match_span.clear();
-        m_match_tag = -1;
+        m_match_current = nullptr;
 
-	if (m_match != nullptr) {
-		g_free (m_match);
-		m_match = nullptr;
-	}
+        g_free(m_match);
+        m_match = nullptr;
 }
 
 /* This is only used by the dingu matching code, so no need to extend the area. */
@@ -6220,7 +5953,7 @@ Terminal::match_hilite_update()
                                !(m_mouse_autohide && m_mouse_cursor_autohidden) &&
                                !m_selecting;
         if (!do_check_hilite) {
-                if (m_match != nullptr)
+                if (regex_match_has_current())
                          match_hilite_clear();
                 return;
         }
@@ -6237,7 +5970,7 @@ Terminal::match_hilite_update()
 	gsize start, end;
         auto new_match = match_check_internal(col,
                                               row,
-                                              &m_match_tag,
+                                              &m_match_current,
                                               &start,
                                               &end);
 
@@ -6975,10 +6708,10 @@ Terminal::confine_coordinates(long *xp,
  */
 void
 Terminal::start_selection (vte::view::coords const& pos,
-                           enum vte_selection_type type)
+                           SelectionType type)
 {
 	if (m_selection_block_mode)
-		type = selection_type_char;
+		type = SelectionType::eCHAR;
 
         /* Need to ensure the ringview is updated. */
         ringview_update();
@@ -7050,24 +6783,14 @@ Terminal::select_all()
 	invalidate_all();
 }
 
-/* Autoscroll a bit. */
-static gboolean
-vte_terminal_autoscroll_cb(vte::terminal::Terminal* that)
-{
-        return that->autoscroll() ? G_SOURCE_CONTINUE : G_SOURCE_REMOVE;
-}
-
-/*
- * Terminal::autoscroll():
- *
- * Returns: %true to continue autoscrolling, %false to stop
- */
 bool
-Terminal::autoscroll()
+Terminal::mouse_autoscroll_timer_callback() noexcept
 {
 	bool extend = false;
 	long x, y, xmax, ymax;
 	glong adj;
+
+        auto again = bool{true};
 
 	/* Provide an immediate effect for mouse wigglers. */
 	if (m_mouse_last_position.y < 0) {
@@ -7108,35 +6831,20 @@ Terminal::autoscroll()
                 modify_selection(vte::view::coords(x, y));
 	} else {
 		/* Stop autoscrolling. */
-		m_mouse_autoscroll_tag = 0;
+                again = false;
 	}
-	return (m_mouse_autoscroll_tag != 0);
+	return again;
 }
 
 /* Start autoscroll. */
 void
 Terminal::start_autoscroll()
 {
-	if (m_mouse_autoscroll_tag != 0)
+	if (m_mouse_autoscroll_timer)
                 return;
 
-        m_mouse_autoscroll_tag =
-                g_timeout_add_full(G_PRIORITY_LOW,
-                                   666 / m_row_count, // FIXME WTF?
-                                   (GSourceFunc)vte_terminal_autoscroll_cb,
-                                   this,
-                                   NULL);// FIXME make sure m_mouse_autoscroll_tag is nulled!
-}
-
-/* Stop autoscroll. */
-void
-Terminal::stop_autoscroll()
-{
-	if (m_mouse_autoscroll_tag == 0)
-                return;
-
-        g_source_remove(m_mouse_autoscroll_tag);
-        m_mouse_autoscroll_tag = 0;
+        m_mouse_autoscroll_timer.schedule(666 / m_row_count, // FIXME WTF?
+                                          vte::glib::Timer::Priority::eLOW);
 }
 
 bool
@@ -7167,7 +6875,7 @@ Terminal::widget_motion_notify(GdkEventMotion *event)
 				return true;
 
                         start_selection(vte::view::coords(m_mouse_last_position.x, m_mouse_last_position.y),
-                                        selection_type_char);
+                                        SelectionType::eCHAR);
 		}
 
 		if (m_selecting &&
@@ -7179,9 +6887,7 @@ Terminal::widget_motion_notify(GdkEventMotion *event)
 			if (pos.y < 0 || pos.y >= m_view_usable_extents.height()) {
 				/* Give mouse wigglers something. */
                                 stop_autoscroll();
-				autoscroll();
-				/* Start a timed autoscroll if we're not doing it
-				 * already. */
+				mouse_autoscroll_timer_callback();
 				start_autoscroll();
 			}
 
@@ -7239,7 +6945,7 @@ Terminal::widget_button_press(GdkEventButton *event)
 
 			/* If we're in event mode, and the user held down the
 			 * shift key, we start selecting. */
-			if (m_mouse_tracking_mode) {
+			if (m_mouse_tracking_mode != MouseTrackingMode::eNONE) {
 				if (m_modifiers & GDK_SHIFT_MASK) {
 					start_selecting = TRUE;
 				}
@@ -7273,7 +6979,7 @@ Terminal::widget_button_press(GdkEventButton *event)
 		 * to the app. */
 		case 2:
 			if ((m_modifiers & GDK_SHIFT_MASK) ||
-			    !m_mouse_tracking_mode) {
+			    m_mouse_tracking_mode == MouseTrackingMode::eNONE) {
                                 gboolean do_paste;
 
                                 g_object_get (gtk_widget_get_settings(m_widget),
@@ -7309,12 +7015,12 @@ Terminal::widget_button_press(GdkEventButton *event)
 		case 1:
                         if (m_will_select_after_threshold) {
                                 start_selection(pos,
-                                                selection_type_char);
+                                                SelectionType::eCHAR);
 				handled = true;
 			}
                         if ((m_mouse_handled_buttons & 1) != 0) {
                                 start_selection(pos,
-                                                selection_type_word);
+                                                SelectionType::eWORD);
 				handled = true;
 			}
 			break;
@@ -7333,7 +7039,7 @@ Terminal::widget_button_press(GdkEventButton *event)
 		case 1:
                         if ((m_mouse_handled_buttons & 1) != 0) {
                                 start_selection(pos,
-                                                selection_type_line);
+                                                SelectionType::eLINE);
 				handled = true;
 			}
 			break;
@@ -7434,8 +7140,8 @@ Terminal::widget_focus_in(GdkEventFocus *event)
                 /* If blinking gets enabled now, do a full repaint.
                  * If blinking gets disabled, only repaint if there's blinking stuff present
                  * (we could further optimize by checking its current phase). */
-                if (m_text_blink_mode == VTE_TEXT_BLINK_FOCUSED ||
-                    (m_text_blink_mode == VTE_TEXT_BLINK_UNFOCUSED && m_text_blink_tag != 0)) {
+                if (m_text_blink_mode == TextBlinkMode::eFOCUSED ||
+                    (m_text_blink_mode == TextBlinkMode::eUNFOCUSED && m_text_blink_timer)) {
                         invalidate_all();
                 }
 
@@ -7465,8 +7171,8 @@ Terminal::widget_focus_out(GdkEventFocus *event)
                 /* If blinking gets enabled now, do a full repaint.
                  * If blinking gets disabled, only repaint if there's blinking stuff present
                  * (we could further optimize by checking its current phase). */
-                if (m_text_blink_mode == VTE_TEXT_BLINK_UNFOCUSED ||
-                    (m_text_blink_mode == VTE_TEXT_BLINK_FOCUSED && m_text_blink_tag != 0)) {
+                if (m_text_blink_mode == TextBlinkMode::eUNFOCUSED ||
+                    (m_text_blink_mode == TextBlinkMode::eFOCUSED && m_text_blink_timer)) {
                         invalidate_all();
                 }
 
@@ -7613,16 +7319,16 @@ Terminal::ensure_font()
 	if (m_draw != NULL) {
 		/* Load default fonts, if no fonts have been loaded. */
 		if (!m_has_fonts) {
-			set_font_desc(m_unscaled_font_desc);
+			set_font_desc(m_unscaled_font_desc.get());
 		}
 		if (m_fontdirty) {
                         int cell_width, cell_height;
                         int char_ascent, char_descent;
                         GtkBorder char_spacing;
-			m_fontdirty = FALSE;
+			m_fontdirty = false;
 			_vte_draw_set_text_font (m_draw,
                                                  m_widget,
-                                                 m_fontdesc,
+                                                 m_fontdesc.get(),
                                                  m_cell_width_scale,
                                                  m_cell_height_scale);
 			_vte_draw_get_text_metrics (m_draw,
@@ -7640,10 +7346,10 @@ void
 Terminal::update_font()
 {
         /* We'll get called again later */
-        if (m_unscaled_font_desc == nullptr)
+        if (!m_unscaled_font_desc)
                 return;
 
-        auto desc = pango_font_description_copy(m_unscaled_font_desc);
+        auto desc = pango_font_description_copy(m_unscaled_font_desc.get());
 
         double size = pango_font_description_get_size(desc);
         if (pango_font_description_get_size_is_absolute(desc)) {
@@ -7652,13 +7358,9 @@ Terminal::update_font()
                 pango_font_description_set_size(desc, m_font_scale * size);
         }
 
-        if (m_fontdesc) {
-                pango_font_description_free(m_fontdesc);
-        }
-        m_fontdesc = desc;
-
-        m_fontdirty = TRUE;
-        m_has_fonts = TRUE;
+        m_fontdesc = {desc, &pango_font_description_free};
+        m_fontdirty = true;
+        m_has_fonts = true;
 
         /* Set the drawing font. */
         if (widget_realized()) {
@@ -7704,8 +7406,8 @@ Terminal::set_font_desc(PangoFontDescription const* font_desc)
 				"Using default monospace font.\n");
 	}
 
-        bool same_desc = m_unscaled_font_desc &&
-                pango_font_description_equal(m_unscaled_font_desc, desc);
+        bool const same_desc = m_unscaled_font_desc &&
+                pango_font_description_equal(m_unscaled_font_desc.get(), desc);
 
 	/* Note that we proceed to recreating the font even if the description
 	 * are the same.  This is because maybe screen
@@ -7713,13 +7415,7 @@ Terminal::set_font_desc(PangoFontDescription const* font_desc)
 	 * detected at font creation time and respected.
 	 */
 
-	/* Free the old font description and save the new one. */
-	if (m_unscaled_font_desc != nullptr) {
-		pango_font_description_free(m_unscaled_font_desc);
-	}
-
-        m_unscaled_font_desc = desc /* adopted */;
-
+        m_unscaled_font_desc = {desc, &pango_font_description_free};
         update_font();
 
         return !same_desc;
@@ -7747,7 +7443,7 @@ Terminal::set_cell_width_scale(double scale)
 
         m_cell_width_scale = scale;
         /* Set the drawing font. */
-        m_fontdirty = TRUE;
+        m_fontdirty = true;
         if (widget_realized()) {
                 ensure_font();
         }
@@ -7764,7 +7460,7 @@ Terminal::set_cell_height_scale(double scale)
 
         m_cell_height_scale = scale;
         /* Set the drawing font. */
-        m_fontdirty = TRUE;
+        m_fontdirty = true;
         if (widget_realized()) {
                 ensure_font();
         }
@@ -7776,11 +7472,11 @@ Terminal::set_cell_height_scale(double scale)
 void
 Terminal::refresh_size()
 {
-        if (!m_pty)
+        if (!pty())
                 return;
 
 	int rows, columns;
-        if (!vte_pty_get_size(m_pty, &rows, &columns, nullptr)) {
+        if (!pty()->get_size(&rows, &columns)) {
                 /* Error reading PTY size, use defaults */
                 rows = VTE_ROWS;
                 columns = VTE_COLUMNS;
@@ -7948,16 +7644,12 @@ Terminal::set_size(long columns,
 	old_rows = m_row_count;
 	old_columns = m_column_count;
 
-	if (m_pty != NULL) {
-                GError *error = NULL;
-
+	if (pty()) {
 		/* Try to set the terminal size, and read it back,
 		 * in case something went awry.
                  */
-		if (!vte_pty_set_size(m_pty, rows, columns, &error)) {
-			g_warning("%s\n", error->message);
-                        g_error_free(error);
-		}
+		if (!pty()->set_size(rows, columns))
+			g_warning("Failed to set PTY size: %m\n");
 		refresh_size();
 	} else {
 		m_row_count = rows;
@@ -8003,7 +7695,7 @@ void
 Terminal::vadjustment_value_changed()
 {
 	/* Read the new adjustment value and save the difference. */
-	double adj = gtk_adjustment_get_value(m_vadjustment);
+        auto const adj = gtk_adjustment_get_value(m_vadjustment.get());
 	double dy = adj - m_screen->scroll_delta;
 	m_screen->scroll_delta = adj;
 
@@ -8025,44 +7717,27 @@ Terminal::vadjustment_value_changed()
 }
 
 void
-Terminal::widget_set_hadjustment(GtkAdjustment *adjustment)
+Terminal::widget_set_vadjustment(vte::glib::RefPtr<GtkAdjustment>&& adjustment)
 {
-  if (adjustment == m_hadjustment)
-    return;
+        if (adjustment && adjustment == m_vadjustment)
+                return;
+        if (!adjustment && m_vadjustment)
+                return;
 
-  if (m_hadjustment)
-    g_object_unref (m_hadjustment);
-
-  m_hadjustment = adjustment ? (GtkAdjustment *)g_object_ref_sink(adjustment) : nullptr;
-}
-
-void
-Terminal::widget_set_vadjustment(GtkAdjustment *adjustment)
-{
-	if (adjustment != nullptr && adjustment == m_vadjustment)
-		return;
-	if (adjustment == nullptr && m_vadjustment != nullptr)
-		return;
-
-	if (adjustment == nullptr)
-		adjustment = GTK_ADJUSTMENT(gtk_adjustment_new(0, 0, 0, 0, 0, 0));
-
-	/* Add a reference to the new adjustment object. */
-	g_object_ref_sink(adjustment);
-	/* Get rid of the old adjustment object. */
-	if (m_vadjustment != nullptr) {
+        if (m_vadjustment) {
 		/* Disconnect our signal handlers from this object. */
-		g_signal_handlers_disconnect_by_func(m_vadjustment,
+                g_signal_handlers_disconnect_by_func(m_vadjustment.get(),
 						     (void*)vte_terminal_vadjustment_value_changed_cb,
 						     this);
-		g_object_unref(m_vadjustment);
 	}
 
-	/* Set the new adjustment object. */
-	m_vadjustment = adjustment;
+        if (adjustment)
+                m_vadjustment = std::move(adjustment);
+        else
+                m_vadjustment = vte::glib::make_ref_sink(GTK_ADJUSTMENT(gtk_adjustment_new(0, 0, 0, 0, 0, 0)));
 
 	/* We care about the offset, not the top or bottom. */
-	g_signal_connect_swapped(m_vadjustment,
+        g_signal_connect_swapped(m_vadjustment.get(),
 				 "value-changed",
 				 G_CALLBACK(vte_terminal_vadjustment_value_changed_cb),
 				 this);
@@ -8073,12 +7748,12 @@ Terminal::Terminal(vte::platform::Widget* w,
         m_real_widget(w),
         m_terminal(t),
         m_widget(&t->widget),
-        m_row_count(VTE_ROWS),
-        m_column_count(VTE_COLUMNS),
         m_normal_screen(VTE_SCROLLBACK_INIT, true),
         m_alternate_screen(VTE_ROWS, false),
         m_screen(&m_normal_screen)
 {
+	widget_set_vadjustment({});
+
         /* Inits allocation to 1x1 @ -1,-1 */
         cairo_rectangle_int_t allocation;
         gtk_widget_get_allocation(m_widget, &allocation);
@@ -8089,31 +7764,15 @@ Terminal::Terminal(vte::platform::Widget* w,
 
 	/* NOTE! We allocated zeroed memory, just fill in non-zero stuff. */
 
-	gtk_widget_set_can_focus(m_widget, TRUE);
-
-	/* We do our own redrawing. */
-        // FIXMEchpe still necessary?
-	gtk_widget_set_redraw_on_allocate(m_widget, FALSE);
-
-        m_invalidated_all = false;
         // FIXMEegmont make this store row indices only, maybe convert to a bitmap
         m_update_rects = g_array_sized_new(FALSE /* zero terminated */,
                                            FALSE /* clear */,
                                            sizeof(cairo_rectangle_int_t),
                                            32 /* preallocated size */);
 
-	/* Set an adjustment for the application to use to control scrolling. */
-        m_vadjustment = nullptr;
-        m_hadjustment = nullptr;
-
-        /* GtkScrollable */
-        m_hscroll_policy = GTK_SCROLL_NATURAL;
-        m_vscroll_policy = GTK_SCROLL_NATURAL;
-
-        widget_set_hadjustment(nullptr);
-	widget_set_vadjustment(nullptr);
-
 	/* Set up dummy metrics, value != 0 to avoid division by 0 */
+        // FIXMEchpe this is wrong. These values must not be used before
+        // the view has been set up, so if they are, that's a bug
 	m_cell_width = 1;
 	m_cell_height = 1;
 	m_char_ascent = 1;
@@ -8121,24 +7780,13 @@ Terminal::Terminal(vte::platform::Widget* w,
 	m_char_padding = {0, 0, 0, 0};
 	m_line_thickness = 1;
 	m_underline_position = 1;
-        m_underline_thickness = 1;
         m_double_underline_position = 1;
-        m_double_underline_thickness = 1;
         m_undercurl_position = 1.;
-        m_undercurl_thickness = 1.;
 	m_strikethrough_position = 1;
-        m_strikethrough_thickness = 1;
         m_overline_position = 1;
-        m_overline_thickness = 1;
         m_regex_underline_position = 1;
-        m_regex_underline_thickness = 1;
 
         reset_default_attributes(true);
-
-        /* Initialize charset modes. */
-        m_character_replacements[0] = VTE_CHARACTER_REPLACEMENT_NONE;
-        m_character_replacements[1] = VTE_CHARACTER_REPLACEMENT_NONE;
-        m_character_replacement = &m_character_replacements[0];
 
 	/* Set up the desired palette. */
 	set_colors_default();
@@ -8146,29 +7794,13 @@ Terminal::Terminal(vte::platform::Widget* w,
 		m_palette[i].sources[VTE_COLOR_SOURCE_ESCAPE].is_set = FALSE;
 
 	/* Set up I/O encodings. */
-        g_assert_true(m_using_utf8);
-        m_utf8_ambiguous_width = VTE_DEFAULT_UTF8_AMBIGUOUS_WIDTH;
-	m_max_input_bytes = VTE_MAX_INPUT_READ;
-	m_cursor_blink_tag = 0;
-        m_text_blink_tag = 0;
 	m_outgoing = _vte_byte_array_new();
-        m_last_graphic_character = 0;
-
-#ifdef WITH_ICONV
-        m_incoming_leftover = _vte_byte_array_new();
-	m_conv_buffer = _vte_byte_array_new();
-#endif
 
 	/* Setting the terminal type and size requires the PTY master to
 	 * be set up properly first. */
-        m_pty = nullptr;
         set_size(VTE_COLUMNS, VTE_ROWS);
-	m_pty_input_source = 0;
-	m_pty_output_source = 0;
 
-	/* Scrolling options. */
-	m_scroll_on_keystroke = TRUE;
-        m_scrollback_lines = -1; /* force update in vte_terminal_set_scrollback_lines */
+        /* Default is 0, forces update in vte_terminal_set_scrollback_lines */
 	set_scrollback_lines(VTE_SCROLLBACK_INIT);
 
 	/* Selection info. */
@@ -8178,88 +7810,36 @@ Terminal::Terminal(vte::platform::Widget* w,
         m_selection_owned[VTE_SELECTION_PRIMARY] = false;
         m_selection_owned[VTE_SELECTION_CLIPBOARD] = false;
 
-	/* Miscellaneous options. */
-	set_backspace_binding(VTE_ERASE_AUTO);
-	set_delete_binding(VTE_ERASE_AUTO);
-	m_audible_bell = TRUE;
-        m_text_blink_mode = VTE_TEXT_BLINK_ALWAYS;
-	m_allow_bold = TRUE;
-        m_bold_is_bright = FALSE;
-        m_rewrap_on_resize = TRUE;
-
-        m_input_enabled = TRUE;
-
-	/* Cursor shape. */
-	m_cursor_shape = VTE_CURSOR_SHAPE_BLOCK;
-        m_cursor_aspect_ratio = 0.04;
-
-	/* Cursor blinking. */
-	m_cursor_blink_timeout = 500;
-        m_cursor_blinks = FALSE;
-        m_cursor_blink_mode = VTE_CURSOR_BLINK_SYSTEM;
-
-        /* DECSCUSR cursor style (shape and blinking possibly overridden
-         * via escape sequence) */
-        m_cursor_style = VTE_CURSOR_STYLE_TERMINAL_DEFAULT;
-
         /* Initialize the saved cursor. */
         save_cursor(&m_normal_screen);
         save_cursor(&m_alternate_screen);
 
 	/* Matching data. */
-	m_match_regexes = g_array_new(FALSE, TRUE,
-					 sizeof(struct vte_match_regex));
-        m_match_tag = -1;
-        m_match_span.clear();
+        m_match_span.clear(); // FIXMEchpe unnecessary
 	match_hilite_clear(); // FIXMEchpe unnecessary
-
-        /* Search data */
-        m_search_regex.regex = nullptr;
-        m_search_regex.match_flags = 0;
 
 	/* Rendering data */
 	m_draw = _vte_draw_new();
 
-	/* Set up background information. */
-        m_background_alpha = 1.;
-
         /* Word chars */
         set_word_char_exceptions(WORD_CHAR_EXCEPTIONS_DEFAULT);
 
-        /* Selection */
-	m_selection_block_mode = FALSE;
-        m_unscaled_font_desc = nullptr;
-        m_fontdesc = nullptr;
-        m_font_scale = 1.;
-        m_cell_width_scale = 1.;
-        m_cell_height_scale = 1.;
-	m_has_fonts = FALSE;
-
-        /* Hyperlink */
-        m_allow_hyperlink = FALSE;
-        m_hyperlink_auto_id = 0;
-
-        /* Mouse */
-        m_mouse_last_position = vte::view::coords(-1, -1);
-
-        m_padding = default_padding;
         update_view_extents();
 
 #ifdef VTE_DEBUG
         if (g_test_flags != 0) {
-                static char const warning[] = "\e[1m\e[31mWARNING:\e[39m Test mode enabled. This is insecure!\e[0m\n\e[G";
-                feed(warning, strlen(warning), false);
+                feed("\e[1m\e[31mWARNING:\e[39m Test mode enabled. This is insecure!\e[0m\n\e[G"sv, false);
         }
 #endif
 
 #ifndef WITH_GNUTLS
-{
-        char buf[1024];
-        auto len = g_snprintf(buf, sizeof(buf), "\e[1m\e[31m%s:\e[39m %s\e[0m\n\e[G",
-                              _("WARNING"),
-                              _("GnuTLS not enabled; data will be written to disk unencrypted!"));
-        feed(buf, len, false);
- }
+        std::string str{"\e[1m\e[31m"};
+        str.append(_("WARNING"));
+        str.append(":\e[39m ");
+        str.append(_("GnuTLS not enabled; data will be written to disk unencrypted!"));
+        str.append("\e[0m\n\e[G");
+
+        feed(str, false);
 #endif
 }
 
@@ -8401,7 +7981,7 @@ Terminal::widget_unrealize()
 		_vte_draw_free(m_draw);
 		m_draw = NULL;
 	}
-	m_fontdirty = TRUE;
+	m_fontdirty = true;
 
 	/* Unmap the widget if it hasn't been already. */
         // FIXMEchpe this can't happen
@@ -8413,7 +7993,7 @@ Terminal::widget_unrealize()
 	remove_cursor_timeout();
 
         /* Remove the contents blink timeout function. */
-        remove_text_blink_timeout();
+        m_text_blink_timer.abort();
 
 	/* Cancel any pending redraws. */
 	remove_update_timeout(this);
@@ -8441,11 +8021,11 @@ Terminal::set_blink_settings(bool blink,
 
         /* Misuse gtk-cursor-blink-time for text blinking as well. This might change in the future. */
         m_text_blink_cycle = m_cursor_blink_cycle;
-        if (m_text_blink_tag != 0) {
+        if (m_text_blink_timer) {
                 /* The current phase might have changed, and an already installed
                  * timer to blink might fire too late. So remove the timer and
                  * repaint the contents (which will install a correct new timer). */
-                remove_text_blink_timeout();
+                m_text_blink_timer.abort();
                 invalidate_all();
         }
 }
@@ -8455,12 +8035,10 @@ Terminal::~Terminal()
         /* Make sure not to change selection while in destruction. See issue vte#89. */
         m_changing_selection = true;
 
-	struct vte_match_regex *regex;
 	int sel;
-	guint i;
 
         terminate_child();
-        set_pty(nullptr, false /* don't process remaining data */);
+        unset_pty(false /* don't notify widget */);
         remove_update_timeout(this);
 
         /* Stop processing input. */
@@ -8471,34 +8049,12 @@ Terminal::~Terminal()
 		_vte_draw_free(m_draw);
 	}
 
-	/* Free the font description. */
-        if (m_unscaled_font_desc != NULL) {
-                pango_font_description_free(m_unscaled_font_desc);
-        }
-	if (m_fontdesc != NULL) {
-		pango_font_description_free(m_fontdesc);
-	}
-
 	/* Free matching data. */
 	if (m_match_attributes != NULL) {
 		g_array_free(m_match_attributes, TRUE);
 	}
 	g_free(m_match_contents);
-	if (m_match_regexes != NULL) {
-		for (i = 0; i < m_match_regexes->len; i++) {
-			regex = &g_array_index(m_match_regexes,
-					       struct vte_match_regex,
-					       i);
-			/* Skip holes. */
-			if (regex->tag < 0) {
-				continue;
-			}
-                        regex_match_clear(regex);
-		}
-		g_array_free(m_match_regexes, TRUE);
-	}
 
-        regex_and_flags_clear(&m_search_regex);
 	if (m_search_attrs)
 		g_array_free (m_search_attrs, TRUE);
 
@@ -8525,19 +8081,6 @@ Terminal::~Terminal()
 		}
 	}
 
-#ifdef WITH_ICONV
-	/* Free conversion descriptors. */
-	if (m_incoming_conv != ((GIConv)-1)) {
-		g_iconv_close(m_incoming_conv);
-	}
-	if (m_outgoing_conv != ((GIConv)-1)) {
-		g_iconv_close(m_outgoing_conv);
-	}
-
-	_vte_byte_array_free(m_conv_buffer);
-        _vte_byte_array_free(m_incoming_leftover);
-#endif
-
         /* Stop listening for child-exited signals. */
         if (m_reaper) {
                 g_signal_handlers_disconnect_by_func(m_reaper,
@@ -8551,12 +8094,11 @@ Terminal::~Terminal()
         m_outgoing = nullptr;
 
 	/* Free public-facing data. */
-	if (m_vadjustment != NULL) {
+        if (m_vadjustment) {
 		/* Disconnect our signal handlers from this object. */
-		g_signal_handlers_disconnect_by_func(m_vadjustment,
+                g_signal_handlers_disconnect_by_func(m_vadjustment.get(),
 						     (void*)vte_terminal_vadjustment_value_changed_cb,
 						     this);
-		g_object_unref(m_vadjustment);
 	}
 
         /* Update rects */
@@ -8705,12 +8247,12 @@ Terminal::determine_cursor_colors(VteCell const* cell,
                          fore, back, deco);
 }
 
-static gboolean
-invalidate_text_blink_cb(vte::terminal::Terminal* that)
+// FIXMEchpe this constantly removes and reschedules the timer. improve this!
+bool
+Terminal::text_blink_timer_callback() noexcept
 {
-        that->m_text_blink_tag = 0;
-        that->invalidate_all();
-        return G_SOURCE_REMOVE;
+        invalidate_all();
+        return false; /* don't run again */
 }
 
 /* Draw a string of characters with similar attributes. */
@@ -8912,6 +8454,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
 
         _vte_draw_text(m_draw,
                        items, n,
+                       attr,
                        &fg, VTE_DRAW_OPAQUE,
                        _vte_draw_get_style(attr & VTE_ATTR_BOLD,
                                            attr & VTE_ATTR_ITALIC));
@@ -9408,7 +8951,7 @@ Terminal::draw_rows(VteScreen *screen_,
                         determine_colors(cell, selected, &nfore, &nback, &ndeco);
 
                         nhilite = (nhyperlink && cell->attr.hyperlink_idx == m_hyperlink_hover_idx) ||
-                                  (!nhyperlink && m_match != nullptr && m_match_span.contains(row, lcol));
+                                  (!nhyperlink && regex_match_has_current() && m_match_span.contains(row, lcol));
 
                         /* See if it no longer fits the run. */
                         if (item_count > 0 &&
@@ -9558,7 +9101,7 @@ Terminal::paint_cursor()
 
         switch (decscusr_cursor_shape()) {
 
-		case VTE_CURSOR_SHAPE_IBEAM: {
+		case CursorShape::eIBEAM: {
                         /* Draw at the very left of the cell (before the spacing), even in case of CJK.
                          * IMO (egmont) not overrunning the letter improves readability, vertical movement
                          * looks good (no zigzag even when a somewhat wider glyph that starts filling up
@@ -9591,7 +9134,7 @@ Terminal::paint_cursor()
 			break;
                 }
 
-		case VTE_CURSOR_SHAPE_UNDERLINE: {
+		case CursorShape::eUNDERLINE: {
                         /* The width is at least the overall width of the cell (or two cells) minus the two
                          * half spacings on the two edges. That is, underlines under a CJK are more than twice
                          * as wide as narrow characters in case of letter spacing. Plus, if necessary, the width
@@ -9622,7 +9165,7 @@ Terminal::paint_cursor()
 			break;
                 }
 
-		case VTE_CURSOR_SHAPE_BLOCK:
+		case CursorShape::eBLOCK:
                         /* Include the spacings in the cursor, see bug 781479 comments 39-44.
                          * Make the cursor even wider if the glyph is wider. */
 
@@ -9728,7 +9271,7 @@ Terminal::paint_im_preedit_string()
                 }
 		draw_cells_with_attributes(
 							items, len,
-							m_im_preedit_attrs,
+							m_im_preedit_attrs.get(),
 							TRUE,
 							width, height);
 		preedit_cursor = m_im_preedit_cursor;
@@ -9800,7 +9343,7 @@ Terminal::widget_draw(cairo_t *cr)
 
         /* Whether blinking text should be visible now */
         m_text_blink_state = true;
-        text_blink_enabled_now = m_text_blink_mode & (m_has_focus ? VTE_TEXT_BLINK_FOCUSED : VTE_TEXT_BLINK_UNFOCUSED);
+        text_blink_enabled_now = (unsigned)m_text_blink_mode & (unsigned)(m_has_focus ? TextBlinkMode::eFOCUSED : TextBlinkMode::eUNFOCUSED);
         if (text_blink_enabled_now) {
                 now = g_get_monotonic_time() / 1000;
                 if (now % (m_text_blink_cycle * 2) >= m_text_blink_cycle)
@@ -9826,7 +9369,7 @@ Terminal::widget_draw(cairo_t *cr)
         /* Re-clip, allowing VTE_LINE_WIDTH more pixel rows for the outline cursor. */
         /* TODOegmont: It's really ugly to do it here. */
         cairo_save(cr);
-        extra_area_for_cursor = (decscusr_cursor_shape() == VTE_CURSOR_SHAPE_BLOCK && !m_has_focus) ? VTE_LINE_WIDTH : 0;
+        extra_area_for_cursor = (decscusr_cursor_shape() == CursorShape::eBLOCK && !m_has_focus) ? VTE_LINE_WIDTH : 0;
         cairo_rectangle(cr, 0, m_padding.top - extra_area_for_cursor, allocated_width, allocated_height - m_padding.top - m_padding.bottom + 2 * extra_area_for_cursor);
         cairo_clip(cr);
 
@@ -9847,12 +9390,9 @@ Terminal::widget_draw(cairo_t *cr)
          * for an explicit step to stop the timer when blinking cells are no longer present, this happens
          * implicitly by the timer not getting reinstalled anymore (often after a final unnecessary but
          * harmless repaint). */
-        if (G_UNLIKELY (m_text_to_blink && text_blink_enabled_now && m_text_blink_tag == 0))
-                m_text_blink_tag = g_timeout_add_full(G_PRIORITY_LOW,
-                                                      m_text_blink_cycle - now % m_text_blink_cycle,
-                                                      (GSourceFunc)invalidate_text_blink_cb,
-                                                      this,
-                                                      NULL);
+        if (G_UNLIKELY (m_text_to_blink && text_blink_enabled_now && !m_text_blink_timer))
+                m_text_blink_timer.schedule(m_text_blink_cycle - now % m_text_blink_cycle,
+                                            vte::glib::Timer::Priority::eLOW);
 
         m_invalidated_all = FALSE;
 }
@@ -9936,7 +9476,7 @@ Terminal::widget_scroll(GdkEventScroll *event)
 
 	/* If we're running a mouse-aware application, map the scroll event
 	 * to a button press on buttons four and five. */
-	if (m_mouse_tracking_mode) {
+	if (m_mouse_tracking_mode != MouseTrackingMode::eNONE) {
 		cnt = m_mouse_smooth_scroll_delta;
 		if (cnt == 0)
 			return;
@@ -9958,14 +9498,14 @@ Terminal::widget_scroll(GdkEventScroll *event)
 		return;
 	}
 
-	v = MAX (1., ceil (gtk_adjustment_get_page_increment (m_vadjustment) / 10.));
+        v = MAX (1., ceil (gtk_adjustment_get_page_increment (m_vadjustment.get()) / 10.));
 	_vte_debug_print(VTE_DEBUG_EVENTS,
 			"Scroll speed is %d lines per non-smooth scroll unit\n",
 			(int) v);
 	if (m_screen == &m_alternate_screen &&
             m_modes_private.XTERM_ALTBUF_SCROLL()) {
 		char *normal;
-		gssize normal_length;
+		gsize normal_length;
 
 		cnt = v * m_mouse_smooth_scroll_delta;
 		if (cnt == 0)
@@ -9988,7 +9528,7 @@ Terminal::widget_scroll(GdkEventScroll *event)
 		if (cnt < 0)
 			cnt = -cnt;
 		for (i = 0; i < cnt; i++) {
-			feed_child_using_modes(normal, normal_length);
+			send_child({normal, normal_length});
 		}
 		g_free (normal);
 	} else {
@@ -10010,7 +9550,7 @@ Terminal::set_audible_bell(bool setting)
 }
 
 bool
-Terminal::set_text_blink_mode(VteTextBlinkMode setting)
+Terminal::set_text_blink_mode(TextBlinkMode setting)
 {
         if (setting == m_text_blink_mode)
                 return false;
@@ -10138,17 +9678,17 @@ Terminal::update_cursor_blinks()
         bool blink = false;
 
         switch (decscusr_cursor_blink()) {
-        case VTE_CURSOR_BLINK_SYSTEM:
+        case CursorBlinkMode::eSYSTEM:
                 gboolean v;
                 g_object_get(gtk_widget_get_settings(m_widget),
                                                      "gtk-cursor-blink",
                                                      &v, nullptr);
                 blink = v != FALSE;
                 break;
-        case VTE_CURSOR_BLINK_ON:
+        case CursorBlinkMode::eON:
                 blink = true;
                 break;
-        case VTE_CURSOR_BLINK_OFF:
+        case CursorBlinkMode::eOFF:
                 blink = false;
                 break;
         }
@@ -10161,7 +9701,7 @@ Terminal::update_cursor_blinks()
 }
 
 bool
-Terminal::set_cursor_blink_mode(VteCursorBlinkMode mode)
+Terminal::set_cursor_blink_mode(CursorBlinkMode mode)
 {
         if (mode == m_cursor_blink_mode)
                 return false;
@@ -10173,7 +9713,7 @@ Terminal::set_cursor_blink_mode(VteCursorBlinkMode mode)
 }
 
 bool
-Terminal::set_cursor_shape(VteCursorShape shape)
+Terminal::set_cursor_shape(CursorShape shape)
 {
         if (shape == m_cursor_shape)
                 return false;
@@ -10186,7 +9726,7 @@ Terminal::set_cursor_shape(VteCursorShape shape)
 
 /* DECSCUSR set cursor style */
 bool
-Terminal::set_cursor_style(VteCursorStyle style)
+Terminal::set_cursor_style(CursorStyle style)
 {
         if (m_cursor_style == style)
                 return false;
@@ -10208,21 +9748,21 @@ Terminal::set_cursor_style(VteCursorStyle style)
  *
  * Return value: cursor blink mode
  */
-VteCursorBlinkMode
-Terminal::decscusr_cursor_blink()
+Terminal::CursorBlinkMode
+Terminal::decscusr_cursor_blink() const noexcept
 {
         switch (m_cursor_style) {
         default:
-        case VTE_CURSOR_STYLE_TERMINAL_DEFAULT:
+        case CursorStyle::eTERMINAL_DEFAULT:
                 return m_cursor_blink_mode;
-        case VTE_CURSOR_STYLE_BLINK_BLOCK:
-        case VTE_CURSOR_STYLE_BLINK_UNDERLINE:
-        case VTE_CURSOR_STYLE_BLINK_IBEAM:
-                return VTE_CURSOR_BLINK_ON;
-        case VTE_CURSOR_STYLE_STEADY_BLOCK:
-        case VTE_CURSOR_STYLE_STEADY_UNDERLINE:
-        case VTE_CURSOR_STYLE_STEADY_IBEAM:
-                return VTE_CURSOR_BLINK_OFF;
+        case CursorStyle::eBLINK_BLOCK:
+        case CursorStyle::eBLINK_UNDERLINE:
+        case CursorStyle::eBLINK_IBEAM:
+                return CursorBlinkMode::eON;
+        case CursorStyle::eSTEADY_BLOCK:
+        case CursorStyle::eSTEADY_UNDERLINE:
+        case CursorStyle::eSTEADY_IBEAM:
+                return CursorBlinkMode::eOFF;
         }
 }
 
@@ -10236,22 +9776,22 @@ Terminal::decscusr_cursor_blink()
  *
  * Return value: cursor shape
  */
-VteCursorShape
-Terminal::decscusr_cursor_shape()
+Terminal::CursorShape
+Terminal::decscusr_cursor_shape() const noexcept
 {
         switch (m_cursor_style) {
         default:
-        case VTE_CURSOR_STYLE_TERMINAL_DEFAULT:
+        case CursorStyle::eTERMINAL_DEFAULT:
                 return m_cursor_shape;
-        case VTE_CURSOR_STYLE_BLINK_BLOCK:
-        case VTE_CURSOR_STYLE_STEADY_BLOCK:
-                return VTE_CURSOR_SHAPE_BLOCK;
-        case VTE_CURSOR_STYLE_BLINK_UNDERLINE:
-        case VTE_CURSOR_STYLE_STEADY_UNDERLINE:
-                return VTE_CURSOR_SHAPE_UNDERLINE;
-        case VTE_CURSOR_STYLE_BLINK_IBEAM:
-        case VTE_CURSOR_STYLE_STEADY_IBEAM:
-                return VTE_CURSOR_SHAPE_IBEAM;
+        case CursorStyle::eBLINK_BLOCK:
+        case CursorStyle::eSTEADY_BLOCK:
+                return CursorShape::eBLOCK;
+        case CursorStyle::eBLINK_UNDERLINE:
+        case CursorStyle::eSTEADY_UNDERLINE:
+                return CursorShape::eUNDERLINE;
+        case CursorStyle::eBLINK_IBEAM:
+        case CursorStyle::eSTEADY_IBEAM:
+                return CursorShape::eIBEAM;
         }
 }
 
@@ -10312,7 +9852,7 @@ Terminal::set_scrollback_lines(long lines)
 }
 
 bool
-Terminal::set_backspace_binding(VteEraseBinding binding)
+Terminal::set_backspace_binding(EraseMode binding)
 {
         if (binding == m_backspace_binding)
                 return false;
@@ -10322,7 +9862,7 @@ Terminal::set_backspace_binding(VteEraseBinding binding)
 }
 
 bool
-Terminal::set_delete_binding(VteEraseBinding binding)
+Terminal::set_delete_binding(EraseMode binding)
 {
         if (binding == m_delete_binding)
                 return false;
@@ -10345,6 +9885,23 @@ Terminal::set_mouse_autohide(bool autohide)
                 apply_mouse_cursor();
         }
         return true;
+}
+
+void
+Terminal::reset_decoder()
+{
+        switch (data_syntax()) {
+        case DataSyntax::eECMA48_UTF8:
+                m_utf8_decoder.reset();
+                break;
+
+        case DataSyntax::eECMA48_PCTERM:
+                m_converter->decoder().reset();
+                break;
+
+        default:
+                g_assert_not_reached();
+        }
 }
 
 /*
@@ -10373,17 +9930,11 @@ Terminal::reset(bool clear_tabstops,
 
 	/* Clear the output buffer. */
 	_vte_byte_array_clear(m_outgoing);
+
 	/* Reset charset substitution state. */
 
-        m_utf8_decoder.reset();
-
-#ifdef WITH_ICONV
-        if (m_incoming_conv != ((GIConv)-1)) {
-                /* Reset the converter state */
-                g_iconv(m_incoming_conv, nullptr, nullptr, nullptr, nullptr);
-        }
-        _vte_byte_array_clear(m_incoming_leftover);
-#endif
+        /* Reset decoder */
+        reset_decoder();
 
         /* Reset parser */
         m_parser.reset();
@@ -10435,7 +9986,7 @@ Terminal::reset(bool clear_tabstops,
 		adjust_adjustments_full();
 	}
         /* DECSCUSR cursor style */
-        set_cursor_style(VTE_CURSOR_STYLE_TERMINAL_DEFAULT);
+        set_cursor_style(CursorStyle::eTERMINAL_DEFAULT);
 	/* Reset restricted scrolling regions, leave insert mode, make
 	 * the cursor visible again. */
         m_scrolling_restricted = FALSE;
@@ -10464,68 +10015,57 @@ Terminal::reset(bool clear_tabstops,
 	/* Cause everything to be redrawn (or cleared). */
 	invalidate_all();
 
+        /* Reset XTerm window controls */
+        m_xterm_wm_iconified = false;
+
         g_object_thaw_notify(object);
 }
 
-bool
-Terminal::set_pty(VtePty *new_pty,
-                  bool process_remaining)
+void
+Terminal::unset_pty(bool notify_widget)
 {
-        if (new_pty == m_pty)
+        /* This may be called from inside or from widget,
+         * and must notify the widget if not called from it.
+         */
+
+        disconnect_pty_read();
+        disconnect_pty_write();
+
+        m_child_exited_eos_wait_timer.abort();
+
+        /* Clear incoming and outgoing queues */
+        m_input_bytes = 0;
+        m_incoming_queue = {};
+        _vte_byte_array_clear(m_outgoing);
+
+        stop_processing(this); // FIXMEchpe only if m_incoming_queue.empty() !!!
+
+        reset_decoder();
+
+        m_pty.reset();
+
+        if (notify_widget && widget())
+                widget()->unset_pty();
+}
+
+bool
+Terminal::set_pty(vte::base::Pty *new_pty)
+{
+        if (pty().get() == new_pty)
                 return false;
 
-        if (m_pty != nullptr) {
-                disconnect_pty_read();
-                disconnect_pty_write();
-
-                if (m_pty_channel != nullptr) {
-                        g_io_channel_unref (m_pty_channel);
-                        m_pty_channel = nullptr;
-                }
-
-		/* Take one last shot at processing whatever data is pending,
-		 * then flush the buffers in case we're about to run a new
-		 * command, disconnecting the timeout. */
-		if (!m_incoming_queue.empty() && process_remaining) {
-			process_incoming();
-                        while (!m_incoming_queue.empty())
-                                m_incoming_queue.pop();
-
-			m_input_bytes = 0;
-		}
-		stop_processing(this);
-
-                m_utf8_decoder.reset(); // FIXMEchpe necessary here?
-
-		/* Clear the outgoing buffer as well. */
-		_vte_byte_array_clear(m_outgoing);
-
-                g_object_unref(m_pty);
-                m_pty = nullptr;
+        if (pty()) {
+                unset_pty(false /* don't notify widget */);
         }
 
-        if (new_pty == nullptr) {
-                m_pty = nullptr;
+        m_pty = vte::base::make_ref(new_pty);
+        if (!new_pty)
                 return true;
-        }
-
-        m_pty = (VtePty *)g_object_ref(new_pty);
-        int pty_master = vte_pty_get_fd(m_pty);
-
-        /* Ensure the FD is non-blocking */
-        int flags = fcntl(pty_master, F_GETFL);
-        g_warn_if_fail(flags >= 0 && (flags & O_NONBLOCK) == O_NONBLOCK);
-
-        m_pty_channel = g_io_channel_unix_new(pty_master);
-        g_io_channel_set_close_on_unref(m_pty_channel, FALSE);
 
         set_size(m_column_count, m_row_count);
 
-        GError *error = nullptr;
-        if (!vte_pty_set_utf8(m_pty, m_using_utf8, &error)) {
-                g_warning ("Failed to set UTF8 mode: %s\n", error->message);
-                g_error_free (error);
-        }
+        if (!pty()->set_utf8(data_syntax() == DataSyntax::eECMA48_UTF8))
+                g_warning ("Failed to set UTF8 mode: %m\n");
 
         /* Open channels to listen for input on. */
         connect_pty_read();
@@ -10539,12 +10079,11 @@ Terminal::terminate_child() noexcept
 	if (m_pty_pid == -1)
                 return false;
 
-#ifdef HAVE_GETPGID
         auto pgrp = getpgid(m_pty_pid);
         if (pgrp != -1) {
                 kill(-pgrp, SIGHUP);
         }
-#endif
+
         kill(m_pty_pid, SIGHUP);
         m_pty_pid = -1;
 
@@ -10556,7 +10095,9 @@ Terminal::terminate_child() noexcept
 void
 Terminal::subscribe_accessible_events()
 {
+#ifdef WITH_A11Y
 	m_accessible_emit = true;
+#endif
 }
 
 void
@@ -10567,7 +10108,7 @@ Terminal::select_text(vte::grid::column_t start_col,
 {
 	deselect_all();
 
-	m_selection_type = selection_type_char;
+	m_selection_type = SelectionType::eCHAR;
 	m_selecting_had_delta = true;
         m_selection_resolved.set ({ start_row, start_col },
                                   { end_row, end_col });
@@ -10791,6 +10332,20 @@ Terminal::emit_pending_signals()
         }
 
         g_object_thaw_notify(object);
+
+        auto const eos = m_eos_pending;
+        if (m_eos_pending) {
+                queue_eof();
+                m_eos_pending = false;
+
+                unset_pty();
+        }
+
+        if (m_child_exited_after_eos_pending && eos) {
+                /* The signal handler could destroy the terminal, so send the signal on idle */
+                queue_child_exited();
+                m_child_exited_after_eos_pending = false;
+        }
 }
 
 void
@@ -10806,11 +10361,12 @@ Terminal::time_process_incoming()
 bool
 Terminal::process(bool emit_adj_changed)
 {
-        if (m_pty_channel) {
+        if (pty()) {
                 if (m_pty_input_active ||
                     m_pty_input_source == 0) {
                         m_pty_input_active = false;
-                        pty_io_read(m_pty_channel, G_IO_IN);
+                        /* Do one read directly. FIXMEchpe: Why? */
+                        pty_io_read(pty()->fd(), G_IO_IN);
                 }
                 connect_pty_read();
         }
@@ -10839,10 +10395,6 @@ process_timeout (gpointer data)
 {
 	GList *l, *next;
 	gboolean again;
-
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-	gdk_threads_enter();
-        G_GNUC_END_IGNORE_DEPRECATIONS;
 
 	in_process_timeout = TRUE;
 
@@ -10881,10 +10433,6 @@ process_timeout (gpointer data)
 	}
 
 	in_process_timeout = FALSE;
-
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-	gdk_threads_leave();
-        G_GNUC_END_IGNORE_DEPRECATIONS;
 
 	if (again) {
 		/* Force us to relinquish the CPU as the child is running
@@ -10935,10 +10483,6 @@ update_repeat_timeout (gpointer data)
 	GList *l, *next;
 	bool again;
 
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-	gdk_threads_enter();
-        G_GNUC_END_IGNORE_DEPRECATIONS;
-
 	in_update_timeout = TRUE;
 
 	_vte_debug_print (VTE_DEBUG_WORK, "[");
@@ -10986,10 +10530,6 @@ update_repeat_timeout (gpointer data)
 
 	in_update_timeout = FALSE;
 
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-	gdk_threads_leave();
-        G_GNUC_END_IGNORE_DEPRECATIONS;
-
 	if (again) {
 		/* Force us to relinquish the CPU as the child is running
 		 * at full tilt and making us run to keep up...
@@ -11007,10 +10547,6 @@ static gboolean
 update_timeout (gpointer data)
 {
 	GList *l, *next;
-
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-	gdk_threads_enter();
-        G_GNUC_END_IGNORE_DEPRECATIONS;
 
 	in_update_timeout = TRUE;
 
@@ -11046,10 +10582,6 @@ update_timeout (gpointer data)
 				    NULL);
 	in_update_timeout = FALSE;
 
-        G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
-	gdk_threads_leave();
-        G_GNUC_END_IGNORE_DEPRECATIONS;
-
 	return FALSE;
 }
 
@@ -11078,23 +10610,15 @@ Terminal::write_contents_sync (GOutputStream *stream,
  * Sets the regex to search for. Unsets the search regex when passed %nullptr.
  */
 bool
-Terminal::search_set_regex (VteRegex *regex,
-                                      guint32 flags)
+Terminal::search_set_regex (vte::base::RefPtr<vte::base::Regex>&& regex,
+                            uint32_t flags)
 {
-        struct vte_regex_and_flags *rx;
-
-        rx = &m_search_regex;
-
-        if (rx->regex == regex &&
-            rx->match_flags == flags)
+        if (regex == m_search_regex &&
+            flags == m_search_regex_match_flags)
                 return false;
 
-        regex_and_flags_clear(rx);
-
-        if (regex != nullptr) {
-                rx->regex = vte_regex_ref(regex);
-                rx->match_flags = flags;
-        }
+        m_search_regex = std::move(regex);
+        m_search_regex_match_flags = flags;
 
 	invalidate_all();
 
@@ -11113,10 +10637,10 @@ Terminal::search_set_wrap_around(bool wrap)
 
 bool
 Terminal::search_rows(pcre2_match_context_8 *match_context,
-                                pcre2_match_data_8 *match_data,
-                                vte::grid::row_t start_row,
-                                vte::grid::row_t end_row,
-                                bool backward)
+                      pcre2_match_data_8 *match_data,
+                      vte::grid::row_t start_row,
+                      vte::grid::row_t end_row,
+                      bool backward)
 {
 	int start, end;
 	long start_col, end_col;
@@ -11136,15 +10660,15 @@ Terminal::search_rows(pcre2_match_context_8 *match_context,
         gsize *ovector, so, eo;
         int r;
 
-        if (_vte_regex_get_jited(m_search_regex.regex))
+        if (m_search_regex->jited())
                 match_fn = pcre2_jit_match_8;
         else
                 match_fn = pcre2_match_8;
 
-        r = match_fn(_vte_regex_get_pcre(m_search_regex.regex),
+        r = match_fn(m_search_regex->code(),
                      (PCRE2_SPTR8)row_text->str, row_text->len , /* subject, length */
                      0, /* start offset */
-                     m_search_regex.match_flags |
+                     m_search_regex_match_flags |
                      PCRE2_NO_UTF_CHECK | PCRE2_NOTEMPTY | PCRE2_PARTIAL_SOFT /* FIXME: HARD? */,
                      match_data,
                      match_context);
@@ -11192,8 +10716,8 @@ Terminal::search_rows(pcre2_match_context_8 *match_context,
 
 	select_text(start_col, start_row, end_col, end_row);
 	/* Quite possibly the math here should not access adjustment directly... */
-	value = gtk_adjustment_get_value(m_vadjustment);
-	page_size = gtk_adjustment_get_page_size(m_vadjustment);
+        value = gtk_adjustment_get_value(m_vadjustment.get());
+        page_size = gtk_adjustment_get_page_size(m_vadjustment.get());
 	if (backward) {
 		if (end_row < value || end_row > value + page_size - 1)
 			queue_adjustment_value_changed_clamped(end_row - page_size + 1);
@@ -11255,7 +10779,7 @@ Terminal::search_find (bool backward)
         vte::grid::row_t last_start_row, last_end_row;
         bool match_found = true;
 
-        if (m_search_regex.regex == nullptr)
+        if (!m_search_regex)
                 return false;
 
 	/* TODO
@@ -11362,13 +10886,12 @@ Terminal::set_input_enabled (bool enabled)
         return true;
 }
 
-bool
-Terminal::process_word_char_exceptions(char const *str,
-                                                 std::u32string& array) const noexcept
+std::optional<std::vector<char32_t>>
+Terminal::process_word_char_exceptions(std::string_view str_view) const noexcept
 {
-        if (str == nullptr)
-                str = WORD_CHAR_EXCEPTIONS_DEFAULT;
+        auto str = str_view.data();
 
+        auto array = std::vector<char32_t>{};
         array.reserve(g_utf8_strlen(str, -1));
 
         for (auto const* p = str; *p; p = g_utf8_next_char(p)) {
@@ -11392,31 +10915,26 @@ Terminal::process_word_char_exceptions(char const *str,
         }
 
         /* Sort the result since we want to use bsearch on it */
-        // FIXME remove the const cast when upgrading to C++17
-        qsort(const_cast<char32_t*>(array.data()),
-              array.size(),
-              sizeof(std::u32string::value_type),
-              compare_unichar_p);
+        std::sort(std::begin(array), std::end(array));
 
         /* Check that no character occurs twice */
         for (size_t i = 1; i < array.size(); ++i) {
                 if (array[i-1] != array[i])
                         continue;
 
-                return false;
+                return std::nullopt;
         }
 
 #if 0
         /* Debug */
-        for (size_t i = 0; i < array.size(); i++) {
+        for (auto const c : array) {
                 char utf[7];
-                auto const c = array[i];
                 utf[g_unichar_to_utf8(c, utf)] = '\0';
                 g_printerr("Word char exception: U+%04X %s\n", c, utf);
         }
 #endif
 
-        return true;
+        return array;
 }
 
 /*
@@ -11437,19 +10955,14 @@ Terminal::process_word_char_exceptions(char const *str,
  * Returns: %true if the word char exceptions changed
  */
 bool
-Terminal::set_word_char_exceptions(char const* exceptions)
+Terminal::set_word_char_exceptions(std::optional<std::string_view> stropt)
 {
-        if (g_strcmp0(exceptions, m_word_char_exceptions_string.data()) == 0)
-                return false;
+        if (auto array = process_word_char_exceptions(stropt ? stropt.value() : WORD_CHAR_EXCEPTIONS_DEFAULT)) {
+                m_word_char_exceptions = *array;
+                return true;
+        }
 
-        std::u32string array;
-        if (!process_word_char_exceptions(exceptions, array))
-                return false;
-
-        m_word_char_exceptions_string = exceptions ? exceptions : "";
-        m_word_char_exceptions.swap(array);
-
-        return true;
+        return false;
 }
 
 void
