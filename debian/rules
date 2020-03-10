@@ -53,6 +53,11 @@ ifneq ($(filter %-udeb,$(binaries)),)
 	dh_auto_clean --builddirectory=build-udeb
 endif
 
+override_dh_clean:
+	rm -f debian/libvte-2.91-common.install.kfreebsd
+	rm -f debian/libvte-2.91-common.install.hurd
+	dh_clean
+
 override_dh_auto_test:
 	dh_auto_test --builddirectory=build-deb
 
@@ -61,12 +66,10 @@ override_dh_makeshlibs:
 	dh_makeshlibs --remaining-packages
 
 override_dh_install:
+	grep -E -v 'lib/systemd' debian/libvte-2.91-common.install > debian/libvte-2.91-common.install.kfreebsd
+	grep -E -v 'lib/systemd' debian/libvte-2.91-common.install > debian/libvte-2.91-common.install.hurd
 ifneq ($(filter %-udeb,$(binaries)),)
 	dh_install -p$(UDEB_PKG) --sourcedir=debian/tmp/udeb
-endif
-ifeq ($(DEB_HOST_ARCH_OS),linux)
-	dh_install -plibvte-2.91-common --sourcedir=debian/tmp/deb  \
-		usr/lib/systemd/user/vte-spawn-.scope.d/
 endif
 	dh_install --remaining-packages --sourcedir=debian/tmp/deb
 
