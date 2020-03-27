@@ -1,3 +1,12 @@
+vte2.91 (0.60.0-2ubuntu2) focal; urgency=medium
+
+  * debian/libvte-2.91-0.install
+    - Dropped files duplicated in libvte-2.91-common
+  * debian/control.in
+    - Add appropriate Breaks/Replaces for moved files.
+
+ -- Ken VanDine <ken.vandine@canonical.com>  Fri, 27 Mar 2020 16:07:28 -0400
+
 vte2.91 (0.60.0-2ubuntu1) focal; urgency=medium
 
   * Merge with debian. Remaining changes:

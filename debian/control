@@ -108,6 +108,8 @@ Description: Terminal emulator widget for GTK+ 3.0 - development files
 Package: libvte-2.91-common
 Architecture: any
 Depends: ${misc:Depends}, ${shlibs:Depends}
+Replaces: libvte-2.91-0 (<= 0.60.0-2ubuntu1)
+Breaks: libvte-2.91-0 (<= 0.60.0-2ubuntu1)
 Multi-Arch: foreign
 Description: Terminal emulator widget for GTK+ 3.0 - common files
  The VTE library provides a terminal emulator widget VteTerminal for
