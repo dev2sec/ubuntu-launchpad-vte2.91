@@ -1,3 +1,14 @@
+vte2.91 (0.60.1-1) unstable; urgency=medium
+
+  * Team upload
+  * New upstream stable release
+    - vte.csh: Fix behavior if VTE_VERSION is undefined
+    - Fix g-i bindings for VtePty
+    - Fix a regression for terminals that have no pty, for example in
+      qemu (LP: #1868116)
+
+ -- Simon McVittie <smcv@debian.org>  Sat, 28 Mar 2020 09:55:25 +0000
+
 vte2.91 (0.60.0-2) unstable; urgency=medium
 
   * debian/rules: Fix FTBFS when only building arch:all packages
