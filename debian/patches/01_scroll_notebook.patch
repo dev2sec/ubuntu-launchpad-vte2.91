@@ -11,11 +11,11 @@ Corresponding GTK+ bug: GNOME #145244
  src/vte.cc | 7 +++++++
  1 file changed, 7 insertions(+)
 
-diff --git a/src/vte.cc b/src/vte.cc
-index 2e4b9e4..4466f20 100644
---- a/src/vte.cc
-+++ b/src/vte.cc
-@@ -9460,6 +9460,13 @@ Terminal::widget_scroll(GdkEventScroll *event)
+Index: vte2.91/src/vte.cc
+===================================================================
+--- vte2.91.orig/src/vte.cc
++++ vte2.91/src/vte.cc
+@@ -9460,6 +9460,13 @@ Terminal::widget_scroll(GdkEventScroll *
  
  	read_modifiers(base_event);
  

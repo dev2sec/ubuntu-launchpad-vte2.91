@@ -1,0 +1,85 @@
+From: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Date: Mon, 10 Sep 2018 09:30:52 -0500
+Subject: Keep file descriptors open on vte_fork_pty().
+
+Upstream: http://bugzilla.gnome.org/show_bug.cgi?id=320128
+https://launchpad.net/bugs/1756238
+---
+ src/pty.cc | 38 ++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 38 insertions(+)
+
+Index: vte2.91/src/pty.cc
+===================================================================
+--- vte2.91.orig/src/pty.cc
++++ vte2.91/src/pty.cc
+@@ -250,6 +250,21 @@ Pty::child_setup() const noexcept
+ 		close(fd);
+ 	}
+ 
++        if (keep_fd > 0) {
++                int i;
++                /* Close most descriptors. */
++                for (i = 0; i < sysconf(_SC_OPEN_MAX); i++) {
++                        if (i != keep_fd &&
++                            i != fd &&
++                            i != STDOUT_FILENO &&
++                            i != STDIN_FILENO &&
++                            i != STDERR_FILENO) {
++                                close(i);
++                         }
++                }
++        }
++
++
+         /* Now set the TERM environment variable */
+         /* FIXME: Setting environment here seems to have no effect, the merged envp2 will override on exec.
+          * By the way, we'd need to set the one from there, if any. */
+@@ -348,6 +363,24 @@ pty_child_setup_cb(void* data)
+         pty->child_setup();
+ }
+ 
++static int
++_vte_pty_keep_fd(char **env_add)
++{
++        int i;
++        const gchar *needle = "VTE_PTY_KEEP_FD=";
++
++        if (env_add == NULL)
++                return -1;
++
++        for (i = 0; env_add[i] != NULL; i++) {
++                gchar *s = strstr(env_add[i], needle);
++                if (s != NULL)
++                        return atoi(&s[strlen(needle)]);
++        }
++
++        return -1;
++}
++
+ /*
+  * Pty::spawn:
+  * @directory: the name of a directory the command should start in, or %nullptr
+@@ -429,6 +462,10 @@ Pty::spawn(char const* directory,
+         /* add the given environment to the childs */
+         envp2 = __vte_pty_merge_environ (envv, directory, inherit_envv);
+ 
++        keep_fd = _vte_pty_keep_fd(envp2);
++        if (keep_fd > 0)
++                spawn_flags |= G_SPAWN_LEAVE_DESCRIPTORS_OPEN;
++
+         _VTE_DEBUG_IF (VTE_DEBUG_MISC) {
+                 g_printerr ("Spawning command:\n");
+                 for (i = 0; argv[i] != NULL; i++) {
+Index: vte2.91/src/pty.hh
+===================================================================
+--- vte2.91.orig/src/pty.hh
++++ vte2.91/src/pty.hh
+@@ -37,6 +37,8 @@ private:
+ 
+         VtePtyFlags m_flags{VTE_PTY_DEFAULT};
+ 
++        int keep_fd{0};
++
+ public:
+         constexpr Pty(int fd = -1,
+                       VtePtyFlags flags = VTE_PTY_DEFAULT) noexcept
