@@ -1,3 +1,9 @@
+vte2.91 (0.60.3-0ubuntu1) groovy; urgency=medium
+
+  * New upstream release (LP: #1883015)
+
+ -- Ken VanDine <ken.vandine@canonical.com>  Thu, 11 Jun 2020 13:44:25 -0400
+
 vte2.91 (0.60.2-1ubuntu1) groovy; urgency=medium
 
   * Merge with debian. Remaining changes:

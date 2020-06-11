@@ -15,7 +15,7 @@ Index: vte2.91/src/vte.cc
 ===================================================================
 --- vte2.91.orig/src/vte.cc
 +++ vte2.91/src/vte.cc
-@@ -9460,6 +9460,13 @@ Terminal::widget_scroll(GdkEventScroll *
+@@ -9461,6 +9461,13 @@ Terminal::widget_scroll(GdkEventScroll *
  
  	read_modifiers(base_event);
  
