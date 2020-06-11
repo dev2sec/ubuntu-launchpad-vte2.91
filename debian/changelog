@@ -1,3 +1,9 @@
+vte2.91 (0.60.3-1) unstable; urgency=medium
+
+  * New upstream stable release
+
+ -- Ken VanDine <ken.vandine@canonical.com>  Thu, 11 Jun 2020 23:31:10 +0200
+
 vte2.91 (0.60.2-1) unstable; urgency=medium
 
   * Team upload
