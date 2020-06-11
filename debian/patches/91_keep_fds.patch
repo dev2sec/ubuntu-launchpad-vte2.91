@@ -12,7 +12,7 @@ Index: vte2.91/src/pty.cc
 ===================================================================
 --- vte2.91.orig/src/pty.cc
 +++ vte2.91/src/pty.cc
-@@ -250,6 +250,21 @@ Pty::child_setup() const noexcept
+@@ -240,6 +240,21 @@ Pty::child_setup() const noexcept
  		close(fd);
  	}
  
@@ -34,7 +34,7 @@ Index: vte2.91/src/pty.cc
          /* Now set the TERM environment variable */
          /* FIXME: Setting environment here seems to have no effect, the merged envp2 will override on exec.
           * By the way, we'd need to set the one from there, if any. */
-@@ -348,6 +363,24 @@ pty_child_setup_cb(void* data)
+@@ -338,6 +353,24 @@ pty_child_setup_cb(void* data)
          pty->child_setup();
  }
  
@@ -59,7 +59,7 @@ Index: vte2.91/src/pty.cc
  /*
   * Pty::spawn:
   * @directory: the name of a directory the command should start in, or %nullptr
-@@ -429,6 +462,10 @@ Pty::spawn(char const* directory,
+@@ -419,6 +452,10 @@ Pty::spawn(char const* directory,
          /* add the given environment to the childs */
          envp2 = __vte_pty_merge_environ (envv, directory, inherit_envv);
  
