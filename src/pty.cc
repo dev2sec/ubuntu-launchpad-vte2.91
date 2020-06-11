@@ -128,16 +128,6 @@ Pty::child_setup() const noexcept
         if (masterfd == -1)
                 _exit(127);
 
-        if (grantpt(masterfd) != 0) {
-                _vte_debug_print(VTE_DEBUG_PTY, "%s failed: %m\n", "grantpt");
-                _exit(127);
-        }
-
-	if (unlockpt(masterfd) != 0) {
-                _vte_debug_print(VTE_DEBUG_PTY, "%s failed: %m\n", "unlockpt");
-                _exit(127);
-        }
-
         if (!(m_flags & VTE_PTY_NO_SESSION)) {
                 /* This starts a new session; we become its process-group leader,
                  * and lose our controlling TTY.
@@ -250,6 +240,21 @@ Pty::child_setup() const noexcept
 		close(fd);
 	}
 
+        if (keep_fd > 0) {
+                int i;
+                /* Close most descriptors. */
+                for (i = 0; i < sysconf(_SC_OPEN_MAX); i++) {
+                        if (i != keep_fd &&
+                            i != fd &&
+                            i != STDOUT_FILENO &&
+                            i != STDIN_FILENO &&
+                            i != STDERR_FILENO) {
+                                close(i);
+                         }
+                }
+        }
+
+
         /* Now set the TERM environment variable */
         /* FIXME: Setting environment here seems to have no effect, the merged envp2 will override on exec.
          * By the way, we'd need to set the one from there, if any. */
@@ -348,6 +353,24 @@ pty_child_setup_cb(void* data)
         pty->child_setup();
 }
 
+static int
+_vte_pty_keep_fd(char **env_add)
+{
+        int i;
+        const gchar *needle = "VTE_PTY_KEEP_FD=";
+
+        if (env_add == NULL)
+                return -1;
+
+        for (i = 0; env_add[i] != NULL; i++) {
+                gchar *s = strstr(env_add[i], needle);
+                if (s != NULL)
+                        return atoi(&s[strlen(needle)]);
+        }
+
+        return -1;
+}
+
 /*
  * Pty::spawn:
  * @directory: the name of a directory the command should start in, or %nullptr
@@ -428,6 +451,10 @@ Pty::spawn(char const* directory,
 
         /* add the given environment to the childs */
         envp2 = __vte_pty_merge_environ (envv, directory, inherit_envv);
+
+        keep_fd = _vte_pty_keep_fd(envp2);
+        if (keep_fd > 0)
+                spawn_flags |= G_SPAWN_LEAVE_DESCRIPTORS_OPEN;
 
         _VTE_DEBUG_IF (VTE_DEBUG_MISC) {
                 g_printerr ("Spawning command:\n");
@@ -622,6 +649,18 @@ fd_set_cpkt(int fd)
 static int
 fd_setup(int fd)
 {
+        if (grantpt(fd) != 0) {
+                vte::util::restore_errno errsv;
+                _vte_debug_print(VTE_DEBUG_PTY, "%s failed: %m\n", "grantpt");
+                return -1;
+        }
+
+        if (unlockpt(fd) != 0) {
+                vte::util::restore_errno errsv;
+                _vte_debug_print(VTE_DEBUG_PTY, "%s failed: %m\n", "unlockpt");
+                return -1;
+        }
+
         if (fd_set_cloexec(fd) < 0) {
                 vte::util::restore_errno errsv;
                 _vte_debug_print(VTE_DEBUG_PTY,
@@ -704,6 +743,18 @@ _vte_pty_open_posix(void)
                 _vte_debug_print(VTE_DEBUG_PTY,
                                  "%s failed: %s", "ioctl(TIOCPKT)", g_strerror(errsv));
                 return -1;
+        }
+
+        if (grantpt(fd) != 0) {
+                vte::util::restore_errno errsv;
+                _vte_debug_print(VTE_DEBUG_PTY, "%s failed: %m\n", "grantpt");
+                return {};
+        }
+
+        if (unlockpt(fd) != 0) {
+                vte::util::restore_errno errsv;
+                _vte_debug_print(VTE_DEBUG_PTY, "%s failed: %m\n", "unlockpt");
+                return {};
         }
 
 	_vte_debug_print(VTE_DEBUG_PTY, "Allocated pty on fd %d.\n", (int)fd);
