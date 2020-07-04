@@ -1,0 +1,2 @@
+  * debian/control:
+    - Depend on libgnutls-dev instead of obsolete libgnutls28-dev
