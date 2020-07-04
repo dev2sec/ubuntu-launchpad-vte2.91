@@ -1,0 +1,7 @@
+  * New upstream release
+  * debian/control.in:
+    - Build-depend on gperf
+    - Bump minimum valac to 0.31.1
+  * debian/libvte-2.91-0.symbols: Add new symbols
+  * Drop fix-out-of-tree-build.patch: Fixed in new release
+  * Bump Standards-Version to 4.1.0
