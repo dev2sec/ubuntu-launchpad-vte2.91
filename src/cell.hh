@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2002 Red Hat, Inc.
+ * Copyright © 2018 Christian Persch
  *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -18,8 +19,7 @@
 
 /* The interfaces in this file are subject to change at any time. */
 
-#ifndef vterowdata_h_included
-#define vterowdata_h_included
+#pragma once
 
 #include <string.h>
 
@@ -29,8 +29,6 @@
 
 #include "attr.hh"
 #include "color-triple.hh"
-
-G_BEGIN_DECLS
 
 #define VTE_TAB_WIDTH_MAX		((1 << VTE_ATTR_COLUMNS_BITS) - 1)
 
@@ -139,8 +137,8 @@ typedef struct _VTE_GNUC_PACKED VteCellAttr {
         CELL_ATTR_BOOL(invisible, INVISIBLE)
         /* ATTR_BOOL(boxed, BOXED) */
 } VteCellAttr;
-G_STATIC_ASSERT (sizeof (VteCellAttr) == 16);
-G_STATIC_ASSERT (offsetof (VteCellAttr, hyperlink_idx) == VTE_CELL_ATTR_COMMON_BYTES);
+static_assert(sizeof (VteCellAttr) == 16, "VteCellAttr has wrong size");
+static_assert(offsetof (VteCellAttr, hyperlink_idx) == VTE_CELL_ATTR_COMMON_BYTES, "VteCellAttr layout is wrong");
 
 /*
  * VteStreamCellAttr: Variant of VteCellAttr to be stored in attr_stream.
@@ -162,8 +160,8 @@ typedef struct _VTE_GNUC_PACKED _VteStreamCellAttr {
         CELL_ATTR_UINT(columns, COLUMNS)
         CELL_ATTR_BOOL(fragment, FRAGMENT)
 } VteStreamCellAttr;
-G_STATIC_ASSERT (sizeof (VteStreamCellAttr) == 14);
-G_STATIC_ASSERT (offsetof (VteStreamCellAttr, hyperlink_length) == VTE_CELL_ATTR_COMMON_BYTES);
+static_assert(sizeof (VteStreamCellAttr) == 14, "VteStreamCellAttr has wrong size");
+static_assert(offsetof (VteStreamCellAttr, hyperlink_length) == VTE_CELL_ATTR_COMMON_BYTES, "VteStreamCellAttr layout is wrong");
 
 #undef CELL_ATTR_BOOL
 #undef CELL_ATTR_UINT
@@ -176,7 +174,8 @@ typedef struct _VTE_GNUC_PACKED _VteCell {
 	vteunistr c;
 	VteCellAttr attr;
 } VteCell;
-G_STATIC_ASSERT (sizeof (VteCell) == 20);
+
+static_assert(sizeof (VteCell) == 20, "VteCell has wrong size");
 
 static const VteCell basic_cell = {
 	0,
@@ -186,67 +185,3 @@ static const VteCell basic_cell = {
                 0, /* hyperlink_idx */
 	}
 };
-
-
-/*
- * VteRowAttr: A single row's attributes
- */
-
-typedef struct _VteRowAttr {
-	guint8 soft_wrapped: 1;
-} VteRowAttr;
-G_STATIC_ASSERT (sizeof (VteRowAttr) == 1);
-
-/*
- * VteRowData: A single row's data
- */
-
-typedef struct _VteRowData {
-	VteCell *cells;
-	guint16 len;
-	VteRowAttr attr;
-} VteRowData;
-
-
-#define _vte_row_data_length(__row)			((__row)->len + 0)
-
-static inline const VteCell *
-_vte_row_data_get (const VteRowData *row, gulong col)
-{
-	if (G_UNLIKELY (row->len <= col))
-		return NULL;
-
-	return &row->cells[col];
-}
-
-static inline VteCell *
-_vte_row_data_get_writable (VteRowData *row, gulong col)
-{
-	if (G_UNLIKELY (row->len <= col))
-		return NULL;
-
-	return &row->cells[col];
-}
-
-/*
- * Copy the common attributes from VteCellAttr to VteStreamCellAttr or vice versa.
- */
-static inline void
-_attrcpy (void *dst, void *src)
-{
-        memcpy(dst, src, VTE_CELL_ATTR_COMMON_BYTES);
-}
-
-void _vte_row_data_init (VteRowData *row);
-void _vte_row_data_clear (VteRowData *row);
-void _vte_row_data_fini (VteRowData *row);
-void _vte_row_data_insert (VteRowData *row, gulong col, const VteCell *cell);
-void _vte_row_data_append (VteRowData *row, const VteCell *cell);
-void _vte_row_data_remove (VteRowData *row, gulong col);
-void _vte_row_data_fill (VteRowData *row, const VteCell *cell, gulong len);
-void _vte_row_data_shrink (VteRowData *row, gulong max_len);
-
-
-G_END_DECLS
-
-#endif

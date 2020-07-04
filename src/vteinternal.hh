@@ -23,13 +23,20 @@
 #include "vtedefines.hh"
 #include "vtetypes.hh"
 #include "reaper.hh"
-#include "ring.h"
+#include "ring.hh"
 #include "vteconv.h"
 #include "buffer.h"
-#include "matcher.hh"
+#include "parser.hh"
+#include "parser-glue.hh"
+#include "modes.hh"
+#include "tabstops.hh"
+#include "refptr.hh"
 
 #include "vtepcre2.h"
 #include "vteregexinternal.hh"
+
+#include <string>
+#include <vector>
 
 typedef enum {
         VTE_REGEX_CURSOR_GDKCURSOR,
@@ -46,6 +53,69 @@ typedef enum {
 	MOUSE_TRACKING_CELL_MOTION_TRACKING,
 	MOUSE_TRACKING_ALL_MOTION_TRACKING
 } MouseTrackingMode;
+
+enum {
+        VTE_XTERM_WM_RESTORE_WINDOW = 1,
+        VTE_XTERM_WM_MINIMIZE_WINDOW = 2,
+        VTE_XTERM_WM_SET_WINDOW_POSITION = 3,
+        VTE_XTERM_WM_SET_WINDOW_SIZE_PIXELS = 4,
+        VTE_XTERM_WM_RAISE_WINDOW = 5,
+        VTE_XTERM_WM_LOWER_WINDOW = 6,
+        VTE_XTERM_WM_REFRESH_WINDOW = 7,
+        VTE_XTERM_WM_SET_WINDOW_SIZE_CELLS = 8,
+        VTE_XTERM_WM_MAXIMIZE_WINDOW = 9,
+        VTE_XTERM_WM_FULLSCREEN_WINDOW = 10,
+        VTE_XTERM_WM_GET_WINDOW_STATE = 11,
+        VTE_XTERM_WM_GET_WINDOW_POSITION = 13,
+        VTE_XTERM_WM_GET_WINDOW_SIZE_PIXELS = 14,
+        VTE_XTERM_WM_GET_WINDOW_SIZE_CELLS = 18,
+        VTE_XTERM_WM_GET_SCREEN_SIZE_CELLS = 19,
+        VTE_XTERM_WM_GET_ICON_TITLE = 20,
+        VTE_XTERM_WM_GET_WINDOW_TITLE = 21,
+        VTE_XTERM_WM_TITLE_STACK_PUSH = 22,
+        VTE_XTERM_WM_TITLE_STACK_POP = 23,
+};
+
+enum {
+        VTE_SGR_SET_BOLD                     =   1,
+        VTE_SGR_SET_DIM                      =   2,
+        VTE_SGR_SET_ITALIC                   =   3,
+        VTE_SGR_SET_UNDERLINE                =   4,
+        VTE_SGR_SET_BLINK                    =   5,
+        VTE_SGR_SET_REVERSE                  =   7,
+        VTE_SGR_SET_INVISIBLE                =   8,
+        VTE_SGR_SET_STRIKETHROUGH            =   9,
+        VTE_SGR_SET_UNDERLINE_DOUBLE         =  21,
+        VTE_SGR_SET_FORE_LEGACY_START        =  30,
+        VTE_SGR_SET_FORE_LEGACY_END          =  37,
+        VTE_SGR_SET_FORE_SPEC                =  38,
+        VTE_SGR_SET_BACK_LEGACY_START        =  40,
+        VTE_SGR_SET_BACK_LEGACY_END          =  47,
+        VTE_SGR_SET_BACK_SPEC                =  48,
+        VTE_SGR_SET_OVERLINE                 =  53,
+        VTE_SGR_SET_DECO_SPEC                =  58,
+        VTE_SGR_SET_FORE_LEGACY_BRIGHT_START =  90,
+        VTE_SGR_SET_FORE_LEGACY_BRIGHT_END   =  97,
+        VTE_SGR_SET_BACK_LEGACY_BRIGHT_START = 100,
+        VTE_SGR_SET_BACK_LEGACY_BRIGHT_END   = 107,
+        VTE_SGR_RESET_ALL                    =   0,
+        VTE_SGR_RESET_BOLD_AND_DIM           =  22,
+        VTE_SGR_RESET_ITALIC                 =  23,
+        VTE_SGR_RESET_UNDERLINE              =  24,
+        VTE_SGR_RESET_BLINK                  =  25,
+        VTE_SGR_RESET_REVERSE                =  27,
+        VTE_SGR_RESET_INVISIBLE              =  28,
+        VTE_SGR_RESET_STRIKETHROUGH          =  29,
+        VTE_SGR_RESET_FORE                   =  39,
+        VTE_SGR_RESET_BACK                   =  49,
+        VTE_SGR_RESET_OVERLINE               =  55,
+        VTE_SGR_RESET_DECO                   =  59,
+};
+
+enum {
+        VTE_SGR_COLOR_SPEC_RGB    = 2,
+        VTE_SGR_COLOR_SPEC_LEGACY = 5
+};
 
 struct vte_regex_and_flags {
         VteRegex *regex;
@@ -69,13 +139,6 @@ typedef enum _VteCharacterReplacement {
         VTE_CHARACTER_REPLACEMENT_LINE_DRAWING,
         VTE_CHARACTER_REPLACEMENT_BRITISH
 } VteCharacterReplacement;
-
-/* The terminal's keypad/cursor state.  A terminal can either be using the
- * normal keypad, or the "application" keypad. */
-typedef enum _VteKeymode {
-	VTE_KEYMODE_NORMAL,
-	VTE_KEYMODE_APPLICATION
-} VteKeymode;
 
 typedef struct _VtePaletteColor {
 	struct {
@@ -115,21 +178,28 @@ struct _vte_incoming_chunk{
         guchar data[VTE_INPUT_CHUNK_SIZE - 2 * sizeof(void *) - 1];
 };
 
-typedef struct _VteScreen VteScreen;
-struct _VteScreen {
-        VteRing row_data[1];	/* buffer contents */
+struct VteScreen {
+public:
+        VteScreen(gulong max_rows,
+                  bool has_streams) :
+                m_ring{max_rows, has_streams},
+                row_data(&m_ring),
+                cursor{0,0}
+        {
+        }
+
+        vte::base::Ring m_ring; /* buffer contents */
+        VteRing* row_data;
         VteVisualPosition cursor;  /* absolute value, from the beginning of the terminal history */
-        double scroll_delta;	/* scroll offset */
-        long insert_delta;	/* insertion offset */
+        double scroll_delta{0.0}; /* scroll offset */
+        long insert_delta{0}; /* insertion offset */
 
         /* Stuff saved along with the cursor */
         struct {
                 VteVisualPosition cursor;  /* onscreen coordinate, that is, relative to insert_delta */
-                gboolean reverse_mode;
-                gboolean origin_mode;
-                gboolean sendrecv_mode;
-                gboolean insert_mode;
-                gboolean linefeed_mode;
+                uint8_t modes_ecma;
+                bool reverse_mode;
+                bool origin_mode;
                 VteCell defaults;
                 VteCell color_defaults;
                 VteCell fill_defaults;
@@ -257,119 +327,6 @@ private:
         Request *m_request;
 };
 
-namespace vte {
-namespace parser {
-
-struct Params {
-
-        typedef long number;
-
-        char* ucs4_to_utf8(gunichar const* str) const;
-
-        void print() const;
-
-        inline unsigned int size() const
-        {
-                return G_LIKELY(m_values != nullptr) ? m_values->n_values : 0;
-        }
-
-        inline GValue* value_at_unchecked(unsigned int position) const
-        {
-                return g_value_array_get_nth(m_values, position);
-        }
-
-        inline bool has_number_at_unchecked(unsigned int position) const
-        {
-                return G_UNLIKELY(G_VALUE_HOLDS_LONG(value_at_unchecked(position)));
-        }
-
-        inline bool number_at_unchecked(unsigned int position, number& v) const
-        {
-                auto value = value_at_unchecked(position);
-                if (G_UNLIKELY(!G_VALUE_HOLDS(value, G_TYPE_LONG)))
-                        return false;
-
-                v = g_value_get_long(value);
-                return true;
-        }
-
-        inline bool number_at(unsigned int position, number& v) const
-        {
-                if (G_UNLIKELY(position >= size()))
-                        return false;
-
-                return number_at_unchecked(position, v);
-        }
-
-        inline number number_or_default_at_unchecked(unsigned int position, number default_v = 0) const
-        {
-                number v;
-                if (G_UNLIKELY(!number_at_unchecked(position, v)))
-                        v = default_v;
-                return v;
-        }
-
-
-        inline number number_or_default_at(unsigned int position, number default_v = 0) const
-        {
-                number v;
-                if (G_UNLIKELY(!number_at(position, v)))
-                        v = default_v;
-                return v;
-        }
-
-        inline bool string_at_unchecked(unsigned int position, char*& str) const
-        {
-                auto value = value_at_unchecked(position);
-                if (G_LIKELY(G_VALUE_HOLDS_POINTER(value))) {
-                        str = ucs4_to_utf8((gunichar const*)g_value_get_pointer (value));
-                        return str != nullptr;
-                }
-                if (G_VALUE_HOLDS_STRING(value)) {
-                        /* Copy the string into the buffer. */
-                        str = g_value_dup_string(value);
-                        return str != nullptr;
-                }
-                if (G_VALUE_HOLDS_LONG(value)) {
-                        /* Convert the long to a string. */
-                        str = g_strdup_printf("%ld", g_value_get_long(value));
-                        return true;
-                }
-                return false;
-        }
-
-        inline bool string_at(unsigned int position, char*& str) const
-        {
-                if (G_UNLIKELY(position >= size()))
-                        return false;
-
-                return string_at_unchecked(position, str);
-
-        }
-
-        inline bool has_subparams_at_unchecked(unsigned int position) const
-        {
-                return G_UNLIKELY(G_VALUE_HOLDS_BOXED(value_at_unchecked(position)));
-        }
-
-        inline Params subparams_at_unchecked(unsigned int position) const
-        {
-                return {(GValueArray*)g_value_get_boxed(value_at_unchecked(position))};
-        }
-
-        inline void recycle(struct _vte_matcher *matcher)
-        {
-                if (G_LIKELY(m_values != nullptr))
-                    _vte_matcher_free_params_array(matcher, m_values);
-        }
-
-        GValueArray *m_values;
-};
-
-} // namespace parser
-} // namespace vte
-
-
 /* Terminal private data. */
 class VteTerminalPrivate {
 public:
@@ -384,15 +341,15 @@ public:
         GdkWindow *m_event_window;
 
         /* Metric and sizing data: dimensions of the window */
-        vte::grid::row_t m_row_count;
-        vte::grid::column_t m_column_count;
+        vte::grid::row_t m_row_count{VTE_ROWS};
+        vte::grid::column_t m_column_count{VTE_COLUMNS};
 
-	/* Emulation setup data. */
-        struct _vte_matcher *m_matcher;   /* control sequence matcher */
-        gboolean m_autowrap;              /* auto wraparound at right margin */
-        int m_keypad_mode, m_cursor_mode; /* these would be VteKeymodes, but we
-					   need to guarantee its type */
-        GHashTable *m_dec_saved;
+        vte::terminal::Tabstops m_tabstops{};
+
+        vte::parser::Parser m_parser; /* control sequence state machine */
+
+        vte::terminal::modes::ECMA m_modes_ecma{};
+        vte::terminal::modes::Private m_modes_private{};
 
 	/* PTY handling data. */
         VtePty *m_pty;
@@ -432,14 +389,10 @@ public:
 
 	/* Screen data.  We support the normal screen, and an alternate
 	 * screen, which seems to be a DEC-specific feature. */
-        struct _VteScreen m_normal_screen, m_alternate_screen, *m_screen;
+        VteScreen m_normal_screen;
+        VteScreen m_alternate_screen;
+        VteScreen *m_screen; /* points to either m_normal_screen or m_alternate_screen */
 
-        /* Values we save along with the cursor */
-        gboolean m_reverse_mode;  /* reverse mode */
-        gboolean m_origin_mode;   /* origin mode */
-        gboolean m_sendrecv_mode; /* sendrecv mode */
-        gboolean m_insert_mode;   /* insert mode */
-        gboolean m_linefeed_mode; /* linefeed mode */
         VteCell m_defaults;       /* default characteristics
                                      for insertion of any new
                                      characters */
@@ -454,9 +407,8 @@ public:
         VteCharacterReplacement *m_character_replacement;     /* pointer to the active one */
 
         /* Word chars */
-        char *m_word_char_exceptions_string;
-        gunichar *m_word_char_exceptions;
-        gsize m_word_char_exceptions_len;
+        std::string m_word_char_exceptions_string;
+        std::u32string m_word_char_exceptions;
 
 	/* Selection information. */
         gboolean m_has_selection;
@@ -482,22 +434,17 @@ public:
 	/* Miscellaneous options. */
         VteEraseBinding m_backspace_binding;
         VteEraseBinding m_delete_binding;
-        gboolean m_meta_sends_escape;
         gboolean m_audible_bell;
         gboolean m_allow_bold;
         gboolean m_bold_is_bright;
-        gboolean m_deccolm_mode; /* DECCOLM allowed */
-        GHashTable *m_tabstops;
         gboolean m_text_modified_flag;
         gboolean m_text_inserted_flag;
         gboolean m_text_deleted_flag;
         gboolean m_rewrap_on_resize;
-        gboolean m_bracketed_paste_mode;
 
 	/* Scrolling options. */
         gboolean m_scroll_on_output;
         gboolean m_scroll_on_keystroke;
-        gboolean m_alternate_screen_scroll;
         vte::grid::row_t m_scrollback_lines;
 
         /* Restricted scrolling */
@@ -516,7 +463,6 @@ public:
         gint m_cursor_blink_timeout;        /* gtk-cursor-blink-timeout */
         gboolean m_cursor_blinks;           /* whether the cursor is actually blinking */
         gint64 m_cursor_blink_time;         /* how long the cursor has been blinking yet */
-        gboolean m_cursor_visible;
         gboolean m_has_focus;               /* is the terminal window focused */
 
         /* Contents blinking */
@@ -534,8 +480,7 @@ public:
         gboolean m_input_enabled;
         time_t m_last_keypress_time;
 
-        int m_mouse_tracking_mode; /* this is of type MouseTrackingMode,
-                                      but we need to guarantee its type. */
+        MouseTrackingMode m_mouse_tracking_mode{MOUSE_TRACKING_NONE};
         guint m_mouse_pressed_buttons;      /* bits 0, 1, 2 resp. for buttons 1, 2, 3 */
         guint m_mouse_handled_buttons;      /* similar bitmap for buttons we handled ourselves */
         /* The last known position the mouse pointer from an event. We don't store
@@ -544,11 +489,7 @@ public:
          */
         vte::view::coords m_mouse_last_position;
         guint m_mouse_autoscroll_tag;
-        gboolean m_mouse_xterm_extension;
-        gboolean m_mouse_urxvt_extension;
-        double m_mouse_smooth_scroll_delta;
-
-        gboolean m_focus_tracking_mode;
+        double m_mouse_smooth_scroll_delta{0.0};
 
 	/* State variables for handling match checks. */
         char* m_match_contents;
@@ -610,15 +551,16 @@ public:
         gboolean m_mouse_cursor_over_widget; /* as per enter and leave events */
         gboolean m_mouse_autohide;           /* the API setting */
         gboolean m_mouse_cursor_autohidden;  /* whether the autohiding logic wants to hide it; even if autohiding is disabled via API */
-        GdkCursor* m_mouse_default_cursor;
-        GdkCursor* m_mouse_mousing_cursor;
-        GdkCursor* m_mouse_hyperlink_cursor;
-	GdkCursor* m_mouse_inviso_cursor;
+
+        vte::glib::RefPtr<GdkCursor> m_mouse_default_cursor;
+        vte::glib::RefPtr<GdkCursor> m_mouse_mousing_cursor;
+        vte::glib::RefPtr<GdkCursor> m_mouse_hyperlink_cursor;
+        vte::glib::RefPtr<GdkCursor> m_mouse_inviso_cursor;
 
 	/* Input method support. */
         GtkIMContext *m_im_context;
         gboolean m_im_preedit_active;
-        char *m_im_preedit;
+        std::string m_im_preedit;
         PangoAttrList *m_im_preedit_attrs;
         int m_im_preedit_cursor;
 
@@ -630,15 +572,17 @@ public:
         gboolean m_cursor_moved_pending;
         gboolean m_contents_changed_pending;
 
-	/* window name changes */
-        char* m_window_title;
-        char* m_window_title_changed;
-        char* m_icon_title;
-        char* m_icon_title_changed;
-        char* m_current_directory_uri;
-        char* m_current_directory_uri_changed;
-        char* m_current_file_uri;
-        char* m_current_file_uri_changed;
+        std::string m_window_title{};
+        std::string m_current_directory_uri{};
+        std::string m_current_file_uri{};
+        std::string m_window_title_pending{};
+        std::string m_current_directory_uri_pending{};
+        std::string m_current_file_uri_pending{};
+        bool m_window_title_changed{false};
+        bool m_current_directory_uri_changed{false};
+        bool m_current_file_uri_changed{false};
+
+        std::vector<std::string> m_window_title_stack{};
 
 	/* Background */
         double m_background_alpha;
@@ -677,7 +621,7 @@ public:
 
         /* Hyperlinks */
         gboolean m_allow_hyperlink;
-        hyperlink_idx_t m_hyperlink_hover_idx;
+        vte::base::Ring::hyperlink_idx_t m_hyperlink_hover_idx;
         const char *m_hyperlink_hover_uri; /* data is owned by the ring */
         long m_hyperlink_auto_id;
 
@@ -717,7 +661,7 @@ public:
         void restore_cursor(VteScreen *screen__);
         void save_cursor(VteScreen *screen__);
 
-        bool insert_char(gunichar c,
+        void insert_char(gunichar c,
                          bool insert,
                          bool invalidate_now);
 
@@ -899,8 +843,7 @@ public:
         void feed_chunks(struct _vte_incoming_chunk *chunks);
         void send_child(char const* data,
                         gssize length,
-                        bool local_echo,
-                        bool newline_stuff);
+                        bool local_echo) noexcept;
         void feed_child_using_modes(char const* data,
                                     gssize length);
 
@@ -1098,12 +1041,7 @@ public:
         void emit_paste_clipboard();
         void emit_hyperlink_hover_uri_changed(const GdkRectangle *bbox);
 
-        void clear_tabstop(int column); // FIXMEchpe vte::grid::column_t ?
-        bool get_tabstop(int column);
-        void set_tabstop(int column);
-        void set_default_tabstops();
-
-        void hyperlink_invalidate_and_get_bbox(hyperlink_idx_t idx, GdkRectangle *bbox);
+        void hyperlink_invalidate_and_get_bbox(vte::base::Ring::hyperlink_idx_t idx, GdkRectangle *bbox);
         void hyperlink_hilite_update();
 
         void match_contents_clear();
@@ -1204,8 +1142,7 @@ public:
                       long rows);
 
         bool process_word_char_exceptions(char const *str,
-                                          gunichar **arrayp,
-                                          gsize *lenp);
+                                          std::u32string& array) const noexcept;
 
         long get_cell_height() { ensure_font(); return m_cell_height; }
         long get_cell_width()  { ensure_font(); return m_cell_width;  }
@@ -1266,10 +1203,6 @@ public:
                                   GCancellable *cancellable,
                                   GError **error);
 
-        /* Sequence handlers and their helper functions */
-        void handle_sequence(char const* match,
-                             vte::parser::Params const& params);
-
         inline void ensure_cursor_is_onscreen();
         inline void home_cursor();
         inline void clear_screen();
@@ -1281,23 +1214,17 @@ public:
         inline void switch_alternate_screen();
         inline void save_cursor();
         inline void restore_cursor();
-        inline void switch_normal_screen_and_restore_cursor();
-        inline void save_cursor_and_switch_alternate_screen();
-        void set_title_internal(vte::parser::Params const& params,
-                                bool icon_title,
-                                bool window_title);
-        inline void set_mode(vte::parser::Params const& params,
-                             bool value);
-        inline void reset_mouse_smooth_scroll_delta();
-        inline void enter_focus_tracking_mode();
-        inline void decset(long setting,
-                           bool restore,
-                           bool save,
-                           bool set);
-        inline void decset(vte::parser::Params const& params,
-                           bool restore,
-                           bool save,
-                           bool set);
+
+        inline void set_mode_ecma(vte::parser::Sequence const& seq,
+                                  bool set) noexcept;
+        inline void set_mode_private(vte::parser::Sequence const& seq,
+                                     bool set) noexcept;
+        inline void set_mode_private(int mode,
+                                     bool set) noexcept;
+        inline void save_mode_private(vte::parser::Sequence const& seq,
+                                      bool save) noexcept;
+        void update_mouse_protocol() noexcept;
+
         inline void set_character_replacements(unsigned slot,
                                                VteCharacterReplacement replacement);
         inline void set_character_replacement(unsigned slot);
@@ -1306,41 +1233,34 @@ public:
         inline void clear_to_eol();
         inline void delete_character();
         inline void set_cursor_column(vte::grid::column_t col);
+        inline void set_cursor_column1(vte::grid::column_t col); /* 1-based */
         inline void set_cursor_row(vte::grid::row_t row /* relative to scrolling region */);
+        inline void set_cursor_row1(vte::grid::row_t row /* relative to scrolling region */); /* 1-based */
         inline void set_cursor_coords(vte::grid::row_t row /* relative to scrolling region */,
                                       vte::grid::column_t column);
+        inline void set_cursor_coords1(vte::grid::row_t row /* relative to scrolling region */,
+                                       vte::grid::column_t column); /* 1-based */
         inline vte::grid::row_t get_cursor_row() const;
         inline vte::grid::column_t get_cursor_column() const;
-        inline void reset_scrolling_region();
-        inline void set_scrolling_region(vte::grid::row_t start /* relative */,
-                                         vte::grid::row_t end /* relative */);
         inline void move_cursor_up(vte::grid::row_t rows);
         inline void move_cursor_down(vte::grid::row_t rows);
         inline void erase_characters(long count);
         inline void insert_blank_character();
 
         template<unsigned int redbits, unsigned int greenbits, unsigned int bluebits>
-        inline int32_t parse_sgr_38_48_parameters(vte::parser::Params const& params,
-                                                  unsigned int *index,
-                                                  bool might_contain_color_space_id);
+        inline bool seq_parse_sgr_color(vte::parser::Sequence const& seq,
+                                        unsigned int& idx,
+                                        uint32_t& color) const noexcept;
 
         inline void move_cursor_backward(vte::grid::column_t columns);
         inline void move_cursor_forward(vte::grid::column_t columns);
-        inline void move_cursor_tab();
-        inline void change_color(vte::parser::Params const& params,
-                                 char const* terminator);
+        inline void move_cursor_tab_backward(int count = 1);
+        inline void move_cursor_tab_forward(int count = 1);
         inline void line_feed();
-        inline void set_current_hyperlink(char* hyperlink_params /* adopted */, char* uri /* adopted */);
-        inline void set_keypad_mode(VteKeymode mode);
-        inline void erase_in_display(long param);
-        inline void erase_in_line(long param);
+        inline void erase_in_display(vte::parser::Sequence const& seq);
+        inline void erase_in_line(vte::parser::Sequence const& seq);
         inline void insert_lines(vte::grid::row_t param);
         inline void delete_lines(vte::grid::row_t param);
-        inline void change_special_color(vte::parser::Params const& params,
-                                         int index,
-                                         int index_fallback,
-                                         const char *osc,
-                                         char const *terminator);
 
         unsigned int checksum_area(vte::grid::row_t start_row,
                                    vte::grid::column_t start_col,
@@ -1355,10 +1275,79 @@ public:
         void select_empty(vte::grid::column_t col,
                           vte::grid::row_t row);
 
-#define SEQUENCE_HANDLER(name) \
-	inline void seq_ ## name (vte::parser::Params const& params);
-#include "vteseq-list.hh"
-#undef SEQUENCE_HANDLER
+        void send(vte::parser::u8SequenceBuilder const& builder,
+                  bool c1 = true,
+                  vte::parser::u8SequenceBuilder::Introducer introducer = vte::parser::u8SequenceBuilder::Introducer::DEFAULT,
+                  vte::parser::u8SequenceBuilder::ST st = vte::parser::u8SequenceBuilder::ST::DEFAULT) noexcept;
+        void send(vte::parser::Sequence const& seq,
+                  vte::parser::u8SequenceBuilder const& builder) noexcept;
+        void send(unsigned int type,
+                  std::initializer_list<int> params) noexcept;
+        void reply(vte::parser::Sequence const& seq,
+                   unsigned int type,
+                   std::initializer_list<int> params) noexcept;
+        void reply(vte::parser::Sequence const& seq,
+                   unsigned int type,
+                   std::initializer_list<int> params,
+                   vte::parser::ReplyBuilder const& builder) noexcept;
+        #if 0
+        void reply(vte::parser::Sequence const& seq,
+                   unsigned int type,
+                   std::initializer_list<int> params,
+                   std::string const& str) noexcept;
+        #endif
+        void reply(vte::parser::Sequence const& seq,
+                   unsigned int type,
+                   std::initializer_list<int> params,
+                   char const* format,
+                   ...) noexcept G_GNUC_PRINTF(5, 6);
+
+        /* OSC handler helpers */
+        bool get_osc_color_index(int osc,
+                                 int value,
+                                 int& index) const noexcept;
+        void set_color_index(vte::parser::Sequence const& seq,
+                             vte::parser::StringTokeniser::const_iterator& token,
+                             vte::parser::StringTokeniser::const_iterator const& endtoken,
+                             int number,
+                             int index,
+                             int index_fallback,
+                             int osc) noexcept;
+
+        /* OSC handlers */
+        void set_color(vte::parser::Sequence const& seq,
+                       vte::parser::StringTokeniser::const_iterator& token,
+                       vte::parser::StringTokeniser::const_iterator const& endtoken,
+                       int osc) noexcept;
+        void set_special_color(vte::parser::Sequence const& seq,
+                               vte::parser::StringTokeniser::const_iterator& token,
+                               vte::parser::StringTokeniser::const_iterator const& endtoken,
+                               int index,
+                               int index_fallback,
+                               int osc) noexcept;
+        void reset_color(vte::parser::Sequence const& seq,
+                         vte::parser::StringTokeniser::const_iterator& token,
+                         vte::parser::StringTokeniser::const_iterator const& endtoken,
+                         int osc) noexcept;
+        void set_current_directory_uri(vte::parser::Sequence const& seq,
+                                       vte::parser::StringTokeniser::const_iterator& token,
+                                       vte::parser::StringTokeniser::const_iterator const& endtoken) noexcept;
+        void set_current_file_uri(vte::parser::Sequence const& seq,
+                                  vte::parser::StringTokeniser::const_iterator& token,
+                                  vte::parser::StringTokeniser::const_iterator const& endtoken) noexcept;
+        void set_current_hyperlink(vte::parser::Sequence const& seq,
+                                   vte::parser::StringTokeniser::const_iterator& token,
+                                   vte::parser::StringTokeniser::const_iterator const& endtoken) noexcept;
+
+        /* Sequence handlers */
+        bool m_line_wrapped; // signals line wrapped from character insertion
+        // Note: inlining the handlers seems to worsen the performance, so we don't do that
+#define _VTE_CMD(cmd) \
+	/* inline */ void cmd (vte::parser::Sequence const& seq);
+#define _VTE_NOP(cmd) G_GNUC_UNUSED _VTE_CMD(cmd)
+#include "parser-cmd.hh"
+#undef _VTE_CMD
+#undef _VTE_NOP
 };
 
 extern GTimer *process_timer;

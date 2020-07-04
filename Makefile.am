@@ -5,7 +5,9 @@ ACLOCAL_AMFLAGS = -I m4
 SUBDIRS = src bindings po doc perf
 
 EXTRA_DIST = \
-	HACKING \
+	COPYING.GPL3 \
+	COPYING.LGPL2 \
+	COPYING.LGPL3 \
 	autogen.sh \
 	ChangeLog.pre-git \
 	$(NULL)

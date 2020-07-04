@@ -1,6 +1,6 @@
 m4_define([version_major],0)
-m4_define([version_minor],52)
-m4_define([version_micro],2)
+m4_define([version_minor],53)
+m4_define([version_micro],0)
 m4_define([version_triplet],version_major.version_minor.version_micro)
 
 AC_PREREQ([2.63])
@@ -97,7 +97,7 @@ AC_HEADER_STDC
 AM_PROG_CC_C_O
 AC_PROG_SED
 
-AX_CXX_COMPILE_STDCXX([11])
+AX_CXX_COMPILE_STDCXX([14])
 
 AC_SYS_LARGEFILE
 
@@ -439,7 +439,6 @@ bindings/vala/Makefile
 perf/Makefile
 po/Makefile.in
 doc/Makefile
-doc/openi18n/Makefile
 doc/reference/Makefile
 doc/reference/version.xml
 glade/Makefile
