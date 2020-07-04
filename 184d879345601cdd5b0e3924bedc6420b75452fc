@@ -1,0 +1,3 @@
+  * New upstream release
+  * Drop obsolete debian/xterm. Thanks Egmont Koblinger! (Closes: #889898)
+  * Bump Standards-Version to 4.1.4
