@@ -1,0 +1,6 @@
+  * Bug fixes from upstream git:
+    + 10_check_cursor_display.patch: check the cursor’s display before 
+      using it.
+    + 11_cjk_ambiguous_width.patch: copy-paste bug in properties.
+    + 12_zombies.patch, 13_zombies.patch: don’t leave zombie processes 
+      around. Closes: #770596.
