@@ -1,0 +1,6 @@
+  * Team upload
+  * New upstream release
+  * Standards-Version: 4.2.1
+  * Normalize dependency lists (wrap-and-sort -a)
+  * Normalize installed file lists (wrap-and-sort -a)
+  * Add a compile/link/execute autopkgtest
