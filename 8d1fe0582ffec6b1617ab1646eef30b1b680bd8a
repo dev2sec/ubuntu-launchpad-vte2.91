@@ -1,0 +1,6 @@
+  * New upstream release
+  * debian/control:
+    - Bump build-depends on libglib2.0-dev
+    - Add build-depends on libsystemd-dev, libicu-dev
+  * libvte-2.91-0.symbols:
+    - Updated with new symbols
