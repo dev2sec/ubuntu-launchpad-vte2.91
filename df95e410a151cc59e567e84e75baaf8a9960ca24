@@ -1,0 +1,4 @@
+  * debian/libvte-2.91-0.install
+    - Dropped files duplicated in libvte-2.91-common
+  * debian/control.in
+    - Add appropriate Breaks/Replaces for moved files.
