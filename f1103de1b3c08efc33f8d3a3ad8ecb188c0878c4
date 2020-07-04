@@ -1,0 +1,1 @@
+  * Restore 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
