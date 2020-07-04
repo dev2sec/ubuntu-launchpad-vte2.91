@@ -315,12 +315,16 @@ _VTE_NOP(WYDHL_BH) /* single width double height line: bottom half */
 _VTE_NOP(WYDHL_TH) /* single width double height line: top half */
 _VTE_NOP(WYLSFNT) /* load soft font */
 _VTE_NOP(WYSCRATE) /* set smooth scroll rate */
+_VTE_NOP(XDGSYNC) /* synchronous update */
 _VTE_NOP(XTERM_IHMT) /* xterm initiate highlight mouse tracking */
 _VTE_NOP(XTERM_MLHP) /* xterm memory lock hp bugfix */
 _VTE_NOP(XTERM_MUHP) /* xterm memory unlock hp bugfix */
 _VTE_NOP(XTERM_RQTCAP) /* xterm request termcap/terminfo */
 _VTE_NOP(XTERM_RRV) /* xterm reset resource value */
 _VTE_NOP(XTERM_SGFX) /* xterm sixel graphics */
+_VTE_NOP(XTERM_SGR_STACK_POP) /* xterm pop SGR stack */
+_VTE_NOP(XTERM_SGR_STACK_PUSH) /* xterm push SGR stack */
+_VTE_NOP(XTERM_SGR_REPORT) /* xterm SGR report */
 _VTE_NOP(XTERM_SRV) /* xterm set resource value */
 _VTE_NOP(XTERM_STCAP) /* xterm set termcap/terminfo */
 _VTE_NOP(XTERM_STM) /* xterm set title mode */

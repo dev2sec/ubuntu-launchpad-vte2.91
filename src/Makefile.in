@@ -95,14 +95,14 @@ host_triplet = @host@
 bin_PROGRAMS =
 noinst_PROGRAMS = parser-cat$(EXEEXT) slowcat$(EXEEXT) \
 	test-modes$(EXEEXT) test-tabstops$(EXEEXT) \
-	test-parser$(EXEEXT) test-refptr$(EXEEXT)
+	test-parser$(EXEEXT) test-refptr$(EXEEXT) test-utf8$(EXEEXT)
 check_PROGRAMS = dumpkeys$(EXEEXT) reaper$(EXEEXT) \
 	reflect-text-view$(EXEEXT) reflect-vte$(EXEEXT) mev$(EXEEXT) \
-	xticker$(EXEEXT) vteconv$(EXEEXT) vtestream-file$(EXEEXT) \
+	xticker$(EXEEXT) vtestream-file$(EXEEXT) \
 	test-vtetypes$(EXEEXT)
 TESTS = test-modes$(EXEEXT) test-parser$(EXEEXT) test-refptr$(EXEEXT) \
-	test-tabstops$(EXEEXT) reaper$(EXEEXT) test-vtetypes$(EXEEXT) \
-	vteconv$(EXEEXT) vtestream-file$(EXEEXT) $(am__EXEEXT_1)
+	test-tabstops$(EXEEXT) test-utf8$(EXEEXT) reaper$(EXEEXT) \
+	test-vtetypes$(EXEEXT) vtestream-file$(EXEEXT) $(am__EXEEXT_1)
 subdir = src
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/m4/attributes.m4 \
@@ -153,16 +153,16 @@ LTLIBRARIES = $(lib_LTLIBRARIES)
 am__DEPENDENCIES_1 =
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_DEPENDENCIES =  \
 	$(am__DEPENDENCIES_1)
-am_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_OBJECTS = libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.lo \
-	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.lo \
+am_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_OBJECTS = libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.lo \
+	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo \
+	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteaccess.lo \
-	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtedraw.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtegtk.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteregex.lo \
@@ -172,7 +172,8 @@ am_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_OBJECTS = libvte_@V
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtestream.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtetypes.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteunistr.lo \
-	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteutils.lo
+	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteutils.lo \
+	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.lo
 nodist_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_OBJECTS = libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteresources.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtetypebuiltins.lo
@@ -203,8 +204,8 @@ mev_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
 	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(mev_CFLAGS) $(CFLAGS) \
 	$(AM_LDFLAGS) $(LDFLAGS) -o $@
 am_parser_cat_OBJECTS = parser_cat-debug.$(OBJEXT) \
-	parser_cat-iso2022.$(OBJEXT) parser_cat-parser.$(OBJEXT) \
-	parser_cat-parser-cat.$(OBJEXT) parser_cat-vteconv.$(OBJEXT)
+	parser_cat-parser.$(OBJEXT) parser_cat-parser-cat.$(OBJEXT) \
+	parser_cat-utf8.$(OBJEXT)
 parser_cat_OBJECTS = $(am_parser_cat_OBJECTS)
 parser_cat_DEPENDENCIES = $(am__DEPENDENCIES_1)
 parser_cat_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) \
@@ -262,6 +263,13 @@ test_tabstops_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX \
 	$(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=link $(CXXLD) \
 	$(test_tabstops_CXXFLAGS) $(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) \
 	-o $@
+am_test_utf8_OBJECTS = test_utf8-utf8-test.$(OBJEXT) \
+	test_utf8-utf8.$(OBJEXT)
+test_utf8_OBJECTS = $(am_test_utf8_OBJECTS)
+test_utf8_DEPENDENCIES = $(am__DEPENDENCIES_1)
+test_utf8_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(CXXLD) $(test_utf8_CXXFLAGS) \
+	$(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
 am_test_vtetypes_OBJECTS = test_vtetypes-vtetypes.$(OBJEXT)
 test_vtetypes_OBJECTS = $(am_test_vtetypes_OBJECTS)
 test_vtetypes_DEPENDENCIES = $(am__DEPENDENCIES_1)
@@ -269,12 +277,6 @@ test_vtetypes_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX \
 	$(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=link $(CXXLD) \
 	$(test_vtetypes_CXXFLAGS) $(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) \
 	-o $@
-am_vteconv_OBJECTS = vteconv-debug.$(OBJEXT) vteconv-vteconv.$(OBJEXT)
-vteconv_OBJECTS = $(am_vteconv_OBJECTS)
-vteconv_DEPENDENCIES = $(am__DEPENDENCIES_1)
-vteconv_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) \
-	$(LIBTOOLFLAGS) --mode=link $(CXXLD) $(vteconv_CXXFLAGS) \
-	$(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
 am_vtestream_file_OBJECTS = vtestream_file-vtestream.$(OBJEXT) \
 	vtestream_file-vteutils.$(OBJEXT)
 vtestream_file_OBJECTS = $(am_vtestream_file_OBJECTS)
@@ -350,7 +352,7 @@ SOURCES = $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(reflect_vte_SOURCES) $(slowcat_SOURCES) \
 	$(test_modes_SOURCES) $(test_parser_SOURCES) \
 	$(test_refptr_SOURCES) $(test_tabstops_SOURCES) \
-	$(test_vtetypes_SOURCES) $(vteconv_SOURCES) \
+	$(test_utf8_SOURCES) $(test_vtetypes_SOURCES) \
 	$(vtestream_file_SOURCES) $(xticker_SOURCES)
 DIST_SOURCES = $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(EXTRA_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
@@ -359,7 +361,7 @@ DIST_SOURCES = $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURC
 	$(reflect_vte_SOURCES) $(slowcat_SOURCES) \
 	$(test_modes_SOURCES) $(test_parser_SOURCES) \
 	$(test_refptr_SOURCES) $(test_tabstops_SOURCES) \
-	$(test_vtetypes_SOURCES) $(vteconv_SOURCES) \
+	$(test_utf8_SOURCES) $(test_vtetypes_SOURCES) \
 	$(vtestream_file_SOURCES) $(xticker_SOURCES)
 RECURSIVE_TARGETS = all-recursive check-recursive cscopelist-recursive \
 	ctags-recursive dvi-recursive html-recursive info-recursive \
@@ -868,11 +870,11 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	buffer.h \
 	caps.hh \
 	cell.hh \
+	chunk.cc \
+	chunk.hh \
 	color-triple.hh \
 	debug.cc \
 	debug.h \
-	iso2022.cc \
-	iso2022.h \
 	keymap.cc \
 	keymap.h \
 	modes.hh \
@@ -898,11 +900,11 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	refptr.hh \
 	ring.cc \
 	ring.hh \
+	utf8.cc \
+	utf8.hh \
 	vte.cc \
 	vteaccess.cc \
 	vteaccess.h \
-	vteconv.cc \
-	vteconv.h \
 	vtedefines.hh \
 	vtedraw.cc \
 	vtedraw.hh \
@@ -928,6 +930,8 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	vteunistr.h \
 	vteutils.cc \
 	vteutils.h \
+	widget.cc \
+	widget.hh \
 	$(NULL)
 
 nodist_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
@@ -1011,8 +1015,6 @@ parser_cat_SOURCES = \
 	caps.hh \
 	debug.cc \
 	debug.h \
-	iso2022.cc \
-	iso2022.h \
 	parser.cc \
 	parser.hh \
 	parser-arg.hh \
@@ -1028,8 +1030,8 @@ parser_cat_SOURCES = \
 	parser-reply.hh \
 	parser-string.hh \
 	parser-cat.cc \
-	vteconv.cc \
-	vteconv.h \
+	utf8.cc \
+	utf8.hh \
 	$(NULL)
 
 parser_cat_CPPFLAGS = \
@@ -1144,6 +1146,25 @@ test_refptr_LDADD = \
 	$(GOBJECT_LIBS) \
 	$(NULL)
 
+test_utf8_SOURCES = \
+	utf8-test.cc \
+	utf8.cc \
+	utf8.hh \
+	$(NULL)
+
+test_utf8_CPPFLAGS = \
+	-I$(builddir) \
+	-I$(srcdir) \
+	$(AM_CPPFLAGS)
+
+test_utf8_CXXFLAGS = \
+	$(GLIB_CFLAGS) \
+	$(AM_CXXFLAGS)
+
+test_utf8_LDADD = \
+	$(GLIB_LIBS) \
+	$(NULL)
+
 test_vtetypes_SOURCES = \
 	vtetypes.cc \
 	vtetypes.hh \
@@ -1185,10 +1206,6 @@ vtestream_file_CXXFLAGS = \
 vtestream_file_LDADD = \
 	$(VTE_LIBS)
 
-vteconv_SOURCES = buffer.h debug.cc debug.h vteconv.cc vteconv.h
-vteconv_CPPFLAGS = -DVTECONV_MAIN -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
-vteconv_CXXFLAGS = $(VTE_CFLAGS) $(AM_CXXFLAGS)
-vteconv_LDADD = $(VTE_LIBS)
 dumpkeys_SOURCES = dumpkeys.c
 dumpkeys_CPPFLAGS = -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
 dumpkeys_CFLAGS = $(GLIB_CFLAGS) $(AM_CFLAGS)
@@ -1391,13 +1408,13 @@ test-tabstops$(EXEEXT): $(test_tabstops_OBJECTS) $(test_tabstops_DEPENDENCIES) $
 	@rm -f test-tabstops$(EXEEXT)
 	$(AM_V_CXXLD)$(test_tabstops_LINK) $(test_tabstops_OBJECTS) $(test_tabstops_LDADD) $(LIBS)
 
+test-utf8$(EXEEXT): $(test_utf8_OBJECTS) $(test_utf8_DEPENDENCIES) $(EXTRA_test_utf8_DEPENDENCIES) 
+	@rm -f test-utf8$(EXEEXT)
+	$(AM_V_CXXLD)$(test_utf8_LINK) $(test_utf8_OBJECTS) $(test_utf8_LDADD) $(LIBS)
+
 test-vtetypes$(EXEEXT): $(test_vtetypes_OBJECTS) $(test_vtetypes_DEPENDENCIES) $(EXTRA_test_vtetypes_DEPENDENCIES) 
 	@rm -f test-vtetypes$(EXEEXT)
 	$(AM_V_CXXLD)$(test_vtetypes_LINK) $(test_vtetypes_OBJECTS) $(test_vtetypes_LDADD) $(LIBS)
-
-vteconv$(EXEEXT): $(vteconv_OBJECTS) $(vteconv_DEPENDENCIES) $(EXTRA_vteconv_DEPENDENCIES) 
-	@rm -f vteconv$(EXEEXT)
-	$(AM_V_CXXLD)$(vteconv_LINK) $(vteconv_OBJECTS) $(vteconv_LDADD) $(LIBS)
 
 vtestream-file$(EXEEXT): $(vtestream_file_OBJECTS) $(vtestream_file_DEPENDENCIES) $(EXTRA_vtestream_file_DEPENDENCIES) 
 	@rm -f vtestream-file$(EXEEXT)
@@ -1414,17 +1431,17 @@ distclean-compile:
 	-rm -f *.tab.c
 
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/dumpkeys-dumpkeys.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.Plo@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-parser.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteaccess.Plo@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtedraw.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtegtk.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteregex.Plo@am__quote@
@@ -1437,12 +1454,12 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtetypes.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteunistr.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteutils.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mev-mev.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-debug.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-iso2022.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-parser-cat.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-parser.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-vteconv.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/parser_cat-utf8.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reaper-debug.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reaper-reaper.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reflect_text_view-reflect.Po@am__quote@
@@ -1453,9 +1470,9 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_parser-parser.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_refptr-refptr-test.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_tabstops-tabstops-test.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_utf8-utf8-test.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_utf8-utf8.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_vtetypes-vtetypes.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vteconv-debug.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vteconv-vteconv.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vtestream_file-vtestream.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vtestream_file-vteutils.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/xticker-xticker.Po@am__quote@
@@ -1586,19 +1603,19 @@ xticker-xticker.obj: xticker.c
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LTCXXCOMPILE) -c -o $@ $<
 
+libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.lo: chunk.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.lo `test -f 'chunk.cc' || echo '$(srcdir)/'`chunk.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='chunk.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-chunk.lo `test -f 'chunk.cc' || echo '$(srcdir)/'`chunk.cc
+
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.lo: debug.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.lo `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
 @am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.Plo
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='debug.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-debug.lo `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
-
-libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.lo: iso2022.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.lo `test -f 'iso2022.cc' || echo '$(srcdir)/'`iso2022.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.Plo
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='iso2022.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.lo' libtool=yes @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-iso2022.lo `test -f 'iso2022.cc' || echo '$(srcdir)/'`iso2022.cc
 
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.lo: keymap.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.lo `test -f 'keymap.cc' || echo '$(srcdir)/'`keymap.cc
@@ -1635,6 +1652,13 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo: ring.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo `test -f 'ring.cc' || echo '$(srcdir)/'`ring.cc
 
+libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.lo: utf8.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.lo `test -f 'utf8.cc' || echo '$(srcdir)/'`utf8.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='utf8.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-utf8.lo `test -f 'utf8.cc' || echo '$(srcdir)/'`utf8.cc
+
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.lo: vte.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.lo `test -f 'vte.cc' || echo '$(srcdir)/'`vte.cc
 @am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.Plo
@@ -1648,13 +1672,6 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteaccess.lo: vteacces
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteaccess.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteaccess.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteaccess.lo `test -f 'vteaccess.cc' || echo '$(srcdir)/'`vteaccess.cc
-
-libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.lo: vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.lo `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.Plo
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteconv.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.lo' libtool=yes @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteconv.lo `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
 
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtedraw.lo: vtedraw.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtedraw.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtedraw.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtedraw.lo `test -f 'vtedraw.cc' || echo '$(srcdir)/'`vtedraw.cc
@@ -1726,6 +1743,13 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteutils.lo: vteutils.
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteutils.lo `test -f 'vteutils.cc' || echo '$(srcdir)/'`vteutils.cc
 
+libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.lo: widget.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.lo `test -f 'widget.cc' || echo '$(srcdir)/'`widget.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='widget.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-widget.lo `test -f 'widget.cc' || echo '$(srcdir)/'`widget.cc
+
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.lo: marshal.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.lo `test -f 'marshal.cc' || echo '$(srcdir)/'`marshal.cc
 @am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.Plo
@@ -1761,20 +1785,6 @@ parser_cat-debug.obj: debug.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-debug.obj `if test -f 'debug.cc'; then $(CYGPATH_W) 'debug.cc'; else $(CYGPATH_W) '$(srcdir)/debug.cc'; fi`
 
-parser_cat-iso2022.o: iso2022.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-iso2022.o -MD -MP -MF $(DEPDIR)/parser_cat-iso2022.Tpo -c -o parser_cat-iso2022.o `test -f 'iso2022.cc' || echo '$(srcdir)/'`iso2022.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-iso2022.Tpo $(DEPDIR)/parser_cat-iso2022.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='iso2022.cc' object='parser_cat-iso2022.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-iso2022.o `test -f 'iso2022.cc' || echo '$(srcdir)/'`iso2022.cc
-
-parser_cat-iso2022.obj: iso2022.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-iso2022.obj -MD -MP -MF $(DEPDIR)/parser_cat-iso2022.Tpo -c -o parser_cat-iso2022.obj `if test -f 'iso2022.cc'; then $(CYGPATH_W) 'iso2022.cc'; else $(CYGPATH_W) '$(srcdir)/iso2022.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-iso2022.Tpo $(DEPDIR)/parser_cat-iso2022.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='iso2022.cc' object='parser_cat-iso2022.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-iso2022.obj `if test -f 'iso2022.cc'; then $(CYGPATH_W) 'iso2022.cc'; else $(CYGPATH_W) '$(srcdir)/iso2022.cc'; fi`
-
 parser_cat-parser.o: parser.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-parser.o -MD -MP -MF $(DEPDIR)/parser_cat-parser.Tpo -c -o parser_cat-parser.o `test -f 'parser.cc' || echo '$(srcdir)/'`parser.cc
 @am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-parser.Tpo $(DEPDIR)/parser_cat-parser.Po
@@ -1803,19 +1813,19 @@ parser_cat-parser-cat.obj: parser-cat.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-parser-cat.obj `if test -f 'parser-cat.cc'; then $(CYGPATH_W) 'parser-cat.cc'; else $(CYGPATH_W) '$(srcdir)/parser-cat.cc'; fi`
 
-parser_cat-vteconv.o: vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-vteconv.o -MD -MP -MF $(DEPDIR)/parser_cat-vteconv.Tpo -c -o parser_cat-vteconv.o `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-vteconv.Tpo $(DEPDIR)/parser_cat-vteconv.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteconv.cc' object='parser_cat-vteconv.o' libtool=no @AMDEPBACKSLASH@
+parser_cat-utf8.o: utf8.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-utf8.o -MD -MP -MF $(DEPDIR)/parser_cat-utf8.Tpo -c -o parser_cat-utf8.o `test -f 'utf8.cc' || echo '$(srcdir)/'`utf8.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-utf8.Tpo $(DEPDIR)/parser_cat-utf8.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='utf8.cc' object='parser_cat-utf8.o' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-vteconv.o `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-utf8.o `test -f 'utf8.cc' || echo '$(srcdir)/'`utf8.cc
 
-parser_cat-vteconv.obj: vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-vteconv.obj -MD -MP -MF $(DEPDIR)/parser_cat-vteconv.Tpo -c -o parser_cat-vteconv.obj `if test -f 'vteconv.cc'; then $(CYGPATH_W) 'vteconv.cc'; else $(CYGPATH_W) '$(srcdir)/vteconv.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-vteconv.Tpo $(DEPDIR)/parser_cat-vteconv.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteconv.cc' object='parser_cat-vteconv.obj' libtool=no @AMDEPBACKSLASH@
+parser_cat-utf8.obj: utf8.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -MT parser_cat-utf8.obj -MD -MP -MF $(DEPDIR)/parser_cat-utf8.Tpo -c -o parser_cat-utf8.obj `if test -f 'utf8.cc'; then $(CYGPATH_W) 'utf8.cc'; else $(CYGPATH_W) '$(srcdir)/utf8.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/parser_cat-utf8.Tpo $(DEPDIR)/parser_cat-utf8.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='utf8.cc' object='parser_cat-utf8.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-vteconv.obj `if test -f 'vteconv.cc'; then $(CYGPATH_W) 'vteconv.cc'; else $(CYGPATH_W) '$(srcdir)/vteconv.cc'; fi`
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(parser_cat_CPPFLAGS) $(CPPFLAGS) $(parser_cat_CXXFLAGS) $(CXXFLAGS) -c -o parser_cat-utf8.obj `if test -f 'utf8.cc'; then $(CYGPATH_W) 'utf8.cc'; else $(CYGPATH_W) '$(srcdir)/utf8.cc'; fi`
 
 reaper-debug.o: debug.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -MT reaper-debug.o -MD -MP -MF $(DEPDIR)/reaper-debug.Tpo -c -o reaper-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
@@ -1915,6 +1925,34 @@ test_tabstops-tabstops-test.obj: tabstops-test.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_tabstops_CPPFLAGS) $(CPPFLAGS) $(test_tabstops_CXXFLAGS) $(CXXFLAGS) -c -o test_tabstops-tabstops-test.obj `if test -f 'tabstops-test.cc'; then $(CYGPATH_W) 'tabstops-test.cc'; else $(CYGPATH_W) '$(srcdir)/tabstops-test.cc'; fi`
 
+test_utf8-utf8-test.o: utf8-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_utf8_CPPFLAGS) $(CPPFLAGS) $(test_utf8_CXXFLAGS) $(CXXFLAGS) -MT test_utf8-utf8-test.o -MD -MP -MF $(DEPDIR)/test_utf8-utf8-test.Tpo -c -o test_utf8-utf8-test.o `test -f 'utf8-test.cc' || echo '$(srcdir)/'`utf8-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_utf8-utf8-test.Tpo $(DEPDIR)/test_utf8-utf8-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='utf8-test.cc' object='test_utf8-utf8-test.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_utf8_CPPFLAGS) $(CPPFLAGS) $(test_utf8_CXXFLAGS) $(CXXFLAGS) -c -o test_utf8-utf8-test.o `test -f 'utf8-test.cc' || echo '$(srcdir)/'`utf8-test.cc
+
+test_utf8-utf8-test.obj: utf8-test.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_utf8_CPPFLAGS) $(CPPFLAGS) $(test_utf8_CXXFLAGS) $(CXXFLAGS) -MT test_utf8-utf8-test.obj -MD -MP -MF $(DEPDIR)/test_utf8-utf8-test.Tpo -c -o test_utf8-utf8-test.obj `if test -f 'utf8-test.cc'; then $(CYGPATH_W) 'utf8-test.cc'; else $(CYGPATH_W) '$(srcdir)/utf8-test.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_utf8-utf8-test.Tpo $(DEPDIR)/test_utf8-utf8-test.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='utf8-test.cc' object='test_utf8-utf8-test.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_utf8_CPPFLAGS) $(CPPFLAGS) $(test_utf8_CXXFLAGS) $(CXXFLAGS) -c -o test_utf8-utf8-test.obj `if test -f 'utf8-test.cc'; then $(CYGPATH_W) 'utf8-test.cc'; else $(CYGPATH_W) '$(srcdir)/utf8-test.cc'; fi`
+
+test_utf8-utf8.o: utf8.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_utf8_CPPFLAGS) $(CPPFLAGS) $(test_utf8_CXXFLAGS) $(CXXFLAGS) -MT test_utf8-utf8.o -MD -MP -MF $(DEPDIR)/test_utf8-utf8.Tpo -c -o test_utf8-utf8.o `test -f 'utf8.cc' || echo '$(srcdir)/'`utf8.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_utf8-utf8.Tpo $(DEPDIR)/test_utf8-utf8.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='utf8.cc' object='test_utf8-utf8.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_utf8_CPPFLAGS) $(CPPFLAGS) $(test_utf8_CXXFLAGS) $(CXXFLAGS) -c -o test_utf8-utf8.o `test -f 'utf8.cc' || echo '$(srcdir)/'`utf8.cc
+
+test_utf8-utf8.obj: utf8.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_utf8_CPPFLAGS) $(CPPFLAGS) $(test_utf8_CXXFLAGS) $(CXXFLAGS) -MT test_utf8-utf8.obj -MD -MP -MF $(DEPDIR)/test_utf8-utf8.Tpo -c -o test_utf8-utf8.obj `if test -f 'utf8.cc'; then $(CYGPATH_W) 'utf8.cc'; else $(CYGPATH_W) '$(srcdir)/utf8.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_utf8-utf8.Tpo $(DEPDIR)/test_utf8-utf8.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='utf8.cc' object='test_utf8-utf8.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_utf8_CPPFLAGS) $(CPPFLAGS) $(test_utf8_CXXFLAGS) $(CXXFLAGS) -c -o test_utf8-utf8.obj `if test -f 'utf8.cc'; then $(CYGPATH_W) 'utf8.cc'; else $(CYGPATH_W) '$(srcdir)/utf8.cc'; fi`
+
 test_vtetypes-vtetypes.o: vtetypes.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_vtetypes_CPPFLAGS) $(CPPFLAGS) $(test_vtetypes_CXXFLAGS) $(CXXFLAGS) -MT test_vtetypes-vtetypes.o -MD -MP -MF $(DEPDIR)/test_vtetypes-vtetypes.Tpo -c -o test_vtetypes-vtetypes.o `test -f 'vtetypes.cc' || echo '$(srcdir)/'`vtetypes.cc
 @am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/test_vtetypes-vtetypes.Tpo $(DEPDIR)/test_vtetypes-vtetypes.Po
@@ -1928,34 +1966,6 @@ test_vtetypes-vtetypes.obj: vtetypes.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vtetypes.cc' object='test_vtetypes-vtetypes.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(test_vtetypes_CPPFLAGS) $(CPPFLAGS) $(test_vtetypes_CXXFLAGS) $(CXXFLAGS) -c -o test_vtetypes-vtetypes.obj `if test -f 'vtetypes.cc'; then $(CYGPATH_W) 'vtetypes.cc'; else $(CYGPATH_W) '$(srcdir)/vtetypes.cc'; fi`
-
-vteconv-debug.o: debug.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vteconv_CPPFLAGS) $(CPPFLAGS) $(vteconv_CXXFLAGS) $(CXXFLAGS) -MT vteconv-debug.o -MD -MP -MF $(DEPDIR)/vteconv-debug.Tpo -c -o vteconv-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/vteconv-debug.Tpo $(DEPDIR)/vteconv-debug.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='debug.cc' object='vteconv-debug.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vteconv_CPPFLAGS) $(CPPFLAGS) $(vteconv_CXXFLAGS) $(CXXFLAGS) -c -o vteconv-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
-
-vteconv-debug.obj: debug.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vteconv_CPPFLAGS) $(CPPFLAGS) $(vteconv_CXXFLAGS) $(CXXFLAGS) -MT vteconv-debug.obj -MD -MP -MF $(DEPDIR)/vteconv-debug.Tpo -c -o vteconv-debug.obj `if test -f 'debug.cc'; then $(CYGPATH_W) 'debug.cc'; else $(CYGPATH_W) '$(srcdir)/debug.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/vteconv-debug.Tpo $(DEPDIR)/vteconv-debug.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='debug.cc' object='vteconv-debug.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vteconv_CPPFLAGS) $(CPPFLAGS) $(vteconv_CXXFLAGS) $(CXXFLAGS) -c -o vteconv-debug.obj `if test -f 'debug.cc'; then $(CYGPATH_W) 'debug.cc'; else $(CYGPATH_W) '$(srcdir)/debug.cc'; fi`
-
-vteconv-vteconv.o: vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vteconv_CPPFLAGS) $(CPPFLAGS) $(vteconv_CXXFLAGS) $(CXXFLAGS) -MT vteconv-vteconv.o -MD -MP -MF $(DEPDIR)/vteconv-vteconv.Tpo -c -o vteconv-vteconv.o `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/vteconv-vteconv.Tpo $(DEPDIR)/vteconv-vteconv.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteconv.cc' object='vteconv-vteconv.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vteconv_CPPFLAGS) $(CPPFLAGS) $(vteconv_CXXFLAGS) $(CXXFLAGS) -c -o vteconv-vteconv.o `test -f 'vteconv.cc' || echo '$(srcdir)/'`vteconv.cc
-
-vteconv-vteconv.obj: vteconv.cc
-@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vteconv_CPPFLAGS) $(CPPFLAGS) $(vteconv_CXXFLAGS) $(CXXFLAGS) -MT vteconv-vteconv.obj -MD -MP -MF $(DEPDIR)/vteconv-vteconv.Tpo -c -o vteconv-vteconv.obj `if test -f 'vteconv.cc'; then $(CYGPATH_W) 'vteconv.cc'; else $(CYGPATH_W) '$(srcdir)/vteconv.cc'; fi`
-@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/vteconv-vteconv.Tpo $(DEPDIR)/vteconv-vteconv.Po
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteconv.cc' object='vteconv-vteconv.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vteconv_CPPFLAGS) $(CPPFLAGS) $(vteconv_CXXFLAGS) $(CXXFLAGS) -c -o vteconv-vteconv.obj `if test -f 'vteconv.cc'; then $(CYGPATH_W) 'vteconv.cc'; else $(CYGPATH_W) '$(srcdir)/vteconv.cc'; fi`
 
 vtestream_file-vtestream.o: vtestream.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vtestream_file_CPPFLAGS) $(CPPFLAGS) $(vtestream_file_CXXFLAGS) $(CXXFLAGS) -MT vtestream_file-vtestream.o -MD -MP -MF $(DEPDIR)/vtestream_file-vtestream.Tpo -c -o vtestream_file-vtestream.o `test -f 'vtestream.cc' || echo '$(srcdir)/'`vtestream.cc
@@ -2322,6 +2332,13 @@ test-tabstops.log: test-tabstops$(EXEEXT)
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
 	"$$tst" $(AM_TESTS_FD_REDIRECT)
+test-utf8.log: test-utf8$(EXEEXT)
+	@p='test-utf8$(EXEEXT)'; \
+	b='test-utf8'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 reaper.log: reaper$(EXEEXT)
 	@p='reaper$(EXEEXT)'; \
 	b='reaper'; \
@@ -2332,13 +2349,6 @@ reaper.log: reaper$(EXEEXT)
 test-vtetypes.log: test-vtetypes$(EXEEXT)
 	@p='test-vtetypes$(EXEEXT)'; \
 	b='test-vtetypes'; \
-	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
-	--log-file $$b.log --trs-file $$b.trs \
-	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
-	"$$tst" $(AM_TESTS_FD_REDIRECT)
-vteconv.log: vteconv$(EXEEXT)
-	@p='vteconv$(EXEEXT)'; \
-	b='vteconv'; \
 	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
 	--log-file $$b.log --trs-file $$b.trs \
 	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
