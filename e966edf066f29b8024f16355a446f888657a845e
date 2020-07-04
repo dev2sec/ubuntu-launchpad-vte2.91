@@ -1,0 +1,4 @@
+  * Team upload
+  * Force compilation against Gtk 3.20 to fix VteTerminal CSS selector
+    resulting in incorrect padding and, indirectly, off-by-one resizing
+    (GNOME #763538)
