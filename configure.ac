@@ -1,6 +1,6 @@
 m4_define([version_major],0)
-m4_define([version_minor],42)
-m4_define([version_micro],5)
+m4_define([version_minor],44)
+m4_define([version_micro],0)
 m4_define([version_triplet],version_major.version_minor.version_micro)
 
 AC_PREREQ([2.63])
@@ -53,6 +53,7 @@ AC_SUBST([GTK_API_VERSION])
 ################################################################################
 
 # Check for programs
+PKG_PROG_PKG_CONFIG
 AC_PROG_CC
 AC_PROG_CXX
 AC_USE_SYSTEM_EXTENSIONS
@@ -60,9 +61,15 @@ AC_HEADER_STDC
 AM_PROG_CC_C_O
 AC_PROG_SED
 
+AX_CXX_COMPILE_STDCXX([11])
+
+AC_SYS_LARGEFILE
+
 # Initialize libtool
 LT_PREREQ([2.2])
 LT_INIT
+LT_LANG([C])
+LT_LANG([C++])
 
 AM_CONDITIONAL([HAVE_GCC],[test "$GCC" = "yes"])
 AM_CONDITIONAL([HAVE_GXX],[test "$GXX" = "yes"])
@@ -99,7 +106,6 @@ AC_CHECK_DECLS(bind_textdomain_codeset,,,[#include "libintl.h"])
 
 m4_define([compiler_flags_common],[ dnl
   -pipe dnl
-  -Waggregate-return dnl
   -Wall dnl
   -Wcast-align dnl
   -Wendif-labels dnl
@@ -113,6 +119,7 @@ m4_define([compiler_flags_common],[ dnl
   -Wextra dnl
   -Wfloat-equal dnl
   -Wlogical-op dnl
+  -Wmisleading-indentation dnl
   -Wmissing-declarations dnl
   -Wmissing-include-dirs dnl
   -Wmissing-format-attribute dnl
@@ -120,7 +127,7 @@ m4_define([compiler_flags_common],[ dnl
   -Wno-missing-field-initializers dnl
   -Wno-switch-enum dnl
   -Wno-unused-parameter dnl
-  -Wpacked dnl
+  -Wno-packed dnl
   -Wshadow dnl
   -Wsign-compare dnl
   -Wstrict-aliasing=2 dnl
@@ -138,6 +145,7 @@ m4_define([compiler_flags_common],[ dnl
 ])
 
 m4_define([compiler_flags_only_c],[ dnl
+  -Waggregate-return dnl
   -Wimplicit dnl
   -Wnested-externs dnl
   -Wold-style-definition dnl
@@ -145,8 +153,11 @@ m4_define([compiler_flags_only_c],[ dnl
 ])
 
 m4_define([compiler_flags_only_cxx],[ dnl
+  -Wstrict-null-sentinel dnl
   -fno-rtti dnl
   -fno-exceptions dnl
+  -fvisibility=hidden dnl
+  -fvisibility-inlines-hidden dnl
 ])
 
 CC_CHECK_FLAGS_APPEND([AM_CFLAGS],[CFLAGS],[compiler_flags_common compiler_flags_only_c])
@@ -154,6 +165,10 @@ CC_CHECK_FLAGS_APPEND([AM_CFLAGS],[CFLAGS],[compiler_flags_common compiler_flags
 AC_LANG_PUSH([C++])
 CC_CHECK_FLAGS_APPEND([AM_CXXFLAGS],[CXXFLAGS],[compiler_flags_common compiler_flags_only_cxx])
 AC_LANG_POP([C++])
+
+if test "$cc_cv_cxx_CXXFLAGS__fvisibility_hidden" != "yes"; then
+  AC_MSG_ERROR([$CXX doesn't support required flag -fvisibility=hidden])
+fi
 
 ##########################################################
 # Check for -Bsymbolic-functions linker flag used to avoid
@@ -168,7 +183,7 @@ AC_ARG_ENABLE([Bsymbolic],
 VTE_LDFLAGS=
 if test "$enable_Bsymbolic" != "no"; then
   CC_CHECK_LDFLAGS(["-Wl,-Bsymbolic-functions"],
-    [VTE_LDFLAGS="$VTE_CXXLDFLAGS -Wl,-Bsymbolic-functions"],
+    [VTE_LDFLAGS="$VTE_LDFLAGS -Wl,-Bsymbolic-functions"],
     [if test "$enable_Bsymbolic" = "auto"; then
        AC_MSG_WARN([-Bsymbolic not supported by ld; disabling])
        enable_Bsymbolic=no
@@ -178,12 +193,12 @@ if test "$enable_Bsymbolic" != "no"; then
 
   AC_LANG_PUSH([C++])
   CC_CHECK_LDFLAGS(["-Wl,-Bsymbolic-functions"],
-    [VTE_LDFLAGS="$VTE_CXXLDFLAGS -Wl,-Bsymbolic-functions"],
+    [VTE_CXXLDFLAGS="$VTE_CXXLDFLAGS -Wl,-Bsymbolic-functions"],
     [if test "$enable_Bsymbolic" = "auto"; then
-       AC_MSG_WARN([-Bsymbolic not supported by ld; disabling])
+       AC_MSG_WARN([-Bsymbolic not supported by cxx ld; disabling])
        enable_Bsymbolic=no
      else
-       AC_MSG_ERROR([-Bsymbolic requested but not supported by ld. Use --disable-Bsymbolic to disable])
+       AC_MSG_ERROR([-Bsymbolic requested but not supported by cxx ld. Use --disable-Bsymbolic to disable])
      fi])
   AC_LANG_POP([C++])
 fi
@@ -199,6 +214,9 @@ GLIB_REQUIRED=2.40.0
 GIO_REQUIRED=2.40.0
 PANGO_REQUIRED=1.22.0
 GNUTLS_REQUIRED=3.2.7
+PCRE2_REQUIRED=10.21
+
+# GNUTLS
 
 AC_MSG_CHECKING([whether gnutls support is requested])
 AC_ARG_WITH([gnutls],
@@ -215,7 +233,23 @@ fi
 
 AM_CONDITIONAL([WITH_GNUTLS],[test "$with_gnutls" = "yes"])
 
-AC_DEFINE(GDK_MULTIHEAD_SAFE,1,[Force use of GDK multihead-safe APIs.])
+# PCRE2
+
+with_pcre2=no
+
+PCRE2_PKGS=
+if test "$with_pcre2" = "yes"; then
+  PCRE2_PKGS="libpcre2-8 >= $PCRE2_REQUIRED"
+
+  PKG_CHECK_MODULES([PCRE2],[$PCRE2_PKGS],,
+    [AC_MSG_ERROR([libpcre2-8 version $PCRE2_REQUIRED requested but not found. Use --without-pcre2 to disable PCRE2])])
+
+  AC_DEFINE([WITH_PCRE2],[1],[Define to 1 to enable pcre2 support])
+fi
+
+AM_CONDITIONAL([WITH_PCRE2],[test "$with_pcre2" = "yes"])
+
+# GLIB tools
 
 AC_PATH_PROG([GLIB_GENMARSHAL],[glib-genmarshal])
 AC_PATH_PROG([GLIB_MKENUMS],[glib-mkenums])
@@ -224,27 +258,26 @@ VTE_DEFAULT_TERM=xterm-256color
 AC_DEFINE_UNQUOTED(VTE_DEFAULT_TERM,"$VTE_DEFAULT_TERM",[The default value $TERM is set to.])
 
 # Check for headers.
-AC_CHECK_HEADERS(sys/select.h sys/syslimits.h sys/termios.h sys/wait.h stropts.h termios.h util.h wchar.h)
+AC_CHECK_HEADERS([sys/select.h sys/syslimits.h sys/termios.h sys/wait.h stropts.h termios.h util.h wchar.h pty.h])
 AC_HEADER_TIOCGWINSZ
 
-# Check for PTY handling functions.
-AC_CHECK_FUNCS([cfmakeraw fork setsid setpgid getpgid getpt grantpt unlockpt posix_openpt ptsname ptsname_r tcgetattr tcsetattr])
+# Check for how to open a new PTY. We support posix_openpt and BSDs openpty
+
+AC_CHECK_FUNCS([posix_openpt grantpt unlockpt ptsname],[],
+  [AC_MSG_ERROR([no support for Unix98 PTY found])])
+
+# Misc PTY handling functions
+AC_CHECK_FUNCS([cfmakeraw fork setsid setpgid getpgid tcgetattr tcsetattr])
 
 # Misc I/O routines.
 AC_CHECK_FUNCS([pread pwrite])
 
-# Pull in the right libraries for various functions which might not be
-# bundled into an exploded libc.
-AC_CHECK_FUNC(openpty,[have_openpty=1],AC_CHECK_LIB(util,openpty,[have_openpty=1; LIBS="$LIBS -lutil"]))
-if test x$have_openpty = x1 ; then
-	AC_DEFINE(HAVE_OPENPTY,1,[Define if you have the openpty function.])
-fi
 AC_CHECK_FUNC(floor,,AC_CHECK_LIB(m,floor,LIBS=["$LIBS -lm"]))
 AC_CHECK_FUNCS([ceil floor round])
 
 # Search for the required modules.
 
-VTE_PKGS="glib-2.0 >= $GLIB_REQUIRED gobject-2.0 pango >= $PANGO_REQUIRED gtk+-$GTK_API_VERSION >= $GTK_REQUIRED gobject-2.0 gio-2.0 gio-unix-2.0 zlib $GNUTLS_PKGS"
+VTE_PKGS="glib-2.0 >= $GLIB_REQUIRED gobject-2.0 pango >= $PANGO_REQUIRED gtk+-$GTK_API_VERSION >= $GTK_REQUIRED gobject-2.0 gio-2.0 gio-unix-2.0 zlib $GNUTLS_PKGS $PCRE2_PKGS"
 PKG_CHECK_MODULES([VTE],[$VTE_PKGS])
 AC_SUBST([VTE_PKGS])
 
@@ -329,7 +362,14 @@ AM_PROG_VALAC([0.18.0],[],[
     AC_MSG_ERROR([vala support enabled by vala compiler not found])
   fi])
 
+if test "$enable_test_application" = "yes"; then
+  PKG_CHECK_MODULES([GTK_3_16],[gtk+-3.0 >= 3.16],[have_gtk_3_16=yes],[have_gtk_3_16=no])
+else
+  have_gtk_3_16=no
+fi
+
 AM_CONDITIONAL([ENABLE_TEST_APPLICATION],[test "$enable_test_application" = "yes"])
+AM_CONDITIONAL([HAVE_GTK_3_16],[test "$have_gtk_3_16" = "yes"])
 
 # ***************
 # Auxiliary tools
@@ -397,6 +437,7 @@ cat <<EOF | tee -a config.log
 
 Configuration for libvte $VERSION for gtk+-$GTK_API_VERSION
 	GNUTLS: $with_gnutls
+        PCRE2: $with_pcre2
 	Installing Glade catalogue: $enable_glade_catalogue
 	Debugging: $enable_debug
 	Introspection: $enable_introspection
