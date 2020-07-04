@@ -1,6 +1,6 @@
 m4_define([version_major],0)
-m4_define([version_minor],40)
-m4_define([version_micro],2)
+m4_define([version_minor],42)
+m4_define([version_micro],0)
 m4_define([version_triplet],version_major.version_minor.version_micro)
 
 AC_PREREQ([2.63])
@@ -10,7 +10,7 @@ AC_INIT([vte],
         [vte])
 
 AC_CONFIG_MACRO_DIR([m4])
-AC_CONFIG_SRCDIR([src/vte.c])
+AC_CONFIG_SRCDIR([src/vteapp.c])
 AC_CONFIG_HEADERS([config.h])
 
 AM_INIT_AUTOMAKE([1.9 foreign no-dist-gzip dist-bzip2 -Wno-portability])
@@ -54,6 +54,7 @@ AC_SUBST([GTK_API_VERSION])
 
 # Check for programs
 AC_PROG_CC
+AC_PROG_CXX
 AC_USE_SYSTEM_EXTENSIONS
 AC_HEADER_STDC
 AM_PROG_CC_C_O
@@ -62,6 +63,9 @@ AC_PROG_SED
 # Initialize libtool
 LT_PREREQ([2.2])
 LT_INIT
+
+AM_CONDITIONAL([HAVE_GCC],[test "$GCC" = "yes"])
+AM_CONDITIONAL([HAVE_GXX],[test "$GXX" = "yes"])
 
 ################################################################################
 # Enable debugging messages and additional run-time checks.
@@ -93,49 +97,63 @@ AC_CHECK_DECLS(bind_textdomain_codeset,,,[#include "libintl.h"])
 # Compilation
 ################################################################################
 
-CC_CHECK_FLAGS_APPEND([AM_CFLAGS],[CFLAGS],[ \
-  -pipe \
-  -Waggregate-return \
-  -Wall \
-  -Wcast-align \
-  -Wendif-labels \
-  -Werror=declaration-after-statement \
-  "-Werror=format=2 -Werror=format-nonliteral -Werror=format-security" \
-  -Werror=implicit-function-declaration \
-  -Werror=init-self \
-  -Werror=missing-include-dirs \
-  -Werror=missing-prototypes \
-  -Werror=pointer-arith \
-  -Wextra \
-  -Wfloat-equal \
-  -Wimplicit \
-  -Wlogical-op \
-  -Wmissing-declarations \
-  -Wmissing-include-dirs \
-  -Wmissing-format-attribute \
-  -Wmissing-noreturn \
-  -Wnested-externs \
-  -Wno-missing-field-initializers \
-  -Wno-switch-enum \
-  -Wno-unused-parameter \
-  -Wold-style-definition \
-  -Wpacked \
-  -Wshadow \
-  -Wsign-compare \
-  -Wstrict-aliasing=2 \
-  -Wstrict-prototypes \
-  -Wundef \
-  -Wuninitialized \
-  -Wunsafe-loop-optimizations \
-  -Wwrite-strings \
-  -fno-common \
-  -fdiagnostics-show-option \
-  -fno-strict-aliasing \
-  -fstack-protector \
-  -fstack-protector-strong \
-  -fno-semantic-interposition \
-  -Wno-deprecated-declarations \
+m4_define([compiler_flags_common],[ dnl
+  -pipe dnl
+  -Waggregate-return dnl
+  -Wall dnl
+  -Wcast-align dnl
+  -Wendif-labels dnl
+  -Werror=declaration-after-statement dnl
+  "-Werror=format=2 -Werror=format-nonliteral -Werror=format-security" dnl
+  -Werror=implicit-function-declaration dnl
+  -Werror=init-self dnl
+  -Werror=missing-include-dirs dnl
+  -Werror=missing-prototypes dnl
+  -Werror=pointer-arith dnl
+  -Wextra dnl
+  -Wfloat-equal dnl
+  -Wlogical-op dnl
+  -Wmissing-declarations dnl
+  -Wmissing-include-dirs dnl
+  -Wmissing-format-attribute dnl
+  -Wmissing-noreturn dnl
+  -Wno-missing-field-initializers dnl
+  -Wno-switch-enum dnl
+  -Wno-unused-parameter dnl
+  -Wpacked dnl
+  -Wshadow dnl
+  -Wsign-compare dnl
+  -Wstrict-aliasing=2 dnl
+  -Wundef dnl
+  -Wuninitialized dnl
+  -Wunsafe-loop-optimizations dnl
+  -Wwrite-strings dnl
+  -fno-common dnl
+  -fdiagnostics-show-option dnl
+  -fno-strict-aliasing dnl
+  -fstack-protector dnl
+  -fstack-protector-strong dnl
+  -fno-semantic-interposition dnl
+  -Wno-deprecated-declarations dnl
 ])
+
+m4_define([compiler_flags_only_c],[ dnl
+  -Wimplicit dnl
+  -Wnested-externs dnl
+  -Wold-style-definition dnl
+  -Wstrict-prototypes dnl
+])
+
+m4_define([compiler_flags_only_cxx],[ dnl
+  -fno-rtti dnl
+  -fno-exceptions dnl
+])
+
+CC_CHECK_FLAGS_APPEND([AM_CFLAGS],[CFLAGS],[compiler_flags_common compiler_flags_only_c])
+
+AC_LANG_PUSH([C++])
+CC_CHECK_FLAGS_APPEND([AM_CXXFLAGS],[CXXFLAGS],[compiler_flags_common compiler_flags_only_cxx])
+AC_LANG_POP([C++])
 
 ##########################################################
 # Check for -Bsymbolic-functions linker flag used to avoid
@@ -150,16 +168,28 @@ AC_ARG_ENABLE([Bsymbolic],
 VTE_LDFLAGS=
 if test "$enable_Bsymbolic" != "no"; then
   CC_CHECK_LDFLAGS(["-Wl,-Bsymbolic-functions"],
-    [VTE_LDFLAGS="$VTE_LDFLAGS -Wl,-Bsymbolic-functions"],
+    [VTE_LDFLAGS="$VTE_CXXLDFLAGS -Wl,-Bsymbolic-functions"],
     [if test "$enable_Bsymbolic" = "auto"; then
        AC_MSG_WARN([-Bsymbolic not supported by ld; disabling])
        enable_Bsymbolic=no
      else
        AC_MSG_ERROR([-Bsymbolic requested but not supported by ld. Use --disable-Bsymbolic to disable])
      fi])
+
+  AC_LANG_PUSH([C++])
+  CC_CHECK_LDFLAGS(["-Wl,-Bsymbolic-functions"],
+    [VTE_LDFLAGS="$VTE_CXXLDFLAGS -Wl,-Bsymbolic-functions"],
+    [if test "$enable_Bsymbolic" = "auto"; then
+       AC_MSG_WARN([-Bsymbolic not supported by ld; disabling])
+       enable_Bsymbolic=no
+     else
+       AC_MSG_ERROR([-Bsymbolic requested but not supported by ld. Use --disable-Bsymbolic to disable])
+     fi])
+  AC_LANG_POP([C++])
 fi
 
 AC_SUBST([VTE_LDFLAGS])
+AC_SUBST([VTE_CXXLDFLAGS])
 
 ################################################################################
 # Core
@@ -168,7 +198,7 @@ AC_SUBST([VTE_LDFLAGS])
 GLIB_REQUIRED=2.40.0
 GIO_REQUIRED=2.40.0
 PANGO_REQUIRED=1.22.0
-GNUTLS_REQUIRED=3.2.0
+GNUTLS_REQUIRED=3.2.7
 
 AC_MSG_CHECKING([whether gnutls support is requested])
 AC_ARG_WITH([gnutls],
@@ -194,30 +224,18 @@ VTE_DEFAULT_TERM=xterm-256color
 AC_DEFINE_UNQUOTED(VTE_DEFAULT_TERM,"$VTE_DEFAULT_TERM",[The default value $TERM is set to.])
 
 # Check for headers.
-AC_CHECK_HEADERS(sys/select.h sys/syslimits.h sys/termios.h sys/un.h sys/wait.h stropts.h termios.h util.h wchar.h)
+AC_CHECK_HEADERS(sys/select.h sys/syslimits.h sys/termios.h sys/wait.h stropts.h termios.h util.h wchar.h)
 AC_HEADER_TIOCGWINSZ
 
 # Check for PTY handling functions.
 AC_CHECK_FUNCS([cfmakeraw fork setsid setpgid getpgid getpt grantpt unlockpt posix_openpt ptsname ptsname_r tcgetattr tcsetattr])
 
 # Misc I/O routines.
-AC_CHECK_FUNCS([pread pwrite fwrite_unlocked])
+AC_CHECK_FUNCS([pread pwrite])
 
 # Pull in the right libraries for various functions which might not be
 # bundled into an exploded libc.
-AC_CHECK_FUNC(socket,[have_socket=1],AC_CHECK_LIB(socket,socket,[have_socket=1; LIBS="$LIBS -lsocket"]))
-AC_CHECK_FUNC(socketpair,[have_socketpair=1],AC_CHECK_LIB(socket,socketpair,[have_socketpair=1; LIBS="$LIBS -lsocket"]))
-AC_CHECK_FUNC(recvmsg,[have_recvmsg=1],AC_CHECK_LIB(socket,recvmsg,[have_recvmsg=1; LIBS="$LIBS -lsocket -lnsl"]))
 AC_CHECK_FUNC(openpty,[have_openpty=1],AC_CHECK_LIB(util,openpty,[have_openpty=1; LIBS="$LIBS -lutil"]))
-if test x$have_socket = x1 ; then
-	AC_DEFINE(HAVE_SOCKET,1,[Define if you have the socket function.])
-fi
-if test x$have_socketpair = x1 ; then
-	AC_DEFINE(HAVE_SOCKETPAIR,1,[Define if you have the socketpair function.])
-fi
-if test x$have_recvmsg = x1 ; then
-	AC_DEFINE(HAVE_RECVMSG,1,[Define if you have the recvmsg function.])
-fi
 if test x$have_openpty = x1 ; then
 	AC_DEFINE(HAVE_OPENPTY,1,[Define if you have the openpty function.])
 fi
@@ -251,22 +269,6 @@ wcs_funcs_includes="
 "
 
 AC_CHECK_TYPES(wint_t, AC_DEFINE(HAVE_WINT_T, , [Defined when the wint_t type is supported]), ,$wcs_funcs_includes)
-
-################################################################################
-# GNOME PTY Helper
-################################################################################
-
-AC_MSG_CHECKING([whether to build the PTY helper binary])
-AC_ARG_ENABLE(gnome-pty-helper,
-  [AS_HELP_STRING([--disable-gnome-pty-helper],
-                  [Build a setuid helper for opening ptys])],
-  [],[enable_gnome_pty_helper=no])
-AC_MSG_RESULT([$enable_gnome_pty_helper])
-if test "$enable_gnome_pty_helper" != no; then
-	AC_DEFINE(VTE_USE_GNOME_PTY_HELPER,1,[Define if you intend to use gnome-pty-helper.])
-	AC_CONFIG_SUBDIRS(gnome-pty-helper)
-fi
-AM_CONDITIONAL(BUILD_GNOME_PTY_HELPER,[test "$enable_gnome_pty_helper" != no])
 
 ################################################################################
 # Glade catalogue
@@ -360,6 +362,7 @@ AC_SUBST([VTE_MICRO_VERSION],[version_micro])
 
 AC_SUBST([AM_CPPFLAGS])
 AC_SUBST([AM_CFLAGS])
+AC_SUBST([AM_CXXFLAGS])
 AC_SUBST([AM_LDFLAGS])
 
 ################################################################################
@@ -367,8 +370,8 @@ AC_SUBST([AM_LDFLAGS])
 AC_CONFIG_FILES([
 Makefile
 src/Makefile
-src/vteversion.h
 src/vte.gresource.xml
+src/vte/vteversion.h
 perf/Makefile
 po/Makefile.in
 doc/Makefile
@@ -399,5 +402,4 @@ Configuration for libvte $VERSION for gtk+-$GTK_API_VERSION
 	Introspection: $enable_introspection
         Vala bindings: $enable_vala
         Test application: $enable_test_application
-	PTY helper: $enable_gnome_pty_helper
 EOF
