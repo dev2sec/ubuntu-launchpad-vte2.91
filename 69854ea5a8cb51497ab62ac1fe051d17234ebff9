@@ -1,0 +1,2 @@
+  * New upstream release
+  * debian/control.in: Add version depends on valac 0.31.1
