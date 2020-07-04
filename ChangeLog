@@ -1,3 +1,116 @@
+commit 8dbe242198fb3a4ce453866cfb4aa9dae9c3b9c4
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun May 8 12:55:32 2016 +0200
+
+    emulation: Swallow urxvt OSC 777
+    
+    Accept OSC 777 but make it a no-op.
+    
+    Some distros patch their vte downstream with the rejected patch from
+    bug 711059, which leads to problems with these escape sequences being
+    shown on the terminal when using an unpatched upstream build of vte
+    but the system-installed patched vte.sh script, due to vte not
+    ignoring unknown escape sequences (bug 403130).
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=403130
+    https://bugzilla.gnome.org/show_bug.cgi?id=711059
+    (cherry picked from commit 47879674b97aa610174ce79e427a181ca23aad8d)
+
+ src/caps.cc        | 2 ++
+ src/vteseq-n.gperf | 1 +
+ src/vteseq.cc      | 7 +++++++
+ 3 files changed, 10 insertions(+)
+
+commit 090c0b50abea895a2ff0b1b1d32b26177fcf4859
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Apr 6 10:55:57 2016 +0200
+
+    emulation: Don't use smart tabs if the cells are already in use
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=764330#c3
+    (cherry picked from commit 30a7c0b7f75fc72703e700838db1d831e90430c4)
+
+ src/vteseq.cc | 44 ++++++++++++++++----------------------------
+ 1 file changed, 16 insertions(+), 28 deletions(-)
+
+commit 6dcccaa2a944bbafad18047c50a178e6fadf5024
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Apr 6 10:54:02 2016 +0200
+
+    emulation: Fix Tab not to alter the background color
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=764330
+    (cherry picked from commit f5452acf78a105466157a540beadd5dd2ced9efc)
+
+ src/vteseq.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit c9fc1f16d4acd721b6b0754dd75067893541898b
+Author: Alexander Maznev <alexander.maznev@gmail.com>
+Date:   Sun May 8 10:22:07 2016 +0200
+
+    terminal: Fix search return value
+    
+    vte_terminal_search_find was always returning FALSE.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=765328
+    (cherry picked from commit 2b05a52f318f3f9b10ef3784a18e69ba4f04d79e)
+
+ src/vte.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 6f2304c4355521b5d1729d880adba33ad80b92f7
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun May 8 08:59:09 2016 +0200
+
+    terminal: Fix ::get_text start column not to be negative
+    
+    When the selection starts at the beginning of the line but
+    having been done by starting on the preceding line after the
+    end of text, the start column is -1, which would cause
+    ::get_text() to lose the first line of the selected text.
+    Regression from commit 3696348c0b9c7d60caf7302411ec4c0298f56e57.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=765276
+    (cherry picked from commit d005d622f458f259919b35e448a985e2aabc7ecd)
+
+ src/vte.cc | 3 +++
+ 1 file changed, 3 insertions(+)
+
+commit 928f2284b25e5ac3bd2a79b83d788a7dbbb358ec
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun May 8 08:59:09 2016 +0200
+
+    test: Typo fix
+    
+    (cherry picked from commit 5b7ff132b16f9da882a2b359e68c40903a57b166)
+
+ src/vteapp.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 17e0a69e54cbbd547128a3c6d0f5bd5b99ee2ce8
+Author: Alberts Muktupāvels <alberts.muktupavels@gmail.com>
+Date:   Fri Apr 15 18:09:41 2016 +0200
+
+    build: Fix the build when an older vte VAPI is present on the system
+    
+    Pass --disable-since-check to valac on vala >= 0.31.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=762780
+
+ configure.ac    | 3 +++
+ src/Makefile.am | 4 ++++
+ 2 files changed, 7 insertions(+)
+
+commit c5c129a65bcd749452f3e34152894d1490aea27d
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Apr 11 10:11:33 2016 +0200
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 commit 7fa0c02dbae2b6d749e6867533794933eb0ffb10
 Author: Fabio Tomat <f.t.public@gmail.com>
 Date:   Thu Apr 7 22:59:21 2016 +0000
@@ -5448,7 +5561,7 @@ Date:   Mon Apr 27 14:53:33 2015 +0200
  11 files changed, 8 insertions(+), 16 deletions(-)
 
 commit 6a74baeaabb0a1ce54444611b324338f94721a5c
-Merge: 3fac4469de26 56ea5810759b
+Merge: 3fac446 56ea581
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Apr 27 13:48:52 2015 +0200
 
@@ -9258,7 +9371,7 @@ Date:   Fri Apr 11 19:44:42 2014 +0200
  1 file changed, 7 insertions(+), 5 deletions(-)
 
 commit a71e0eb84d1b88f764d13b5bb38e3faaded672d2
-Merge: 7f765481c247 0beed99e3000
+Merge: 7f76548 0beed99
 Author: Christian Persch <chpe@gnome.org>
 Date:   Fri Apr 11 11:38:53 2014 +0200
 
@@ -10767,7 +10880,7 @@ Date:   Mon Mar 24 19:05:52 2014 +0100
  1 file changed, 3 insertions(+), 3 deletions(-)
 
 commit 2493a5ec5dba8c8b2255dc1b28cfbd6d6eaa1b01
-Merge: d56458713b65 94037b77990f
+Merge: d564587 94037b7
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Mar 24 20:03:27 2014 +0100
 
@@ -17821,7 +17934,7 @@ Date:   Tue Jan 12 01:10:45 2010 -0500
  1 file changed, 21 insertions(+), 24 deletions(-)
 
 commit 3b5c1662f9215d66a56506a3858b14ed03d5061b
-Merge: 422519de06c7 021e4a5082c4
+Merge: 422519d 021e4a5
 Author: Kristian Høgsberg <krh@bitplanet.net>
 Date:   Wed Jan 6 10:54:16 2010 -0500
 

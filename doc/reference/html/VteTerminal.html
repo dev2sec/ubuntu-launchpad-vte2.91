@@ -8,7 +8,7 @@
 <link rel="up" href="ch01.html" title="">
 <link rel="prev" href="ch01.html" title="">
 <link rel="next" href="ch02.html" title="">
-<meta name="generator" content="GTK-Doc V1.24 (XML mode)">
+<meta name="generator" content="GTK-Doc V1.25 (XML mode)">
 <link rel="stylesheet" href="style.css" type="text/css">
 </head>
 <body bgcolor="white" text="black" link="#0000FF" vlink="#840084" alink="#0000FF">
@@ -53,7 +53,7 @@
 </tr>
 <tr>
 <td class="function_type">
-<span class="returnvalue">GtkWidget</span> *
+<a href="http://developer.gnome.org/gtk3/GtkWidget.html#GtkWidget-struct"><span class="returnvalue">GtkWidget</span></a> *
 </td>
 <td class="function_name">
 <a class="link" href="VteTerminal.html#vte-terminal-new" title="vte_terminal_new ()">vte_terminal_new</a> <span class="c_punctuation">()</span>
@@ -340,7 +340,7 @@
 </td>
 </tr>
 <tr>
-<td class="function_type">const <span class="returnvalue">PangoFontDescription</span> *
+<td class="function_type">const <a href="/usr/share/gtk-doc/html/pango/pango-Fonts.html#PangoFontDescription-struct"><span class="returnvalue">PangoFontDescription</span></a> *
 </td>
 <td class="function_name">
 <a class="link" href="VteTerminal.html#vte-terminal-get-font" title="vte_terminal_get_font ()">vte_terminal_get_font</a> <span class="c_punctuation">()</span>
@@ -798,7 +798,7 @@
 </tr>
 <tr>
 <td class="property_type">
-<span class="type">PangoFontDescription</span> *</td>
+<a href="/usr/share/gtk-doc/html/pango/pango-Fonts.html#PangoFontDescription-struct"><span class="type">PangoFontDescription</span></a> *</td>
 <td class="property_name"><a class="link" href="VteTerminal.html#VteTerminal--font-desc" title="The “font-desc” property">font-desc</a></td>
 <td class="property_flags">Read / Write</td>
 </tr>
@@ -1064,9 +1064,9 @@
     <span class="lineart">├──</span> VteCursorShape
     <span class="lineart">├──</span> VteEraseBinding
     <span class="lineart">╰──</span> VteWriteFlags
-    <a href="https://developer.gnome.org/gobject/unstable/gobject-The-Base-Object-Type.html#GObject">GObject</a>
+    <a href="https://developer.gnome.org/gobject/unstable/gobject-The-Base-Object-Type.html#GObject-struct">GObject</a>
     <span class="lineart">╰──</span> <a href="https://developer.gnome.org/gobject/unstable/gobject-The-Base-Object-Type.html#GInitiallyUnowned">GInitiallyUnowned</a>
-        <span class="lineart">╰──</span> GtkWidget
+        <span class="lineart">╰──</span> <a href="http://developer.gnome.org/gtk3/GtkWidget.html#GtkWidget-struct">GtkWidget</a>
             <span class="lineart">╰──</span> VteTerminal
 </pre>
 </div>
@@ -1074,7 +1074,7 @@
 <a name="VteTerminal.implemented-interfaces"></a><h2>Implemented Interfaces</h2>
 <p>
 VteTerminal implements
- AtkImplementorIface,  GtkBuildable and  GtkScrollable.</p>
+ AtkImplementorIface,  <a href="http://developer.gnome.org/gtk3/GtkBuildable.html#GtkBuildable-struct">GtkBuildable</a> and  <a href="http://developer.gnome.org/gtk3/GtkScrollable.html#GtkScrollable-struct">GtkScrollable</a>.</p>
 </div>
 <div class="refsect1">
 <a name="VteTerminal.description"></a><h2>Description</h2>
@@ -1092,7 +1092,7 @@ VteTerminal implements
 <hr>
 <div class="refsect2">
 <a name="vte-terminal-new"></a><h3>vte_terminal_new ()</h3>
-<pre class="programlisting"><span class="returnvalue">GtkWidget</span> *
+<pre class="programlisting"><a href="http://developer.gnome.org/gtk3/GtkWidget.html#GtkWidget-struct"><span class="returnvalue">GtkWidget</span></a> *
 vte_terminal_new (<em class="parameter"><code><span class="type">void</span></code></em>);</pre>
 </div>
 <hr>
@@ -1234,28 +1234,28 @@ vte_terminal_get_rewrap_on_resize (<em class="parameter"><code><a class="link" h
 <a name="vte-terminal-set-color-bold"></a><h3>vte_terminal_set_color_bold ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_color_bold (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                             <em class="parameter"><code>const <span class="type">GdkRGBA</span> *bold</code></em>);</pre>
+                             <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *bold</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
 <a name="vte-terminal-set-color-foreground"></a><h3>vte_terminal_set_color_foreground ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_color_foreground (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                   <em class="parameter"><code>const <span class="type">GdkRGBA</span> *foreground</code></em>);</pre>
+                                   <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *foreground</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
 <a name="vte-terminal-set-color-background"></a><h3>vte_terminal_set_color_background ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_color_background (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                   <em class="parameter"><code>const <span class="type">GdkRGBA</span> *background</code></em>);</pre>
+                                   <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *background</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
 <a name="vte-terminal-set-color-cursor"></a><h3>vte_terminal_set_color_cursor ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_color_cursor (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                               <em class="parameter"><code>const <span class="type">GdkRGBA</span> *cursor_background</code></em>);</pre>
+                               <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *cursor_background</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
@@ -1263,14 +1263,14 @@ vte_terminal_set_color_cursor (<em class="parameter"><code><a class="link" href=
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_color_cursor_foreground
                                (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                <em class="parameter"><code>const <span class="type">GdkRGBA</span> *cursor_foreground</code></em>);</pre>
+                                <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *cursor_foreground</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
 <a name="vte-terminal-set-color-highlight"></a><h3>vte_terminal_set_color_highlight ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_color_highlight (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                  <em class="parameter"><code>const <span class="type">GdkRGBA</span> *highlight_background</code></em>);</pre>
+                                  <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *highlight_background</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
@@ -1278,16 +1278,16 @@ vte_terminal_set_color_highlight (<em class="parameter"><code><a class="link" hr
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_color_highlight_foreground
                                (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                <em class="parameter"><code>const <span class="type">GdkRGBA</span> *highlight_foreground</code></em>);</pre>
+                                <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *highlight_foreground</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
 <a name="vte-terminal-set-colors"></a><h3>vte_terminal_set_colors ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_colors (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                         <em class="parameter"><code>const <span class="type">GdkRGBA</span> *foreground</code></em>,
-                         <em class="parameter"><code>const <span class="type">GdkRGBA</span> *background</code></em>,
-                         <em class="parameter"><code>const <span class="type">GdkRGBA</span> *palette</code></em>,
+                         <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *foreground</code></em>,
+                         <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *background</code></em>,
+                         <em class="parameter"><code>const <a href="http://developer.gnome.org/gdk3/gdk3-RGBA-Colors.html#GdkRGBA"><span class="type">GdkRGBA</span></a> *palette</code></em>,
                          <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-Basic-Types.html#gsize"><span class="type">gsize</span></a> palette_size</code></em>);</pre>
 </div>
 <hr>
@@ -1334,12 +1334,12 @@ vte_terminal_set_scrollback_lines (<em class="parameter"><code><a class="link" h
 <a name="vte-terminal-set-font"></a><h3>vte_terminal_set_font ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_font (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                       <em class="parameter"><code>const <span class="type">PangoFontDescription</span> *font_desc</code></em>);</pre>
+                       <em class="parameter"><code>const <a href="/usr/share/gtk-doc/html/pango/pango-Fonts.html#PangoFontDescription-struct"><span class="type">PangoFontDescription</span></a> *font_desc</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
 <a name="vte-terminal-get-font"></a><h3>vte_terminal_get_font ()</h3>
-<pre class="programlisting">const <span class="returnvalue">PangoFontDescription</span> *
+<pre class="programlisting">const <a href="/usr/share/gtk-doc/html/pango/pango-Fonts.html#PangoFontDescription-struct"><span class="returnvalue">PangoFontDescription</span></a> *
 vte_terminal_get_font (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>);</pre>
 </div>
 <hr>
@@ -1451,7 +1451,7 @@ vte_terminal_match_check (<em class="parameter"><code><a class="link" href="VteT
 <a name="vte-terminal-match-check-event"></a><h3>vte_terminal_match_check_event ()</h3>
 <pre class="programlisting"><span class="returnvalue">char</span> *
 vte_terminal_match_check_event (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                <em class="parameter"><code><span class="type">GdkEvent</span> *event</code></em>,
+                                <em class="parameter"><code><a href="http://developer.gnome.org/gdk3/gdk3-Event-Structures.html#GdkEvent"><span class="type">GdkEvent</span></a> *event</code></em>,
                                 <em class="parameter"><code><span class="type">int</span> *tag</code></em>);</pre>
 </div>
 <hr>
@@ -1460,7 +1460,7 @@ vte_terminal_match_check_event (<em class="parameter"><code><a class="link" href
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_match_set_cursor_type (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
                                     <em class="parameter"><code><span class="type">int</span> tag</code></em>,
-                                    <em class="parameter"><code><span class="type">GdkCursorType</span> cursor_type</code></em>);</pre>
+                                    <em class="parameter"><code><a href="http://developer.gnome.org/gdk3/gdk3-Cursors.html#GdkCursorType"><span class="type">GdkCursorType</span></a> cursor_type</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
@@ -1515,9 +1515,9 @@ vte_terminal_get_word_char_exceptions (<em class="parameter"><code><a class="lin
 <a name="vte-terminal-write-contents-sync"></a><h3>vte_terminal_write_contents_sync ()</h3>
 <pre class="programlisting"><a href="https://developer.gnome.org/glib/unstable/glib-Basic-Types.html#gboolean"><span class="returnvalue">gboolean</span></a>
 vte_terminal_write_contents_sync (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                  <em class="parameter"><code><a href="https://developer.gnome.org/gio/unstable/GOutputStream.html"><span class="type">GOutputStream</span></a> *stream</code></em>,
+                                  <em class="parameter"><code><a href="https://developer.gnome.org/gio/unstable/GOutputStream.html#GOutputStream-struct"><span class="type">GOutputStream</span></a> *stream</code></em>,
                                   <em class="parameter"><code><a class="link" href="VteTerminal.html#VteWriteFlags" title="enum VteWriteFlags"><span class="type">VteWriteFlags</span></a> flags</code></em>,
-                                  <em class="parameter"><code><a href="https://developer.gnome.org/gio/unstable/GCancellable.html"><span class="type">GCancellable</span></a> *cancellable</code></em>,
+                                  <em class="parameter"><code><a href="https://developer.gnome.org/gio/unstable/GCancellable.html#GCancellable-struct"><span class="type">GCancellable</span></a> *cancellable</code></em>,
                                   <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-Error-Reporting.html#GError"><span class="type">GError</span></a> **error</code></em>);</pre>
 </div>
 <hr>
@@ -1573,7 +1573,7 @@ vte_terminal_search_set_gregex (<em class="parameter"><code><a class="link" href
 <pre class="programlisting"><a href="https://developer.gnome.org/glib/unstable/glib-Basic-Types.html#gboolean"><span class="returnvalue">gboolean</span></a>
 vte_terminal_event_check_gregex_simple
                                (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                <em class="parameter"><code><span class="type">GdkEvent</span> *event</code></em>,
+                                <em class="parameter"><code><a href="http://developer.gnome.org/gdk3/gdk3-Event-Structures.html#GdkEvent"><span class="type">GdkEvent</span></a> *event</code></em>,
                                 <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-Perl-compatible-regular-expressions.html#GRegex"><span class="type">GRegex</span></a> **regexes</code></em>,
                                 <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-Basic-Types.html#gsize"><span class="type">gsize</span></a> n_regexes</code></em>,
                                 <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-Perl-compatible-regular-expressions.html#GRegexMatchFlags"><span class="type">GRegexMatchFlags</span></a> match_flags</code></em>,
@@ -1604,7 +1604,7 @@ vte_terminal_spawn_sync (<em class="parameter"><code><a class="link" href="VteTe
                          <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-Spawning-Processes.html#GSpawnChildSetupFunc"><span class="type">GSpawnChildSetupFunc</span></a> child_setup</code></em>,
                          <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-Basic-Types.html#gpointer"><span class="type">gpointer</span></a> child_setup_data</code></em>,
                          <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-The-Main-Event-Loop.html#GPid"><span class="type">GPid</span></a> *child_pid</code></em>,
-                         <em class="parameter"><code><a href="https://developer.gnome.org/gio/unstable/GCancellable.html"><span class="type">GCancellable</span></a> *cancellable</code></em>,
+                         <em class="parameter"><code><a href="https://developer.gnome.org/gio/unstable/GCancellable.html#GCancellable-struct"><span class="type">GCancellable</span></a> *cancellable</code></em>,
                          <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-Error-Reporting.html#GError"><span class="type">GError</span></a> **error</code></em>);</pre>
 </div>
 <hr>
@@ -1626,7 +1626,7 @@ vte_terminal_set_pty (<em class="parameter"><code><a class="link" href="VteTermi
 <pre class="programlisting"><a class="link" href="vte-Vte-PTY.html#VtePty"><span class="returnvalue">VtePty</span></a> *
 vte_terminal_pty_new_sync (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
                            <em class="parameter"><code><a class="link" href="vte-Vte-PTY.html#VtePtyFlags" title="enum VtePtyFlags"><span class="type">VtePtyFlags</span></a> flags</code></em>,
-                           <em class="parameter"><code><a href="https://developer.gnome.org/gio/unstable/GCancellable.html"><span class="type">GCancellable</span></a> *cancellable</code></em>,
+                           <em class="parameter"><code><a href="https://developer.gnome.org/gio/unstable/GCancellable.html#GCancellable-struct"><span class="type">GCancellable</span></a> *cancellable</code></em>,
                            <em class="parameter"><code><a href="https://developer.gnome.org/glib/unstable/glib-Error-Reporting.html#GError"><span class="type">GError</span></a> **error</code></em>);</pre>
 </div>
 <hr>
@@ -1641,7 +1641,7 @@ vte_terminal_watch_child (<em class="parameter"><code><a class="link" href="VteT
 <a name="vte-terminal-get-geometry-hints"></a><h3>vte_terminal_get_geometry_hints ()</h3>
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_get_geometry_hints (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                 <em class="parameter"><code><span class="type">GdkGeometry</span> *hints</code></em>,
+                                 <em class="parameter"><code><a href="http://developer.gnome.org/gdk3/gdk3-Windows.html#GdkGeometry"><span class="type">GdkGeometry</span></a> *hints</code></em>,
                                  <em class="parameter"><code><span class="type">int</span> min_rows</code></em>,
                                  <em class="parameter"><code><span class="type">int</span> min_columns</code></em>);</pre>
 </div>
@@ -1651,7 +1651,7 @@ vte_terminal_get_geometry_hints (<em class="parameter"><code><a class="link" hre
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_set_geometry_hints_for_window
                                (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
-                                <em class="parameter"><code><span class="type">GtkWindow</span> *window</code></em>);</pre>
+                                <em class="parameter"><code><a href="http://developer.gnome.org/gtk3/GtkWindow.html#GtkWindow-struct"><span class="type">GtkWindow</span></a> *window</code></em>);</pre>
 </div>
 <hr>
 <div class="refsect2">
@@ -1708,7 +1708,7 @@ vte_terminal_get_current_file_uri (<em class="parameter"><code><a class="link" h
 <pre class="programlisting"><span class="returnvalue">void</span>
 vte_terminal_match_set_cursor (<em class="parameter"><code><a class="link" href="VteTerminal.html" title="VteTerminal"><span class="type">VteTerminal</span></a> *terminal</code></em>,
                                <em class="parameter"><code><span class="type">int</span> tag</code></em>,
-                               <em class="parameter"><code><span class="type">GdkCursor</span> *cursor</code></em>);</pre>
+                               <em class="parameter"><code><a href="http://library.gnome.org/devel/gdk2/gdk2-Cursors.html#GdkCursor"><span class="type">GdkCursor</span></a> *cursor</code></em>);</pre>
 <div class="warning"><p><code class="literal">vte_terminal_match_set_cursor</code> is deprecated and should not be used in newly-written code.</p></div>
 </div>
 </div>
@@ -1724,7 +1724,7 @@ vte_terminal_match_set_cursor (<em class="parameter"><code><a class="link" href=
 <p>An enumerated type which can be used to indicate the cursor blink mode
 for the terminal.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.11.3.4"></a><h4>Members</h4>
+<a name="VteCursorBlinkMode.members"></a><h4>Members</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="300px" class="enum_members_name">
@@ -1763,7 +1763,7 @@ for the terminal.</p>
 <p>An enumerated type which can be used to indicate what should the terminal
 draw at the cursor position.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.11.4.4"></a><h4>Members</h4>
+<a name="VteCursorShape.members"></a><h4>Members</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="300px" class="enum_members_name">
@@ -1804,7 +1804,7 @@ This is similar to the default cursor for other GTK+ widgets.</p>
 should send to an application when the user presses the Delete or Backspace
 keys.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.11.5.4"></a><h4>Members</h4>
+<a name="VteEraseBinding.members"></a><h4>Members</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="300px" class="enum_members_name">
@@ -1858,7 +1858,7 @@ keys.</p>
 <p>A flag type to determine how terminal contents should be written
 to an output stream.</p>
 <div class="refsect3">
-<a name="id-1.2.2.1.11.6.4"></a><h4>Members</h4>
+<a name="VteWriteFlags.members"></a><h4>Members</h4>
 <div class="informaltable"><table width="100%" border="0">
 <colgroup>
 <col width="300px" class="enum_members_name">
@@ -1951,7 +1951,7 @@ to an output stream.</p>
 <hr>
 <div class="refsect2">
 <a name="VteTerminal--font-desc"></a><h3>The <code class="literal">“font-desc”</code> property</h3>
-<pre class="programlisting">  “font-desc”                <span class="type">PangoFontDescription</span> *</pre>
+<pre class="programlisting">  “font-desc”                <a href="/usr/share/gtk-doc/html/pango/pango-Fonts.html#PangoFontDescription-struct"><span class="type">PangoFontDescription</span></a> *</pre>
 <p>Flags: Read / Write</p>
 </div>
 <hr>
@@ -2286,6 +2286,6 @@ user_function (<a class="link" href="VteTerminal.html" title="VteTerminal"><span
 </div>
 </div>
 <div class="footer">
-<hr>Generated by GTK-Doc V1.24</div>
+<hr>Generated by GTK-Doc V1.25</div>
 </body>
 </html>
