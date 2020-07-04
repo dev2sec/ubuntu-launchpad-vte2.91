@@ -31,6 +31,7 @@
 #include <string>
 
 #include "debug.h"
+#include "glib-glue.hh"
 #include "parser.hh"
 #include "parser-glue.hh"
 #include "utf8.hh"
@@ -358,7 +359,11 @@ private:
         void
         printout() noexcept
         {
-                g_print("%s\n", m_str.c_str());
+                m_str.push_back('\n');
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-result"
+                write(STDOUT_FILENO, m_str.data(), m_str.size());
+#pragma GCC diagnostic pop
                 m_str.clear();
         }
 
@@ -747,7 +752,8 @@ public:
                                 }
                                 if (fd != -1) {
                                         r = process_file(fd, repeat, func);
-                                        close(fd);
+                                        if (fd != STDIN_FILENO)
+                                                close(fd);
                                         if (!r)
                                                 break;
                                 }
@@ -899,10 +905,9 @@ main(int argc,
         _vte_debug_init();
 
         Options options{};
-        GError* err = nullptr;
-        if (!options.parse(argc, argv, &err)) {
-                g_printerr("Failed to parse arguments: %s\n", err->message);
-                g_error_free(err);
+        auto error = vte::glib::Error{};
+        if (!options.parse(argc, argv, error)) {
+                g_printerr("Failed to parse arguments: %s\n", error.message());
                 return EXIT_FAILURE;
         }
 
