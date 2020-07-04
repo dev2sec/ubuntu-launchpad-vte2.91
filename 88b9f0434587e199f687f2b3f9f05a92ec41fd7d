@@ -1,0 +1,5 @@
+  * Bump debhelper version to 9
+  * Add multi-arch support (LP: #1508636)
+  * Remove remaining bits related to gnome-pty-helper
+  * Pass --as-needed to dh_autoreconf and to the linker to reduce runtime
+    dependencies
