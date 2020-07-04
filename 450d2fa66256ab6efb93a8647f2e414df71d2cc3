@@ -1,0 +1,3 @@
+  * New upstream development release
+  * Drop obsolete Build-Depends on gperf
+  * debian/libvte-2.91-0.symbols: Add new symbols
