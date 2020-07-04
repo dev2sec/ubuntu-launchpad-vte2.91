@@ -1,0 +1,4 @@
+  * Team upload
+  * d/copyright: Update
+  * New upstream release
+    - Fixes a crash on repeated encoding changes (Closes: #910208)
