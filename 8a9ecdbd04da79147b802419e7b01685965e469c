@@ -1,0 +1,2 @@
+  * debian/control{,.in}: Remove libpcre2-dev BDs and Ds; this has been
+    disabled unconditionally upstream, and those packages are in universe.
