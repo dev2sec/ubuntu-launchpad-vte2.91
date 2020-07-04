@@ -1,0 +1,5 @@
+  * New upstream release
+    - Update Persian translation
+    - emulation: Ensure the cursor remains onscreen when moving down
+    - widget: Don't scroll to bottom on keystroke in read-only mode
+  * Drop obsolete Build-Depends on gnome-pkg-tools
