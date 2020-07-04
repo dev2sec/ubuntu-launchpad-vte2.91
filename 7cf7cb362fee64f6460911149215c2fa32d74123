@@ -1,0 +1,2 @@
+  * Build with pcre2 support instead of older pcre3 (LP: #1636666)
+  * Drop revert-pcre2.patch
