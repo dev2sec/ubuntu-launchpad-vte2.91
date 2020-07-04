@@ -1,0 +1,3 @@
+  * Add fix-reverse-search.patch:
+    - Backport commit from 0.44 branch to fix regression in 0.44.0 that broke
+      reverse search (LP: #1627007)
