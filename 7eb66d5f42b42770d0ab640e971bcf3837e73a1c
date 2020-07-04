@@ -1,0 +1,5 @@
+  * New upstream release.
+  * Refresh patches.
+  * Add Homepage field.
+  * Bump Standards-Version to 3.9.6. No further changes.
+  * Update debian/copyright and make it compliant to the final spec.
