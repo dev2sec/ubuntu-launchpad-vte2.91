@@ -1,0 +1,3 @@
+  * Drop 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch as it
+    causes a regression and makes gnome-terminal use a smaller size then
+    configured. Thanks Ian Abbott for tracking this down. Closes: #787104
