@@ -1,16 +1,717 @@
-commit 8de154e7114de86389b826d7ee60bc93a9d7ba5b
-Author: Egmont Koblinger <egmont@gmail.com>
-Date:   Sun Oct 22 19:36:19 2017 +0200
+commit 614092c18c9272ee94e53957a9584ecd5118d053
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Feb 5 20:12:29 2018 +0100
 
-    widget: Emit title-changed and uri-changed only if the value really changed
+    Version 0.51.90
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit bc532dc160406aaea35756e9a9e8f755c82fddb2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Feb 5 20:11:08 2018 +0100
+
+    widget: Add API to not clear the background
     
-    https://bugzilla.gnome.org/show_bug.cgi?id=782863
-    (cherry picked from commit 9bc33bdd967887db026f5267ae7db28e6bfcfeef)
+    Remove the background operator again and only support a simple
+    boolean clear-or-not-clear.
+    
+    This is useful only to support a background image.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=767575
 
- src/vte.cc | 45 +++++++++++++++++++++++++++++----------------
- 1 file changed, 29 insertions(+), 16 deletions(-)
+ doc/reference/vte-sections.txt |  2 +-
+ src/app/app.cc                 | 32 ++------------------------------
+ src/vte.cc                     | 30 ++++++++++++++++--------------
+ src/vte/vteterminal.h          |  4 ++--
+ src/vtedraw.cc                 |  3 +--
+ src/vtedraw.hh                 |  1 -
+ src/vtegtk.cc                  | 17 ++++++++---------
+ src/vteinternal.hh             |  4 ++--
+ 8 files changed, 32 insertions(+), 61 deletions(-)
 
-commit 9bb20baf3e129ae2d29718e247feea09232ed1cb
+commit fdaad997cd9d2fa56a9827f3c327aa192ea0abd9
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sat Feb 3 18:55:02 2018 +0100
+
+    pty: spawn: Set PWD to the working directory to preserve symlinks
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=758452
+
+ src/pty.cc    | 10 +++++++++-
+ src/vtegtk.cc |  8 ++++++++
+ 2 files changed, 17 insertions(+), 1 deletion(-)
+
+commit c68a546e0b70128987c392d8e140f809fd809902
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Wed Jan 31 23:01:21 2018 +0100
+
+    widget: Allow regexes to match spaces
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=792729
+
+ src/vte.cc | 8 +++-----
+ 1 file changed, 3 insertions(+), 5 deletions(-)
+
+commit 809e79770b4dea34d64574710ce429a86855fdb2
+Author: Timm Bäder <mail@baedert.org>
+Date:   Sat Jan 27 20:25:03 2018 +0100
+
+    widget: Fix scrollbar drawing not to be delayed
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=771899
+
+ src/vte.cc    | 22 +---------------------
+ src/vtegtk.cc |  1 -
+ 2 files changed, 1 insertion(+), 22 deletions(-)
+
+commit 602bb5c1c497b6389f41f364a9412c465370654b
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sat Jan 27 18:27:59 2018 +0100
+
+    docs: Remove an obsolete comment
+
+ src/vteseq.cc | 1 -
+ 1 file changed, 1 deletion(-)
+
+commit b274318f2e48573569d65b17cd2c4ead916e7d6a
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Jan 22 13:38:49 2018 +0100
+
+    widget: Fix mem leak in search_rows()
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=792740
+
+ src/vte.cc | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+commit 154110da03b9a124d1de91b857bdeb90c558caf8
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sat Jan 20 10:57:44 2018 +0100
+
+    app: Uppercase initial for menu entry
+
+ src/app/window.ui | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 6bef0ec9e2c67257d87229b5f2035f3b8f487818
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Jan 14 00:11:29 2018 +0100
+
+    widget: Respect "bold color" even when "bold is bright" is disabled
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=792501
+
+ src/vte.cc | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+commit c0cd47f88448969bd219047c3d56af65e35e9278
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Jan 13 22:29:28 2018 +0100
+
+    all: Remove overzealous use of constexpr
+    
+    One more.
+    Seems some compilers don't like it in these places.
+
+ src/color-triple.hh | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+commit 5f5a11a42b86afed9e1984518d7fe5477289c65b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Jan 13 22:29:28 2018 +0100
+
+    all: Remove overzealous use of constexpr
+    
+    Seems some compilers don't like it in these places.
+
+ src/attr.hh         | 14 +++++++-------
+ src/color-triple.hh | 12 ++++++------
+ src/vterowdata.h    | 10 +++++-----
+ 3 files changed, 18 insertions(+), 18 deletions(-)
+
+commit 6eea10a62ff5b9d57873c498a89973f27a7189f1
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Jan 13 20:55:44 2018 +0100
+
+    widget: Translate more pango attributes in the IM string
+    
+    Take underline colour, underline style and font style from the
+    PangoAttribute list.
+
+ src/vte.cc | 41 ++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 40 insertions(+), 1 deletion(-)
+
+commit 66534dfc20c590ec2e0a1911fcbc18c9b92d3f7c
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Jan 13 20:55:44 2018 +0100
+
+    ring: Store cell attributes together in an uint32_t
+    
+    Instead of using a bitfield, use an uint32_t and set/get
+    the values manually. This allows to check for multiple
+    values at once with just one operation instead of
+    checking each bitfield member separately.,
+
+ perf/deco.sh       |  85 +++++++++++++++++
+ src/Makefile.am    |   1 +
+ src/attr.hh        | 137 ++++++++++++++++++++++++++
+ src/ring.cc        |  32 +++----
+ src/vte.cc         | 276 +++++++++++++++++++++++------------------------------
+ src/vteinternal.hh |   8 +-
+ src/vterowdata.h   | 108 ++++++++++++++-------
+ src/vteseq.cc      |  47 +++++----
+ 8 files changed, 453 insertions(+), 241 deletions(-)
+
+commit 615d5fac3fa8009a11a3def7799af968d71bc4a9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Jan 13 20:55:44 2018 +0100
+
+    all: Rearrange VteCellAttr to store all colours together in one uint64_t
+    
+    This re-arranges the VteCellAttr struct to store the foreground,
+    background and decoration colour together in one uint64_t. This will
+    allow later optimising the *other* attributes.
+    
+    A 24-bit (8 bit per component) color is stored in 25 bits in vte
+    (one extra bit is necessary to distinguish direct colours from
+    index colors), so to fit 3 colours into 64 bits, it was necessary
+    to reduce the depth of the (lesser used) decoration colour to
+    4 bit per component.
+
+ src/Makefile.am     |   1 +
+ src/color-triple.hh |  92 ++++++++++++++++++++++++++++++++++++++++++
+ src/vte.cc          | 113 ++++++++++++++++++++++++++++------------------------
+ src/vtedefines.hh   |  19 +++++++--
+ src/vteinternal.hh  |  10 +++--
+ src/vterowdata.h    | 109 +++++++++++++++++++++++++++++---------------------
+ src/vteseq.cc       | 100 +++++++++++++++++++++++++++-------------------
+ 7 files changed, 298 insertions(+), 146 deletions(-)
+
+commit 088eb01c5f2f3abf558d10933bc5b57cbc9af030
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Jan 13 20:55:44 2018 +0100
+
+    emulation: Use deco colour also for default colour and fill attributes
+
+ src/vte.cc    | 1 +
+ src/vteseq.cc | 2 ++
+ 2 files changed, 3 insertions(+)
+
+commit b17463c7d03eac1c9753b7b8ced4b9a455cf7727
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Jan 13 20:55:43 2018 +0100
+
+    widget: Return correct underline value in VteCharAttributes
+
+ src/vte.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 1f202f16559e5a1057391b0b77f404a419e8f158
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Jan 8 22:31:15 2018 +0100
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit cd6f296fcad9a93d96233664e50360fd4274a869
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Jan 8 22:28:26 2018 +0100
+
+    build: Fix distcheck
+
+ src/debug.c  | 122 ----------------------------------------------------------
+ src/debug.cc | 123 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++-
+ 2 files changed, 122 insertions(+), 123 deletions(-)
+
+commit 38396ef88ff44b447399b6abc562a22e07a27684
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sat Dec 23 22:41:24 2017 +0100
+
+    widget: Add support for blinking text
+    
+    Also add an API to enable/disable this feature depending on the focused
+    or unfocused state of the widget.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=579964
+
+ doc/reference/vte-sections.txt |   5 ++
+ src/app/app.cc                 |  15 +++++
+ src/vte.cc                     | 126 +++++++++++++++++++++++++++++++++++++++--
+ src/vte/vteenums.h             |  19 +++++++
+ src/vte/vteterminal.h          |   5 ++
+ src/vtegtk.cc                  |  55 ++++++++++++++++++
+ src/vtegtk.hh                  |   1 +
+ src/vteinternal.hh             |  11 ++++
+ 8 files changed, 231 insertions(+), 6 deletions(-)
+
+commit 68944c293d1004208846b9e9b18e536be3291365
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Tue Dec 19 22:22:22 2017 +0100
+
+    widget: Speed up the drawing of curly underline by caching its look
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=721761
+
+ src/vte.cc         | 16 +++++------
+ src/vtedraw.cc     | 79 +++++++++++++++++++++++++++++++++++++++++++-----------
+ src/vtedraw.hh     |  7 ++---
+ src/vteinternal.hh |  2 +-
+ 4 files changed, 76 insertions(+), 28 deletions(-)
+
+commit 96dfd02eeb3c63b321204fcba01c3b8417c12d19
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Tue Dec 19 10:21:34 2017 +0100
+
+    doc: Fix vte_terminal_get_allow_bold's description
+
+ src/vtegtk.cc | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+commit c86612919e855025b03afd0189bd5c7e9c04b92b
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sat Dec 16 23:31:32 2017 +0100
+
+    widget: Fix display glitches around hidden underline
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=791303
+
+ src/vte.cc | 14 +++++++++-----
+ 1 file changed, 9 insertions(+), 5 deletions(-)
+
+commit 3c9e41211840a602a14b92eea4897ccd2704d6a4
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Thu Dec 14 23:02:28 2017 +0100
+
+    emulation: Revise the extended color escape sequences
+    
+    Add support for true color sequences according to ITU-T T.416,
+    i.e. CSI 38:2:[color_space_id]:R:G:B[:more_params]m. Color space id
+    and further parameters are ignored.
+    
+    Keep support for the misinterpreted CSI 38:2:R:G:Bm format (missing
+    color space id) for now, to be dropped at some point in the future.
+    
+    Keep support for 256-color sequences according to ITU-T T.416,
+    i.e. CSI 38:5:INDEXm. Allow and ignore further parameters.
+    
+    Keep support for the de facto standard CSI 38;2;R;G;Bm and CSI 38;5;INDEXm
+    supported by most terminal emulators and emitted by most apps.
+    
+    Drop support for mixed use of semicolons and colons.
+    
+    Add command line flags to perf/256test.sh and perf/img.sh to select the
+    emitted sequences, switch to the de jure format as default.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=791456
+
+ perf/256test.sh    | 34 +++++++++++++++++++++++++---------
+ perf/img.sh        | 29 +++++++++++++++++++++++------
+ src/vteinternal.hh |  3 ++-
+ src/vteseq.cc      | 49 ++++++++++++++++++-------------------------------
+ 4 files changed, 68 insertions(+), 47 deletions(-)
+
+commit 87f72720512ea37e76beff9f69890ab0a04f1f74
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Dec 11 22:36:04 2017 +0100
+
+    widget,emulation: Add support for overline
+    
+    The escape sequences are:
+      CSI 53m to enable
+      CSI 55m to disable
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=767115
+
+ src/vte.cc         | 41 +++++++++++++++++++++++++++++++++++------
+ src/vteinternal.hh |  3 +++
+ src/vterowdata.h   |  4 +++-
+ src/vteseq.cc      |  6 ++++++
+ 4 files changed, 47 insertions(+), 7 deletions(-)
+
+commit 9d5ab10bd7bc2b444306c275908e38f7315ed0f2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Dec 11 22:16:15 2017 +0100
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 9be01fdf027c1f3e5ed665e6da024cf5ca424f0b
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Dec 11 22:02:44 2017 +0100
+
+    sgr-test.sh: New script for testing SGR escape sequences
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=721761
+
+ perf/Makefile.am |   1 +
+ perf/sgr-test.sh | 138 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 139 insertions(+)
+
+commit a8af47bcabc66417f3b0930c7f3e2a903f1b9710
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Dec 11 21:50:12 2017 +0100
+
+    widget,emulation: Add support for colored underlines
+    
+    The escape sequences are, similarly to CSI 38...m and CSI 39m:
+      CSI 58:5:...m or CSI 58;5;...m for an item of the 256-color palette
+      CSI 58:2:...m or CSI 58;2;...m for a direct RGB color
+      CSI 59m to turn this off (underline's color is the same as the text's)
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=721761
+
+ src/vte.cc         | 110 ++++++++++++++++++++++++++++++++++-------------------
+ src/vteinternal.hh |  10 +++--
+ src/vterowdata.h   |  19 +++++----
+ src/vteseq.cc      |  17 +++++++--
+ 4 files changed, 103 insertions(+), 53 deletions(-)
+
+commit efaf8f3c16809b8b2e43c39b13bf89464f51ba1a
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Dec 11 21:44:49 2017 +0100
+
+    widget,emulation: Add support for double and curly underlines
+    
+    The underline escape sequences are:
+      CSI 4m or CSI 4:1m for single underline
+      CSI 21m or CSI 4:2m for double underline
+      CSI 4:3m for curly underline
+      CSI 24m or CSI 4:0m for turning them off
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=721761
+
+ src/vte.cc         | 84 ++++++++++++++++++++++++++++++++++++++++++------------
+ src/vtedraw.cc     | 47 ++++++++++++++++++++++++++++++
+ src/vtedraw.hh     |  9 ++++++
+ src/vteinternal.hh |  6 +++-
+ src/vterowdata.h   |  8 ++----
+ src/vteseq.cc      | 44 +++++++++++++++++-----------
+ 6 files changed, 157 insertions(+), 41 deletions(-)
+
+commit 6c44229d130dd1d5cdb218e897ec6f245e96d538
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sat Dec 9 12:18:40 2017 +0100
+
+    widget: Add support for not automatically brightening bold colors
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=762247
+
+ doc/reference/vte-sections.txt |  2 ++
+ src/app/app.cc                 |  4 +++
+ src/vte.cc                     | 15 ++++++++++-
+ src/vte/vteterminal.h          |  6 +++++
+ src/vtegtk.cc                  | 59 ++++++++++++++++++++++++++++++++++++++++++
+ src/vtegtk.hh                  |  1 +
+ src/vteinternal.hh             |  2 ++
+ 7 files changed, 88 insertions(+), 1 deletion(-)
+
+commit 1a671bbe0af2b0611423e9c869dd8cb3907c0ebc
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Fri Dec 8 23:18:39 2017 +0100
+
+    widget: Remove margin bell support
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=731453
+
+ src/vte.cc         | 12 ------------
+ src/vteinternal.hh |  2 --
+ src/vteseq.cc      |  4 ----
+ 3 files changed, 18 deletions(-)
+
+commit 26c79c6dc93aae4d4f787f36b594cac151df0f07
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Dec 4 23:08:44 2017 +0100
+
+    widget: Add support for increased line and character spacing
+    
+    New API methods vte_terminal_set_cell_{height,width}_scale take values
+    from 1.0 (default) to 2.0 (double spacing) to push the letters further
+    apart from each other, without affecting the font size.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=781479
+    https://bugzilla.gnome.org/show_bug.cgi?id=738781
+
+ doc/reference/vte-sections.txt |   4 +
+ src/app/app.cc                 |   8 ++
+ src/vte.cc                     | 193 +++++++++++++++++++++++++++++------------
+ src/vte/vteterminal.h          |  12 +++
+ src/vtedefines.hh              |   2 +
+ src/vtedraw.cc                 | 124 ++++++++++++++++++--------
+ src/vtedraw.hh                 |  11 ++-
+ src/vtegtk.cc                  | 130 ++++++++++++++++++++++++++-
+ src/vtegtk.hh                  |   2 +
+ src/vteinternal.hh             |  35 ++++++--
+ 10 files changed, 416 insertions(+), 105 deletions(-)
+
+commit 3d09f0731a61c7bc5ea8795cdb0a86e48740035b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Nov 27 20:17:00 2017 +0100
+
+    interpret: Add statistics output
+    
+    Output a summary of the number of characters inserted and
+    sequences recognised.
+
+ src/interpret.cc | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+commit f479790d04bb8932b6816fa343d3621c7997fa5d
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Nov 27 17:21:04 2017 +0100
+
+    build: Rename header file
+
+ src/{caps.h => caps.hh} | 14 +-------------
+ src/keymap.cc           |  2 +-
+ src/matcher.cc          |  2 +-
+ src/mev.c               |  2 +-
+ src/vte.cc              |  2 +-
+ src/vteseq.cc           |  2 +-
+ 6 files changed, 6 insertions(+), 18 deletions(-)
+
+commit 74ec8441de36060bf3410903be60c1e297a0c7db
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Nov 27 17:03:00 2017 +0100
+
+    interpret: Bring back the matcher test
+
+ src/Makefile.am  |  37 +++++++-
+ src/interpret.cc | 260 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 296 insertions(+), 1 deletion(-)
+
+commit 4e2f53632637abba42b1ac558b738b63de18441e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Nov 26 22:04:35 2017 +0100
+
+    build: Manually generate the C source from the vala source
+    
+    Don't use the automake vala support, instead just generate
+    the C sources manually. This fixes a build failure on
+    non-srcdir builds.
+
+ bindings/vala/Makefile.am | 29 ++++++++++++++++-------------
+ 1 file changed, 16 insertions(+), 13 deletions(-)
+
+commit 0d1f50109740931d9547ed49f5b744438a4157cc
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Nov 21 18:36:48 2017 +0100
+
+    emulation: Simplify sequence matching
+    
+    Instead of returning a string from the matcher that is then used
+    to lookup a handler, just return the function pointer directly
+    from the matcher.
+
+ configure.ac              |   8 --
+ doc/reference/Makefile.am |   3 +-
+ src/Makefile.am           |  83 +-----------
+ src/caps-list.hh          | 318 ++++++++++++++++++++++++++++++++++++++++++++++
+ src/caps.cc               | 306 --------------------------------------------
+ src/interpret.cc          | 171 -------------------------
+ src/matcher.cc            |  43 +++----
+ src/matcher.hh            |  46 +++++--
+ src/table.cc              | 277 ++++++++++------------------------------
+ src/table.hh              |  22 ++--
+ src/vte.cc                |  52 +++++---
+ src/vteinternal.hh        |   8 +-
+ src/vteseq-list.hh        | 156 +++++++++++++++++++++++
+ src/vteseq-n.gperf        | 175 -------------------------
+ src/vteseq.cc             | 125 ++++++++++++------
+ 15 files changed, 738 insertions(+), 1055 deletions(-)
+
+commit 35e071e687e0f9bfed5adc7117e2c2d4cd3237a9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Nov 21 18:36:48 2017 +0100
+
+    table: Remove unnecessary null checks
+    
+    We always pass non-null out parameters here, so remove
+    the unnecessary checks.
+
+ src/matcher.cc |  6 ++++--
+ src/matcher.hh | 14 +++++++++-----
+ src/table.cc   | 33 +++++++++++++--------------------
+ src/table.hh   |  6 ++++--
+ 4 files changed, 30 insertions(+), 29 deletions(-)
+
+commit b7e21e539a9c5978f3de072aae42a15980fc89aa
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Nov 21 18:36:48 2017 +0100
+
+    interpret: Fix for non-ASCII characters decoding
+    
+    Just call setlocale(), so that we can convert non-ASCII characters
+    correctly.
+
+ src/interpret.cc | 3 +++
+ 1 file changed, 3 insertions(+)
+
+commit be7d350d61df65f60f3b88753688387db984b7ee
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Nov 21 18:36:48 2017 +0100
+
+    interpret: Also print value arrays
+
+ src/interpret.cc | 53 ++++++++++++++++++++++++++++++++---------------------
+ 1 file changed, 32 insertions(+), 21 deletions(-)
+
+commit 5e9ad640f61ba98436e3a48cc0031b64b7851c7e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Nov 21 18:36:48 2017 +0100
+
+    table: Move header to table.hh
+
+ doc/reference/Makefile.am |  2 +-
+ src/Makefile.am           |  6 +++---
+ src/matcher.cc            |  2 +-
+ src/table.cc              |  2 +-
+ src/{table.h => table.hh} | 10 +---------
+ 5 files changed, 7 insertions(+), 15 deletions(-)
+
+commit 601a6d8e3532d656a1522534d5d738742f8f13f7
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 18 23:19:22 2017 +0100
+
+    emulation: Simplify sequence handlers and parameter handling
+    
+    Encapsulate the use of the deprecated GValueArray API in a
+    helper class, and use that to extract the parameters passed to
+    the sequence handlers.
+    
+    Also, move from using 2-stage sequence handlers that first call a
+    static function which in turn calls a method on VteTerminalPrivate
+    to using the member functions directly via a member function pointer.
+
+ doc/reference/Makefile.am         |    2 +-
+ src/Makefile.am                   |    8 +-
+ src/{interpret.c => interpret.cc} |    2 +-
+ src/iso2022.h                     |    2 +-
+ src/matcher.cc                    |    2 +-
+ src/{matcher.h => matcher.hh}     |   10 +-
+ src/vte.cc                        |   16 +-
+ src/vteinternal.hh                |  228 +++--
+ src/vteseq-n.gperf                |  308 +++---
+ src/vteseq.cc                     | 1993 ++++++++++++++-----------------------
+ 10 files changed, 1086 insertions(+), 1485 deletions(-)
+
+commit f6678e7e938aaf6f4fd72ceb8f1bb71b2bf3e69e
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sat Nov 18 20:50:06 2017 +0100
+
+    widget: Reset might need to start blinking the cursor
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=790536
+
+ src/vte.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit bca23e844378e57294c96661b5051ff199736cdc
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 18 19:13:17 2017 +0100
+
+    app: Fix a mem leak
+
+ src/app/app.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 304e29d8a603828f42410ceac39ad803fcac475b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 18 19:10:10 2017 +0100
+
+    pty: Fix mem leak
+
+ src/pty.cc | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit dda73cc07250ea324b4227907197c39b93fcd365
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Nov 18 18:40:03 2017 +0100
+
+    matcher: Fix memory leak
+    
+    Don't leak the GValueArray.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=790539
+
+ src/matcher.cc | 12 +++++++-----
+ src/table.cc   | 19 +++++++++++--------
+ 2 files changed, 18 insertions(+), 13 deletions(-)
+
+commit b4f6c831ad61a7d5c33e62c6dfb6e2b3f3aaa830
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Nov 13 23:01:48 2017 +0100
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 22b89cf804f219bd5ab009e6020c620835450e3f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Nov 13 22:59:04 2017 +0100
+
+    Version 0.51.1
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit d8146f747f3b55aff3e5b838f77da08653d117a3
+Author: Alistair Thomas <astavale@yahoo.co.uk>
+Date:   Tue Oct 31 20:19:33 2017 +0100
+
+    vala: add metadata to make Terminal.spawn_async () appear in the VAPI
+    
+    See https://bugzilla.gnome.org/show_bug.cgi?id=784232
+
+ bindings/vala/Vte-2.91.metadata | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 942c031b507c06e868936ac3fc2060d02a9d2f1b
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Oct 29 14:45:00 2017 +0100
+
+    widget: Rename char_width and char_height to cell_width and cell_height
+    
+    This is in preparation for the forthcoming line spacing and letter spacing
+    feature. API names remain unmodified for now.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=781479
+
+ src/app/app.cc     |  44 ++++++++---------
+ src/vte.cc         | 138 ++++++++++++++++++++++++++---------------------------
+ src/vteaccess.cc   |  28 +++++------
+ src/vtegtk.cc      |  12 ++---
+ src/vteinternal.hh |   8 ++--
+ src/vteseq.cc      |  20 ++++----
+ 6 files changed, 125 insertions(+), 125 deletions(-)
+
+commit dc870c1f3d1f61fc4a5bfdf164c5ada5bafea2d9
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Oct 29 14:43:40 2017 +0100
+
+    widget: Factor out underline and strikethrough position and thickness
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=781479
+
+ src/vte.cc         | 45 +++++++++++++++++++++++++++------------------
+ src/vteinternal.hh |  4 ++++
+ 2 files changed, 31 insertions(+), 18 deletions(-)
+
+commit 3ad045e3a87bc192fa323e7811231abe2d4e578f
+Author: Nathan Follens <nathan@anche.no>
+Date:   Sun Oct 29 10:18:44 2017 +0000
+
+    Update Dutch translation
+
+ po/nl.po | 120 ++++++++++++++++++++++++++++++++++++---------------------------
+ 1 file changed, 68 insertions(+), 52 deletions(-)
+
+commit 653ad2224deae42d93ac10c4dd8495c7cd214e87
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Sat Oct 28 14:44:15 2017 +0200
 
@@ -20,19 +721,239 @@ Date:   Sat Oct 28 14:44:15 2017 +0200
     commit 3e744098a4345fab636dca438f7e1996cdb57f7e.
     
     https://bugzilla.gnome.org/show_bug.cgi?id=789390
-    (cherry picked from commit 653ad2224deae42d93ac10c4dd8495c7cd214e87)
 
  src/vte.cc | 3 ++-
  1 file changed, 2 insertions(+), 1 deletion(-)
 
-commit ad6fee1ad1500c132103711d53d23631bab46ca7
+commit 908c14d7c07b1cc1cca147c763572dd3ee465dd6
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Tue Oct 24 23:12:45 2017 +0200
+
+    caps: Remove redundant entries
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=789389
+
+ src/caps.cc | 4 ----
+ 1 file changed, 4 deletions(-)
+
+commit 118177ad089b39a7f769aa372e4d453c85b6c19a
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Tue Oct 24 23:12:02 2017 +0200
+
+    debug: Typo fix
+
+ src/table.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 7fb4bce92aac6e9fb5400523bbf0a2b4eee04db9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 23:03:51 2017 +0200
+
+    debug: Pass the known string length
+
+ src/keymap.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit be6cd8246c7993326677c9e2058deedac4263667
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 22:45:49 2017 +0200
+
+    widget: Queue a redraw if the background operator changes
+
+ src/vte.cc    | 4 ++++
+ src/vtegtk.cc | 3 ---
+ 2 files changed, 4 insertions(+), 3 deletions(-)
+
+commit 69a264904b80b4685e4350157396900c01e3e66a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 20:37:27 2017 +0200
+
+    app: Default to the right operator when showing a background image
+
+ src/app/app.cc | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+commit 91d30f8f678afedd5f8eedbb95b64ec252abb7bd
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 20:33:17 2017 +0200
+
+    widget: Add API to set the operator used to draw the terminal background
+    
+    This is useful only to support a background image.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=767575
+
+ configure.ac                   |   2 +
+ doc/reference/vte-sections.txt |   1 +
+ src/app/app.cc                 | 179 ++++++++++++++++++++++++++++++++++++++---
+ src/vte.cc                     |   8 ++
+ src/vte/vteterminal.h          |   5 ++
+ src/vtedraw.cc                 |   3 +-
+ src/vtedraw.hh                 |   1 +
+ src/vtegtk.cc                  |  26 ++++++
+ src/vteinternal.hh             |   2 +
+ 9 files changed, 213 insertions(+), 14 deletions(-)
+
+commit b941987a7060662de320e76cda05f08dde5e10aa
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 18:38:58 2017 +0200
+
+    debug: Fix printing the sequence string
+    
+    Add a length parameter for non-0-terminated strings, and use it.
+
+ src/debug.c   | 14 ++++++++++----
+ src/debug.h   |  3 ++-
+ src/keymap.cc |  2 +-
+ src/table.cc  |  8 +++++---
+ 4 files changed, 18 insertions(+), 9 deletions(-)
+
+commit f2fbfce81265f01773fb8521d8eca46e498c2b82
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 11:10:23 2017 +0200
+
+    docs: Move deprecated functions to deprecated section
+
+ doc/reference/vte-sections.txt | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 1fce6af66a1952fdab31a7ec82297de5f77a9432
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 10:47:23 2017 +0200
+
+    all: Silence compiler warning -Wfloat-equal
+    
+    We know it's bad to compare floats, but these are fine.
+
+ src/vte.cc | 16 ++++++++--------
+ 1 file changed, 8 insertions(+), 8 deletions(-)
+
+commit 3917ff40f7f55646c4b6861a06631413ad3d67b9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 10:47:23 2017 +0200
+
+    build: Remove unused source code
+
+ doc/reference/Makefile.am |  1 -
+ src/Makefile.am           |  4 ----
+ src/vtetree.cc            | 60 -----------------------------------------------
+ src/vtetree.h             | 50 ---------------------------------------
+ 4 files changed, 115 deletions(-)
+
+commit 18962e5dd6e8ff293c0655f3df645f24ad4060eb
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 10:38:59 2017 +0200
+
+    table: Improve debug message
+
+ src/table.cc | 11 ++++++++---
+ 1 file changed, 8 insertions(+), 3 deletions(-)
+
+commit 99e37b77ab3f6c31e5a29dda2b1ce914b5d9902c
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 10:38:59 2017 +0200
+
+    build: Remove wint_t checks
+    
+    We don't really need this type anyway.
+
+ configure.ac | 18 ------------------
+ src/vte.cc   | 10 ++--------
+ 2 files changed, 2 insertions(+), 26 deletions(-)
+
+commit 368e89dcb00d84fb741101e932ab6243732a9aa1
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Oct 24 10:38:59 2017 +0200
+
+    build: Separate libvte and test app build requirements
+
+ configure.ac        | 6 ++++++
+ src/app/Makefile.am | 4 ++--
+ 2 files changed, 8 insertions(+), 2 deletions(-)
+
+commit 34cb79e23f019d67107a2624a6b54340b678254d
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Oct 23 22:01:38 2017 +0200
+
+    app: Fix a copypaste error
+
+ src/app/app.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 53c8026834278a1eeed5006dc0bdedb722f22768
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Oct 23 22:01:38 2017 +0200
+
+    app: Fix a copypaste error
+
+ src/app/app.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 9bc33bdd967887db026f5267ae7db28e6bfcfeef
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Oct 22 19:36:19 2017 +0200
+
+    widget: Emit title-changed and uri-changed only if the value really changed
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=782863
+
+ src/vte.cc | 45 +++++++++++++++++++++++++++++----------------
+ 1 file changed, 29 insertions(+), 16 deletions(-)
+
+commit e2108c7db3c1136777212ed33ba8ab716e87b4f2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Oct 21 22:30:29 2017 +0200
+
+    widget: Deprecate geometry helpers
+    
+    They can't work correctly since gtk+ removed geometry support,
+    so all apps need to handle this themselves.
+
+ src/vte/vtedeprecated.h | 12 ++++++++++++
+ src/vte/vteterminal.h   | 10 ----------
+ src/vtegtk.cc           |  4 ++++
+ 3 files changed, 16 insertions(+), 10 deletions(-)
+
+commit 05f936a295b7af63e447ea74769aa32d59b12379
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Oct 21 17:09:26 2017 +0200
+
+    build: Fix resource generation with glib < 2.50
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=789290
+
+ src/app/Makefile.am | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 7734e2826debfecf6a147000bcdb601a356a41b6
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Oct 21 17:09:26 2017 +0200
+
+    app: Add opacity test mode
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=732023
+
+ src/app/app.cc | 21 ++++++++++++++++-----
+ 1 file changed, 16 insertions(+), 5 deletions(-)
+
+commit 6acfa59dfcceef65c1f7e3570db37ab245f049c4
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Oct 15 22:36:38 2017 +0200
+
+    build: Remove manual define of _GNU_SOURCE
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=788476#c18
+
+ src/vteutils.cc | 4 ----
+ 1 file changed, 4 deletions(-)
+
+commit a4362e96d882e496444c8858963d4d4be4d7b430
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Sun Oct 15 22:33:22 2017 +0200
 
     build: Add strchrnul implementation to fix compilation on macOS
     
     https://bugzilla.gnome.org/show_bug.cgi?id=788476
-    (cherry picked from commit a4362e96d882e496444c8858963d4d4be4d7b430)
 
  configure.ac    |  3 +++
  src/vteseq.cc   |  1 +
@@ -41,58 +962,55 @@ Date:   Sun Oct 15 22:33:22 2017 +0200
  src/vteutils.h  |  3 +++
  5 files changed, 22 insertions(+), 11 deletions(-)
 
-commit 71c7835b669c6e279196c8f0dcb1f6896d9ae7bb
+commit 425f76c798a7296e3c8a878d43c17b112e2bfab3
 Author: Xavi Ivars <xavi.ivars@gmail.com>
-Date:   Thu Oct 5 13:18:33 2017 +0200
+Date:   Thu Oct 5 13:17:46 2017 +0200
 
     [l10n] Updated Catalan (Valencian) translation
 
  po/ca@valencia.po | 134 +++++++++++++++++++++++++-----------------------------
  1 file changed, 63 insertions(+), 71 deletions(-)
 
-commit 73155f8947f7834a2925a6e3403a488f97e1887a
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Mon Oct 2 20:33:47 2017 +0200
-
-    Post release version bump
-
- configure.ac | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit cc49215999c81430efd35ebef6182cf761ff2822
+commit 291b36519dc94de2c35bfba63c2af2e48663e786
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Mon Oct 2 19:20:42 2017 +0200
 
     widget: Fix a crash with hyperlinks if the mouse is over the padding
     
     https://bugzilla.gnome.org/show_bug.cgi?id=788426
-    (cherry picked from commit 291b36519dc94de2c35bfba63c2af2e48663e786)
 
  src/vte.cc | 20 ++++++++++++--------
  1 file changed, 12 insertions(+), 8 deletions(-)
 
-commit 86796c17430b7bde42467884849627e990a91af6
+commit efa20e03f8553373e6983b4b7cec61eaa38681d9
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Sep 29 18:22:49 2017 +0200
+
+    build: Fix dist
+
+ src/app/Makefile.am | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+commit 41f55bc1c2a978491b3fa3d23cb4aeb0c900e2b1
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Fri Sep 29 14:26:40 2017 +0200
 
     widget: Fix initial size in presence of non-default padding
     
     https://bugzilla.gnome.org/show_bug.cgi?id=787710
-    (cherry picked from commit 41f55bc1c2a978491b3fa3d23cb4aeb0c900e2b1)
 
  src/vte.cc         | 13 ++++++++++---
  src/vtegtk.cc      | 11 +++++++++++
  src/vteinternal.hh |  1 +
  3 files changed, 22 insertions(+), 3 deletions(-)
 
-commit ada28e50cf53532bf810ec686ae0134b0aac8124
+commit 0656a5794c8d075c8e7c4b56b3b6142068433981
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Thu Sep 28 16:03:04 2017 +0200
 
     emulation: Add support for REP (repeat preceding graphic character)
     
     https://bugzilla.gnome.org/show_bug.cgi?id=787701
-    (cherry picked from commit 0656a5794c8d075c8e7c4b56b3b6142068433981)
 
  src/vte.cc         |  6 ++++++
  src/vteinternal.hh |  1 +
@@ -100,11 +1018,144 @@ Date:   Thu Sep 28 16:03:04 2017 +0200
  src/vteseq.cc      | 19 ++++++++++++++++++-
  4 files changed, 26 insertions(+), 2 deletions(-)
 
-commit 2041dfeb1bdf76aad14eb3aa74654443907096ac
+commit 6684fc6ba4e85065802ca000d4d2d3ccbf922214
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Mon Sep 11 21:08:47 2017 +0200
+Date:   Tue Sep 26 13:38:23 2017 +0200
 
-    Post release version bump
+    widget: Improve debug output
+    
+    Also print padding updates for the WIDGET_SIZE debug category.
+
+ src/vte.cc | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+commit b2e9df861e9717c04824b52d4a6c41fcb2de2baf
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Sep 26 13:06:59 2017 +0200
+
+    app: Fix parsing of boolean options
+    
+    Need to use a gboolean for the struct member, since
+    GOption expects a gboolean (aka int) not a bool.
+
+ src/app/app.cc | 36 ++++++++++++++++++------------------
+ 1 file changed, 18 insertions(+), 18 deletions(-)
+
+commit b7f5fe9fa297231a8370a6892753af50dfb0fc3a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Sep 25 12:58:02 2017 +0200
+
+    widget: Show padding in size request debug output
+
+ src/app/app.cc |  7 ++++++-
+ src/vte.cc     | 15 +++++++++------
+ 2 files changed, 15 insertions(+), 7 deletions(-)
+
+commit 2125d07a54abfce73b86f41d8c92a20902ad6882
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Sep 25 11:45:41 2017 +0200
+
+    app: Try to make geometry work also for no-geometry-hints case
+
+ src/app/app.cc | 135 +++++++++++++++++++++++++++++++++------------------------
+ 1 file changed, 78 insertions(+), 57 deletions(-)
+
+commit 5b89b156d0ad37e976a56f74e53a100a247d508e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Sep 24 21:09:29 2017 +0200
+
+    i18n: Update POTFILES.skip
+
+ po/POTFILES.skip | 1 -
+ 1 file changed, 1 deletion(-)
+
+commit 039b22ad57c8d43adf7f00cef0095e3d4c2f6657
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Sep 24 20:53:57 2017 +0200
+
+    app: Add new test application
+    
+    Re-write the vala test application in C for maintainability, and
+    degrade the vala test app to a mere noinst programme there only
+    to check that the vala bindings work.
+    
+    Remove the old C test application.
+
+ bindings/vala/Makefile.am |   24 +-
+ configure.ac              |   16 +-
+ po/POTFILES.skip          |    4 +
+ src/Makefile.am           |   28 +-
+ src/app/Makefile.am       |   57 ++
+ src/app/app.cc            | 1915 +++++++++++++++++++++++++++++++++++++++++++++
+ src/app/app.gresource.xml |   24 +
+ src/app/appmenu.ui        |   33 +
+ src/app/search-popover.ui |  265 +++++++
+ src/app/window.ui         |  209 +++++
+ src/vteapp.c              | 1260 -----------------------------
+ 11 files changed, 2522 insertions(+), 1313 deletions(-)
+
+commit 9ac6663add75234a1d4cf0f51f37795b2ed21159
+Author: Igor Zakharov <f2404@yandex.ru>
+Date:   Fri Sep 15 20:44:42 2017 +0200
+
+    widget: Add accessor function to get scrollback lines number
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=787642
+
+ doc/reference/vte-sections.txt |  1 +
+ src/vte/vteterminal.h          |  2 ++
+ src/vtegtk.cc                  | 18 +++++++++++++++++-
+ 3 files changed, 20 insertions(+), 1 deletion(-)
+
+commit 75d6f8fc98818b4f968df5836d8fc8f5857c90c2
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Sep 13 21:16:37 2017 +0200
+
+    docs: Add some missing functions to vte-sections.txt
+
+ doc/reference/vte-sections.txt | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit 70747d037b06296ff41cd7525ee31b18912e82cc
+Author: Igor Zakharov <f2404@yandex.ru>
+Date:   Wed Sep 13 21:16:37 2017 +0200
+
+    widget: Add accessor functions for properties
+    
+    To get 'scroll on output' and 'scroll on keystroke' states.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=785083
+
+ doc/reference/vte-sections.txt |  2 ++
+ src/vte/vteterminal.h          |  4 ++++
+ src/vtegtk.cc                  | 37 +++++++++++++++++++++++++++++++++++--
+ 3 files changed, 41 insertions(+), 2 deletions(-)
+
+commit a3fd7cfc0c05e64a36c9e28c9001ac4fc048f11e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Sep 13 21:16:37 2017 +0200
+
+    docs: Add index for 0.52 API additions
+
+ doc/reference/vte-docs.xml | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+commit 3e4b09e7aa5d3d3c70369f72f696d03b2c026c53
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Sep 13 18:38:14 2017 +0200
+
+    all: Remove gstdio.h
+
+ src/debug.h     | 1 -
+ src/vte.cc      | 1 -
+ src/vtespawn.cc | 3 +--
+ 3 files changed, 1 insertion(+), 4 deletions(-)
+
+commit 516b500c4f94a8c11de39213f78736ddbf6720f6
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Sep 11 21:10:04 2017 +0200
+
+    Post branch version bump
 
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
