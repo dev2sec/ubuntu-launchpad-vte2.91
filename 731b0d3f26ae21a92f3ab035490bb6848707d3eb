@@ -1,0 +1,6 @@
+  [ Iain Lane ]
+  * New upstream release 0.52.2 (LP: #1774167):
+    + [5966e8b] ring: Proper boundary checking for hyperlink position.
+      This fixes a rare crash around hyperlinks in a non grid aligned VTE
+      widget when the mouse enters the extra padding at the bottom.
+    + [7322c27] all: Fix spelling
