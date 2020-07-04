@@ -21,6 +21,7 @@
     <sub name="Index of new symbols in 0.40" link="api-index-0-40.html"/>
     <sub name="Index of new symbols in 0.44" link="api-index-0-44.html"/>
     <sub name="Index of new symbols in 0.46" link="api-index-0-46.html"/>
+    <sub name="Annotation Glossary" link="annotation-glossary.html"/>
     <sub name="Licence" link="licence.html"/>
   </chapters>
   <functions>
@@ -50,7 +51,7 @@
     <keyword type="function" name="vte_terminal_set_color_foreground ()" link="VteTerminal.html#vte-terminal-set-color-foreground"/>
     <keyword type="function" name="vte_terminal_set_color_background ()" link="VteTerminal.html#vte-terminal-set-color-background"/>
     <keyword type="function" name="vte_terminal_set_color_cursor ()" link="VteTerminal.html#vte-terminal-set-color-cursor"/>
-    <keyword type="function" name="vte_terminal_set_color_cursor_foreground ()" link="VteTerminal.html#vte-terminal-set-color-cursor-foreground"/>
+    <keyword type="function" name="vte_terminal_set_color_cursor_foreground ()" link="VteTerminal.html#vte-terminal-set-color-cursor-foreground" since="0.44"/>
     <keyword type="function" name="vte_terminal_set_color_highlight ()" link="VteTerminal.html#vte-terminal-set-color-highlight"/>
     <keyword type="function" name="vte_terminal_set_color_highlight_foreground ()" link="VteTerminal.html#vte-terminal-set-color-highlight-foreground"/>
     <keyword type="function" name="vte_terminal_set_colors ()" link="VteTerminal.html#vte-terminal-set-colors"/>
@@ -72,10 +73,10 @@
     <keyword type="function" name="vte_terminal_get_text_include_trailing_spaces ()" link="VteTerminal.html#vte-terminal-get-text-include-trailing-spaces"/>
     <keyword type="function" name="vte_terminal_get_text_range ()" link="VteTerminal.html#vte-terminal-get-text-range"/>
     <keyword type="function" name="vte_terminal_get_cursor_position ()" link="VteTerminal.html#vte-terminal-get-cursor-position"/>
-    <keyword type="function" name="vte_terminal_match_add_regex ()" link="VteTerminal.html#vte-terminal-match-add-regex"/>
+    <keyword type="function" name="vte_terminal_match_add_regex ()" link="VteTerminal.html#vte-terminal-match-add-regex" since="0.46"/>
     <keyword type="function" name="vte_terminal_match_remove ()" link="VteTerminal.html#vte-terminal-match-remove"/>
     <keyword type="function" name="vte_terminal_match_remove_all ()" link="VteTerminal.html#vte-terminal-match-remove-all"/>
-    <keyword type="function" name="vte_terminal_match_check ()" link="VteTerminal.html#vte-terminal-match-check" deprecated=""/>
+    <keyword type="function" name="vte_terminal_match_check ()" link="VteTerminal.html#vte-terminal-match-check" deprecated="0.46: Use vte_terminal_match_check_event() instead."/>
     <keyword type="function" name="vte_terminal_match_check_event ()" link="VteTerminal.html#vte-terminal-match-check-event"/>
     <keyword type="function" name="vte_terminal_match_set_cursor_type ()" link="VteTerminal.html#vte-terminal-match-set-cursor-type"/>
     <keyword type="function" name="vte_terminal_match_set_cursor_name ()" link="VteTerminal.html#vte-terminal-match-set-cursor-name"/>
@@ -83,18 +84,18 @@
     <keyword type="function" name="vte_terminal_get_cjk_ambiguous_width ()" link="VteTerminal.html#vte-terminal-get-cjk-ambiguous-width"/>
     <keyword type="function" name="vte_terminal_set_encoding ()" link="VteTerminal.html#vte-terminal-set-encoding"/>
     <keyword type="function" name="vte_terminal_get_encoding ()" link="VteTerminal.html#vte-terminal-get-encoding"/>
-    <keyword type="function" name="vte_terminal_set_word_char_exceptions ()" link="VteTerminal.html#vte-terminal-set-word-char-exceptions"/>
-    <keyword type="function" name="vte_terminal_get_word_char_exceptions ()" link="VteTerminal.html#vte-terminal-get-word-char-exceptions"/>
+    <keyword type="function" name="vte_terminal_set_word_char_exceptions ()" link="VteTerminal.html#vte-terminal-set-word-char-exceptions" since="0.40"/>
+    <keyword type="function" name="vte_terminal_get_word_char_exceptions ()" link="VteTerminal.html#vte-terminal-get-word-char-exceptions" since="0.40"/>
     <keyword type="function" name="vte_terminal_write_contents_sync ()" link="VteTerminal.html#vte-terminal-write-contents-sync"/>
     <keyword type="function" name="vte_terminal_search_find_next ()" link="VteTerminal.html#vte-terminal-search-find-next"/>
     <keyword type="function" name="vte_terminal_search_find_previous ()" link="VteTerminal.html#vte-terminal-search-find-previous"/>
-    <keyword type="function" name="vte_terminal_search_get_regex ()" link="VteTerminal.html#vte-terminal-search-get-regex"/>
+    <keyword type="function" name="vte_terminal_search_get_regex ()" link="VteTerminal.html#vte-terminal-search-get-regex" since="0.46"/>
     <keyword type="function" name="vte_terminal_search_get_wrap_around ()" link="VteTerminal.html#vte-terminal-search-get-wrap-around"/>
-    <keyword type="function" name="vte_terminal_search_set_regex ()" link="VteTerminal.html#vte-terminal-search-set-regex"/>
+    <keyword type="function" name="vte_terminal_search_set_regex ()" link="VteTerminal.html#vte-terminal-search-set-regex" since="0.46"/>
     <keyword type="function" name="vte_terminal_search_set_wrap_around ()" link="VteTerminal.html#vte-terminal-search-set-wrap-around"/>
-    <keyword type="function" name="vte_terminal_event_check_regex_simple ()" link="VteTerminal.html#vte-terminal-event-check-regex-simple"/>
+    <keyword type="function" name="vte_terminal_event_check_regex_simple ()" link="VteTerminal.html#vte-terminal-event-check-regex-simple" since="0.46"/>
     <keyword type="function" name="vte_get_user_shell ()" link="VteTerminal.html#vte-get-user-shell"/>
-    <keyword type="function" name="vte_get_features ()" link="VteTerminal.html#vte-get-features"/>
+    <keyword type="function" name="vte_get_features ()" link="VteTerminal.html#vte-get-features" since="0.40"/>
     <keyword type="function" name="vte_terminal_spawn_sync ()" link="VteTerminal.html#vte-terminal-spawn-sync"/>
     <keyword type="function" name="vte_terminal_get_pty ()" link="VteTerminal.html#vte-terminal-get-pty"/>
     <keyword type="function" name="vte_terminal_set_pty ()" link="VteTerminal.html#vte-terminal-set-pty"/>
@@ -110,11 +111,11 @@
     <keyword type="function" name="vte_terminal_get_window_title ()" link="VteTerminal.html#vte-terminal-get-window-title"/>
     <keyword type="function" name="vte_terminal_get_current_directory_uri ()" link="VteTerminal.html#vte-terminal-get-current-directory-uri"/>
     <keyword type="function" name="vte_terminal_get_current_file_uri ()" link="VteTerminal.html#vte-terminal-get-current-file-uri"/>
-    <keyword type="function" name="vte_terminal_match_set_cursor ()" link="VteTerminal.html#vte-terminal-match-set-cursor" deprecated=""/>
-    <keyword type="function" name="vte_terminal_match_add_gregex ()" link="VteTerminal.html#vte-terminal-match-add-gregex" deprecated=""/>
-    <keyword type="function" name="vte_terminal_search_get_gregex ()" link="VteTerminal.html#vte-terminal-search-get-gregex" deprecated=""/>
-    <keyword type="function" name="vte_terminal_search_set_gregex ()" link="VteTerminal.html#vte-terminal-search-set-gregex" deprecated=""/>
-    <keyword type="function" name="vte_terminal_event_check_gregex_simple ()" link="VteTerminal.html#vte-terminal-event-check-gregex-simple" deprecated=""/>
+    <keyword type="function" name="vte_terminal_match_set_cursor ()" link="VteTerminal.html#vte-terminal-match-set-cursor" deprecated="0.40: Use vte_terminal_match_set_cursor_type() or vte_terminal_match_set_cursor_named() instead."/>
+    <keyword type="function" name="vte_terminal_match_add_gregex ()" link="VteTerminal.html#vte-terminal-match-add-gregex" deprecated="0.46: Use vte_terminal_match_add_regex() or vte_terminal_match_add_regex_full() instead."/>
+    <keyword type="function" name="vte_terminal_search_get_gregex ()" link="VteTerminal.html#vte-terminal-search-get-gregex" deprecated="0.46: use vte_terminal_search_get_regex() instead."/>
+    <keyword type="function" name="vte_terminal_search_set_gregex ()" link="VteTerminal.html#vte-terminal-search-set-gregex" deprecated="0.46: use vte_terminal_search_set_regex() instead."/>
+    <keyword type="function" name="vte_terminal_event_check_gregex_simple ()" link="VteTerminal.html#vte-terminal-event-check-gregex-simple" deprecated="0.46: Use vte_terminal_event_check_regex_simple() instead." since="0.44"/>
     <keyword type="struct" name="struct VteTerminal" link="VteTerminal.html#VteTerminal-struct"/>
     <keyword type="enum" name="enum VteCursorBlinkMode" link="VteTerminal.html#VteCursorBlinkMode"/>
     <keyword type="enum" name="enum VteCursorShape" link="VteTerminal.html#VteCursorShape"/>
@@ -185,15 +186,15 @@
     <keyword type="function" name="vte_pty_set_size ()" link="vte-Vte-PTY.html#vte-pty-set-size"/>
     <keyword type="function" name="vte_pty_get_size ()" link="vte-Vte-PTY.html#vte-pty-get-size"/>
     <keyword type="function" name="vte_pty_set_utf8 ()" link="vte-Vte-PTY.html#vte-pty-set-utf8"/>
-    <keyword type="function" name="vte_pty_close ()" link="vte-Vte-PTY.html#vte-pty-close" deprecated=""/>
+    <keyword type="function" name="vte_pty_close ()" link="vte-Vte-PTY.html#vte-pty-close" deprecated="0.42"/>
     <keyword type="enum" name="enum VtePtyFlags" link="vte-Vte-PTY.html#VtePtyFlags"/>
     <keyword type="enum" name="enum VtePtyError" link="vte-Vte-PTY.html#VtePtyError"/>
     <keyword type="struct" name="VtePty" link="vte-Vte-PTY.html#VtePty-struct"/>
     <keyword type="property" name="The “fd” property" link="vte-Vte-PTY.html#VtePty--fd"/>
     <keyword type="property" name="The “flags” property" link="vte-Vte-PTY.html#VtePty--flags"/>
-    <keyword type="function" name="vte_get_major_version ()" link="vte-Version-Information.html#vte-get-major-version"/>
-    <keyword type="function" name="vte_get_minor_version ()" link="vte-Version-Information.html#vte-get-minor-version"/>
-    <keyword type="function" name="vte_get_micro_version ()" link="vte-Version-Information.html#vte-get-micro-version"/>
+    <keyword type="function" name="vte_get_major_version ()" link="vte-Version-Information.html#vte-get-major-version" since="0.40"/>
+    <keyword type="function" name="vte_get_minor_version ()" link="vte-Version-Information.html#vte-get-minor-version" since="0.40"/>
+    <keyword type="function" name="vte_get_micro_version ()" link="vte-Version-Information.html#vte-get-micro-version" since="0.40"/>
     <keyword type="macro" name="VTE_CHECK_VERSION()" link="vte-Version-Information.html#VTE-CHECK-VERSION:CAPS"/>
     <keyword type="macro" name="VTE_MAJOR_VERSION" link="vte-Version-Information.html#VTE-MAJOR-VERSION:CAPS"/>
     <keyword type="macro" name="VTE_MINOR_VERSION" link="vte-Version-Information.html#VTE-MINOR-VERSION:CAPS"/>

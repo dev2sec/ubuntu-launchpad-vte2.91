@@ -191,7 +191,7 @@ struct vteseq_n_pool_t
     char vteseq_n_pool_str98[sizeof("designate-g1-line-drawing")];
     char vteseq_n_pool_str99[sizeof("return-terminal-id")];
     char vteseq_n_pool_str100[sizeof("insert-blank-characters")];
-    char vteseq_n_pool_str101[sizeof("reset-cursor-background_color")];
+    char vteseq_n_pool_str101[sizeof("reset-cursor-background-color")];
     char vteseq_n_pool_str102[sizeof("urxvt-777")];
     char vteseq_n_pool_str103[sizeof("designate-g0-line-drawing")];
     char vteseq_n_pool_str108[sizeof("dec-device-status-report")];
@@ -289,7 +289,7 @@ static const struct vteseq_n_pool_t vteseq_n_pool_contents =
     "designate-g1-line-drawing",
     "return-terminal-id",
     "insert-blank-characters",
-    "reset-cursor-background_color",
+    "reset-cursor-background-color",
     "urxvt-777",
     "designate-g0-line-drawing",
     "dec-device-status-report",
