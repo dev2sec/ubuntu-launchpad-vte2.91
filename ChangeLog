@@ -1,3 +1,73 @@
+commit 6c58c04c2212d5d34eaf92f1d8adef15af2b59e9
+Author: Christian Persch <chpe@gnome.org>
+Date:   Thu Jan 14 13:34:59 2016 +0100
+
+    widget: Fix missing braces
+    
+    Tracking the selection also only makes sense on the active screen,
+    so add the braces as the indentation already suggests.
+    
+    Thanks, -Wmisleading-indentation !
+
+ src/vte.cc | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+commit c685b18ac8ff4daa039975c7185bf2c660d18604
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Mon Nov 2 21:16:14 2015 +0100
+
+    widget: Fix the adjustment's upper boundary
+    
+    This is necessary for the contents to look properly when placed inside a
+    GtkScrolledWindow.
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=757448
+    (cherry picked from commit 624f9f90d70ff9cb86b3424d75d7ca4a2e7774c6)
+
+ src/vte.cc | 5 +----
+ 1 file changed, 1 insertion(+), 4 deletions(-)
+
+commit c597570d78d9e90a4a35f9ffec51ecf6aef20ef8
+Author: Christian Persch <chpe@gnome.org>
+Date:   Fri Nov 13 11:11:31 2015 +0100
+
+    app: Disable menubar accel
+    
+    Prevent the gtk+ CSD decorations from handling F10, which belongs
+    to the terminal, like ALL keys.
+    
+    (cherry picked from commit 78c05007983fa2f8fe09bc04be944c33643ee38c)
+
+ src/app.vala | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+commit bbf31706706bb876fac3b8f0ea2e25082d68a8ee
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Nov 9 20:31:41 2015 +0100
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 8f8cf3c0d7faf28cc8e7f79e6bd52f41a243a8c5
+Author: Cédric Valmary <cvalmary@yahoo.fr>
+Date:   Sat Oct 31 06:24:39 2015 +0000
+
+    Updated Occitan translation
+
+ po/oc.po | 63 +++++++++++++++++++++++++++++----------------------------------
+ 1 file changed, 29 insertions(+), 34 deletions(-)
+
+commit a7e873c929df03f3e1c4a02e99988168afa58c2e
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Oct 12 16:45:31 2015 +0200
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 commit dd0241edffee844e7d18c65cd36335285321a8b1
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Oct 12 16:45:19 2015 +0200
@@ -331,7 +401,7 @@ Date:   Mon Apr 27 14:53:33 2015 +0200
  11 files changed, 8 insertions(+), 16 deletions(-)
 
 commit 6a74baeaabb0a1ce54444611b324338f94721a5c
-Merge: 3fac446 56ea581
+Merge: 3fac4469de26 56ea5810759b
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Apr 27 13:48:52 2015 +0200
 
@@ -4141,7 +4211,7 @@ Date:   Fri Apr 11 19:44:42 2014 +0200
  1 file changed, 7 insertions(+), 5 deletions(-)
 
 commit a71e0eb84d1b88f764d13b5bb38e3faaded672d2
-Merge: 7f76548 0beed99
+Merge: 7f765481c247 0beed99e3000
 Author: Christian Persch <chpe@gnome.org>
 Date:   Fri Apr 11 11:38:53 2014 +0200
 
@@ -5650,7 +5720,7 @@ Date:   Mon Mar 24 19:05:52 2014 +0100
  1 file changed, 3 insertions(+), 3 deletions(-)
 
 commit 2493a5ec5dba8c8b2255dc1b28cfbd6d6eaa1b01
-Merge: d564587 94037b7
+Merge: d56458713b65 94037b77990f
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Mar 24 20:03:27 2014 +0100
 
@@ -12704,7 +12774,7 @@ Date:   Tue Jan 12 01:10:45 2010 -0500
  1 file changed, 21 insertions(+), 24 deletions(-)
 
 commit 3b5c1662f9215d66a56506a3858b14ed03d5061b
-Merge: 422519d 021e4a5
+Merge: 422519de06c7 021e4a5082c4
 Author: Kristian Høgsberg <krh@bitplanet.net>
 Date:   Wed Jan 6 10:54:16 2010 -0500
 

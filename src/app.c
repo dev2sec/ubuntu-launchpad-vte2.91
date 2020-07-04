@@ -1779,7 +1779,17 @@ GType test_window_get_type (void) {
 
 TestApp* test_app_construct (GType object_type) {
 	TestApp * self = NULL;
+	GtkSettings* settings = NULL;
+	GtkSettings* _tmp0_ = NULL;
+	GtkSettings* _tmp1_ = NULL;
 	self = (TestApp*) g_object_new (object_type, "application-id", "org.gnome.Vte.Test.App", "flags", G_APPLICATION_NON_UNIQUE, NULL);
+	_tmp0_ = gtk_settings_get_default ();
+	_tmp1_ = _g_object_ref0 (_tmp0_);
+	settings = _tmp1_;
+	g_object_set (settings, "gtk-enable-mnemonics", FALSE, NULL);
+	g_object_set (settings, "gtk-enable-accels", FALSE, NULL);
+	g_object_set (settings, "gtk-menu-bar-accel", NULL, NULL);
+	_g_object_unref0 (settings);
 	return self;
 }
 
