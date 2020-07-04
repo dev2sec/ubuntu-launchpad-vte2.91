@@ -168,7 +168,6 @@ extern gboolean test_app_options_object_notifications;
 extern gboolean test_app_options_no_double_buffer;
 extern gchar* test_app_options_encoding;
 extern gchar* test_app_options_word_char_exceptions;
-extern gboolean test_app_options_no_hyperlink;
 extern gboolean test_app_options_audible;
 extern gboolean test_app_options_no_rewrap;
 extern gint test_app_options_scrollback_lines;
@@ -226,7 +225,6 @@ gboolean test_app_options_no_builtin_dingus = FALSE;
 gboolean test_app_options_no_context_menu = FALSE;
 gboolean test_app_options_no_double_buffer = FALSE;
 gboolean test_app_options_no_geometry_hints = FALSE;
-gboolean test_app_options_no_hyperlink = FALSE;
 gboolean test_app_options_no_pcre = FALSE;
 gboolean test_app_options_no_rewrap = FALSE;
 gboolean test_app_options_no_shell = FALSE;
@@ -282,7 +280,7 @@ GType test_window_get_type (void) G_GNUC_CONST;
 enum  {
 	TEST_WINDOW_DUMMY_PROPERTY
 };
-static void test_window_action_copy_cb (TestWindow* self, GSimpleAction* action, GVariant* parameter);
+static void test_window_action_copy_cb (TestWindow* self);
 static void _test_window_action_copy_cb_gsimple_action_activate_callback (GSimpleAction* action, GVariant* parameter, gpointer self);
 static void test_window_action_copy_match_cb (TestWindow* self, GSimpleAction* action, GVariant* parameter);
 static void _test_window_action_copy_match_cb_gsimple_action_activate_callback (GSimpleAction* action, GVariant* parameter, gpointer self);
@@ -388,9 +386,9 @@ static GdkRGBA* _gdk_rgba_dup (GdkRGBA* self);
 static void _vala_array_destroy (gpointer array, gint array_length, GDestroyNotify destroy_func);
 static void _vala_array_free (gpointer array, gint array_length, GDestroyNotify destroy_func);
 
-static const GActionEntry TEST_WINDOW_action_entries[6] = {{"copy", _test_window_action_copy_cb_gsimple_action_activate_callback, "s"}, {"copy-match", _test_window_action_copy_match_cb_gsimple_action_activate_callback, "s"}, {"paste", _test_window_action_paste_cb_gsimple_action_activate_callback}, {"reset", _test_window_action_reset_cb_gsimple_action_activate_callback, "b"}, {"find", _test_window_action_find_cb_gsimple_action_activate_callback}, {"quit", _test_window_action_quit_cb_gsimple_action_activate_callback}};
-const GOptionEntry TEST_APP_OPTIONS_entries[37] = {{"audible-bell", 'a', 0, G_OPTION_ARG_NONE, &test_app_options_audible, "Use audible terminal bell", NULL}, {"command", 'c', 0, G_OPTION_ARG_STRING, &test_app_options_command, "Execute a command in the terminal", NULL}, {"cjk-width", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cjk_ambiguous_width_string, "Specify the cjk ambiguous width to use for UTF-8 encoding", "NARROW|WIDE"}, {"cursor-blink", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cursor_blink_mode_string, "Cursor blink mode (system|on|off)", "MODE"}, {"cursor-background-color", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cursor_background_color_string, "Enable a colored cursor background", NULL}, {"cursor-foreground-color", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cursor_foreground_color_string, "Enable a colored cursor foreground", NULL}, {"cursor-shape", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cursor_shape_string, "Set cursor shape (block|underline|ibeam)", NULL}, {"dingu", 'D', 0, G_OPTION_ARG_STRING_ARRAY, &test_app_options_dingus, "Add regex highlight", NULL}, {"debug", 'd', 0, G_OPTION_ARG_NONE, &test_app_options_debug, "Enable various debugging checks", NULL}, {"encoding", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_encoding, "Specify the terminal encoding to use", NULL}, {"env", (gchar) 0, 0, G_OPTION_ARG_STRING_ARRAY, &test_app_options_environment, "Add environment variable to the child\'s environment", "VAR=VALUE"}, {"extra-margin", (gchar) 0, 0, G_OPTION_ARG_INT, &test_app_options_extra_margin, "Add extra margin around the terminal widget", "MARGIN"}, {"font", 'f', 0, G_OPTION_ARG_STRING, &test_app_options_font_string, "Specify a font to use", NULL}, {"gregex", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_no_pcre, "Use GRegex instead of PCRE2", NULL}, {"geometry", 'g', 0, G_OPTION_ARG_STRING, &test_app_options_geometry, "Set the size (in characters) and position", "GEOMETRY"}, {"highlight-background-color", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_hl_bg_color_string, "Enable distinct highlight background color for selection", NULL}, {"highlight-foreground-color", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_hl_fg_color_string, "Enable distinct highlight foreground color for selection", NULL}, {"icon-title", 'i', 0, G_OPTION_ARG_NONE, &test_app_options_icon_title, "Enable the setting of the icon title", NULL}, {"keep", 'k', 0, G_OPTION_ARG_NONE, &test_app_options_keep, "Live on after the command exits", NULL}, {"no-argb-visual", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_no_argb_visual, "Don't use an ARGB visual", NULL}, {"no-builtin-dingus", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_no_builtin_dingus, "Highlight URLs inside the terminal", NULL}, {"no-context-menu", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_no_context_menu, "Disable context menu", NULL}, {"no-double-buffer", '2', 0, G_OPTION_ARG_NONE, &test_app_options_no_double_buffer, "Disable double-buffering", NULL}, {"no-geometry-hints", 'G', 0, G_OPTION_ARG_NONE, &test_app_options_no_geometry_hints, "Allow the terminal to be resized to any dimension, not constrained to " \
-"fit to an integer multiple of characters", NULL}, {"no-hyperlink", 'H', 0, G_OPTION_ARG_NONE, &test_app_options_no_hyperlink, "Disable hyperlinks", NULL}, {"no-rewrap", 'R', 0, G_OPTION_ARG_NONE, &test_app_options_no_rewrap, "Disable rewrapping on resize", NULL}, {"no-shell", 'S', 0, G_OPTION_ARG_NONE, &test_app_options_no_shell, "Disable spawning a shell inside the terminal", NULL}, {"object-notifications", 'N', 0, G_OPTION_ARG_NONE, &test_app_options_object_notifications, "Print VteTerminal object notifications", NULL}, {"output-file", (gchar) 0, 0, G_OPTION_ARG_FILENAME, &test_app_options_output_filename, "Save terminal contents to file at exit", NULL}, {"reverse", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_reverse, "Reverse foreground/background colors", NULL}, {"scrollback-lines", 'n', 0, G_OPTION_ARG_INT, &test_app_options_scrollback_lines, "Specify the number of scrollback-lines", NULL}, {"transparent", 'T', 0, G_OPTION_ARG_INT, &test_app_options_transparency_percent, "Enable the use of a transparent background", "0..100"}, {"version", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_version, "Show version", NULL}, {"windows", (gchar) 0, 0, G_OPTION_ARG_INT, &test_app_options_n_windows, "Open multiple windows (default: 1)", "NUMBER"}, {"word-char-exceptions", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_word_char_exceptions, "Specify the word char exceptions", "CHARS"}, {"working-directory", 'w', 0, G_OPTION_ARG_FILENAME, &test_app_options_working_directory, "Specify the initial working directory of the terminal", NULL}, {NULL}};
+static const GActionEntry TEST_WINDOW_action_entries[6] = {{"copy", _test_window_action_copy_cb_gsimple_action_activate_callback}, {"copy-match", _test_window_action_copy_match_cb_gsimple_action_activate_callback, "s"}, {"paste", _test_window_action_paste_cb_gsimple_action_activate_callback}, {"reset", _test_window_action_reset_cb_gsimple_action_activate_callback, "b"}, {"find", _test_window_action_find_cb_gsimple_action_activate_callback}, {"quit", _test_window_action_quit_cb_gsimple_action_activate_callback}};
+const GOptionEntry TEST_APP_OPTIONS_entries[36] = {{"audible-bell", 'a', 0, G_OPTION_ARG_NONE, &test_app_options_audible, "Use audible terminal bell", NULL}, {"command", 'c', 0, G_OPTION_ARG_STRING, &test_app_options_command, "Execute a command in the terminal", NULL}, {"cjk-width", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cjk_ambiguous_width_string, "Specify the cjk ambiguous width to use for UTF-8 encoding", "NARROW|WIDE"}, {"cursor-blink", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cursor_blink_mode_string, "Cursor blink mode (system|on|off)", "MODE"}, {"cursor-background-color", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cursor_background_color_string, "Enable a colored cursor background", NULL}, {"cursor-foreground-color", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cursor_foreground_color_string, "Enable a colored cursor foreground", NULL}, {"cursor-shape", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_cursor_shape_string, "Set cursor shape (block|underline|ibeam)", NULL}, {"dingu", 'D', 0, G_OPTION_ARG_STRING_ARRAY, &test_app_options_dingus, "Add regex highlight", NULL}, {"debug", 'd', 0, G_OPTION_ARG_NONE, &test_app_options_debug, "Enable various debugging checks", NULL}, {"encoding", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_encoding, "Specify the terminal encoding to use", NULL}, {"env", (gchar) 0, 0, G_OPTION_ARG_STRING_ARRAY, &test_app_options_environment, "Add environment variable to the child\'s environment", "VAR=VALUE"}, {"extra-margin", (gchar) 0, 0, G_OPTION_ARG_INT, &test_app_options_extra_margin, "Add extra margin around the terminal widget", "MARGIN"}, {"font", 'f', 0, G_OPTION_ARG_STRING, &test_app_options_font_string, "Specify a font to use", NULL}, {"gregex", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_no_pcre, "Use GRegex instead of PCRE2", NULL}, {"geometry", 'g', 0, G_OPTION_ARG_STRING, &test_app_options_geometry, "Set the size (in characters) and position", "GEOMETRY"}, {"highlight-background-color", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_hl_bg_color_string, "Enable distinct highlight background color for selection", NULL}, {"highlight-foreground-color", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_hl_fg_color_string, "Enable distinct highlight foreground color for selection", NULL}, {"icon-title", 'i', 0, G_OPTION_ARG_NONE, &test_app_options_icon_title, "Enable the setting of the icon title", NULL}, {"keep", 'k', 0, G_OPTION_ARG_NONE, &test_app_options_keep, "Live on after the command exits", NULL}, {"no-argb-visual", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_no_argb_visual, "Don't use an ARGB visual", NULL}, {"no-builtin-dingus", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_no_builtin_dingus, "Highlight URLs inside the terminal", NULL}, {"no-context-menu", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_no_context_menu, "Disable context menu", NULL}, {"no-double-buffer", '2', 0, G_OPTION_ARG_NONE, &test_app_options_no_double_buffer, "Disable double-buffering", NULL}, {"no-geometry-hints", 'G', 0, G_OPTION_ARG_NONE, &test_app_options_no_geometry_hints, "Allow the terminal to be resized to any dimension, not constrained to " \
+"fit to an integer multiple of characters", NULL}, {"no-rewrap", 'R', 0, G_OPTION_ARG_NONE, &test_app_options_no_rewrap, "Disable rewrapping on resize", NULL}, {"no-shell", 'S', 0, G_OPTION_ARG_NONE, &test_app_options_no_shell, "Disable spawning a shell inside the terminal", NULL}, {"object-notifications", 'N', 0, G_OPTION_ARG_NONE, &test_app_options_object_notifications, "Print VteTerminal object notifications", NULL}, {"output-file", (gchar) 0, 0, G_OPTION_ARG_FILENAME, &test_app_options_output_filename, "Save terminal contents to file at exit", NULL}, {"reverse", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_reverse, "Reverse foreground/background colors", NULL}, {"scrollback-lines", 'n', 0, G_OPTION_ARG_INT, &test_app_options_scrollback_lines, "Specify the number of scrollback-lines", NULL}, {"transparent", 'T', 0, G_OPTION_ARG_INT, &test_app_options_transparency_percent, "Enable the use of a transparent background", "0..100"}, {"version", (gchar) 0, 0, G_OPTION_ARG_NONE, &test_app_options_version, "Show version", NULL}, {"windows", (gchar) 0, 0, G_OPTION_ARG_INT, &test_app_options_n_windows, "Open multiple windows (default: 1)", "NUMBER"}, {"word-char-exceptions", (gchar) 0, 0, G_OPTION_ARG_STRING, &test_app_options_word_char_exceptions, "Specify the word char exceptions", "CHARS"}, {"working-directory", 'w', 0, G_OPTION_ARG_FILENAME, &test_app_options_working_directory, "Specify the initial working directory of the terminal", NULL}, {NULL}};
 
 static void __lambda4_ (TestSearchPopover* self) {
 	gtk_widget_hide ((GtkWidget*) self);
@@ -1000,7 +998,7 @@ static void _vala_test_search_popover_set_property (GObject * object, guint prop
 
 
 static void _test_window_action_copy_cb_gsimple_action_activate_callback (GSimpleAction* action, GVariant* parameter, gpointer self) {
-	test_window_action_copy_cb ((TestWindow*) self, action, parameter);
+	test_window_action_copy_cb ((TestWindow*) self);
 }
 
 
@@ -1296,44 +1294,42 @@ TestWindow* test_window_construct (GType object_type, TestApp* app) {
 	VteTerminal* _tmp83_ = NULL;
 	gboolean _tmp84_ = FALSE;
 	VteTerminal* _tmp85_ = NULL;
-	gboolean _tmp86_ = FALSE;
+	gint _tmp86_ = 0;
 	VteTerminal* _tmp87_ = NULL;
-	gint _tmp88_ = 0;
+	VteCursorBlinkMode _tmp88_ = 0;
 	VteTerminal* _tmp89_ = NULL;
-	VteCursorBlinkMode _tmp90_ = 0;
+	VteCursorShape _tmp90_ = 0;
 	VteTerminal* _tmp91_ = NULL;
-	VteCursorShape _tmp92_ = 0;
-	VteTerminal* _tmp93_ = NULL;
+	VteTerminal* _tmp92_ = NULL;
+	gboolean _tmp93_ = FALSE;
 	VteTerminal* _tmp94_ = NULL;
-	gboolean _tmp95_ = FALSE;
+	VteTerminal* _tmp95_ = NULL;
 	VteTerminal* _tmp96_ = NULL;
-	VteTerminal* _tmp97_ = NULL;
-	VteTerminal* _tmp98_ = NULL;
-	gint _tmp99_ = 0;
-	const gchar* _tmp100_ = NULL;
-	VteTerminal* _tmp105_ = NULL;
-	GdkRGBA _tmp106_ = {0};
-	GdkRGBA _tmp107_ = {0};
-	VteTerminal* _tmp108_ = NULL;
-	GdkRGBA* _tmp109_ = NULL;
+	gint _tmp97_ = 0;
+	const gchar* _tmp98_ = NULL;
+	VteTerminal* _tmp103_ = NULL;
+	GdkRGBA _tmp104_ = {0};
+	GdkRGBA _tmp105_ = {0};
+	VteTerminal* _tmp106_ = NULL;
+	GdkRGBA* _tmp107_ = NULL;
+	GdkRGBA* _tmp108_ = NULL;
+	VteTerminal* _tmp109_ = NULL;
 	GdkRGBA* _tmp110_ = NULL;
-	VteTerminal* _tmp111_ = NULL;
-	GdkRGBA* _tmp112_ = NULL;
+	GdkRGBA* _tmp111_ = NULL;
+	VteTerminal* _tmp112_ = NULL;
 	GdkRGBA* _tmp113_ = NULL;
-	VteTerminal* _tmp114_ = NULL;
-	GdkRGBA* _tmp115_ = NULL;
+	GdkRGBA* _tmp114_ = NULL;
+	VteTerminal* _tmp115_ = NULL;
 	GdkRGBA* _tmp116_ = NULL;
-	VteTerminal* _tmp117_ = NULL;
-	GdkRGBA* _tmp118_ = NULL;
-	GdkRGBA* _tmp119_ = NULL;
-	gboolean _tmp120_ = FALSE;
-	gchar** _tmp122_ = NULL;
-	gint _tmp122__length1 = 0;
-	GtkBox* _tmp124_ = NULL;
+	GdkRGBA* _tmp117_ = NULL;
+	gboolean _tmp118_ = FALSE;
+	gchar** _tmp120_ = NULL;
+	gint _tmp120__length1 = 0;
+	GtkBox* _tmp122_ = NULL;
+	VteTerminal* _tmp123_ = NULL;
+	VteTerminal* _tmp124_ = NULL;
 	VteTerminal* _tmp125_ = NULL;
-	VteTerminal* _tmp126_ = NULL;
-	VteTerminal* _tmp127_ = NULL;
-	gboolean _tmp128_ = FALSE;
+	gboolean _tmp126_ = FALSE;
 	GError * _inner_error_ = NULL;
 	g_return_val_if_fail (app != NULL, NULL);
 	_tmp0_ = app;
@@ -1551,99 +1547,96 @@ TestWindow* test_window_construct (GType object_type, TestApp* app) {
 		vte_terminal_set_word_char_exceptions (_tmp81_, _tmp82_);
 	}
 	_tmp83_ = self->priv->terminal;
-	_tmp84_ = test_app_options_no_hyperlink;
-	vte_terminal_set_allow_hyperlink (_tmp83_, !_tmp84_);
+	_tmp84_ = test_app_options_audible;
+	vte_terminal_set_audible_bell (_tmp83_, _tmp84_);
 	_tmp85_ = self->priv->terminal;
-	_tmp86_ = test_app_options_audible;
-	vte_terminal_set_audible_bell (_tmp85_, _tmp86_);
+	_tmp86_ = test_app_options_get_cjk_ambiguous_width ();
+	vte_terminal_set_cjk_ambiguous_width (_tmp85_, _tmp86_);
 	_tmp87_ = self->priv->terminal;
-	_tmp88_ = test_app_options_get_cjk_ambiguous_width ();
-	vte_terminal_set_cjk_ambiguous_width (_tmp87_, _tmp88_);
+	_tmp88_ = test_app_options_get_cursor_blink_mode ();
+	vte_terminal_set_cursor_blink_mode (_tmp87_, _tmp88_);
 	_tmp89_ = self->priv->terminal;
-	_tmp90_ = test_app_options_get_cursor_blink_mode ();
-	vte_terminal_set_cursor_blink_mode (_tmp89_, _tmp90_);
+	_tmp90_ = test_app_options_get_cursor_shape ();
+	vte_terminal_set_cursor_shape (_tmp89_, _tmp90_);
 	_tmp91_ = self->priv->terminal;
-	_tmp92_ = test_app_options_get_cursor_shape ();
-	vte_terminal_set_cursor_shape (_tmp91_, _tmp92_);
-	_tmp93_ = self->priv->terminal;
-	vte_terminal_set_mouse_autohide (_tmp93_, TRUE);
+	vte_terminal_set_mouse_autohide (_tmp91_, TRUE);
+	_tmp92_ = self->priv->terminal;
+	_tmp93_ = test_app_options_no_rewrap;
+	vte_terminal_set_rewrap_on_resize (_tmp92_, !_tmp93_);
 	_tmp94_ = self->priv->terminal;
-	_tmp95_ = test_app_options_no_rewrap;
-	vte_terminal_set_rewrap_on_resize (_tmp94_, !_tmp95_);
+	vte_terminal_set_scroll_on_output (_tmp94_, FALSE);
+	_tmp95_ = self->priv->terminal;
+	vte_terminal_set_scroll_on_keystroke (_tmp95_, TRUE);
 	_tmp96_ = self->priv->terminal;
-	vte_terminal_set_scroll_on_output (_tmp96_, FALSE);
-	_tmp97_ = self->priv->terminal;
-	vte_terminal_set_scroll_on_keystroke (_tmp97_, TRUE);
-	_tmp98_ = self->priv->terminal;
-	_tmp99_ = test_app_options_scrollback_lines;
-	vte_terminal_set_scrollback_lines (_tmp98_, (glong) _tmp99_);
-	_tmp100_ = test_app_options_font_string;
-	if (_tmp100_ != NULL) {
+	_tmp97_ = test_app_options_scrollback_lines;
+	vte_terminal_set_scrollback_lines (_tmp96_, (glong) _tmp97_);
+	_tmp98_ = test_app_options_font_string;
+	if (_tmp98_ != NULL) {
 		PangoFontDescription* desc = NULL;
-		const gchar* _tmp101_ = NULL;
+		const gchar* _tmp99_ = NULL;
+		PangoFontDescription* _tmp100_ = NULL;
+		VteTerminal* _tmp101_ = NULL;
 		PangoFontDescription* _tmp102_ = NULL;
-		VteTerminal* _tmp103_ = NULL;
-		PangoFontDescription* _tmp104_ = NULL;
-		_tmp101_ = test_app_options_font_string;
-		_tmp102_ = pango_font_description_from_string (_tmp101_);
-		desc = _tmp102_;
-		_tmp103_ = self->priv->terminal;
-		_tmp104_ = desc;
-		vte_terminal_set_font (_tmp103_, _tmp104_);
+		_tmp99_ = test_app_options_font_string;
+		_tmp100_ = pango_font_description_from_string (_tmp99_);
+		desc = _tmp100_;
+		_tmp101_ = self->priv->terminal;
+		_tmp102_ = desc;
+		vte_terminal_set_font (_tmp101_, _tmp102_);
 		__vala_PangoFontDescription_free0 (desc);
 	}
-	_tmp105_ = self->priv->terminal;
-	test_app_options_get_color_fg (&_tmp106_);
-	test_app_options_get_color_bg (&_tmp107_);
-	vte_terminal_set_colors (_tmp105_, &_tmp106_, &_tmp107_, NULL, (gsize) 0);
-	_tmp108_ = self->priv->terminal;
-	_tmp109_ = test_app_options_get_color_cursor_background ();
-	_tmp110_ = _tmp109_;
-	vte_terminal_set_color_cursor (_tmp108_, _tmp110_);
-	_g_free0 (_tmp110_);
-	_tmp111_ = self->priv->terminal;
-	_tmp112_ = test_app_options_get_color_cursor_foreground ();
-	_tmp113_ = _tmp112_;
-	vte_terminal_set_color_cursor_foreground (_tmp111_, _tmp113_);
-	_g_free0 (_tmp113_);
-	_tmp114_ = self->priv->terminal;
-	_tmp115_ = test_app_options_get_color_hl_bg ();
-	_tmp116_ = _tmp115_;
-	vte_terminal_set_color_highlight (_tmp114_, _tmp116_);
-	_g_free0 (_tmp116_);
-	_tmp117_ = self->priv->terminal;
-	_tmp118_ = test_app_options_get_color_hl_fg ();
-	_tmp119_ = _tmp118_;
-	vte_terminal_set_color_highlight_foreground (_tmp117_, _tmp119_);
-	_g_free0 (_tmp119_);
-	_tmp120_ = test_app_options_no_builtin_dingus;
-	if (!_tmp120_) {
+	_tmp103_ = self->priv->terminal;
+	test_app_options_get_color_fg (&_tmp104_);
+	test_app_options_get_color_bg (&_tmp105_);
+	vte_terminal_set_colors (_tmp103_, &_tmp104_, &_tmp105_, NULL, (gsize) 0);
+	_tmp106_ = self->priv->terminal;
+	_tmp107_ = test_app_options_get_color_cursor_background ();
+	_tmp108_ = _tmp107_;
+	vte_terminal_set_color_cursor (_tmp106_, _tmp108_);
+	_g_free0 (_tmp108_);
+	_tmp109_ = self->priv->terminal;
+	_tmp110_ = test_app_options_get_color_cursor_foreground ();
+	_tmp111_ = _tmp110_;
+	vte_terminal_set_color_cursor_foreground (_tmp109_, _tmp111_);
+	_g_free0 (_tmp111_);
+	_tmp112_ = self->priv->terminal;
+	_tmp113_ = test_app_options_get_color_hl_bg ();
+	_tmp114_ = _tmp113_;
+	vte_terminal_set_color_highlight (_tmp112_, _tmp114_);
+	_g_free0 (_tmp114_);
+	_tmp115_ = self->priv->terminal;
+	_tmp116_ = test_app_options_get_color_hl_fg ();
+	_tmp117_ = _tmp116_;
+	vte_terminal_set_color_highlight_foreground (_tmp115_, _tmp117_);
+	_g_free0 (_tmp117_);
+	_tmp118_ = test_app_options_no_builtin_dingus;
+	if (!_tmp118_) {
+		gchar** _tmp119_ = NULL;
+		gint _tmp119__length1 = 0;
+		_tmp119_ = self->priv->builtin_dingus;
+		_tmp119__length1 = self->priv->builtin_dingus_length1;
+		test_window_add_dingus (self, _tmp119_, _tmp119__length1);
+	}
+	_tmp120_ = test_app_options_dingus;
+	_tmp120__length1 = test_app_options_dingus_length1;
+	if (_tmp120_ != NULL) {
 		gchar** _tmp121_ = NULL;
 		gint _tmp121__length1 = 0;
-		_tmp121_ = self->priv->builtin_dingus;
-		_tmp121__length1 = self->priv->builtin_dingus_length1;
+		_tmp121_ = test_app_options_dingus;
+		_tmp121__length1 = test_app_options_dingus_length1;
 		test_window_add_dingus (self, _tmp121_, _tmp121__length1);
 	}
-	_tmp122_ = test_app_options_dingus;
-	_tmp122__length1 = test_app_options_dingus_length1;
-	if (_tmp122_ != NULL) {
-		gchar** _tmp123_ = NULL;
-		gint _tmp123__length1 = 0;
-		_tmp123_ = test_app_options_dingus;
-		_tmp123__length1 = test_app_options_dingus_length1;
-		test_window_add_dingus (self, _tmp123_, _tmp123__length1);
-	}
-	_tmp124_ = self->priv->terminal_box;
-	_tmp125_ = self->priv->terminal;
-	gtk_box_pack_start (_tmp124_, (GtkWidget*) _tmp125_, TRUE, TRUE, (guint) 0);
-	_tmp126_ = self->priv->terminal;
-	gtk_widget_show ((GtkWidget*) _tmp126_);
+	_tmp122_ = self->priv->terminal_box;
+	_tmp123_ = self->priv->terminal;
+	gtk_box_pack_start (_tmp122_, (GtkWidget*) _tmp123_, TRUE, TRUE, (guint) 0);
+	_tmp124_ = self->priv->terminal;
+	gtk_widget_show ((GtkWidget*) _tmp124_);
 	test_window_update_paste_sensitivity (self);
 	test_window_update_copy_sensitivity (self);
-	_tmp127_ = self->priv->terminal;
-	gtk_widget_grab_focus ((GtkWidget*) _tmp127_);
-	_tmp128_ = gtk_widget_get_realized ((GtkWidget*) self);
-	_vala_assert (!_tmp128_, "!get_realized()");
+	_tmp125_ = self->priv->terminal;
+	gtk_widget_grab_focus ((GtkWidget*) _tmp125_);
+	_tmp126_ = gtk_widget_get_realized ((GtkWidget*) self);
+	_vala_assert (!_tmp126_, "!get_realized()");
 	_g_object_unref0 (section);
 	_g_object_unref0 (menu);
 	_g_object_unref0 (action);
@@ -2339,29 +2332,11 @@ static void test_window_update_geometry (TestWindow* self) {
 }
 
 
-static void test_window_action_copy_cb (TestWindow* self, GSimpleAction* action, GVariant* parameter) {
-	gsize len = 0UL;
-	const gchar* str = NULL;
-	GVariant* _tmp0_ = NULL;
-	gsize _tmp1_ = 0UL;
-	const gchar* _tmp2_ = NULL;
-	VteFormat _tmp3_ = 0;
-	const gchar* _tmp4_ = NULL;
-	VteTerminal* _tmp5_ = NULL;
+static void test_window_action_copy_cb (TestWindow* self) {
+	VteTerminal* _tmp0_ = NULL;
 	g_return_if_fail (self != NULL);
-	g_return_if_fail (action != NULL);
-	_tmp0_ = parameter;
-	_tmp2_ = g_variant_get_string (_tmp0_, &_tmp1_);
-	len = _tmp1_;
-	str = _tmp2_;
-	_tmp4_ = str;
-	if (g_strcmp0 (_tmp4_, "html") == 0) {
-		_tmp3_ = VTE_FORMAT_HTML;
-	} else {
-		_tmp3_ = VTE_FORMAT_TEXT;
-	}
-	_tmp5_ = self->priv->terminal;
-	vte_terminal_copy_clipboard_format (_tmp5_, _tmp3_);
+	_tmp0_ = self->priv->terminal;
+	vte_terminal_copy_clipboard (_tmp0_);
 }
 
 
@@ -2487,17 +2462,16 @@ static gboolean test_window_show_context_menu (TestWindow* self, guint button, g
 	GMenu* menu = NULL;
 	GMenu* _tmp1_ = NULL;
 	GMenu* _tmp2_ = NULL;
-	GMenu* _tmp3_ = NULL;
-	GdkEvent* _tmp4_ = NULL;
-	GMenu* _tmp21_ = NULL;
+	GdkEvent* _tmp3_ = NULL;
+	GMenu* _tmp12_ = NULL;
 	GtkMenu* popup = NULL;
-	GMenu* _tmp22_ = NULL;
-	GtkMenu* _tmp23_ = NULL;
-	GtkMenu* _tmp24_ = NULL;
-	GtkMenu* _tmp25_ = NULL;
-	guint _tmp26_ = 0U;
-	guint32 _tmp27_ = 0U;
-	guint _tmp28_ = 0U;
+	GMenu* _tmp13_ = NULL;
+	GtkMenu* _tmp14_ = NULL;
+	GtkMenu* _tmp15_ = NULL;
+	GtkMenu* _tmp16_ = NULL;
+	guint _tmp17_ = 0U;
+	guint32 _tmp18_ = 0U;
+	guint _tmp19_ = 0U;
 	g_return_val_if_fail (self != NULL, FALSE);
 	_tmp0_ = test_app_options_no_context_menu;
 	if (_tmp0_) {
@@ -2507,75 +2481,50 @@ static gboolean test_window_show_context_menu (TestWindow* self, guint button, g
 	_tmp1_ = g_menu_new ();
 	menu = _tmp1_;
 	_tmp2_ = menu;
-	g_menu_append (_tmp2_, "_Copy", "win.copy::text");
-	_tmp3_ = menu;
-	g_menu_append (_tmp3_, "Copy As _HTML", "win.copy::html");
-	_tmp4_ = event;
-	if (_tmp4_ != NULL) {
-		gchar* hyperlink = NULL;
-		VteTerminal* _tmp5_ = NULL;
-		GdkEvent* _tmp6_ = NULL;
-		gchar* _tmp7_ = NULL;
-		const gchar* _tmp8_ = NULL;
+	g_menu_append (_tmp2_, "_Copy", "win.copy");
+	_tmp3_ = event;
+	if (_tmp3_ != NULL) {
 		gchar* match = NULL;
-		VteTerminal* _tmp13_ = NULL;
-		GdkEvent* _tmp14_ = NULL;
-		gchar* _tmp15_ = NULL;
-		const gchar* _tmp16_ = NULL;
-		_tmp5_ = self->priv->terminal;
-		_tmp6_ = event;
-		_tmp7_ = vte_terminal_hyperlink_check_event (_tmp5_, _tmp6_);
-		hyperlink = _tmp7_;
-		_tmp8_ = hyperlink;
-		if (_tmp8_ != NULL) {
-			GMenu* _tmp9_ = NULL;
-			const gchar* _tmp10_ = NULL;
+		VteTerminal* _tmp4_ = NULL;
+		GdkEvent* _tmp5_ = NULL;
+		gchar* _tmp6_ = NULL;
+		const gchar* _tmp7_ = NULL;
+		_tmp4_ = self->priv->terminal;
+		_tmp5_ = event;
+		_tmp6_ = vte_terminal_match_check_event (_tmp4_, _tmp5_, NULL);
+		match = _tmp6_;
+		_tmp7_ = match;
+		if (_tmp7_ != NULL) {
+			GMenu* _tmp8_ = NULL;
+			const gchar* _tmp9_ = NULL;
+			gchar* _tmp10_ = NULL;
 			gchar* _tmp11_ = NULL;
-			gchar* _tmp12_ = NULL;
-			_tmp9_ = menu;
-			_tmp10_ = hyperlink;
-			_tmp11_ = g_strconcat ("win.copy-match::", _tmp10_, NULL);
-			_tmp12_ = _tmp11_;
-			g_menu_append (_tmp9_, "Copy _Hyperlink", _tmp12_);
-			_g_free0 (_tmp12_);
-		}
-		_tmp13_ = self->priv->terminal;
-		_tmp14_ = event;
-		_tmp15_ = vte_terminal_match_check_event (_tmp13_, _tmp14_, NULL);
-		match = _tmp15_;
-		_tmp16_ = match;
-		if (_tmp16_ != NULL) {
-			GMenu* _tmp17_ = NULL;
-			const gchar* _tmp18_ = NULL;
-			gchar* _tmp19_ = NULL;
-			gchar* _tmp20_ = NULL;
-			_tmp17_ = menu;
-			_tmp18_ = match;
-			_tmp19_ = g_strconcat ("win.copy-match::", _tmp18_, NULL);
-			_tmp20_ = _tmp19_;
-			g_menu_append (_tmp17_, "Copy _Match", _tmp20_);
-			_g_free0 (_tmp20_);
+			_tmp8_ = menu;
+			_tmp9_ = match;
+			_tmp10_ = g_strconcat ("win.copy-match::", _tmp9_, NULL);
+			_tmp11_ = _tmp10_;
+			g_menu_append (_tmp8_, "Copy _Match", _tmp11_);
+			_g_free0 (_tmp11_);
 		}
 		_g_free0 (match);
-		_g_free0 (hyperlink);
 	}
-	_tmp21_ = menu;
-	g_menu_append (_tmp21_, "_Paste", "win.paste");
-	_tmp22_ = menu;
-	_tmp23_ = (GtkMenu*) gtk_menu_new_from_model ((GMenuModel*) _tmp22_);
-	g_object_ref_sink (_tmp23_);
-	popup = _tmp23_;
-	_tmp24_ = popup;
-	gtk_menu_attach_to_widget (_tmp24_, (GtkWidget*) self, NULL);
-	_tmp25_ = popup;
-	_tmp26_ = button;
-	_tmp27_ = timestamp;
-	gtk_menu_popup (_tmp25_, NULL, NULL, NULL, NULL, _tmp26_, _tmp27_);
-	_tmp28_ = button;
-	if (_tmp28_ == ((guint) 0)) {
-		GtkMenu* _tmp29_ = NULL;
-		_tmp29_ = popup;
-		gtk_menu_shell_select_first ((GtkMenuShell*) _tmp29_, TRUE);
+	_tmp12_ = menu;
+	g_menu_append (_tmp12_, "_Paste", "win.paste");
+	_tmp13_ = menu;
+	_tmp14_ = (GtkMenu*) gtk_menu_new_from_model ((GMenuModel*) _tmp13_);
+	g_object_ref_sink (_tmp14_);
+	popup = _tmp14_;
+	_tmp15_ = popup;
+	gtk_menu_attach_to_widget (_tmp15_, (GtkWidget*) self, NULL);
+	_tmp16_ = popup;
+	_tmp17_ = button;
+	_tmp18_ = timestamp;
+	gtk_menu_popup (_tmp16_, NULL, NULL, NULL, NULL, _tmp17_, _tmp18_);
+	_tmp19_ = button;
+	if (_tmp19_ == ((guint) 0)) {
+		GtkMenu* _tmp20_ = NULL;
+		_tmp20_ = popup;
+		gtk_menu_shell_select_first ((GtkMenuShell*) _tmp20_, TRUE);
 	}
 	result = TRUE;
 	_g_object_unref0 (popup);

@@ -140,7 +140,7 @@ vte_terminal_set_vscroll_policy(VteTerminal *terminal,
 static void
 vte_terminal_real_copy_clipboard(VteTerminal *terminal)
 {
-	IMPL(terminal)->widget_copy(VTE_SELECTION_CLIPBOARD, VTE_FORMAT_TEXT);
+	IMPL(terminal)->widget_copy(VTE_SELECTION_CLIPBOARD);
 }
 
 static void
@@ -427,9 +427,6 @@ vte_terminal_get_property (GObject *object,
                 case PROP_ALLOW_BOLD:
                         g_value_set_boolean (value, vte_terminal_get_allow_bold (terminal));
                         break;
-                case PROP_ALLOW_HYPERLINK:
-                        g_value_set_boolean (value, vte_terminal_get_allow_hyperlink (terminal));
-                        break;
                 case PROP_AUDIBLE_BELL:
                         g_value_set_boolean (value, vte_terminal_get_audible_bell (terminal));
                         break;
@@ -462,9 +459,6 @@ vte_terminal_get_property (GObject *object,
                         break;
                 case PROP_FONT_SCALE:
                         g_value_set_double (value, vte_terminal_get_font_scale (terminal));
-                        break;
-                case PROP_HYPERLINK_HOVER_URI:
-                        g_value_set_string (value, impl->m_hyperlink_hover_uri);
                         break;
                 case PROP_ICON_TITLE:
                         g_value_set_string (value, vte_terminal_get_icon_title (terminal));
@@ -528,9 +522,6 @@ vte_terminal_set_property (GObject *object,
                 case PROP_ALLOW_BOLD:
                         vte_terminal_set_allow_bold (terminal, g_value_get_boolean (value));
                         break;
-                case PROP_ALLOW_HYPERLINK:
-                        vte_terminal_set_allow_hyperlink (terminal, g_value_get_boolean (value));
-                        break;
                 case PROP_AUDIBLE_BELL:
                         vte_terminal_set_audible_bell (terminal, g_value_get_boolean (value));
                         break;
@@ -586,7 +577,6 @@ vte_terminal_set_property (GObject *object,
                         /* Not writable */
                 case PROP_CURRENT_DIRECTORY_URI:
                 case PROP_CURRENT_FILE_URI:
-                case PROP_HYPERLINK_HOVER_URI:
                 case PROP_ICON_TITLE:
                 case PROP_WINDOW_TITLE:
                         g_assert_not_reached ();
@@ -817,33 +807,6 @@ vte_terminal_class_init(VteTerminalClass *klass)
                              NULL,
                              g_cclosure_marshal_VOID__VOID,
                              G_TYPE_NONE, 0);
-
-        /**
-         * VteTerminal::hyperlink-hover-uri-changed:
-         * @vteterminal: the object which received the signal
-         * @uri: the nonempty target URI under the mouse, or NULL
-         * @bbox: the bounding box of the hyperlink anchor text, or NULL
-         *
-         * Emitted when the hovered hyperlink changes.
-         *
-         * @uri and @bbox are owned by VTE, must not be modified, and might
-         * change after the signal handlers returns.
-         *
-         * The signal is not re-emitted when the bounding box changes for the
-         * same hyperlink. This might change in a future VTE version without notice.
-         *
-         * Since: 0.50
-         */
-        signals[SIGNAL_HYPERLINK_HOVER_URI_CHANGED] =
-                g_signal_new(I_("hyperlink-hover-uri-changed"),
-                             G_OBJECT_CLASS_TYPE(klass),
-                             G_SIGNAL_RUN_LAST,
-                             0,
-                             NULL,
-                             NULL,
-                             _vte_marshal_VOID__STRING_BOXED,
-                             G_TYPE_NONE,
-                             2, G_TYPE_STRING, GDK_TYPE_RECTANGLE | G_SIGNAL_TYPE_STATIC_SCOPE);
 
         /**
          * VteTerminal::encoding-changed:
@@ -1267,18 +1230,6 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
         /**
-         * VteTerminal:allow-hyperlink:
-         *
-         * Controls whether or not hyperlinks (OSC 8 escape sequence) are recognized and displayed.
-         *
-         * Since: 0.50
-         */
-        pspecs[PROP_ALLOW_HYPERLINK] =
-                g_param_spec_boolean ("allow-hyperlink", NULL, NULL,
-                                      FALSE,
-                                      (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
-
-        /**
          * VteTerminal:audible-bell:
          *
          * Controls whether or not the terminal will beep when the child outputs the
@@ -1515,18 +1466,6 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                      (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
         /**
-         * VteTerminal:hyperlink-hover-uri:
-         *
-         * The currently hovered hyperlink URI, or %NULL if unset.
-         *
-         * Since: 0.50
-         */
-        pspecs[PROP_HYPERLINK_HOVER_URI] =
-                g_param_spec_string ("hyperlink-hover-uri", NULL, NULL,
-                                     NULL,
-                                     (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
-
-        /**
          * VteTerminal:word-char-exceptions:
          *
          * The set of characters which will be considered parts of a word
@@ -1689,9 +1628,6 @@ vte_terminal_new(void)
  *
  * Places the selected text in the terminal in the #GDK_SELECTION_CLIPBOARD
  * selection.
- *
- * Deprecated: 0.50: Use vte_terminal_copy_clipboard_format() with %VTE_FORMAT_TEXT
- *   instead.
  */
 void
 vte_terminal_copy_clipboard(VteTerminal *terminal)
@@ -1699,34 +1635,6 @@ vte_terminal_copy_clipboard(VteTerminal *terminal)
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
 
         IMPL(terminal)->emit_copy_clipboard();
-}
-
-
-/**
- * vte_terminal_copy_clipboard_format:
- * @terminal: a #VteTerminal
- * @format: a #VteFormat
- *
- * Places the selected text in the terminal in the #GDK_SELECTION_CLIPBOARD
- * selection in the form specified by @format.
- *
- * For all formats, the selection data (see #GtkSelectionData) will include the
- * text targets (see gtk_target_list_add_text_targets() and
- * gtk_selection_data_targets_includes_text()). For %VTE_FORMAT_HTML,
- * the selection will also include the "text/html" target, which when requested,
- * returns the HTML data in UTF-16 with a U+FEFF BYTE ORDER MARK character at
- * the start.
- *
- * Since: 0.50
- */
-void
-vte_terminal_copy_clipboard_format(VteTerminal *terminal,
-                                   VteFormat format)
-{
-        g_return_if_fail(VTE_IS_TERMINAL(terminal));
-        g_return_if_fail(format == VTE_FORMAT_TEXT || format == VTE_FORMAT_HTML);
-
-        IMPL(terminal)->widget_copy(VTE_SELECTION_CLIPBOARD, format);
 }
 
 /**
@@ -1741,7 +1649,7 @@ vte_terminal_copy_primary(VteTerminal *terminal)
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
 	_vte_debug_print(VTE_DEBUG_SELECTION, "Copying to PRIMARY.\n");
-	IMPL(terminal)->widget_copy(VTE_SELECTION_PRIMARY, VTE_FORMAT_TEXT);
+	IMPL(terminal)->widget_copy(VTE_SELECTION_PRIMARY);
 }
 
 /**
@@ -1904,30 +1812,6 @@ vte_terminal_match_check_event(VteTerminal *terminal,
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
         return IMPL(terminal)->regex_match_check(event, tag);
-}
-
-/**
- * vte_terminal_hyperlink_check_event:
- * @terminal: a #VteTerminal
- * @event: a #GdkEvent
- *
- * Returns a nonempty string: the target of the explicit hyperlink (printed using the OSC 8
- * escape sequence) at the position of the event, or %NULL.
- *
- * Proper use of the escape sequence should result in URI-encoded URIs with a proper scheme
- * like "http://", "https://", "file://", "mailto:" etc. This is, however, not enforced by VTE.
- * The caller must tolerate the returned string potentially not being a valid URI.
- *
- * Returns: (transfer full): a newly allocated string containing the target of the hyperlink
- *
- * Since: 0.50
- */
-char *
-vte_terminal_hyperlink_check_event(VteTerminal *terminal,
-                                   GdkEvent *event)
-{
-        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
-        return IMPL(terminal)->hyperlink_check(event);
 }
 
 /**
@@ -2714,12 +2598,10 @@ vte_terminal_get_text(VteTerminal *terminal,
 {
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
         warn_if_callback(is_selected);
-        auto text = IMPL(terminal)->get_text_displayed(true /* wrap */,
-                                                       false /* include trailing whitespace */,
-                                                       attributes);
-        if (text == nullptr)
-                return nullptr;
-        return (char*)g_string_free(text, FALSE);
+	return IMPL(terminal)->get_text_displayed(true /* wrap */,
+                                                 false /* include trailing whitespace */,
+                                                 attributes,
+                                                 nullptr);
 }
 
 /**
@@ -2747,12 +2629,10 @@ vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
 {
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
         warn_if_callback(is_selected);
-        auto text = IMPL(terminal)->get_text_displayed(true /* wrap */,
-                                                       true /* include trailing whitespace */,
-                                                       attributes);
-        if (text == nullptr)
-                return nullptr;
-        return (char*)g_string_free(text, FALSE);
+	return IMPL(terminal)->get_text_displayed(true /* wrap */,
+                                                 true /* include trailing whitespace */,
+                                                 attributes,
+                                                 nullptr);
 }
 
 /**
@@ -2788,15 +2668,13 @@ vte_terminal_get_text_range(VteTerminal *terminal,
 {
 	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
         warn_if_callback(is_selected);
-        auto text = IMPL(terminal)->get_text(start_row, start_col,
-                                             end_row, end_col,
-                                             false /* block */,
-                                             true /* wrap */,
-                                             true /* include trailing whitespace */,
-                                             attributes);
-        if (text == nullptr)
-                return nullptr;
-        return (char*)g_string_free(text, FALSE);
+	return IMPL(terminal)->get_text(start_row, start_col,
+                                       end_row, end_col,
+                                       false /* block */,
+                                       true /* wrap */,
+                                       true /* include trailing whitespace */,
+                                       attributes,
+                                       nullptr);
 }
 
 /**
@@ -2874,42 +2752,6 @@ vte_terminal_set_allow_bold(VteTerminal *terminal,
 
         if (IMPL(terminal)->set_allow_bold(allow_bold != FALSE))
                 g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_ALLOW_BOLD]);
-}
-
-/**
- * vte_terminal_get_allow_hyperlink:
- * @terminal: a #VteTerminal
- *
- * Checks whether or not hyperlinks (OSC 8 escape sequence) are allowed.
- *
- * Returns: %TRUE if hyperlinks are enabled, %FALSE if not
- *
- * Since: 0.50
- */
-gboolean
-vte_terminal_get_allow_hyperlink(VteTerminal *terminal)
-{
-        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
-        return IMPL(terminal)->m_allow_hyperlink;
-}
-
-/**
- * vte_terminal_set_allow_hyperlink:
- * @terminal: a #VteTerminal
- * @allow_hyperlink: %TRUE if the terminal should allow hyperlinks
- *
- * Controls whether or not hyperlinks (OSC 8 escape sequence) are allowed.
- *
- * Since: 0.50
- */
-void
-vte_terminal_set_allow_hyperlink(VteTerminal *terminal,
-                                 gboolean allow_hyperlink)
-{
-        g_return_if_fail(VTE_IS_TERMINAL(terminal));
-
-        if (IMPL(terminal)->set_allow_hyperlink(allow_hyperlink != FALSE))
-                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_ALLOW_HYPERLINK]);
 }
 
 /**

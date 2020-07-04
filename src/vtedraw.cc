@@ -21,7 +21,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/param.h> /* howmany() */
+#include <sys/param.h>
 
 #include <glib.h>
 #include <gtk/gtk.h>
