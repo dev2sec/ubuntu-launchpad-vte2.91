@@ -92,33 +92,14 @@ PRE_UNINSTALL = :
 POST_UNINSTALL = :
 build_triplet = @build@
 host_triplet = @host@
-bin_PROGRAMS = $(am__EXEEXT_1)
+bin_PROGRAMS =
 noinst_PROGRAMS = testvte$(EXEEXT) interpret$(EXEEXT) slowcat$(EXEEXT)
-@HAVE_INTROSPECTION_TRUE@am__append_1 = Vte-$(VTE_API_VERSION).gir
-@HAVE_INTROSPECTION_TRUE@am__append_2 = $(nodist_gir_DATA) $(nodist_typelib_DATA)
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@am__append_3 = $(nodist_vapi_DATA)
-
-# VALA Test application
-@ENABLE_TEST_APPLICATION_TRUE@am__append_4 = vte-@VTE_API_MAJOR_VERSION@.@VTE_API_MINOR_VERSION@
-@ENABLE_TEST_APPLICATION_TRUE@@HAVE_VALA_0_31_TRUE@am__append_5 = --disable-since-check
-@ENABLE_TEST_APPLICATION_TRUE@@HAVE_GTK_3_16_TRUE@am__append_6 = -D GTK_3_16
-@ENABLE_TEST_APPLICATION_TRUE@am__append_7 = \
-@ENABLE_TEST_APPLICATION_TRUE@	app.c \
-@ENABLE_TEST_APPLICATION_TRUE@	appresources.c \
-@ENABLE_TEST_APPLICATION_TRUE@	$(NULL)
-
-@ENABLE_TEST_APPLICATION_TRUE@am__append_8 = \
-@ENABLE_TEST_APPLICATION_TRUE@        app.gresource.xml \
-@ENABLE_TEST_APPLICATION_TRUE@	app.ui \
-@ENABLE_TEST_APPLICATION_TRUE@	search-popover.ui \
-@ENABLE_TEST_APPLICATION_TRUE@	$(NULL)
-
-check_PROGRAMS = dumpkeys$(EXEEXT) reflect-text-view$(EXEEXT) \
-	reflect-vte$(EXEEXT) mev$(EXEEXT) table$(EXEEXT) \
-	xticker$(EXEEXT) vteconv$(EXEEXT) vtestream-file$(EXEEXT) \
-	test-vtetypes$(EXEEXT)
-TESTS = table$(EXEEXT) test-vtetypes$(EXEEXT) vteconv$(EXEEXT) \
-	vtestream-file$(EXEEXT) $(am__EXEEXT_2)
+check_PROGRAMS = dumpkeys$(EXEEXT) reaper$(EXEEXT) \
+	reflect-text-view$(EXEEXT) reflect-vte$(EXEEXT) mev$(EXEEXT) \
+	table$(EXEEXT) xticker$(EXEEXT) vteconv$(EXEEXT) \
+	vtestream-file$(EXEEXT) test-vtetypes$(EXEEXT)
+TESTS = reaper$(EXEEXT) table$(EXEEXT) test-vtetypes$(EXEEXT) \
+	vteconv$(EXEEXT) vtestream-file$(EXEEXT) $(am__EXEEXT_1)
 subdir = src
 ACLOCAL_M4 = $(top_srcdir)/aclocal.m4
 am__aclocal_m4_deps = $(top_srcdir)/m4/attributes.m4 \
@@ -163,9 +144,8 @@ am__uninstall_files_from_dir = { \
          $(am__cd) "$$dir" && rm -f $$files; }; \
   }
 am__installdirs = "$(DESTDIR)$(libdir)" "$(DESTDIR)$(bindir)" \
-	"$(DESTDIR)$(profiledir)" "$(DESTDIR)$(girdir)" \
-	"$(DESTDIR)$(typelibdir)" "$(DESTDIR)$(vapidir)" \
-	"$(DESTDIR)$(headerdir)" "$(DESTDIR)$(headerdir)"
+	"$(DESTDIR)$(profiledir)" "$(DESTDIR)$(headerdir)" \
+	"$(DESTDIR)$(headerdir)"
 LTLIBRARIES = $(lib_LTLIBRARIES)
 am__DEPENDENCIES_1 =
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_DEPENDENCIES =  \
@@ -176,6 +156,7 @@ am_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_OBJECTS = libvte_@V
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-keymap.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.lo \
+	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.lo \
@@ -185,6 +166,7 @@ am_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_OBJECTS = libvte_@V
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtegtk.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteregex.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vterowdata.lo \
+	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteseq.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtestream.lo \
 	libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtetree.lo \
@@ -207,7 +189,6 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_LINK =  \
 	$(CXXFLAGS) \
 	$(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_LDFLAGS) \
 	$(LDFLAGS) -o $@
-@ENABLE_TEST_APPLICATION_TRUE@am__EXEEXT_1 = vte-@VTE_API_MAJOR_VERSION@.@VTE_API_MINOR_VERSION@$(EXEEXT)
 PROGRAMS = $(bin_PROGRAMS) $(noinst_PROGRAMS)
 am_dumpkeys_OBJECTS = dumpkeys-dumpkeys.$(OBJEXT)
 dumpkeys_OBJECTS = $(am_dumpkeys_OBJECTS)
@@ -231,6 +212,12 @@ mev_DEPENDENCIES = $(am__DEPENDENCIES_1)
 mev_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
 	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(mev_CFLAGS) $(CFLAGS) \
 	$(AM_LDFLAGS) $(LDFLAGS) -o $@
+am_reaper_OBJECTS = reaper-debug.$(OBJEXT) reaper-reaper.$(OBJEXT)
+reaper_OBJECTS = $(am_reaper_OBJECTS)
+reaper_DEPENDENCIES = $(am__DEPENDENCIES_1)
+reaper_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) \
+	$(LIBTOOLFLAGS) --mode=link $(CXXLD) $(reaper_CXXFLAGS) \
+	$(CXXFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
 am_reflect_text_view_OBJECTS = reflect_text_view-reflect.$(OBJEXT)
 reflect_text_view_OBJECTS = $(am_reflect_text_view_OBJECTS)
 reflect_text_view_DEPENDENCIES = $(am__DEPENDENCIES_1)
@@ -273,22 +260,6 @@ testvte_DEPENDENCIES = libvte-$(VTE_API_VERSION).la \
 testvte_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
 	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(testvte_CFLAGS) \
 	$(CFLAGS) $(AM_LDFLAGS) $(LDFLAGS) -o $@
-am__vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_SOURCES_DIST =  \
-	app.vala config.vapi vte-$(VTE_API_VERSION).vapi
-@ENABLE_TEST_APPLICATION_TRUE@am_vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_OBJECTS = vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.$(OBJEXT)
-@ENABLE_TEST_APPLICATION_TRUE@nodist_vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_OBJECTS = vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.$(OBJEXT)
-vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_OBJECTS = $(am_vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_OBJECTS) \
-	$(nodist_vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_OBJECTS)
-@ENABLE_TEST_APPLICATION_TRUE@vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_DEPENDENCIES =  \
-@ENABLE_TEST_APPLICATION_TRUE@	libvte-$(VTE_API_VERSION).la \
-@ENABLE_TEST_APPLICATION_TRUE@	$(am__DEPENDENCIES_1)
-vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_LINK = $(LIBTOOL) \
-	$(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) \
-	--mode=link $(CCLD) \
-	$(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS) \
-	$(CFLAGS) \
-	$(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_LDFLAGS) \
-	$(LDFLAGS) -o $@
 am_vteconv_OBJECTS = vteconv-debug.$(OBJEXT) vteconv-vteconv.$(OBJEXT)
 vteconv_OBJECTS = $(am_vteconv_OBJECTS)
 vteconv_DEPENDENCIES = $(am__DEPENDENCIES_1)
@@ -362,41 +333,27 @@ AM_V_CXXLD = $(am__v_CXXLD_@AM_V@)
 am__v_CXXLD_ = $(am__v_CXXLD_@AM_DEFAULT_V@)
 am__v_CXXLD_0 = @echo "  CXXLD   " $@;
 am__v_CXXLD_1 = 
-VALACOMPILE = $(VALAC) $(AM_VALAFLAGS) $(VALAFLAGS)
-LTVALACOMPILE = $(LIBTOOL) $(AM_V_lt) $(AM_LIBTOOLFLAGS) \
-	$(LIBTOOLFLAGS) --mode=compile $(VALAC) $(AM_VALAFLAGS) \
-	$(VALAFLAGS)
-AM_V_VALAC = $(am__v_VALAC_@AM_V@)
-am__v_VALAC_ = $(am__v_VALAC_@AM_DEFAULT_V@)
-am__v_VALAC_0 = @echo "  VALAC   " $@;
-am__v_VALAC_1 = 
 SOURCES = $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(EXTRA_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(nodist_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(dumpkeys_SOURCES) $(interpret_SOURCES) $(mev_SOURCES) \
-	$(reflect_text_view_SOURCES) $(reflect_vte_SOURCES) \
-	$(slowcat_SOURCES) $(table_SOURCES) $(test_vtetypes_SOURCES) \
-	$(testvte_SOURCES) \
-	$(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_SOURCES) \
-	$(nodist_vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_SOURCES) \
-	$(vteconv_SOURCES) $(vtestream_file_SOURCES) \
-	$(xticker_SOURCES)
+	$(reaper_SOURCES) $(reflect_text_view_SOURCES) \
+	$(reflect_vte_SOURCES) $(slowcat_SOURCES) $(table_SOURCES) \
+	$(test_vtetypes_SOURCES) $(testvte_SOURCES) $(vteconv_SOURCES) \
+	$(vtestream_file_SOURCES) $(xticker_SOURCES)
 DIST_SOURCES = $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(EXTRA_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES) \
 	$(dumpkeys_SOURCES) $(interpret_SOURCES) $(mev_SOURCES) \
-	$(reflect_text_view_SOURCES) $(reflect_vte_SOURCES) \
-	$(slowcat_SOURCES) $(table_SOURCES) $(test_vtetypes_SOURCES) \
-	$(testvte_SOURCES) \
-	$(am__vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_SOURCES_DIST) \
-	$(vteconv_SOURCES) $(vtestream_file_SOURCES) \
-	$(xticker_SOURCES)
+	$(reaper_SOURCES) $(reflect_text_view_SOURCES) \
+	$(reflect_vte_SOURCES) $(slowcat_SOURCES) $(table_SOURCES) \
+	$(test_vtetypes_SOURCES) $(testvte_SOURCES) $(vteconv_SOURCES) \
+	$(vtestream_file_SOURCES) $(xticker_SOURCES)
 am__can_run_installinfo = \
   case $$AM_UPDATE_INFO_DIR in \
     n|no|NO) false;; \
     *) (install-info --version) >/dev/null 2>&1;; \
   esac
-DATA = $(dist_profile_DATA) $(nodist_gir_DATA) $(nodist_typelib_DATA) \
-	$(nodist_vapi_DATA)
+DATA = $(dist_profile_DATA)
 HEADERS = $(header_HEADERS) $(nodist_header_HEADERS)
 am__tagged_files = $(HEADERS) $(SOURCES) $(TAGS_FILES) $(LISP)
 # Read a list of newline-separated strings from the standard input,
@@ -574,7 +531,7 @@ am__set_TESTS_bases = \
   bases=`echo $$bases`
 RECHECK_LOGS = $(TEST_LOGS)
 AM_RECURSIVE_TARGETS = check recheck
-am__EXEEXT_2 = check-doc-syntax.sh test-vte-sh.sh
+am__EXEEXT_1 = check-doc-syntax.sh test-vte-sh.sh
 TEST_SUITE_LOG = test-suite.log
 TEST_EXTENSIONS = @EXEEXT@ .test
 LOG_DRIVER = $(SHELL) $(top_srcdir)/test-driver
@@ -596,8 +553,7 @@ TEST_LOG_DRIVER = $(SHELL) $(top_srcdir)/test-driver
 TEST_LOG_COMPILE = $(TEST_LOG_COMPILER) $(AM_TEST_LOG_FLAGS) \
 	$(TEST_LOG_FLAGS)
 am__DIST_COMMON = $(srcdir)/Makefile.in $(srcdir)/vte.gresource.xml.in \
-	$(srcdir)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_vala.stamp \
-	$(top_srcdir)/depcomp $(top_srcdir)/test-driver app.c
+	$(top_srcdir)/depcomp $(top_srcdir)/test-driver
 DISTFILES = $(DIST_COMMON) $(DIST_SOURCES) $(TEXINFOS) $(EXTRA_DIST)
 ACLOCAL = @ACLOCAL@
 ALL_LINGUAS = @ALL_LINGUAS@
@@ -650,6 +606,7 @@ GMOFILES = @GMOFILES@
 GMSGFMT = @GMSGFMT@
 GOBJECT_CFLAGS = @GOBJECT_CFLAGS@
 GOBJECT_LIBS = @GOBJECT_LIBS@
+GPERF = @GPERF@
 GREP = @GREP@
 GTKDOC_CHECK = @GTKDOC_CHECK@
 GTKDOC_CHECK_PATH = @GTKDOC_CHECK_PATH@
@@ -659,6 +616,8 @@ GTKDOC_MKPDF = @GTKDOC_MKPDF@
 GTKDOC_REBASE = @GTKDOC_REBASE@
 GTK_3_16_CFLAGS = @GTK_3_16_CFLAGS@
 GTK_3_16_LIBS = @GTK_3_16_LIBS@
+GTK_API_MAJOR_VERSION = @GTK_API_MAJOR_VERSION@
+GTK_API_MINOR_VERSION = @GTK_API_MINOR_VERSION@
 GTK_API_VERSION = @GTK_API_VERSION@
 GTK_CFLAGS = @GTK_CFLAGS@
 GTK_LIBS = @GTK_LIBS@
@@ -680,6 +639,7 @@ INTLTOOL_V_MERGE = @INTLTOOL_V_MERGE@
 INTLTOOL_V_MERGE_OPTIONS = @INTLTOOL_V_MERGE_OPTIONS@
 INTLTOOL__v_MERGE_ = @INTLTOOL__v_MERGE_@
 INTLTOOL__v_MERGE_0 = @INTLTOOL__v_MERGE_0@
+INTL_MACOSX_LIBS = @INTL_MACOSX_LIBS@
 INTROSPECTION_CFLAGS = @INTROSPECTION_CFLAGS@
 INTROSPECTION_COMPILER = @INTROSPECTION_COMPILER@
 INTROSPECTION_GENERATE = @INTROSPECTION_GENERATE@
@@ -807,13 +767,10 @@ target_alias = @target_alias@
 top_build_prefix = @top_build_prefix@
 top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
-CLEANFILES = box_drawing.h marshal.cc marshal.h vtetypebuiltins.cc \
-	vte/vtetypebuiltins.h stamp-vtetypebuiltins.h vteresources.cc \
-	$(am__append_2) $(am__append_3) $(am__append_7)
+CLEANFILES = $(BUILT_SOURCES) stamp-vtetypebuiltins.h
 DISTCLEANFILES = 
-MAINTAINERCLEANFILES = $(VTESEQ_BUILTSOURCES)
-EXTRA_DIST = $(VTESEQ_BUILTSOURCES) box_drawing.txt \
-	box_drawing_generate.sh iso2022.txt $(am__append_8) \
+MAINTAINERCLEANFILES = 
+EXTRA_DIST = box_drawing.txt box_drawing_generate.sh iso2022.txt \
 	$(noinst_SCRIPTS)
 
 # The library
@@ -865,6 +822,8 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	matcher.cc \
 	matcher.h \
 	pty.cc \
+	reaper.cc \
+	reaper.hh \
 	ring.cc \
 	ring.h \
 	table.cc \
@@ -886,6 +845,8 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	vteregexinternal.hh \
 	vterowdata.cc \
 	vterowdata.h \
+	vtespawn.cc \
+	vtespawn.hh \
 	vteseq.cc \
 	vteseq-list.h \
 	vtestream.cc \
@@ -920,8 +881,8 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS = \
 	-DLOCALEDIR='"$(localedir)"' \
 	-DGLIB_DISABLE_DEPRECATION_WARNINGS \
 	-DVTE_COMPILATION \
-	-I$(srcdir)/vte \
 	-I$(builddir)/vte \
+	-I$(srcdir)/vte \
 	$(AM_CPPFLAGS)
 
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS = \
@@ -938,43 +899,17 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_LIBADD = \
 
 
 # Generated sources
-VTESEQ_BUILTSOURCES = vteseq-list.h vteseq-n.cc
-BUILT_SOURCES = box_drawing.h marshal.cc marshal.h vtetypebuiltins.cc vte/vtetypebuiltins.h vteresources.cc $(VTESEQ_BUILTSOURCES)
+BUILT_SOURCES = \
+	box_drawing.h \
+	marshal.cc \
+	marshal.h \
+	vtetypebuiltins.cc \
+	vte/vtetypebuiltins.h \
+	vteresources.cc \
+	vteseq-list.h \
+	vteseq-n.cc \
+	$(NULL)
 
-# introspection
-INTROSPECTION_GIRS = $(am__append_1)
-INTROSPECTION_SCANNER_ARGS = --add-include-path=$(srcdir) --warn-all
-INTROSPECTION_COMPILER_ARGS = --includedir=$(srcdir)
-@HAVE_INTROSPECTION_TRUE@Vte_@VTE_API_VERSION_U@_gir_INCLUDES = Pango-1.0 Gdk-$(GTK_API_VERSION) Gtk-$(GTK_API_VERSION)
-@HAVE_INTROSPECTION_TRUE@Vte_@VTE_API_VERSION_U@_gir_CFLAGS = $(VTE_CFLAGS) -DVTE_COMPILATION -I$(builddir)/vte -I$(srcdir)/vte
-@HAVE_INTROSPECTION_TRUE@Vte_@VTE_API_VERSION_U@_gir_LIBS = libvte-$(VTE_API_VERSION).la
-@HAVE_INTROSPECTION_TRUE@Vte_@VTE_API_VERSION_U@_gir_EXPORT_PACKAGES = vte-$(VTE_API_VERSION)
-@HAVE_INTROSPECTION_TRUE@Vte_@VTE_API_VERSION_U@_gir_SCANNERFLAGS = --c-include "vte/vte.h"
-@HAVE_INTROSPECTION_TRUE@Vte_@VTE_API_VERSION_U@_gir_FILES = \
-@HAVE_INTROSPECTION_TRUE@	$(header_HEADERS) \
-@HAVE_INTROSPECTION_TRUE@	$(nodist_header_HEADERS) \
-@HAVE_INTROSPECTION_TRUE@	vtegtk.cc \
-@HAVE_INTROSPECTION_TRUE@	vtetypebuiltins.cc \
-@HAVE_INTROSPECTION_TRUE@	pty.cc \
-@HAVE_INTROSPECTION_TRUE@	$(NULL)
-
-@HAVE_INTROSPECTION_TRUE@girdir = $(datadir)/gir-1.0
-@HAVE_INTROSPECTION_TRUE@nodist_gir_DATA = $(INTROSPECTION_GIRS)
-@HAVE_INTROSPECTION_TRUE@typelibdir = $(libdir)/girepository-1.0
-@HAVE_INTROSPECTION_TRUE@nodist_typelib_DATA = $(INTROSPECTION_GIRS:.gir=.typelib)
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@VAPIGEN_VAPIS = vte-$(VTE_API_VERSION).vapi
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@vte_@VTE_API_VERSION_U@_vapi_DEPS = \
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@	glib-2.0 \
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@	gio-2.0 \
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@	pango \
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@	gdk-$(GTK_API_VERSION) \
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@	gtk+-$(GTK_API_VERSION) \
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@	$(NULL)
-
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@vte_@VTE_API_VERSION_U@_vapi_METADATADIRS = $(srcdir)
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@vte_@VTE_API_VERSION_U@_vapi_FILES = Vte-$(VTE_API_VERSION).gir
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@vapidir = $(datadir)/vala/vapi
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@nodist_vapi_DATA = $(VAPIGEN_VAPIS)
 
 # C Test application
 testvte_SOURCES = \
@@ -987,8 +922,8 @@ testvte_SOURCES = \
 testvte_CPPFLAGS = \
 	-DGLIB_DISABLE_DEPRECATION_WARNINGS \
 	-DGDK_DISABLE_DEPRECATION_WARNINGS \
-	-I$(srcdir)/vte \
 	-I$(builddir)/vte \
+	-I$(srcdir)/vte \
 	$(AM_CPPFLAGS)
 
 testvte_CFLAGS = \
@@ -998,46 +933,6 @@ testvte_CFLAGS = \
 testvte_LDADD = \
 	libvte-$(VTE_API_VERSION).la \
 	$(VTE_LIBS)
-
-@ENABLE_TEST_APPLICATION_TRUE@vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_SOURCES = \
-@ENABLE_TEST_APPLICATION_TRUE@	app.vala \
-@ENABLE_TEST_APPLICATION_TRUE@	config.vapi \
-@ENABLE_TEST_APPLICATION_TRUE@	vte-$(VTE_API_VERSION).vapi \
-@ENABLE_TEST_APPLICATION_TRUE@	$(NULL)
-
-@ENABLE_TEST_APPLICATION_TRUE@nodist_vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_SOURCES = \
-@ENABLE_TEST_APPLICATION_TRUE@	appresources.c \
-@ENABLE_TEST_APPLICATION_TRUE@	$(NULL)
-
-@ENABLE_TEST_APPLICATION_TRUE@vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_VALAFLAGS =  \
-@ENABLE_TEST_APPLICATION_TRUE@	--target-glib=2.38 --vapidir=. \
-@ENABLE_TEST_APPLICATION_TRUE@	--girdir=. --pkg=posix \
-@ENABLE_TEST_APPLICATION_TRUE@	--pkg=gio-2.0 \
-@ENABLE_TEST_APPLICATION_TRUE@	--pkg=gtk+-$(GTK_API_VERSION) \
-@ENABLE_TEST_APPLICATION_TRUE@	--gresources app.gresource.xml \
-@ENABLE_TEST_APPLICATION_TRUE@	$(AM_VALAFLAGS) $(am__append_5) \
-@ENABLE_TEST_APPLICATION_TRUE@	$(am__append_6)
-@ENABLE_TEST_APPLICATION_TRUE@vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CPPFLAGS = \
-@ENABLE_TEST_APPLICATION_TRUE@	-I$(srcdir)/vte \
-@ENABLE_TEST_APPLICATION_TRUE@	-I$(builddir)/vte \
-@ENABLE_TEST_APPLICATION_TRUE@	$(AM_CPPFLAGS) \
-@ENABLE_TEST_APPLICATION_TRUE@	$(NULL)
-
-@ENABLE_TEST_APPLICATION_TRUE@vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS = \
-@ENABLE_TEST_APPLICATION_TRUE@	-Wno-unused-variable \
-@ENABLE_TEST_APPLICATION_TRUE@	-Wno-unused-but-set-variable \
-@ENABLE_TEST_APPLICATION_TRUE@	$(VTE_CFLAGS) \
-@ENABLE_TEST_APPLICATION_TRUE@	$(AM_CFLAGS) \
-@ENABLE_TEST_APPLICATION_TRUE@	$(NULL)
-
-@ENABLE_TEST_APPLICATION_TRUE@vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_LDFLAGS = \
-@ENABLE_TEST_APPLICATION_TRUE@	$(AM_LDFLAGS) \
-@ENABLE_TEST_APPLICATION_TRUE@	$(NULL)
-
-@ENABLE_TEST_APPLICATION_TRUE@vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_LDADD = \
-@ENABLE_TEST_APPLICATION_TRUE@	libvte-$(VTE_API_VERSION).la \
-@ENABLE_TEST_APPLICATION_TRUE@	$(VTE_LIBS) \
-@ENABLE_TEST_APPLICATION_TRUE@	$(NULL)
 
 noinst_SCRIPTS = decset osc window
 dist_check_SCRIPTS = \
@@ -1051,11 +946,21 @@ TESTS_ENVIRONMENT = \
 	VTE_API_VERSION="$(VTE_API_VERSION)" \
 	$(NULL)
 
-reflect_text_view_CPPFLAGS = -DUSE_TEXT_VIEW -I$(srcdir) -I $(builddir) $(AM_CPPFLAGS)
+reaper_CPPFLAGS = -DMAIN -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
+reaper_CXXFLAGS = $(VTE_CFLAGS) $(AM_CXXFLAGS)
+reaper_SOURCES = \
+	debug.cc \
+	debug.h \
+	reaper.cc \
+	reaper.hh \
+	$(NULL)
+
+reaper_LDADD = $(VTE_LIBS)
+reflect_text_view_CPPFLAGS = -DUSE_TEXT_VIEW -I$(builddir)/vte -I$(srcdir)/vte $(AM_CPPFLAGS)
 reflect_text_view_CFLAGS = $(VTE_CFLAGS) $(AM_CFLAGS)
 reflect_text_view_SOURCES = reflect.c
 reflect_text_view_LDADD = $(VTE_LIBS)
-reflect_vte_CPPFLAGS = -DUSE_VTE  -I$(srcdir) -I $(builddir) $(AM_CPPFLAGS)
+reflect_vte_CPPFLAGS = -DUSE_VTE -I$(builddir)/vte -I$(srcdir)/vte $(AM_CPPFLAGS)
 reflect_vte_CFLAGS = $(VTE_CFLAGS) $(AM_CFLAGS)
 reflect_vte_SOURCES = reflect.c
 reflect_vte_LDADD = libvte-$(VTE_API_VERSION).la $(VTE_LIBS)
@@ -1080,8 +985,8 @@ interpret_SOURCES = \
 interpret_CPPFLAGS = \
 	-DINTERPRET_MAIN \
 	-DVTE_API_VERSION=\"$(VTE_API_VERSION)\" \
-	-I$(srcdir) \
 	-I$(builddir) \
+	-I$(srcdir) \
 	$(AM_CPPFLAGS)
 
 interpret_CFLAGS = \
@@ -1104,7 +1009,7 @@ slowcat_SOURCES = \
 	slowcat.c \
 	$(NULL)
 
-slowcat_CPPFLAGS = -I$(srcdir) -I$(builddir) $(AM_CPPFLAGS)
+slowcat_CPPFLAGS = -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
 slowcat_CFLAGS = $(GLIB_CFLAGS) $(AM_CFLAGS)
 slowcat_LDADD = $(GLIB_LIBS)
 table_SOURCES = \
@@ -1123,8 +1028,8 @@ table_SOURCES = \
 
 table_CPPFLAGS = \
 	-DTABLE_MAIN \
-	-I$(srcdir) \
 	-I$(builddir) \
+	-I$(srcdir) \
 	$(AM_CPPFLAGS)
 
 table_CXXFLAGS = \
@@ -1142,8 +1047,8 @@ test_vtetypes_SOURCES = \
 
 test_vtetypes_CPPFLAGS = \
 	-DMAIN \
-	-I$(srcdir) \
 	-I$(builddir) \
+	-I$(srcdir) \
 	$(AM_CPPFLAGS)
 
 test_vtetypes_CXXFLAGS = \
@@ -1165,8 +1070,8 @@ vtestream_file_SOURCES = \
 
 vtestream_file_CPPFLAGS = \
 	-DVTESTREAM_MAIN \
-	-I$(srcdir) \
 	-I$(builddir) \
+	-I$(srcdir) \
 	$(AM_CPPFLAGS)
 
 vtestream_file_CXXFLAGS = \
@@ -1177,19 +1082,19 @@ vtestream_file_LDADD = \
 	$(VTE_LIBS)
 
 vteconv_SOURCES = buffer.h debug.cc debug.h vteconv.cc vteconv.h
-vteconv_CPPFLAGS = -DVTECONV_MAIN -I$(srcdir) -I$(builddir) $(AM_CPPFLAGS)
+vteconv_CPPFLAGS = -DVTECONV_MAIN -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
 vteconv_CXXFLAGS = $(VTE_CFLAGS) $(AM_CXXFLAGS)
 vteconv_LDADD = $(VTE_LIBS)
 dumpkeys_SOURCES = dumpkeys.c
-dumpkeys_CPPFLAGS = -I$(srcdir) -I$(builddir) $(AM_CPPFLAGS)
+dumpkeys_CPPFLAGS = -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
 dumpkeys_CFLAGS = $(GLIB_CFLAGS) $(AM_CFLAGS)
 dumpkeys_LDADD = $(GLIB_LIBS)
 mev_SOURCES = mev.c
-mev_CPPFLAGS = -I$(srcdir) -I$(builddir) $(AM_CPPFLAGS)
+mev_CPPFLAGS = -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
 mev_CFLAGS = $(GLIB_CFLAGS) $(AM_CFLAGS)
 mev_LDADD = $(GLIB_LIBS)
 xticker_SOURCES = xticker.c
-xticker_CPPFLAGS = -I$(srcdir) -I$(builddir) $(AM_CPPFLAGS)
+xticker_CPPFLAGS = -I$(builddir) -I$(srcdir) $(AM_CPPFLAGS)
 xticker_CFLAGS = $(GLIB_CFLAGS) $(AM_CFLAGS)
 xticker_LDADD = $(GLIB_LIBS)
 
@@ -1350,6 +1255,10 @@ mev$(EXEEXT): $(mev_OBJECTS) $(mev_DEPENDENCIES) $(EXTRA_mev_DEPENDENCIES)
 	@rm -f mev$(EXEEXT)
 	$(AM_V_CCLD)$(mev_LINK) $(mev_OBJECTS) $(mev_LDADD) $(LIBS)
 
+reaper$(EXEEXT): $(reaper_OBJECTS) $(reaper_DEPENDENCIES) $(EXTRA_reaper_DEPENDENCIES) 
+	@rm -f reaper$(EXEEXT)
+	$(AM_V_CXXLD)$(reaper_LINK) $(reaper_OBJECTS) $(reaper_LDADD) $(LIBS)
+
 reflect-text-view$(EXEEXT): $(reflect_text_view_OBJECTS) $(reflect_text_view_DEPENDENCIES) $(EXTRA_reflect_text_view_DEPENDENCIES) 
 	@rm -f reflect-text-view$(EXEEXT)
 	$(AM_V_CCLD)$(reflect_text_view_LINK) $(reflect_text_view_OBJECTS) $(reflect_text_view_LDADD) $(LIBS)
@@ -1373,10 +1282,6 @@ test-vtetypes$(EXEEXT): $(test_vtetypes_OBJECTS) $(test_vtetypes_DEPENDENCIES) $
 testvte$(EXEEXT): $(testvte_OBJECTS) $(testvte_DEPENDENCIES) $(EXTRA_testvte_DEPENDENCIES) 
 	@rm -f testvte$(EXEEXT)
 	$(AM_V_CCLD)$(testvte_LINK) $(testvte_OBJECTS) $(testvte_LDADD) $(LIBS)
-
-vte-@VTE_API_MAJOR_VERSION@.@VTE_API_MINOR_VERSION@$(EXEEXT): $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_OBJECTS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_DEPENDENCIES) $(EXTRA_vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_DEPENDENCIES) 
-	@rm -f vte-@VTE_API_MAJOR_VERSION@.@VTE_API_MINOR_VERSION@$(EXEEXT)
-	$(AM_V_CCLD)$(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_LINK) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_OBJECTS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_LDADD) $(LIBS)
 
 vteconv$(EXEEXT): $(vteconv_OBJECTS) $(vteconv_DEPENDENCIES) $(EXTRA_vteconv_DEPENDENCIES) 
 	@rm -f vteconv$(EXEEXT)
@@ -1412,6 +1317,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-marshal.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-matcher.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-table.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vte.Plo@am__quote@
@@ -1424,6 +1330,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vterowdata.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteseq-n.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteseq.Plo@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtestream.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtetree.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtetypebuiltins.Plo@am__quote@
@@ -1431,6 +1338,8 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteunistr.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteutils.Plo@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/mev-mev.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reaper-debug.Po@am__quote@
+@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reaper-reaper.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reflect_text_view-reflect.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/reflect_vte-reflect.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/slowcat-slowcat.Po@am__quote@
@@ -1442,8 +1351,6 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/test_vtetypes-vtetypes.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/testvte-debug.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/testvte-vteapp.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.Po@am__quote@
-@AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vteconv-debug.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vteconv-vteconv.Po@am__quote@
 @AMDEP_TRUE@@am__include@ @am__quote@./$(DEPDIR)/vtestream_file-vtestream.Po@am__quote@
@@ -1583,34 +1490,6 @@ testvte-debug.obj: debug.c
 @AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(testvte_CPPFLAGS) $(CPPFLAGS) $(testvte_CFLAGS) $(CFLAGS) -c -o testvte-debug.obj `if test -f 'debug.c'; then $(CYGPATH_W) 'debug.c'; else $(CYGPATH_W) '$(srcdir)/debug.c'; fi`
 
-vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.o: app.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CPPFLAGS) $(CPPFLAGS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS) $(CFLAGS) -MT vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.o -MD -MP -MF $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.Tpo -c -o vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.o `test -f 'app.c' || echo '$(srcdir)/'`app.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.Tpo $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='app.c' object='vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CPPFLAGS) $(CPPFLAGS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS) $(CFLAGS) -c -o vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.o `test -f 'app.c' || echo '$(srcdir)/'`app.c
-
-vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.obj: app.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CPPFLAGS) $(CPPFLAGS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS) $(CFLAGS) -MT vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.obj -MD -MP -MF $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.Tpo -c -o vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.obj `if test -f 'app.c'; then $(CYGPATH_W) 'app.c'; else $(CYGPATH_W) '$(srcdir)/app.c'; fi`
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.Tpo $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='app.c' object='vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CPPFLAGS) $(CPPFLAGS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS) $(CFLAGS) -c -o vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-app.obj `if test -f 'app.c'; then $(CYGPATH_W) 'app.c'; else $(CYGPATH_W) '$(srcdir)/app.c'; fi`
-
-vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.o: appresources.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CPPFLAGS) $(CPPFLAGS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS) $(CFLAGS) -MT vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.o -MD -MP -MF $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.Tpo -c -o vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.o `test -f 'appresources.c' || echo '$(srcdir)/'`appresources.c
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.Tpo $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='appresources.c' object='vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.o' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CPPFLAGS) $(CPPFLAGS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS) $(CFLAGS) -c -o vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.o `test -f 'appresources.c' || echo '$(srcdir)/'`appresources.c
-
-vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.obj: appresources.c
-@am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CPPFLAGS) $(CPPFLAGS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS) $(CFLAGS) -MT vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.obj -MD -MP -MF $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.Tpo -c -o vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.obj `if test -f 'appresources.c'; then $(CYGPATH_W) 'appresources.c'; else $(CYGPATH_W) '$(srcdir)/appresources.c'; fi`
-@am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.Tpo $(DEPDIR)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.Po
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	$(AM_V_CC)source='appresources.c' object='vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.obj' libtool=no @AMDEPBACKSLASH@
-@AMDEP_TRUE@@am__fastdepCC_FALSE@	DEPDIR=$(DEPDIR) $(CCDEPMODE) $(depcomp) @AMDEPBACKSLASH@
-@am__fastdepCC_FALSE@	$(AM_V_CC@am__nodep@)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CPPFLAGS) $(CPPFLAGS) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_CFLAGS) $(CFLAGS) -c -o vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@-appresources.obj `if test -f 'appresources.c'; then $(CYGPATH_W) 'appresources.c'; else $(CYGPATH_W) '$(srcdir)/appresources.c'; fi`
-
 xticker-xticker.o: xticker.c
 @am__fastdepCC_TRUE@	$(AM_V_CC)$(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(xticker_CPPFLAGS) $(CPPFLAGS) $(xticker_CFLAGS) $(CFLAGS) -MT xticker-xticker.o -MD -MP -MF $(DEPDIR)/xticker-xticker.Tpo -c -o xticker-xticker.o `test -f 'xticker.c' || echo '$(srcdir)/'`xticker.c
 @am__fastdepCC_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/xticker-xticker.Tpo $(DEPDIR)/xticker-xticker.Po
@@ -1688,6 +1567,13 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.lo: pty.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-pty.lo `test -f 'pty.cc' || echo '$(srcdir)/'`pty.cc
 
+libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.lo: reaper.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.lo `test -f 'reaper.cc' || echo '$(srcdir)/'`reaper.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='reaper.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-reaper.lo `test -f 'reaper.cc' || echo '$(srcdir)/'`reaper.cc
+
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo: ring.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.lo `test -f 'ring.cc' || echo '$(srcdir)/'`ring.cc
 @am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-ring.Plo
@@ -1750,6 +1636,13 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vterowdata.lo: vterowd
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vterowdata.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vterowdata.lo' libtool=yes @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vterowdata.lo `test -f 'vterowdata.cc' || echo '$(srcdir)/'`vterowdata.cc
+
+libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.lo: vtespawn.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.lo `test -f 'vtespawn.cc' || echo '$(srcdir)/'`vtespawn.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.Tpo $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.Plo
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vtespawn.cc' object='libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.lo' libtool=yes @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vtespawn.lo `test -f 'vtespawn.cc' || echo '$(srcdir)/'`vtespawn.cc
 
 libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteseq.lo: vteseq.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(LIBTOOL) $(AM_V_lt) --tag=CXX $(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=compile $(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CPPFLAGS) $(CPPFLAGS) $(libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_CXXFLAGS) $(CXXFLAGS) -MT libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteseq.lo -MD -MP -MF $(DEPDIR)/libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteseq.Tpo -c -o libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la-vteseq.lo `test -f 'vteseq.cc' || echo '$(srcdir)/'`vteseq.cc
@@ -1919,6 +1812,34 @@ interpret-vtetree.obj: vtetree.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(interpret_CPPFLAGS) $(CPPFLAGS) $(interpret_CXXFLAGS) $(CXXFLAGS) -c -o interpret-vtetree.obj `if test -f 'vtetree.cc'; then $(CYGPATH_W) 'vtetree.cc'; else $(CYGPATH_W) '$(srcdir)/vtetree.cc'; fi`
 
+reaper-debug.o: debug.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -MT reaper-debug.o -MD -MP -MF $(DEPDIR)/reaper-debug.Tpo -c -o reaper-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/reaper-debug.Tpo $(DEPDIR)/reaper-debug.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='debug.cc' object='reaper-debug.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -c -o reaper-debug.o `test -f 'debug.cc' || echo '$(srcdir)/'`debug.cc
+
+reaper-debug.obj: debug.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -MT reaper-debug.obj -MD -MP -MF $(DEPDIR)/reaper-debug.Tpo -c -o reaper-debug.obj `if test -f 'debug.cc'; then $(CYGPATH_W) 'debug.cc'; else $(CYGPATH_W) '$(srcdir)/debug.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/reaper-debug.Tpo $(DEPDIR)/reaper-debug.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='debug.cc' object='reaper-debug.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -c -o reaper-debug.obj `if test -f 'debug.cc'; then $(CYGPATH_W) 'debug.cc'; else $(CYGPATH_W) '$(srcdir)/debug.cc'; fi`
+
+reaper-reaper.o: reaper.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -MT reaper-reaper.o -MD -MP -MF $(DEPDIR)/reaper-reaper.Tpo -c -o reaper-reaper.o `test -f 'reaper.cc' || echo '$(srcdir)/'`reaper.cc
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/reaper-reaper.Tpo $(DEPDIR)/reaper-reaper.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='reaper.cc' object='reaper-reaper.o' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -c -o reaper-reaper.o `test -f 'reaper.cc' || echo '$(srcdir)/'`reaper.cc
+
+reaper-reaper.obj: reaper.cc
+@am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -MT reaper-reaper.obj -MD -MP -MF $(DEPDIR)/reaper-reaper.Tpo -c -o reaper-reaper.obj `if test -f 'reaper.cc'; then $(CYGPATH_W) 'reaper.cc'; else $(CYGPATH_W) '$(srcdir)/reaper.cc'; fi`
+@am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/reaper-reaper.Tpo $(DEPDIR)/reaper-reaper.Po
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='reaper.cc' object='reaper-reaper.obj' libtool=no @AMDEPBACKSLASH@
+@AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
+@am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(reaper_CPPFLAGS) $(CPPFLAGS) $(reaper_CXXFLAGS) $(CXXFLAGS) -c -o reaper-reaper.obj `if test -f 'reaper.cc'; then $(CYGPATH_W) 'reaper.cc'; else $(CYGPATH_W) '$(srcdir)/reaper.cc'; fi`
+
 table-caps.o: caps.cc
 @am__fastdepCXX_TRUE@	$(AM_V_CXX)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(table_CPPFLAGS) $(CPPFLAGS) $(table_CXXFLAGS) $(CXXFLAGS) -MT table-caps.o -MD -MP -MF $(DEPDIR)/table-caps.Tpo -c -o table-caps.o `test -f 'caps.cc' || echo '$(srcdir)/'`caps.cc
 @am__fastdepCXX_TRUE@	$(AM_V_at)$(am__mv) $(DEPDIR)/table-caps.Tpo $(DEPDIR)/table-caps.Po
@@ -2058,15 +1979,6 @@ vtestream_file-vteutils.obj: vteutils.cc
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	$(AM_V_CXX)source='vteutils.cc' object='vtestream_file-vteutils.obj' libtool=no @AMDEPBACKSLASH@
 @AMDEP_TRUE@@am__fastdepCXX_FALSE@	DEPDIR=$(DEPDIR) $(CXXDEPMODE) $(depcomp) @AMDEPBACKSLASH@
 @am__fastdepCXX_FALSE@	$(AM_V_CXX@am__nodep@)$(CXX) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(vtestream_file_CPPFLAGS) $(CPPFLAGS) $(vtestream_file_CXXFLAGS) $(CXXFLAGS) -c -o vtestream_file-vteutils.obj `if test -f 'vteutils.cc'; then $(CYGPATH_W) 'vteutils.cc'; else $(CYGPATH_W) '$(srcdir)/vteutils.cc'; fi`
-$(srcdir)/app.c: $(srcdir)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_vala.stamp
-	@if test -f $@; then :; else rm -f $(srcdir)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_vala.stamp; fi
-	@if test -f $@; then :; else \
-	  $(MAKE) $(AM_MAKEFLAGS) $(srcdir)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_vala.stamp; \
-	fi
-$(srcdir)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_vala.stamp: app.vala config.vapi vte-$(VTE_API_VERSION).vapi
-	$(AM_V_at)rm -f $@ && echo stamp > $@-t
-	$(AM_V_VALAC)$(am__cd) $(srcdir) && $(VALAC) $(vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_VALAFLAGS) $(VALAFLAGS) -C app.vala config.vapi vte-$(VTE_API_VERSION).vapi
-	$(AM_V_at)mv -f $@-t $@
 
 mostlyclean-libtool:
 	-rm -f *.lo
@@ -2094,69 +2006,6 @@ uninstall-dist_profileDATA:
 	@list='$(dist_profile_DATA)'; test -n "$(profiledir)" || list=; \
 	files=`for p in $$list; do echo $$p; done | sed -e 's|^.*/||'`; \
 	dir='$(DESTDIR)$(profiledir)'; $(am__uninstall_files_from_dir)
-install-nodist_girDATA: $(nodist_gir_DATA)
-	@$(NORMAL_INSTALL)
-	@list='$(nodist_gir_DATA)'; test -n "$(girdir)" || list=; \
-	if test -n "$$list"; then \
-	  echo " $(MKDIR_P) '$(DESTDIR)$(girdir)'"; \
-	  $(MKDIR_P) "$(DESTDIR)$(girdir)" || exit 1; \
-	fi; \
-	for p in $$list; do \
-	  if test -f "$$p"; then d=; else d="$(srcdir)/"; fi; \
-	  echo "$$d$$p"; \
-	done | $(am__base_list) | \
-	while read files; do \
-	  echo " $(INSTALL_DATA) $$files '$(DESTDIR)$(girdir)'"; \
-	  $(INSTALL_DATA) $$files "$(DESTDIR)$(girdir)" || exit $$?; \
-	done
-
-uninstall-nodist_girDATA:
-	@$(NORMAL_UNINSTALL)
-	@list='$(nodist_gir_DATA)'; test -n "$(girdir)" || list=; \
-	files=`for p in $$list; do echo $$p; done | sed -e 's|^.*/||'`; \
-	dir='$(DESTDIR)$(girdir)'; $(am__uninstall_files_from_dir)
-install-nodist_typelibDATA: $(nodist_typelib_DATA)
-	@$(NORMAL_INSTALL)
-	@list='$(nodist_typelib_DATA)'; test -n "$(typelibdir)" || list=; \
-	if test -n "$$list"; then \
-	  echo " $(MKDIR_P) '$(DESTDIR)$(typelibdir)'"; \
-	  $(MKDIR_P) "$(DESTDIR)$(typelibdir)" || exit 1; \
-	fi; \
-	for p in $$list; do \
-	  if test -f "$$p"; then d=; else d="$(srcdir)/"; fi; \
-	  echo "$$d$$p"; \
-	done | $(am__base_list) | \
-	while read files; do \
-	  echo " $(INSTALL_DATA) $$files '$(DESTDIR)$(typelibdir)'"; \
-	  $(INSTALL_DATA) $$files "$(DESTDIR)$(typelibdir)" || exit $$?; \
-	done
-
-uninstall-nodist_typelibDATA:
-	@$(NORMAL_UNINSTALL)
-	@list='$(nodist_typelib_DATA)'; test -n "$(typelibdir)" || list=; \
-	files=`for p in $$list; do echo $$p; done | sed -e 's|^.*/||'`; \
-	dir='$(DESTDIR)$(typelibdir)'; $(am__uninstall_files_from_dir)
-install-nodist_vapiDATA: $(nodist_vapi_DATA)
-	@$(NORMAL_INSTALL)
-	@list='$(nodist_vapi_DATA)'; test -n "$(vapidir)" || list=; \
-	if test -n "$$list"; then \
-	  echo " $(MKDIR_P) '$(DESTDIR)$(vapidir)'"; \
-	  $(MKDIR_P) "$(DESTDIR)$(vapidir)" || exit 1; \
-	fi; \
-	for p in $$list; do \
-	  if test -f "$$p"; then d=; else d="$(srcdir)/"; fi; \
-	  echo "$$d$$p"; \
-	done | $(am__base_list) | \
-	while read files; do \
-	  echo " $(INSTALL_DATA) $$files '$(DESTDIR)$(vapidir)'"; \
-	  $(INSTALL_DATA) $$files "$(DESTDIR)$(vapidir)" || exit $$?; \
-	done
-
-uninstall-nodist_vapiDATA:
-	@$(NORMAL_UNINSTALL)
-	@list='$(nodist_vapi_DATA)'; test -n "$(vapidir)" || list=; \
-	files=`for p in $$list; do echo $$p; done | sed -e 's|^.*/||'`; \
-	dir='$(DESTDIR)$(vapidir)'; $(am__uninstall_files_from_dir)
 install-headerHEADERS: $(header_HEADERS)
 	@$(NORMAL_INSTALL)
 	@list='$(header_HEADERS)'; test -n "$(headerdir)" || list=; \
@@ -2393,6 +2242,13 @@ recheck: all $(check_PROGRAMS) $(dist_check_SCRIPTS)
 	        am__force_recheck=am--force-recheck \
 	        TEST_LOGS="$$log_list"; \
 	exit $$?
+reaper.log: reaper$(EXEEXT)
+	@p='reaper$(EXEEXT)'; \
+	b='reaper'; \
+	$(am__check_pre) $(LOG_DRIVER) --test-name "$$f" \
+	--log-file $$b.log --trs-file $$b.trs \
+	$(am__common_driver_flags) $(AM_LOG_DRIVER_FLAGS) $(LOG_DRIVER_FLAGS) -- $(LOG_COMPILE) \
+	"$$tst" $(AM_TESTS_FD_REDIRECT)
 table.log: table$(EXEEXT)
 	@p='table$(EXEEXT)'; \
 	b='table'; \
@@ -2491,7 +2347,7 @@ all-am: Makefile $(LTLIBRARIES) $(PROGRAMS) $(SCRIPTS) $(DATA) \
 install-binPROGRAMS: install-libLTLIBRARIES
 
 installdirs:
-	for dir in "$(DESTDIR)$(libdir)" "$(DESTDIR)$(bindir)" "$(DESTDIR)$(profiledir)" "$(DESTDIR)$(girdir)" "$(DESTDIR)$(typelibdir)" "$(DESTDIR)$(vapidir)" "$(DESTDIR)$(headerdir)" "$(DESTDIR)$(headerdir)"; do \
+	for dir in "$(DESTDIR)$(libdir)" "$(DESTDIR)$(bindir)" "$(DESTDIR)$(profiledir)" "$(DESTDIR)$(headerdir)" "$(DESTDIR)$(headerdir)"; do \
 	  test -z "$$dir" || $(MKDIR_P) "$$dir"; \
 	done
 install: $(BUILT_SOURCES)
@@ -2530,9 +2386,6 @@ distclean-generic:
 maintainer-clean-generic:
 	@echo "This command is intended for maintainers to use"
 	@echo "it deletes files that may require special tools to rebuild."
-	-rm -f $(srcdir)/app.c
-	-rm -f $(srcdir)/vte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_vala.stamp
-	-rm -f app.c
 	-test -z "$(BUILT_SOURCES)" || rm -f $(BUILT_SOURCES)
 	-test -z "$(MAINTAINERCLEANFILES)" || rm -f $(MAINTAINERCLEANFILES)
 clean: clean-am
@@ -2560,8 +2413,7 @@ info: info-am
 info-am:
 
 install-data-am: install-dist_profileDATA install-headerHEADERS \
-	install-nodist_girDATA install-nodist_headerHEADERS \
-	install-nodist_typelibDATA install-nodist_vapiDATA
+	install-nodist_headerHEADERS
 
 install-dvi: install-dvi-am
 
@@ -2609,8 +2461,7 @@ ps-am:
 
 uninstall-am: uninstall-binPROGRAMS uninstall-dist_profileDATA \
 	uninstall-headerHEADERS uninstall-libLTLIBRARIES \
-	uninstall-nodist_girDATA uninstall-nodist_headerHEADERS \
-	uninstall-nodist_typelibDATA uninstall-nodist_vapiDATA
+	uninstall-nodist_headerHEADERS
 
 .MAKE: all check check-am install install-am install-strip
 
@@ -2624,18 +2475,16 @@ uninstall-am: uninstall-binPROGRAMS uninstall-dist_profileDATA \
 	install-dist_profileDATA install-dvi install-dvi-am \
 	install-exec install-exec-am install-headerHEADERS \
 	install-html install-html-am install-info install-info-am \
-	install-libLTLIBRARIES install-man install-nodist_girDATA \
-	install-nodist_headerHEADERS install-nodist_typelibDATA \
-	install-nodist_vapiDATA install-pdf install-pdf-am install-ps \
-	install-ps-am install-strip installcheck installcheck-am \
-	installdirs maintainer-clean maintainer-clean-generic \
-	mostlyclean mostlyclean-compile mostlyclean-generic \
-	mostlyclean-libtool pdf pdf-am ps ps-am recheck tags tags-am \
-	uninstall uninstall-am uninstall-binPROGRAMS \
-	uninstall-dist_profileDATA uninstall-headerHEADERS \
-	uninstall-libLTLIBRARIES uninstall-nodist_girDATA \
-	uninstall-nodist_headerHEADERS uninstall-nodist_typelibDATA \
-	uninstall-nodist_vapiDATA
+	install-libLTLIBRARIES install-man \
+	install-nodist_headerHEADERS install-pdf install-pdf-am \
+	install-ps install-ps-am install-strip installcheck \
+	installcheck-am installdirs maintainer-clean \
+	maintainer-clean-generic mostlyclean mostlyclean-compile \
+	mostlyclean-generic mostlyclean-libtool pdf pdf-am ps ps-am \
+	recheck tags tags-am uninstall uninstall-am \
+	uninstall-binPROGRAMS uninstall-dist_profileDATA \
+	uninstall-headerHEADERS uninstall-libLTLIBRARIES \
+	uninstall-nodist_headerHEADERS
 
 .PRECIOUS: Makefile
 
@@ -2663,7 +2512,7 @@ vtetypebuiltins.cc: vtetypebuiltins.cc.template vte/vteenums.h vte/vtedeprecated
 	&& rm -f xgen-vtbc
 
 vteseq-n.cc: vteseq-n.gperf
-	$(AM_V_GEN) $(top_srcdir)/missing --run gperf -m 100 $< > $@.tmp && \
+	$(AM_V_GEN) $(top_srcdir)/missing --run $(GPERF) -m 100 $< > $@.tmp && \
 	mv -f $@.tmp $@
 
 vteseq-list.h: vteseq-n.gperf
@@ -2673,17 +2522,6 @@ vteseq-list.h: vteseq-n.gperf
 
 vteresources.cc: vte.gresource.xml Makefile $(shell $(GLIB_COMPILE_RESOURCES) --generate-dependencies vte.gresource.xml)
 	$(AM_V_GEN)$(GLIB_COMPILE_RESOURCES) --target $@ --sourcedir . --generate-source --c-name _vte $<
-
-@HAVE_INTROSPECTION_TRUE@include $(INTROSPECTION_MAKEFILE)
-
-@HAVE_INTROSPECTION_TRUE@Vte-@VTE_API_VERSION@.gir: libvte-$(VTE_API_VERSION).la
-
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@include $(VAPIGEN_MAKEFILE)
-
-@ENABLE_VAPIGEN_TRUE@@HAVE_INTROSPECTION_TRUE@vte-@VTE_API_VERSION@.vapi: Vte-$(VTE_API_VERSION).gir
-
-@ENABLE_TEST_APPLICATION_TRUE@appresources.c: app.gresource.xml Makefile $(shell $(GLIB_COMPILE_RESOURCES) --generate-dependencies --sourcedir $(srcdir) $(srcdir)/app.gresource.xml)
-@ENABLE_TEST_APPLICATION_TRUE@	$(AM_V_GEN) XMLLINT=$(XMLLINT) $(GLIB_COMPILE_RESOURCES) --target $@ --sourcedir $(srcdir) --generate --c-name app $<
 
 .DELETE_ON_ERROR:
 

@@ -8,9 +8,10 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: vte master\n"
-"Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2016-09-23 23:27+0200\n"
-"PO-Revision-Date: 2016-09-23 23:28+0100\n"
+"Report-Msgid-Bugs-To: http://bugzilla.gnome.org/enter_bug.cgi?product=vte"
+"&keywords=I18N+L10N&component=general\n"
+"POT-Creation-Date: 2016-08-15 12:39+0000\n"
+"PO-Revision-Date: 2016-09-20 12:09+0100\n"
 "Last-Translator: dooteo <dooteo@zundan.com>\n"
 "Language-Team: Basque <librezale@librezale.org>\n"
 "Language: eu\n"
@@ -21,29 +22,29 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: ../src/iso2022.cc:73 ../src/iso2022.cc:81 ../src/iso2022.cc:111
-#: ../src/vtegtk.cc:3072
+#: ../src/vtegtk.cc:3069
 #, c-format
 msgid "Unable to convert characters from %s to %s."
 msgstr "Karaktereak ezin dira %s-(e)tik %s-(e)ra bihurtu."
 
 #. Translators: %s is replaced with error message returned by strerror().
-#: ../src/vte.cc:4002
+#: ../src/vte.cc:4003
 #, c-format
 msgid "Error reading from child: %s."
 msgstr "Errorea umetik irakurtzean: %s. "
 
-#: ../src/vte.cc:4141
+#: ../src/vte.cc:4142
 #, c-format
 msgid "Error (%s) converting data for child, dropping."
 msgstr "Errorea datuak bihurtzean (%s) umearentzako, jaregiten."
 
-#: ../src/vte.cc:7910
+#: ../src/vte.cc:7911
 msgid "WARNING"
 msgstr "ABISUA"
 
-#: ../src/vte.cc:7911
+#: ../src/vte.cc:7912
 msgid "GNUTLS not enabled; data will be written to disk unencrypted!"
-msgstr "GNUTLS ez dago gaituta: datuak diskoan enkriptatu gabe idatziko dira."
+msgstr "GNUTLS ez dago gaituta: datuak enkriptatu gabe idatziko dira diskoan!"
 
 #~ msgid "Copy"
 #~ msgstr "Kopiatu"
