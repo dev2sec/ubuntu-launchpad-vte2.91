@@ -1,0 +1,2 @@
+  * debian/{gbp.conf,control{,.in}}: Update for bionic.
+  * Backport from cosmic to bionic.
