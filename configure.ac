@@ -1,6 +1,6 @@
 m4_define([version_major],0)
-m4_define([version_minor],48)
-m4_define([version_micro],4)
+m4_define([version_minor],50)
+m4_define([version_micro],2)
 m4_define([version_triplet],version_major.version_minor.version_micro)
 
 AC_PREREQ([2.63])
@@ -293,6 +293,9 @@ AC_CHECK_FUNCS([cfmakeraw fork setsid setpgid getpgid tcgetattr tcsetattr])
 # Misc I/O routines.
 AC_CHECK_FUNCS([pread pwrite])
 AC_CHECK_FUNCS([explicit_bzero])
+
+# Misc string routines.
+AC_CHECK_FUNCS([strchrnul])
 
 # for vtespawn
 AC_CHECK_HEADERS([sys/resource.h])
