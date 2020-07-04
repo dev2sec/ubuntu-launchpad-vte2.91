@@ -24,7 +24,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <sys/param.h> /* howmany() */
 #include <errno.h>
 #include <fcntl.h>
 #ifdef HAVE_SYS_TERMIOS_H
@@ -36,11 +35,13 @@
 
 #include <vte/vte.h>
 #include "vteinternal.hh"
+#include "bidi.hh"
 #include "buffer.h"
 #include "debug.h"
 #include "vtedraw.hh"
 #include "reaper.hh"
 #include "ring.hh"
+#include "ringview.hh"
 #include "caps.hh"
 #include "widget.hh"
 
@@ -136,16 +137,16 @@ Terminal::ring_insert(vte::grid::row_t position,
 {
 	VteRowData *row;
 	VteRing *ring = m_screen->row_data;
-        bool const not_default_bg = (m_fill_defaults.attr.back() != VTE_DEFAULT_BG);
+        bool const not_default_bg = (m_color_defaults.attr.back() != VTE_DEFAULT_BG);
 
 	while (G_UNLIKELY (_vte_ring_next (ring) < position)) {
-		row = _vte_ring_append (ring);
+                row = _vte_ring_append (ring, get_bidi_flags());
                 if (not_default_bg)
-                        _vte_row_data_fill (row, &m_fill_defaults, m_column_count);
+                        _vte_row_data_fill (row, &m_color_defaults, m_column_count);
 	}
-	row = _vte_ring_insert (ring, position);
+        row = _vte_ring_insert (ring, position, get_bidi_flags());
         if (fill && not_default_bg)
-                _vte_row_data_fill (row, &m_fill_defaults, m_column_count);
+                _vte_row_data_fill (row, &m_color_defaults, m_column_count);
 	return row;
 }
 
@@ -168,7 +169,7 @@ void
 Terminal::reset_default_attributes(bool reset_hyperlink)
 {
         auto const hyperlink_idx_save = m_defaults.attr.hyperlink_idx;
-        m_defaults = m_color_defaults = m_fill_defaults = basic_cell;
+        m_defaults = m_color_defaults = basic_cell;
         if (!reset_hyperlink)
                 m_defaults.attr.hyperlink_idx = hyperlink_idx_save;
 }
@@ -228,8 +229,28 @@ Terminal::last_displayed_row() const
         return r;
 }
 
-/* Note that end_row is inclusive. This is not as nice as end-exclusive,
- * but saves us from a +1 almost everywhere where this method is called. */
+/* Checks if the cursor is potentially at least partially onscreen.
+ * An outline cursor has an additional height of VTE_LINE_WIDTH pixels.
+ * It's also intentionally painted over the padding, up to VTE_LINE_WIDTH
+ * pixels under the real contents area. This method takes these into account.
+ * Only checks the cursor's row; not its visibility, shape, or offscreen column.
+ */
+inline bool
+Terminal::cursor_is_onscreen() const noexcept
+{
+        /* Note: the cursor can only be offscreen below the visible area, not above. */
+        auto cursor_top = row_to_pixel (m_screen->cursor.row) - VTE_LINE_WIDTH;
+        auto display_bottom = m_view_usable_extents.height() + MIN(m_padding.bottom, VTE_LINE_WIDTH);
+        return cursor_top < display_bottom;
+}
+
+/* Invalidate the requested rows. This is to be used when only the desired
+ * rendering changes but not the underlying data, e.g. moving or blinking
+ * cursor, highligthing with the mouse etc.
+ *
+ * Note that row_end is inclusive. This is not as nice as end-exclusive,
+ * but saves us from a +1 almost everywhere where this method is called.
+ */
 void
 Terminal::invalidate_rows(vte::grid::row_t row_start,
                           vte::grid::row_t row_end /* inclusive */)
@@ -252,9 +273,9 @@ Terminal::invalidate_rows(vte::grid::row_t row_start,
         if (row_start > last_displayed_row())
                 return;
 
-        /* Scrollbar is at default position, all the writable rows changed. */
-        if (row_start == first_displayed_row() &&
-            row_end - row_start + 1 == m_row_count) {
+        /* Recognize if we're about to invalidate everything. */
+        if (row_start <= first_displayed_row() &&
+            row_end >= last_displayed_row()) {
 		invalidate_all();
 		return;
 	}
@@ -269,8 +290,9 @@ Terminal::invalidate_rows(vte::grid::row_t row_start,
         int xend = m_column_count * m_cell_width + 1;
         rect.width = xend - rect.x;
 
-        rect.y = row_to_pixel(row_start) - 1;
-        int yend = row_to_pixel(row_end + 1) + 1;
+        /* Always add at least VTE_LINE_WIDTH pixels so the outline block cursor fits */
+        rect.y = row_to_pixel(row_start) - std::max(cell_overflow_top(), VTE_LINE_WIDTH);
+        int yend = row_to_pixel(row_end + 1) + std::max(cell_overflow_bottom(), VTE_LINE_WIDTH);
         rect.height = yend - rect.y;
 
 	_vte_debug_print (VTE_DEBUG_UPDATES,
@@ -294,7 +316,68 @@ Terminal::invalidate_rows(vte::grid::row_t row_start,
 	_vte_debug_print (VTE_DEBUG_WORK, "!");
 }
 
-/* Convenience method */
+/* Invalidate the requested rows, extending the region in both directions up to
+ * an explicit newline (or a safety limit) to invalidate entire paragraphs of text.
+ * This is to be used whenever the underlying data changes, because any such
+ * change might alter the desired BiDi, syntax highlighting etc. of all other
+ * rows of the involved paragraph(s).
+ *
+ * Note that row_end is inclusive. This is not as nice as end-exclusive,
+ * but saves us from a +1 almost everywhere where this method is called.
+ */
+void
+Terminal::invalidate_rows_and_context(vte::grid::row_t row_start,
+                                      vte::grid::row_t row_end /* inclusive */)
+{
+        if (G_UNLIKELY (!widget_realized()))
+                return;
+
+        if (m_invalidated_all)
+                return;
+
+        if (G_UNLIKELY (row_end < row_start))
+                return;
+
+        _vte_debug_print (VTE_DEBUG_UPDATES,
+                          "Invalidating rows %ld..%ld and context.\n",
+                          row_start, row_end);
+
+        /* Safety limit: Scrolled back by so much that changes to the
+         * writable area may not affect the current viewport's rendering. */
+        if (m_screen->insert_delta - VTE_RINGVIEW_PARAGRAPH_LENGTH_MAX > last_displayed_row())
+                return;
+
+        /* Extending the start is a bit tricky.
+         * First extend it (towards lower numbered indices), but only up to
+         * insert_delta - 1. Remember that the row at insert_delta - 1 is
+         * still in the ring, hence checking its soft_wrapped flag is fast. */
+        while (row_start >= m_screen->insert_delta) {
+                if (!m_screen->row_data->is_soft_wrapped(row_start - 1))
+                        break;
+                row_start--;
+        }
+
+        /* If we haven't seen a newline yet, stop walking backwards row by row.
+         * This is because we might need to access row_stream in order to check
+         * the wrapped state, a way too expensive operation while processing
+         * incoming data. Let displaying do extra work instead.
+         * So just invalidate everything to the top. */
+        if (row_start < m_screen->insert_delta) {
+                row_start = first_displayed_row();
+        }
+
+        /* Extending the end is simple. Just walk until we go offscreen or
+         * find an explicit newline. */
+        while (row_end < last_displayed_row()) {
+                if (!m_screen->row_data->is_soft_wrapped(row_end))
+                        break;
+                row_end++;
+        }
+
+        invalidate_rows(row_start, row_end);
+}
+
+/* Convenience methods */
 void
 Terminal::invalidate_row(vte::grid::row_t row)
 {
@@ -302,13 +385,21 @@ Terminal::invalidate_row(vte::grid::row_t row)
 }
 
 void
+Terminal::invalidate_row_and_context(vte::grid::row_t row)
+{
+        invalidate_rows_and_context(row, row);
+}
+
+/* This is only used by the selection code, so no need to extend the area. */
+void
 Terminal::invalidate(vte::grid::span const& s)
 {
         if (!s.empty())
                 invalidate_rows(s.start_row(), s.last_row());
 }
 
-/* Invalidates the symmetrical difference ("XOR" area) of the two spans */
+/* Invalidates the symmetrical difference ("XOR" area) of the two spans.
+ * This is only used by the selection code, so no need to extend the area. */
 void
 Terminal::invalidate_symmetrical_difference(vte::grid::span const& a, vte::grid::span const& b, bool block)
 {
@@ -452,6 +543,62 @@ Terminal::find_end_column(vte::grid::column_t col,
 	}
         // FIXMEchp m__column_count - 1 ?
 	return MIN(col + columns, m_column_count);
+}
+
+/* Sets the line ending to hard wrapped (explicit newline).
+ * Takes care of invalidating if this operation splits a paragraph into two. */
+void
+Terminal::set_hard_wrapped(vte::grid::row_t row)
+{
+        /* We can set the row just above insert_delta to hard wrapped. */
+        g_assert_cmpint(row, >=, m_screen->insert_delta - 1);
+        g_assert_cmpint(row, <, m_screen->insert_delta + m_row_count);
+
+        VteRowData *row_data = find_row_data_writable(row);
+
+        /* It's okay for this row not to be covered by the ring. */
+        if (row_data == nullptr || !row_data->attr.soft_wrapped)
+                return;
+
+        row_data->attr.soft_wrapped = false;
+
+        m_ringview.invalidate();
+        invalidate_rows_and_context(row, row + 1);
+}
+
+/* Sets the line ending to soft wrapped (overflow to the next line).
+ * Takes care of invalidating if this operation joins two paragraphs into one.
+ * Also makes sure that the joined new paragraph receives the first one's bidi flags. */
+void
+Terminal::set_soft_wrapped(vte::grid::row_t row)
+{
+        g_assert_cmpint(row, >=, m_screen->insert_delta);
+        g_assert_cmpint(row, <, m_screen->insert_delta + m_row_count);
+
+        VteRowData *row_data = find_row_data_writable(row);
+        g_assert(row_data != nullptr);
+
+        if (row_data->attr.soft_wrapped)
+                return;
+
+        row_data->attr.soft_wrapped = true;
+
+        /* Each paragraph has to have consistent bidi flags across all of its rows.
+         * Spread the first paragraph's flags across the second one (if they differ). */
+        guint8 bidi_flags = row_data->attr.bidi_flags;
+        vte::grid::row_t i = row + 1;
+        row_data = find_row_data_writable(i);
+        if (row_data != nullptr && row_data->attr.bidi_flags != bidi_flags) {
+                do {
+                        row_data->attr.bidi_flags = bidi_flags;
+                        if (!row_data->attr.soft_wrapped)
+                                break;
+                        row_data = find_row_data_writable(++i);
+                } while (row_data != nullptr);
+        }
+
+        m_ringview.invalidate();
+        invalidate_rows_and_context(row, row + 1);
 }
 
 /* Determine the width of the portion of the preedit string which lies
@@ -1484,6 +1631,9 @@ Terminal::confined_grid_coords_from_event(GdkEvent const* event) const
 vte::grid::coords
 Terminal::grid_coords_from_view_coords(vte::view::coords const& pos) const
 {
+        /* Our caller had to update the ringview (we can't do because we're const). */
+        g_assert(m_ringview.is_updated());
+
         vte::grid::column_t col;
         if (pos.x >= 0 && pos.x < m_view_usable_extents.width())
                 col = pos.x / m_cell_width;
@@ -1494,7 +1644,20 @@ Terminal::grid_coords_from_view_coords(vte::view::coords const& pos) const
 
         vte::grid::row_t row = pixel_to_row(pos.y);
 
+        /* BiDi: convert to logical column. */
+        vte::base::BidiRow const* bidirow = m_ringview.get_bidirow(confine_grid_row(row));
+        col = bidirow->vis2log(col);
+
         return vte::grid::coords(row, col);
+}
+
+vte::grid::row_t
+Terminal::confine_grid_row(vte::grid::row_t const& row) const
+{
+        auto first_row = first_displayed_row();
+        auto last_row = last_displayed_row();
+
+        return std::clamp(row, first_row, last_row);
 }
 
 /*
@@ -1558,34 +1721,50 @@ Terminal::confine_grid_coords(vte::grid::coords const& rowcol) const
 
 /*
  * Track mouse click and drag positions (the "origin" and "last" coordinates) with half cell accuracy,
- * that is, know whether the event occurred over the left or right half of the cell.
+ * that is, know whether the event occurred over the left/start or right/end half of the cell.
  * This is required because some selection modes care about the cell over which the event occurred,
  * while some care about the closest boundary between cells.
  *
  * Storing the actual view coordinates would become problematic when the font size changes (bug 756058),
  * and would cause too much work when the mouse moves within the half cell.
  *
- * Left margin or anything further to the left is denoted by column -1's right half,
- * right margin or anything further to the right is denoted by column m_column_count's left half.
+ * Left/start margin or anything further to the left/start is denoted by column -1's right half,
+ * right/end margin or anything further to the right/end is denoted by column m_column_count's left half.
+ *
+ * BiDi: returns logical position (start or end) for normal selection modes, visual position (left or
+ * right) for block mode.
  */
 vte::grid::halfcoords
 Terminal::selection_grid_halfcoords_from_view_coords(vte::view::coords const& pos) const
 {
+        /* Our caller had to update the ringview (we can't do because we're const). */
+        g_assert(m_ringview.is_updated());
+
         vte::grid::row_t row = pixel_to_row(pos.y);
-        vte::grid::halfcolumn_t halfcolumn;
+        vte::grid::column_t col;
+        vte::grid::half_t half;
 
         if (pos.x < 0) {
-                halfcolumn.set_column(-1);
-                halfcolumn.set_half(1);
+                col = -1;
+                half = 1;
         } else if (pos.x >= m_column_count * m_cell_width) {
-                halfcolumn.set_column(m_column_count);
-                halfcolumn.set_half(0);
+                col = m_column_count;
+                half = 0;
         } else {
-                halfcolumn.set_column(pos.x / m_cell_width);
-                halfcolumn.set_half((pos.x * 2 / m_cell_width) % 2);
+                col = pos.x / m_cell_width;
+                half = (pos.x * 2 / m_cell_width) % 2;
         }
 
-        return { row, halfcolumn };
+        if (!m_selection_block_mode) {
+                /* BiDi: convert from visual to logical half column. */
+                vte::base::BidiRow const* bidirow = m_ringview.get_bidirow(confine_grid_row(row));
+
+                if (bidirow->vis_is_rtl(col))
+                        half = 1 - half;
+                col = bidirow->vis2log(col);
+        }
+
+        return { row, vte::grid::halfcolumn_t(col, half) };
 }
 
 /*
@@ -1601,6 +1780,9 @@ Terminal::selection_maybe_swap_endpoints(vte::view::coords const& pos)
 {
         if (m_selection_resolved.empty())
                 return;
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
 
         auto current = selection_grid_halfcoords_from_view_coords (pos);
 
@@ -1653,7 +1835,13 @@ Terminal::hyperlink_check(GdkEvent *event)
         const char *hyperlink;
         const char *separator;
 
-        if (!m_allow_hyperlink || !rowcol_from_event(event, &col, &row))
+        if (!m_allow_hyperlink)
+                return NULL;
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
+        if (!rowcol_from_event(event, &col, &row))
                 return NULL;
 
         _vte_ring_get_hyperlink_at_position(m_screen->row_data, row, col, false, &hyperlink);
@@ -1677,6 +1865,10 @@ Terminal::regex_match_check(GdkEvent *event,
                                       int *tag)
 {
         long col, row;
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
         if (!rowcol_from_event(event, &col, &row))
                 return FALSE;
 
@@ -1702,6 +1894,9 @@ Terminal::regex_match_check_extra(GdkEvent *event,
         g_assert(event);
         g_assert(regexes != nullptr || n_regexes == 0);
         g_assert(matches != nullptr);
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
 
         if (!rowcol_from_event(event, &col, &row))
                 return false;
@@ -2615,7 +2810,7 @@ Terminal::cleanup_fragments(long start,
                         cell_end->c = ' ';
                         cell_end->attr.set_fragment(false);
                         cell_end->attr.set_columns(1);
-                        invalidate_row(m_screen->cursor.row);
+                        invalidate_row_and_context(m_screen->cursor.row);  /* FIXME can we do cheaper? */
                 }
         }
 
@@ -2639,7 +2834,7 @@ Terminal::cleanup_fragments(long start,
                                                          "Cleaning CJK left half at %ld\n",
                                                          col);
                                         g_assert(start - col == 1);
-                                        invalidate_row(m_screen->cursor.row);
+                                        invalidate_row_and_context(m_screen->cursor.row);  /* FIXME can we do cheaper? */
                                 }
                                 keep_going = FALSE;
                         }
@@ -2666,28 +2861,37 @@ Terminal::cursor_down(bool explicit_sequence)
         if (m_screen->cursor.row == end) {
                 if (m_scrolling_restricted) {
 			if (start == m_screen->insert_delta) {
+                                /* Set the boundary to hard wrapped where
+                                 * we're about to tear apart the contents. */
+                                set_hard_wrapped(m_screen->cursor.row);
 				/* Scroll this line into the scrollback
 				 * buffer by inserting a line at the next
 				 * line and scrolling the area up. */
 				m_screen->insert_delta++;
                                 m_screen->cursor.row++;
-				/* update start and end, as they are relative
-				 * to insert_delta. */
+                                /* Update start and end, too. */
 				start++;
 				end++;
                                 ring_insert(m_screen->cursor.row, false);
-				/* Force the areas below the region to be
-				 * redrawn -- they've moved. */
-                                invalidate_rows(start, end);
+                                /* Repaint the affected lines, which is _below_
+                                 * the region (bug 131). No need to extend,
+                                 * set_hard_wrapped() took care of invalidating
+                                 * the context lines if necessary. */
+                                invalidate_rows(m_screen->cursor.row,
+                                                m_screen->insert_delta + m_row_count - 1);
 				/* Force scroll. */
 				adjust_adjustments();
 			} else {
-				/* If we're at the bottom of the scrolling
-				 * region, add a line at the top to scroll the
-				 * bottom off. */
+                                /* Set the boundaries to hard wrapped where
+                                 * we're about to tear apart the contents. */
+                                set_hard_wrapped(start - 1);
+                                set_hard_wrapped(end);
+                                /* Scroll by removing a line and inserting a new one. */
 				ring_remove(start);
 				ring_insert(end, true);
-				/* Update the display. */
+                                /* Repaint the affected lines. No need to extend,
+                                 * set_hard_wrapped() took care of invalidating
+                                 * the context lines if necessary. */
                                 invalidate_rows(start, end);
 			}
 		} else {
@@ -2700,11 +2904,11 @@ Terminal::cursor_down(bool explicit_sequence)
                  * only fill the new row with the background color if scrolling
                  * happens due to an explicit escape sequence, not due to autowrapping.
                  * See bug 754596 for details. */
-                bool const not_default_bg = (m_fill_defaults.attr.back() != VTE_DEFAULT_BG);
+                bool const not_default_bg = (m_color_defaults.attr.back() != VTE_DEFAULT_BG);
 
                 if (explicit_sequence && not_default_bg) {
 			VteRowData *rowdata = ensure_row();
-                        _vte_row_data_fill (rowdata, &m_fill_defaults, m_column_count);
+                        _vte_row_data_fill (rowdata, &m_color_defaults, m_column_count);
 		}
 	} else {
 		/* Otherwise, just move the cursor down. */
@@ -2741,7 +2945,6 @@ Terminal::restore_cursor(VteScreen *screen__)
 
         m_defaults = screen__->saved.defaults;
         m_color_defaults = screen__->saved.color_defaults;
-        m_fill_defaults = screen__->saved.fill_defaults;
         m_character_replacements[0] = screen__->saved.character_replacements[0];
         m_character_replacements[1] = screen__->saved.character_replacements[1];
         m_character_replacement = screen__->saved.character_replacement;
@@ -2761,7 +2964,6 @@ Terminal::save_cursor(VteScreen *screen__)
 
         screen__->saved.defaults = m_defaults;
         screen__->saved.color_defaults = m_color_defaults;
-        screen__->saved.fill_defaults = m_fill_defaults;
         screen__->saved.character_replacements[0] = m_character_replacements[0];
         screen__->saved.character_replacements[1] = m_character_replacements[1];
         screen__->saved.character_replacement = m_character_replacement;
@@ -2816,7 +3018,6 @@ Terminal::insert_char(gunichar c,
         };
 
         insert |= m_modes_ecma.IRM();
-	invalidate_now |= insert;
 
 	/* If we've enabled the special drawing set, map the characters to
 	 * Unicode. */
@@ -2842,8 +3043,10 @@ Terminal::insert_char(gunichar c,
                         col = m_screen->cursor.col = 0;
 			/* Mark this line as soft-wrapped. */
 			row = ensure_row();
-			row->attr.soft_wrapped = 1;
+                        set_soft_wrapped(m_screen->cursor.row);
                         cursor_down(false);
+                        ensure_row();
+                        apply_bidi_attributes(m_screen->cursor.row, row->attr.bidi_flags, VTE_BIDI_FLAG_ALL);
 		} else {
 			/* Don't wrap, stay at the rightmost column. */
                         col = m_screen->cursor.col =
@@ -2920,11 +3123,6 @@ Terminal::insert_char(gunichar c,
 			cell->c = c;
 		}
 
-		/* Always invalidate since we put the mark on the *previous* cell
-		 * and the higher level code doesn't know this. */
-                // FIXMEegmont could this be cleaned up now that we invalidate rows?
-                invalidate_row(row_num);
-
 		goto done;
         } else {
                 m_last_graphic_character = c_unmapped;
@@ -2937,14 +3135,13 @@ Terminal::insert_char(gunichar c,
 	if (insert) {
                 cleanup_fragments(col, col);
 		for (i = 0; i < columns; i++)
-                        _vte_row_data_insert (row, col + i, &m_color_defaults);
+                        _vte_row_data_insert (row, col + i, &basic_cell);
 	} else {
                 cleanup_fragments(col, col + columns);
 		_vte_row_data_fill (row, &basic_cell, col + columns);
 	}
 
         attr = m_defaults.attr;
-        attr.copy_colors(m_color_defaults.attr);
 	attr.set_columns(columns);
 
 	{
@@ -2966,14 +3163,14 @@ Terminal::insert_char(gunichar c,
 		cleanup_fragments(m_column_count, _vte_row_data_length (row));
 	_vte_row_data_shrink (row, m_column_count);
 
-	/* Signal that this part of the window needs drawing. */
-	if (G_UNLIKELY (invalidate_now)) {
-                invalidate_row(m_screen->cursor.row);
-	}
-
         m_screen->cursor.col = col;
 
 done:
+        /* Signal that this part of the window needs drawing. */
+        if (G_UNLIKELY (invalidate_now)) {
+                invalidate_row_and_context(m_screen->cursor.row);
+        }
+
 	/* We added text, so make a note of it. */
 	m_text_inserted_flag = TRUE;
 
@@ -2983,6 +3180,85 @@ not_inserted:
 			(long)m_screen->insert_delta);
 
         m_line_wrapped = line_wrapped;
+}
+
+guint8
+Terminal::get_bidi_flags() const noexcept
+{
+        return (m_modes_ecma.BDSM() ? VTE_BIDI_FLAG_IMPLICIT : 0) |
+               (m_bidi_rtl ? VTE_BIDI_FLAG_RTL : 0) |
+               (m_modes_private.VTE_BIDI_AUTO() ? VTE_BIDI_FLAG_AUTO : 0) |
+               (m_modes_private.VTE_BIDI_BOX_MIRROR() ? VTE_BIDI_FLAG_BOX_MIRROR : 0);
+}
+
+/* Apply the specified BiDi parameters on the paragraph beginning at the specified line. */
+void
+Terminal::apply_bidi_attributes(vte::grid::row_t start, guint8 bidi_flags, guint8 bidi_flags_mask)
+{
+        vte::grid::row_t row = start;
+        VteRowData *rowdata;
+
+        bidi_flags &= bidi_flags_mask;
+
+        _vte_debug_print(VTE_DEBUG_BIDI,
+                         "Applying BiDi parameters from row %ld.\n", row);
+
+        rowdata = _vte_ring_index_writable (m_screen->row_data, row);
+        if (rowdata == nullptr || (rowdata->attr.bidi_flags & bidi_flags_mask) == bidi_flags) {
+                _vte_debug_print(VTE_DEBUG_BIDI,
+                                 "BiDi parameters didn't change for this paragraph.\n");
+                return;
+        }
+
+        while (true) {
+                rowdata->attr.bidi_flags &= ~bidi_flags_mask;
+                rowdata->attr.bidi_flags |= bidi_flags;
+
+                if (!rowdata->attr.soft_wrapped)
+                        break;
+
+                rowdata = _vte_ring_index_writable (m_screen->row_data, row + 1);
+                if (rowdata == nullptr)
+                        break;
+                row++;
+        }
+
+        _vte_debug_print(VTE_DEBUG_BIDI,
+                         "Applied BiDi parameters to rows %ld..%ld.\n", start, row);
+
+        m_ringview.invalidate();
+        invalidate_rows(start, row);
+}
+
+/* Apply the current BiDi parameters covered by bidi_flags_mask on the current paragraph
+ * if the cursor is at the first position of this paragraph. */
+void
+Terminal::maybe_apply_bidi_attributes(guint8 bidi_flags_mask)
+{
+        _vte_debug_print(VTE_DEBUG_BIDI,
+                         "Maybe applying BiDi parameters on current paragraph.\n");
+
+        if (m_screen->cursor.col != 0) {
+                _vte_debug_print(VTE_DEBUG_BIDI,
+                                 "No, cursor not in first column.\n");
+                return;
+        }
+
+        auto row = m_screen->cursor.row;
+
+        if (row > _vte_ring_delta (m_screen->row_data)) {
+                const VteRowData *rowdata = _vte_ring_index (m_screen->row_data, row - 1);
+                if (rowdata != nullptr && rowdata->attr.soft_wrapped) {
+                        _vte_debug_print(VTE_DEBUG_BIDI,
+                                         "No, we're not after a hard wrap.\n");
+                        return;
+                }
+        }
+
+        _vte_debug_print(VTE_DEBUG_BIDI,
+                         "Yes, applying.\n");
+
+        apply_bidi_attributes (row, get_bidi_flags(), bidi_flags_mask);
 }
 
 static void
@@ -3514,9 +3790,6 @@ Terminal::process_incoming()
 
         bottom = m_screen->insert_delta == (long)m_screen->scroll_delta;
 
-        auto top_row = first_displayed_row();
-        auto bottom_row = last_displayed_row();
-
 	/* Save the current cursor position. */
         saved_cursor = m_screen->cursor;
 	saved_cursor_visible = m_modes_private.DEC_TEXT_CURSOR();
@@ -3624,14 +3897,9 @@ Terminal::process_incoming()
                                                 if (invalidated_text &&
                                                     (m_screen->cursor.row > bbox_bottom + VTE_CELL_BBOX_SLACK ||
                                                      m_screen->cursor.row < bbox_top - VTE_CELL_BBOX_SLACK)) {
-                                                        /* Clip off any part of the box which isn't already on-screen. */
-                                                        bbox_top = std::max(bbox_top, top_row);
-                                                        bbox_bottom = std::min(bbox_bottom, bottom_row);
-
-                                                        invalidate_rows(bbox_top, bbox_bottom);
+                                                        invalidate_rows_and_context(bbox_top, bbox_bottom);
                                                         bbox_bottom = -G_MAXINT;
                                                         bbox_top = G_MAXINT;
-
                                                 }
                                                 bbox_top = std::min(bbox_top,
                                                                     m_screen->cursor.row);
@@ -3675,10 +3943,6 @@ Terminal::process_incoming()
                                                 && (m_screen->cursor.row >= (m_screen->insert_delta + m_scrolling_region.start))
                                                 && (m_screen->cursor.row <= (m_screen->insert_delta + m_scrolling_region.end));
 
-                                        /* delta may have changed from sequence. */
-                                        top_row = first_displayed_row();
-                                        bottom_row = last_displayed_row();
-
                                         /* if we have moved greatly during the sequence handler, or moved
                                          * into a scroll_region from outside it, restart the bbox.
                                          */
@@ -3686,12 +3950,7 @@ Terminal::process_incoming()
                                             ((new_in_scroll_region && !in_scroll_region) ||
                                              (m_screen->cursor.row > bbox_bottom + VTE_CELL_BBOX_SLACK ||
                                               m_screen->cursor.row < bbox_top - VTE_CELL_BBOX_SLACK))) {
-                                                /* Clip off any part of the box which isn't already on-screen. */
-                                                bbox_top = std::max(bbox_top, top_row);
-                                                bbox_bottom = std::min(bbox_bottom, bottom_row);
-
-                                                invalidate_rows(bbox_top, bbox_bottom);
-
+                                                invalidate_rows_and_context(bbox_top, bbox_bottom);
                                                 invalidated_text = FALSE;
                                                 bbox_bottom = -G_MAXINT;
                                                 bbox_top = G_MAXINT;
@@ -3741,6 +4000,7 @@ Terminal::process_incoming()
 	}
 
 	if (modified || (m_screen != previous_screen)) {
+                m_ringview.invalidate();
 		/* Signal that the visible contents changed. */
 		queue_contents_changed();
 	}
@@ -3748,11 +4008,7 @@ Terminal::process_incoming()
 	emit_pending_signals();
 
 	if (invalidated_text) {
-		/* Clip off any part of the box which isn't already on-screen. */
-                bbox_top = std::max(bbox_top, top_row);
-                bbox_bottom = std::min(bbox_bottom, bottom_row);
-
-                invalidate_rows(bbox_top, bbox_bottom);
+                invalidate_rows_and_context(bbox_top, bbox_bottom);
 	}
 
         if ((saved_cursor.col != m_screen->cursor.col) ||
@@ -4864,6 +5120,52 @@ Terminal::widget_key_press(GdkEventKey *event)
 		/* If the above switch statement didn't do the job, try mapping
 		 * it to a literal or capability name. */
                 if (handled == FALSE) {
+                        if (G_UNLIKELY (m_enable_bidi &&
+                                        m_modes_private.VTE_BIDI_SWAP_ARROW_KEYS() &&
+                                        (keyval == GDK_KEY_Left ||
+                                         keyval == GDK_KEY_Right ||
+                                         keyval == GDK_KEY_KP_Left ||
+                                         keyval == GDK_KEY_KP_Right))) {
+                                /* In keyboard arrow swapping mode, the left and right arrows need swapping
+                                 * if the cursor stands inside a (possibly autodetected) RTL paragraph. */
+                                ensure_row();
+                                VteRowData const *row_data = find_row_data(m_screen->cursor.row);
+                                bool rtl;
+                                if ((row_data->attr.bidi_flags & (VTE_BIDI_FLAG_IMPLICIT | VTE_BIDI_FLAG_AUTO))
+                                                              == (VTE_BIDI_FLAG_IMPLICIT | VTE_BIDI_FLAG_AUTO)) {
+                                        /* Implicit paragraph with autodetection. Need to run the BiDi algorithm
+                                         * to get the autodetected direction.
+                                         * m_ringview is for the onscreen contents and the cursor may be offscreen.
+                                         * Better leave that alone and use a temporary ringview for the cursor's row. */
+                                        vte::base::RingView ringview;
+                                        ringview.set_ring(m_screen->row_data);
+                                        ringview.set_rows(m_screen->cursor.row, 1);
+                                        ringview.set_width(m_column_count);
+                                        ringview.update();
+                                        rtl = ringview.get_bidirow(m_screen->cursor.row)->base_is_rtl();
+                                } else {
+                                        /* Not an implicit paragraph with autodetection, no autodetection
+                                         * is required. Take the direction straight from the stored data. */
+                                        rtl = !!(row_data->attr.bidi_flags & VTE_BIDI_FLAG_RTL);
+                                }
+                                if (rtl) {
+                                        switch (keyval) {
+                                        case GDK_KEY_Left:
+                                                keyval = GDK_KEY_Right;
+                                                break;
+                                        case GDK_KEY_Right:
+                                                keyval = GDK_KEY_Left;
+                                                break;
+                                        case GDK_KEY_KP_Left:
+                                                keyval = GDK_KEY_KP_Right;
+                                                break;
+                                        case GDK_KEY_KP_Right:
+                                                keyval = GDK_KEY_KP_Left;
+                                                break;
+                                        }
+                                }
+                        }
+
 			_vte_keymap_map(keyval, m_modifiers,
                                         m_modes_private.DEC_APPLICATION_CURSOR_KEYS(),
                                         m_modes_private.DEC_APPLICATION_KEYPAD(),
@@ -5066,15 +5368,6 @@ Terminal::is_same_class(vte::grid::column_t acol,
 	return false;
 }
 
-/* Check if we soft-wrapped on the given line. */
-// FIXMEchpe replace this with a method on VteRing
-bool
-Terminal::line_is_wrappable(vte::grid::row_t row) const
-{
-	VteRowData const* rowdata = find_row_data(row);
-	return rowdata && rowdata->attr.soft_wrapped;
-}
-
 /*
  * Convert the mouse click or drag location (left or right half of a cell) into a selection endpoint
  * (a boundary between characters), extending the selection according to the current mode, in the
@@ -5106,7 +5399,7 @@ Terminal::line_is_wrappable(vte::grid::row_t row) const
  * In block mode, similarly to char mode, we care about vertical character boundary. (This is somewhat
  * debatable, as results in asymmetrical behavior along the two axes: a rectangle can disappear by
  * becoming zero wide, but not zero high.) We cannot take care of CJKs at the endpoints now because CJKs
- * can cross the boundary in any included row. Taking care of them needs to go to cell_is_selected().
+ * can cross the boundary in any included row. Taking care of them needs to go to cell_is_selected_*().
  * We don't care about used vs. unused cells either. The event coordinate is simply rounded to the
  * nearest vertical cell boundary.
  */
@@ -5310,13 +5603,13 @@ Terminal::resolve_selection_endpoint(vte::grid::halfcoords const& rowcolhalf, bo
                                 /* Back up as far as we can go. */
                                 while (row > 0 &&
                                        _vte_ring_contains (m_screen->row_data, row - 1) &&
-                                       line_is_wrappable(row - 1)) {
+                                       m_screen->row_data->is_soft_wrapped(row - 1)) {
                                         row--;
                                 }
                         } else {
                                 /* Move forward as far as we can go. */
                                 while (_vte_ring_contains (m_screen->row_data, row) &&
-                                       line_is_wrappable(row)) {
+                                       m_screen->row_data->is_soft_wrapped(row)) {
                                         row++;
                                 }
                                 row++;  /* One more row, since the column is 0. */
@@ -5390,6 +5683,9 @@ Terminal::modify_selection (vte::view::coords const& pos)
 {
         g_assert (m_selecting);
 
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
         auto current = selection_grid_halfcoords_from_view_coords (pos);
 
         if (current == m_selection_last)
@@ -5403,24 +5699,45 @@ Terminal::modify_selection (vte::view::coords const& pos)
         resolve_selection();
 }
 
-/* Check if a cell is selected or not. */
+/* Check if a cell is selected or not. BiDi: the coordinate is logical. */
 bool
-Terminal::cell_is_selected(vte::grid::column_t col,
-                                     vte::grid::row_t row) const
+Terminal::cell_is_selected_log(vte::grid::column_t lcol,
+                               vte::grid::row_t row) const
 {
+        /* Our caller had to update the ringview (we can't do because we're const). */
+        g_assert(m_ringview.is_updated());
+
         if (m_selection_block_mode) {
                 /* In block mode, make sure CJKs and TABs aren't cut in half. */
-                while (col > 0) {
-                        VteCell const* cell = find_charcell(col, row);
+                while (lcol > 0) {
+                        VteCell const* cell = find_charcell(lcol, row);
                         if (!cell || !cell->attr.fragment())
                                 break;
-                        col--;
+                        lcol--;
                 }
-                return m_selection_resolved.box_contains ({ row, col });
+                /* Convert to visual. */
+                vte::base::BidiRow const* bidirow = m_ringview.get_bidirow(row);
+                vte::grid::column_t vcol = bidirow->log2vis(lcol);
+                return m_selection_resolved.box_contains ({ row, vcol });
         } else {
                 /* In normal modes, resolve_selection() made sure to generate such boundaries for m_selection_resolved. */
-                return m_selection_resolved.contains ({ row, col });
+                return m_selection_resolved.contains ({ row, lcol });
         }
+}
+
+/* Check if a cell is selected or not. BiDi: the coordinate is visual. */
+bool
+Terminal::cell_is_selected_vis(vte::grid::column_t vcol,
+                               vte::grid::row_t row) const
+{
+        /* Our caller had to update the ringview (we can't do because we're const). */
+        g_assert(m_ringview.is_updated());
+
+        /* Convert to logical column. */
+        vte::base::BidiRow const* bidirow = m_ringview.get_bidirow(row);
+        vte::grid::column_t lcol = bidirow->vis2log(vcol);
+
+        return cell_is_selected_log(lcol, row);
 }
 
 void
@@ -5653,6 +5970,9 @@ bool
 Terminal::maybe_send_mouse_drag(vte::grid::coords const& unconfined_rowcol,
                                           GdkEventType event_type)
 {
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
         auto rowcol = confine_grid_coords(unconfined_rowcol);
 
 	/* First determine if we even want to send notification. */
@@ -5772,6 +6092,9 @@ Terminal::hyperlink_hilite_update()
         _vte_debug_print (VTE_DEBUG_HYPERLINK,
                          "hyperlink_hilite_update\n");
 
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
         /* m_mouse_last_position contains the current position, see bug 789536 comment 24. */
         auto pos = m_mouse_last_position;
 
@@ -5854,6 +6177,7 @@ Terminal::match_hilite_clear()
 	}
 }
 
+/* This is only used by the dingu matching code, so no need to extend the area. */
 void
 Terminal::invalidate_match_span()
 {
@@ -5872,11 +6196,18 @@ Terminal::invalidate_match_span()
 void
 Terminal::match_hilite_update()
 {
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
         /* m_mouse_last_position contains the current position, see bug 789536 comment 24. */
         auto pos = m_mouse_last_position;
 
         glong col = pos.x / m_cell_width;
         glong row = pixel_to_row(pos.y);
+
+        /* BiDi: convert to logical column. */
+        vte::base::BidiRow const* bidirow = m_ringview.get_bidirow(confine_grid_row(row));
+        col = bidirow->vis2log(col);
 
 	_vte_debug_print(VTE_DEBUG_EVENTS,
                          "Match hilite update (%ld, %ld) -> %ld, %ld\n",
@@ -6082,6 +6413,9 @@ Terminal::get_text(vte::grid::row_t start_row,
 	GString *string;
 	struct _VteCharAttributes attr;
 	vte::color::rgb fore, back;
+        std::unique_ptr<vte::base::RingView> ringview;
+        vte::base::BidiRow const *bidirow = nullptr;
+        vte::grid::column_t vcol;
 
 	if (attributes)
 		g_array_set_size (attributes, 0);
@@ -6092,26 +6426,49 @@ Terminal::get_text(vte::grid::row_t start_row,
         if (start_col < 0)
                 start_col = 0;
 
-        vte::grid::column_t next_first_column = block ? start_col : 0;
-        vte::grid::column_t col = start_col;
+        if (m_enable_bidi && block) {
+                /* Rectangular selection operates on the visual contents, not the logical.
+                 * m_ringview corresponds to the currently onscreen bits, therefore does not
+                 * necessarily include the entire selection. Also we want m_ringview's size
+                 * to be limited, even if the user selects a giant rectangle.
+                 * So use a new ringview for the selection. */
+                ringview = std::make_unique<vte::base::RingView>();
+                ringview->set_ring(m_screen->row_data);
+                ringview->set_rows(start_row, end_row - start_row + 1);
+                ringview->set_width(m_column_count);
+                ringview->update();
+        }
+
+        vte::grid::column_t lcol = block ? 0 : start_col;
         vte::grid::row_t row;
-	for (row = start_row; row < end_row + 1; row++, col = next_first_column) {
+        for (row = start_row; row < end_row + 1; row++, lcol = 0) {
 		VteRowData const* row_data = find_row_data(row);
                 gsize last_empty, last_nonempty;
                 vte::grid::column_t last_emptycol, last_nonemptycol;
-                vte::grid::column_t line_last_column = (block || row == end_row) ? end_col : G_MAXLONG;
+                vte::grid::column_t line_last_column = (!block && row == end_row) ? end_col : m_column_count;
 
                 last_empty = last_nonempty = string->len;
                 last_emptycol = last_nonemptycol = -1;
 
 		attr.row = row;
-		attr.column = col;
+                attr.column = lcol;
 		pcell = NULL;
 		if (row_data != NULL) {
-                        while (col < line_last_column &&
-                               (pcell = _vte_row_data_get (row_data, col))) {
+                        bidirow = ringview ? ringview->get_bidirow(row) : nullptr;
+                        while (lcol < line_last_column &&
+                               (pcell = _vte_row_data_get (row_data, lcol))) {
 
-				attr.column = col;
+                                /* In block mode, we scan each row from its very beginning to its very end in logical order,
+                                 * and here filter out the characters that are visually outside of the block. */
+                                if (bidirow) {
+                                        vcol = bidirow->log2vis(lcol);
+                                        if (vcol < start_col || vcol >= end_col) {
+                                                lcol++;
+                                                continue;
+                                        }
+                                }
+
+                                attr.column = lcol;
 
 				/* If it's not part of a multi-column character,
 				 * and passes the selection criterion, add it to
@@ -6140,11 +6497,11 @@ Terminal::get_text(vte::grid::row_t start_row,
                                                  * but make a note of the last occurrence. */
 						g_string_append_c (string, ' ');
                                                 last_empty = string->len;
-                                                last_emptycol = col;
+                                                last_emptycol = lcol;
 					} else {
 						_vte_unistr_append_to_string (pcell->c, string);
                                                 last_nonempty = string->len;
-                                                last_nonemptycol = col;
+                                                last_nonemptycol = lcol;
 					}
 
 					/* If we added text to the string, record its
@@ -6155,7 +6512,7 @@ Terminal::get_text(vte::grid::row_t start_row,
 					}
 				}
 
-				col++;
+                                lcol++;
 			}
 		}
 
@@ -6165,11 +6522,11 @@ Terminal::get_text(vte::grid::row_t start_row,
                  * Strip off the trailing ones, preserve the middle ones. */
                 if (last_empty > last_nonempty) {
 
-                        col = last_emptycol + 1;
+                        lcol = last_emptycol + 1;
 
                         if (row_data != NULL) {
-                                while ((pcell = _vte_row_data_get (row_data, col))) {
-                                        col++;
+                                while ((pcell = _vte_row_data_get (row_data, lcol))) {
+                                        lcol++;
 
                                         if (pcell->attr.fragment())
                                                 continue;
@@ -6199,7 +6556,7 @@ Terminal::get_text(vte::grid::row_t start_row,
 		else if (row < end_row) {
 			/* If we didn't softwrap, add a newline. */
 			/* XXX need to clear row->soft_wrap on deletion! */
-			if (!line_is_wrappable(row)) {
+                        if (!m_screen->row_data->is_soft_wrapped(row)) {
 				string = g_string_append_c(string, '\n');
 			}
 		}
@@ -6622,6 +6979,9 @@ Terminal::start_selection (vte::view::coords const& pos,
 	if (m_selection_block_mode)
 		type = selection_type_char;
 
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
         m_selection_origin = m_selection_last = selection_grid_halfcoords_from_view_coords(pos);
 
 	/* Record the selection type. */
@@ -6783,6 +7143,9 @@ Terminal::widget_motion_notify(GdkEventMotion *event)
 {
 	bool handled = false;
 
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
         GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
         auto pos = view_coords_from_event(base_event);
         auto rowcol = grid_coords_from_view_coords(pos);
@@ -6847,6 +7210,9 @@ Terminal::widget_button_press(GdkEventButton *event)
 {
 	bool handled = false;
 	gboolean start_selecting = FALSE, extend_selecting = FALSE;
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
 
         GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
         auto pos = view_coords_from_event(base_event);
@@ -6996,6 +7362,9 @@ bool
 Terminal::widget_button_release(GdkEventButton *event)
 {
 	bool handled = false;
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
 
         GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
         auto pos = view_coords_from_event(base_event);
@@ -7913,7 +8282,7 @@ Terminal::widget_get_preferred_width(int *minimum_width,
 
         refresh_size();
 
-	*minimum_width = m_cell_width * 1;
+	*minimum_width = m_cell_width * 2;  /* have room for a CJK or emoji */
         *natural_width = m_cell_width * m_column_count;
 
 	*minimum_width += m_padding.left +
@@ -8008,6 +8377,12 @@ Terminal::widget_size_allocate(GtkAllocation *allocation)
 			invalidate_all();
 		}
 	}
+}
+
+void
+Terminal::widget_unmap()
+{
+        m_ringview.pause();
 }
 
 void
@@ -8352,7 +8727,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                                int column_width,
                                int row_height)
 {
-	int i, x, y;
+        int i, xl, xr, y;
 	gint columns = 0;
         vte::color::rgb fg, bg, dc;
 
@@ -8383,23 +8758,31 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
         else
                 rgb_from_index<4, 5, 4>(deco, dc);
 
-	i = 0;
-	do {
-		columns = 0;
-		x = items[i].x;
-		y = items[i].y;
-                /* Items are not necessarily contiguous. */
-                for (; i < n && items[i].x == x + columns * column_width && items[i].y == y; i++) {
-			columns += items[i].columns;
-		}
-		if (clear && (draw_default_bg || back != VTE_DEFAULT_BG)) {
+        if (clear && (draw_default_bg || back != VTE_DEFAULT_BG)) {
+                /* Paint the background. */
+                i = 0;
+                while (i < n) {
+                        xl = items[i].x;
+                        xr = items[i].x + items[i].columns * column_width;
+                        y = items[i].y;
+                        /* Items are not necessarily contiguous in LTR order.
+                         * Combine as long as they form a single visual run. */
+                        for (i++; i < n && items[i].y == y; i++) {
+                                if (G_LIKELY (items[i].x == xr)) {
+                                        xr += items[i].columns * column_width;  /* extend to the right */
+                                } else if (items[i].x + items[i].columns * column_width == xl) {
+                                        xl = items[i].x;                        /* extend to the left */
+                                } else {
+                                        break;                                  /* break the run */
+                                }
+                        }
 			_vte_draw_fill_rectangle(m_draw,
-					x,
-                                        y,
-                                        columns * column_width, row_height,
-					&bg, VTE_DRAW_OPAQUE);
-		}
-	} while (i < n);
+                                                 xl,
+                                                 y,
+                                                 xr - xl, row_height,
+                                                 &bg, VTE_DRAW_OPAQUE);
+                }
+        }
 
         if (attr & VTE_ATTR_BLINK) {
                 /* Notify the caller that cells with the "blink" attribute were encountered (regardless of
@@ -8426,42 +8809,53 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                      VTE_ATTR_BOXED_MASK)) |
             hyperlink | hilite) {
 		i = 0;
-		do {
-			x = items[i].x;
+                while (i < n) {
+                        xl = items[i].x;
+                        xr = items[i].x + items[i].columns * column_width;
+                        columns = items[i].columns;
 			y = items[i].y;
-                        /* Items are not necessarily contiguous. */
-                        for (columns = 0; i < n && items[i].x == x + columns * column_width && items[i].y == y; i++) {
-				columns += items[i].columns;
+                        /* Items are not necessarily contiguous in LTR order.
+                         * Combine as long as they form a single visual run. */
+                        for (i++; i < n && items[i].y == y; i++) {
+                                if (G_LIKELY (items[i].x == xr)) {
+                                        xr += items[i].columns * column_width;  /* extend to the right */
+                                        columns += items[i].columns;
+                                } else if (items[i].x + items[i].columns * column_width == xl) {
+                                        xl = items[i].x;                        /* extend to the left */
+                                        columns += items[i].columns;
+                                } else {
+                                        break;                                  /* break the run */
+                                }
 			}
                         switch (vte_attr_get_value(attr, VTE_ATTR_UNDERLINE_VALUE_MASK, VTE_ATTR_UNDERLINE_SHIFT)) {
                         case 1:
                                 _vte_draw_draw_line(m_draw,
-                                                    x,
+                                                    xl,
                                                     y + m_underline_position,
-                                                    x + (columns * column_width) - 1,
+                                                    xr - 1,
                                                     y + m_underline_position + m_underline_thickness - 1,
                                                     VTE_LINE_WIDTH,
                                                     &dc, VTE_DRAW_OPAQUE);
                                 break;
                         case 2:
                                 _vte_draw_draw_line(m_draw,
-                                                    x,
+                                                    xl,
                                                     y + m_double_underline_position,
-                                                    x + (columns * column_width) - 1,
+                                                    xr - 1,
                                                     y + m_double_underline_position + m_double_underline_thickness - 1,
                                                     VTE_LINE_WIDTH,
                                                     &dc, VTE_DRAW_OPAQUE);
                                 _vte_draw_draw_line(m_draw,
-                                                    x,
+                                                    xl,
                                                     y + m_double_underline_position + 2 * m_double_underline_thickness,
-                                                    x + (columns * column_width) - 1,
+                                                    xr - 1,
                                                     y + m_double_underline_position + 3 * m_double_underline_thickness - 1,
                                                     VTE_LINE_WIDTH,
                                                     &dc, VTE_DRAW_OPAQUE);
                                 break;
                         case 3:
                                 _vte_draw_draw_undercurl(m_draw,
-                                                         x,
+                                                         xl,
                                                          y + m_undercurl_position,
                                                          m_undercurl_thickness,
                                                          columns,
@@ -8470,34 +8864,34 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
 			}
 			if (attr & VTE_ATTR_STRIKETHROUGH) {
                                 _vte_draw_draw_line(m_draw,
-                                                    x,
+                                                    xl,
                                                     y + m_strikethrough_position,
-                                                    x + (columns * column_width) - 1,
+                                                    xr - 1,
                                                     y + m_strikethrough_position + m_strikethrough_thickness - 1,
                                                     VTE_LINE_WIDTH,
                                                     &fg, VTE_DRAW_OPAQUE);
 			}
                         if (attr & VTE_ATTR_OVERLINE) {
                                 _vte_draw_draw_line(m_draw,
-                                                    x,
+                                                    xl,
                                                     y + m_overline_position,
-                                                    x + (columns * column_width) - 1,
+                                                    xr - 1,
                                                     y + m_overline_position + m_overline_thickness - 1,
                                                     VTE_LINE_WIDTH,
                                                     &fg, VTE_DRAW_OPAQUE);
                         }
 			if (hilite) {
                                 _vte_draw_draw_line(m_draw,
-                                                    x,
+                                                    xl,
                                                     y + m_regex_underline_position,
-                                                    x + (columns * column_width) - 1,
+                                                    xr - 1,
                                                     y + m_regex_underline_position + m_regex_underline_thickness - 1,
                                                     VTE_LINE_WIDTH,
                                                     &fg, VTE_DRAW_OPAQUE);
                         } else if (hyperlink) {
                                 for (double j = 1.0 / 6.0; j < columns; j += 0.5) {
                                         _vte_draw_fill_rectangle(m_draw,
-                                                                 x + j * column_width,
+                                                                 xl + j * column_width,
                                                                  y + m_regex_underline_position,
                                                                  MAX(column_width / 6.0, 1.0),
                                                                  m_regex_underline_thickness,
@@ -8506,12 +8900,13 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                         }
 			if (attr & VTE_ATTR_BOXED) {
                                 _vte_draw_draw_rectangle(m_draw,
-						x, y,
-						MAX(0, (columns * column_width)),
-                                                         MAX(0, row_height),
+                                                         xl,
+                                                         y,
+                                                         xr - xl,
+                                                         row_height,
                                                          &fg, VTE_DRAW_OPAQUE);
 			}
-                } while (i < n);
+                }
 	}
 
         _vte_draw_text(m_draw,
@@ -8712,7 +9107,7 @@ Terminal::translate_pango_cells(PangoAttrList *attrs,
 	guint i;
 
 	for (i = 0; i < n_cells; i++) {
-                cells[i] = m_fill_defaults;
+                cells[i] = m_color_defaults;
 	}
 
 	attriter = pango_attr_list_get_iterator(attrs);
@@ -8782,32 +9177,53 @@ Terminal::draw_cells_with_attributes(struct _vte_draw_text_request *items,
 	g_free(cells);
 }
 
+void
+Terminal::ringview_update()
+{
+        auto first_row = first_displayed_row();
+        auto last_row = last_displayed_row();
+        if (cursor_is_onscreen())
+                last_row = std::max(last_row, m_screen->cursor.row);
+
+        m_ringview.set_ring (m_screen->row_data);
+        m_ringview.set_rows (first_row, last_row - first_row + 1);
+        m_ringview.set_width (m_column_count);
+        m_ringview.set_enable_bidi (m_enable_bidi);
+        m_ringview.set_enable_shaping (m_enable_shaping);
+        m_ringview.update ();
+}
 
 /* Paint the contents of a given row at the given location.  Take advantage
  * of multiple-draw APIs by finding runs of characters with identical
  * attributes and bundling them together. */
 void
 Terminal::draw_rows(VteScreen *screen_,
-                              vte::grid::row_t start_row,
-                              vte::grid::row_t end_row,
-                              gint start_y,
-                              gint column_width,
-                              gint row_height)
+                    cairo_region_t const* region,
+                    vte::grid::row_t start_row,
+                    vte::grid::row_t end_row,
+                    gint start_y, /* must be the start of a row */
+                    gint column_width,
+                    gint row_height)
 {
         struct _vte_draw_text_request *items;
         vte::grid::row_t row;
-        vte::grid::column_t i, j, col;
-        long y;
-        guint fore, nfore, back, nback, deco, ndeco;
+        vte::grid::column_t i, j, lcol, vcol;
+        int y;
+        guint fore = VTE_DEFAULT_FG, nfore, back = VTE_DEFAULT_BG, nback, deco = VTE_DEFAULT_FG, ndeco;
         gboolean hyperlink = FALSE, nhyperlink, hilite = FALSE, nhilite;
         gboolean selected;
+        gboolean nrtl = FALSE, rtl;  /* for debugging */
         uint32_t attr = 0, nattr;
 	guint item_count;
 	const VteCell *cell;
 	VteRowData const* row_data;
+        vte::base::BidiRow const* bidirow;
 
         auto const column_count = m_column_count;
         uint32_t const attr_mask = m_allow_bold ? ~0 : ~VTE_ATTR_BOLD_MASK;
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
 
         items = g_newa (struct _vte_draw_text_request, column_count);
 
@@ -8817,27 +9233,65 @@ Terminal::draw_rows(VteScreen *screen_,
          * chopped off by another cell's background, not even across changes of the
          * background or any other attribute.
          * Process each row independently. */
-        for (row = start_row, y = start_y; row < end_row; row++, y += row_height) {
+        int const rect_width = get_allocated_width();
+
+        /* The rect contains the area of the row, and is moved row-wise in the loop. */
+        auto rect = cairo_rectangle_int_t{-m_padding.left, start_y, rect_width, row_height};
+        for (row = start_row, y = start_y;
+             row < end_row;
+             row++, y += row_height, rect.y = y /* same as rect.y += row_height */) {
+                /* Check whether we need to draw this row at all */
+                if (cairo_region_contains_rectangle(region, &rect) == CAIRO_REGION_OVERLAP_OUT)
+                        continue;
+
 		row_data = find_row_data(row);
+                bidirow = m_ringview.get_bidirow(row);
+
+                _VTE_DEBUG_IF (VTE_DEBUG_BIDI) {
+                        /* Debug: Highlight the paddings of RTL rows with a slightly different background. */
+                        if (bidirow->base_is_rtl()) {
+                                vte::color::rgb bg;
+                                rgb_from_index<8, 8, 8>(VTE_DEFAULT_BG, bg);
+                                /* Go halfway towards #C0C0C0. */
+                                bg.red   = (bg.red   + 0xC000) / 2;
+                                bg.green = (bg.green + 0xC000) / 2;
+                                bg.blue  = (bg.blue  + 0xC000) / 2;
+                                _vte_draw_fill_rectangle (m_draw,
+                                                          -m_padding.left,
+                                                          y,
+                                                          m_padding.left,
+                                                          row_height,
+                                                          &bg, VTE_DRAW_OPAQUE);
+                                _vte_draw_fill_rectangle (m_draw,
+                                                          column_count * column_width,
+                                                          y,
+                                                          rect_width - m_padding.left - column_count * column_width,
+                                                          row_height,
+                                                          &bg, VTE_DRAW_OPAQUE);
+                        }
+                }
+
                 i = j = 0;
                 /* Walk the line.
                  * Locate runs of identical bg colors within a row, and paint each run as a single rectangle. */
                 do {
                         /* Get the first cell's contents. */
-                        cell = row_data ? _vte_row_data_get (row_data, i) : nullptr;
+                        cell = row_data ? _vte_row_data_get (row_data, bidirow->vis2log(i)) : nullptr;
                         /* Find the colors for this cell. */
-                        selected = cell_is_selected(i, row);
+                        selected = cell_is_selected_vis(i, row);
                         determine_colors(cell, selected, &fore, &back, &deco);
+                        rtl = bidirow->vis_is_rtl(i);
 
                         while (++j < column_count) {
                                 /* Retrieve the next cell. */
-                                cell = row_data ? _vte_row_data_get (row_data, j) : nullptr;
+                                cell = row_data ? _vte_row_data_get (row_data, bidirow->vis2log(j)) : nullptr;
                                 /* Resolve attributes to colors where possible and
                                  * compare visual attributes to the first character
                                  * in this chunk. */
-                                selected = cell_is_selected(j, row);
+                                selected = cell_is_selected_vis(j, row);
                                 determine_colors(cell, selected, &nfore, &nback, &ndeco);
-                                if (nback != back) {
+                                nrtl = bidirow->vis_is_rtl(j);
+                                if (nback != back || (_vte_debug_on (VTE_DEBUG_BIDI) && nrtl != rtl)) {
                                         break;
                                 }
                         }
@@ -8851,6 +9305,45 @@ Terminal::draw_rows(VteScreen *screen_,
                                                           row_height,
                                                           &bg, VTE_DRAW_OPAQUE);
                         }
+
+                        _VTE_DEBUG_IF (VTE_DEBUG_BIDI) {
+                                /* Debug: Highlight RTL letters and RTL rows with a slightly different background. */
+                                vte::color::rgb bg;
+                                rgb_from_index<8, 8, 8>(back, bg);
+                                /* Go halfway towards #C0C0C0. */
+                                bg.red   = (bg.red   + 0xC000) / 2;
+                                bg.green = (bg.green + 0xC000) / 2;
+                                bg.blue  = (bg.blue  + 0xC000) / 2;
+                                int y1 = y + round(row_height / 8.);
+                                int y2 = y + row_height - round(row_height / 8.);
+                                /* Paint the top and bottom eighth of the cell with this more gray background
+                                 * if the paragraph has a resolved RTL base direction. */
+                                if (bidirow->base_is_rtl()) {
+                                        _vte_draw_fill_rectangle (m_draw,
+                                                                  i * column_width,
+                                                                  y,
+                                                                  (j - i) * column_width,
+                                                                  y1 - y,
+                                                                  &bg, VTE_DRAW_OPAQUE);
+                                        _vte_draw_fill_rectangle (m_draw,
+                                                                  i * column_width,
+                                                                  y2,
+                                                                  (j - i) * column_width,
+                                                                  y + row_height - y2,
+                                                                  &bg, VTE_DRAW_OPAQUE);
+                                }
+                                /* Paint the middle three quarters of the cell with this more gray background
+                                 * if the current character has a resolved RTL direction. */
+                                if (rtl) {
+                                        _vte_draw_fill_rectangle (m_draw,
+                                                                  i * column_width,
+                                                                  y1,
+                                                                  (j - i) * column_width,
+                                                                  y2 - y1,
+                                                                  &bg, VTE_DRAW_OPAQUE);
+                                }
+                        }
+
                         /* We'll need to continue at the first cell which didn't
                          * match the first one in this set. */
                         i = j;
@@ -8858,24 +9351,41 @@ Terminal::draw_rows(VteScreen *screen_,
         }
 
 
-        /* Render the text. */
-        for (row = start_row, y = start_y; row < end_row; row++, y += row_height) {
-                row_data = find_row_data(row);
-                if (row_data == NULL) {
-                        /* Skip row. */
-                        continue;
-                }
+        /* Render the text.
+         * The rect contains the area of the row (enlarged a bit at the top and bottom
+         * to allow the text to overdraw a bit), and is moved row-wise in the loop.
+         */
+        rect = cairo_rectangle_int_t{-m_padding.left,
+                                     start_y - cell_overflow_top(),
+                                     rect_width,
+                                     row_height + cell_overflow_top() + cell_overflow_bottom()};
 
-                /* Walk the line.
+        for (row = start_row, y = start_y;
+             row < end_row;
+             row++, y += row_height, rect.y += row_height) {
+                /* Check whether we need to draw this row at all */
+                if (cairo_region_contains_rectangle(region, &rect) == CAIRO_REGION_OVERLAP_OUT)
+                        continue;
+
+                row_data = find_row_data(row);
+                if (row_data == NULL)
+                        continue; /* Skip row. */
+
+                /* Ensure that drawing is restricted to the cell (plus the overdraw area) */
+                _vte_draw_autoclip_t clipper{m_draw, &rect};
+
+                bidirow = m_ringview.get_bidirow(row);
+
+                /* Walk the line in logical order.
                  * Locate runs of identical attributes within a row, and draw each run using a single draw_cells() call. */
                 item_count = 0;
-                for (col = 0; col < column_count; ) {
+                // FIXME No need for the "< column_count" safety cap once bug 135 is addressed.
+                for (lcol = 0; lcol < row_data->len && lcol < column_count; ) {
+                        vcol = bidirow->log2vis(lcol);
+
                         /* Get the character cell's contents. */
-                        cell = _vte_row_data_get (row_data, col);
-                        if (cell == NULL) {
-                                /* There'll be no more real cells in this row. */
-                                break;
-                        }
+                        cell = _vte_row_data_get (row_data, lcol);
+                        g_assert(cell != nullptr);
 
                         nhyperlink = (m_allow_hyperlink && cell->attr.hyperlink_idx != 0);
                         if (cell->c == 0 ||
@@ -8887,17 +9397,17 @@ Terminal::draw_rows(VteScreen *screen_,
                             cell->attr.fragment() ||
                             cell->attr.invisible()) {
                                 /* Skip empty or fragment cell. */
-                                col++;
+                                lcol++;
                                 continue;
                         }
 
                         /* Find the colors for this cell. */
                         nattr = cell->attr.attr;
-                        selected = cell_is_selected(col, row);
+                        selected = cell_is_selected_log(lcol, row);
                         determine_colors(cell, selected, &nfore, &nback, &ndeco);
 
                         nhilite = (nhyperlink && cell->attr.hyperlink_idx == m_hyperlink_hover_idx) ||
-                                  (!nhyperlink && m_match != nullptr && m_match_span.contains(row, col));
+                                  (!nhyperlink && m_match != nullptr && m_match_span.contains(row, lcol));
 
                         /* See if it no longer fits the run. */
                         if (item_count > 0 &&
@@ -8924,16 +9434,17 @@ Terminal::draw_rows(VteScreen *screen_,
 
                         /* Combine with subsequent spacing marks. */
                         vteunistr c = cell->c;
-                        j = col + cell->attr.columns();
-                        if (G_UNLIKELY (col == 0 && g_unichar_ismark (_vte_unistr_get_base (cell->c)))) {
+                        j = lcol + cell->attr.columns();
+                        if (G_UNLIKELY (lcol == 0 && g_unichar_ismark (_vte_unistr_get_base (cell->c)))) {
                                 /* A rare special case: the first cell contains a spacing mark.
                                  * Place on top of a NBSP, along with additional spacing marks if any,
                                  * and display beginning at offscreen column -1.
                                  * Additional spacing marks, if any, will be combined by the loop below. */
                                 c = _vte_unistr_append_unistr (0x00A0, cell->c);
-                                col = -1;
+                                lcol = -1;
                         }
-                        while (j < m_column_count) {
+                        // FIXME No need for the "< column_count" safety cap once bug 135 is addressed.
+                        while (j < row_data->len && j < column_count) {
                                 /* Combine with subsequent spacing marks. */
                                 cell = _vte_row_data_get (row_data, j);
                                 if (cell && !cell->attr.fragment() && g_unichar_ismark (_vte_unistr_get_base (cell->c))) {
@@ -8952,14 +9463,16 @@ Terminal::draw_rows(VteScreen *screen_,
                         hilite = nhilite;
 
                         g_assert_cmpint (item_count, <, column_count);
-                        items[item_count].c = c;
-                        items[item_count].columns = j - col;
-                        items[item_count].x = col * column_width;
+                        items[item_count].c = bidirow->vis_get_shaped_char(vcol, c);
+                        items[item_count].columns = j - lcol;
+                        items[item_count].x = (vcol - (bidirow->vis_is_rtl(vcol) ? items[item_count].columns - 1 : 0)) * column_width;
                         items[item_count].y = y;
+                        items[item_count].mirror = bidirow->vis_is_rtl(vcol);
+                        items[item_count].box_mirror = !!(row_data->attr.bidi_flags & VTE_BIDI_FLAG_BOX_MIRROR);
                         item_count++;
 
-                        g_assert_cmpint (j, >, col);
-                        col = j;
+                        g_assert_cmpint (j, >, lcol);
+                        lcol = j;
                 }
 
                 /* Draw the last run of cells in the row. */
@@ -8974,80 +9487,11 @@ Terminal::draw_rows(VteScreen *screen_,
 }
 
 void
-Terminal::expand_rectangle(cairo_rectangle_int_t& rect) const
-{
-	/* increase the paint by one pixel on all sides to force the
-	 * inclusion of neighbouring cells */
-        vte::grid::row_t row = pixel_to_row(MAX(0, rect.y - 1));
-        /* Both the value given by MIN() and row_stop are exclusive.
-         * _vte_terminal_pixel_to_row expects an actual value corresponding
-         * to the bottom visible pixel, hence the - 1 + 1 magic. */
-        vte::grid::row_t row_stop = pixel_to_row(MIN(rect.height + rect.y + 1, m_view_usable_extents.height()) - 1) + 1;
-        if (row_stop <= row)
-                return;
-
-        vte::grid::column_t col = MAX(0, (rect.x - 1) / m_cell_width);
-        vte::grid::column_t col_stop = MIN(howmany(rect.width + rect.x + 1, m_cell_width), m_column_count);
-        if (col_stop <= col)
-                return;
-
-        cairo_rectangle_int_t old_rect = rect;
-        rect.x = col * m_cell_width;
-        rect.width = (col_stop - col) * m_cell_width;
-        rect.y = row_to_pixel(row);
-        rect.height = (row_stop - row) * m_cell_height;
-
-        _vte_debug_print (VTE_DEBUG_UPDATES,
-                          "expand_rectangle"
-                          "	(%d,%d)x(%d,%d) pixels,"
-                          " (%ld,%ld)x(%ld,%ld) cells"
-                          " [(%d,%d)x(%d,%d) pixels]\n",
-                          old_rect.x, old_rect.y, old_rect.width, old_rect.height,
-                          col, row, col_stop - col, row_stop - row,
-                          rect.x, rect.y, rect.width, rect.height);
-}
-
-void
-Terminal::paint_area(GdkRectangle const* area)
-{
-        vte::grid::row_t row, row_stop;
-
-        row = pixel_to_row(MAX(0, area->y));
-        /* Both the value given by MIN() and row_stop are exclusive.
-         * _vte_terminal_pixel_to_row expects an actual value corresponding
-         * to the bottom visible pixel, hence the - 1 + 1 magic. */
-        row_stop = pixel_to_row(MIN(area->height + area->y,
-                                    get_allocated_height() - m_padding.top - m_padding.bottom) - 1) + 1;
-	if (row_stop <= row) {
-		return;
-	}
-	_vte_debug_print (VTE_DEBUG_UPDATES,
-			"paint_area"
-			"	(%d,%d)x(%d,%d) pixels,"
-			" (%ld,%ld)x(%ld,%ld) cells"
-			" [(%ld,%ld)x(%ld,%ld) pixels]\n",
-			area->x, area->y, area->width, area->height,
-                        0L, row, m_column_count, row_stop - row,
-                        0L,
-			row * m_cell_height,
-                        m_column_count * m_cell_width,
-			(row_stop - row) * m_cell_height);
-
-	/* Now we're ready to draw the text.  Iterate over the rows we
-	 * need to draw. */
-	draw_rows(m_screen,
-			      row, row_stop,
-			      row_to_pixel(row),
-			      m_cell_width,
-			      m_cell_height);
-}
-
-void
 Terminal::paint_cursor()
 {
 	struct _vte_draw_text_request item;
         vte::grid::row_t drow;
-        vte::grid::column_t col;
+        vte::grid::column_t lcol, vcol;
         int width, height, cursor_width;
         guint style = 0;
         guint fore, back, deco;
@@ -9068,36 +9512,43 @@ Terminal::paint_cursor()
 	if (focus && !blink)
 		return;
 
-        col = m_screen->cursor.col;
+        lcol = m_screen->cursor.col;
         drow = m_screen->cursor.row;
 	width = m_cell_width;
 	height = m_cell_height;
 
-        /* Show a tiny bit of an outline rectangle cursor just under the last displayed row,
-         * hence the +1. The cursor can't be offscreen in the other direction vertically. */
-        if (drow > last_displayed_row() + 1)
+        if (!cursor_is_onscreen())
                 return;
-	if (CLAMP(col, 0, m_column_count - 1) != col)
+        if (CLAMP(lcol, 0, m_column_count - 1) != lcol)
 		return;
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
 
         /* Find the first cell of the character "under" the cursor.
          * This is for CJK.  For TAB, paint the cursor where it really is. */
-	auto cell = find_charcell(col, drow);
-        while (cell != NULL && cell->attr.fragment() && cell->c != '\t' && col > 0) {
-		col--;
-		cell = find_charcell(col, drow);
+        VteRowData const *row_data = find_row_data(drow);
+        vte::base::BidiRow const *bidirow = m_ringview.get_bidirow(drow);
+
+        auto cell = find_charcell(lcol, drow);
+        while (cell != NULL && cell->attr.fragment() && cell->c != '\t' && lcol > 0) {
+                lcol--;
+                cell = find_charcell(lcol, drow);
 	}
 
 	/* Draw the cursor. */
-	item.c = (cell && cell->c) ? cell->c : ' ';
+        vcol = bidirow->log2vis(lcol);
+        item.c = (cell && cell->c) ? bidirow->vis_get_shaped_char(vcol, cell->c) : ' ';
 	item.columns = item.c == '\t' ? 1 : cell ? cell->attr.columns() : 1;
-	item.x = col * width;
+        item.x = (vcol - ((cell && bidirow->vis_is_rtl(vcol)) ? cell->attr.columns() - 1 : 0)) * width;
 	item.y = row_to_pixel(drow);
+        item.mirror = bidirow->vis_is_rtl(vcol);
+        item.box_mirror = (row_data && (row_data->attr.bidi_flags & VTE_BIDI_FLAG_BOX_MIRROR));
 	if (cell && cell->c != 0) {
 		style = _vte_draw_get_style(cell->attr.bold(), cell->attr.italic());
 	}
 
-	selected = cell_is_selected(col, drow);
+        selected = cell_is_selected_log(lcol, drow);
         determine_cursor_colors(cell, selected, &fore, &back, &deco);
         rgb_from_index<8, 8, 8>(back, bg);
 
@@ -9119,9 +9570,23 @@ Terminal::paint_cursor()
                         stem_width = (int) (((float) (m_char_ascent + m_char_descent)) * m_cursor_aspect_ratio + 0.5);
                         stem_width = CLAMP (stem_width, VTE_LINE_WIDTH, m_cell_width);
 
+                        /* The I-beam goes to the right edge of the cell if its character has RTL resolved direction. */
+                        if (bidirow->vis_is_rtl(vcol))
+                                x += item.columns * m_cell_width - stem_width;
+
                         _vte_draw_fill_rectangle(m_draw,
                                                  x, y + m_char_padding.top, stem_width, m_char_ascent + m_char_descent,
                                                  &bg, VTE_DRAW_OPAQUE);
+
+                        /* Show the direction of the current character if the paragraph contains a mixture
+                         * of directions.
+                         * FIXME Do this for the other cursor shapes, too. Need to find a good visual design. */
+                        if (focus && bidirow->has_foreign())
+                                _vte_draw_fill_rectangle(m_draw,
+                                                         bidirow->vis_is_rtl(vcol) ? x - stem_width : x + stem_width,
+                                                         y + m_char_padding.top,
+                                                         stem_width, stem_width,
+                                                         &bg, VTE_DRAW_OPAQUE);
 			break;
                 }
 
@@ -9204,12 +9669,22 @@ Terminal::paint_cursor()
 void
 Terminal::paint_im_preedit_string()
 {
-	int col, columns;
+        int vcol, columns;
+        long row;
 	long width, height;
 	int i, len;
 
 	if (m_im_preedit.empty())
 		return;
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
+        /* Get the row's BiDi information. */
+        row = m_screen->cursor.row;
+        if (row < first_displayed_row() || row > last_displayed_row())
+                return;
+        vte::base::BidiRow const *bidirow = m_ringview.get_bidirow(row);
 
 	/* Keep local copies of rendering information. */
 	width = m_cell_width;
@@ -9221,9 +9696,9 @@ Terminal::paint_im_preedit_string()
 
 	/* If the pre-edit string won't fit on the screen if we start
 	 * drawing it at the cursor's position, move it left. */
-        col = m_screen->cursor.col;
-	if (col + columns > m_column_count) {
-		col = MAX(0, m_column_count - columns);
+        vcol = bidirow->log2vis(m_screen->cursor.col);
+        if (vcol + columns > m_column_count) {
+                vcol = MAX(0, m_column_count - columns);
 	}
 
 	/* Draw the preedit string, boxed. */
@@ -9232,19 +9707,19 @@ Terminal::paint_im_preedit_string()
 		const char *preedit = m_im_preedit.c_str();
 		int preedit_cursor;
 
-		items = g_new(struct _vte_draw_text_request, len);
+                items = g_new0(struct _vte_draw_text_request, len);
 		for (i = columns = 0; i < len; i++) {
 			items[i].c = g_utf8_get_char(preedit);
                         items[i].columns = _vte_unichar_width(items[i].c,
                                                               m_utf8_ambiguous_width);
-			items[i].x = (col + columns) * width;
+                        items[i].x = (vcol + columns) * width;
 			items[i].y = row_to_pixel(m_screen->cursor.row);
 			columns += items[i].columns;
 			preedit = g_utf8_next_char(preedit);
 		}
                 if (G_LIKELY(m_clear_background)) {
                         _vte_draw_clear(m_draw,
-                                        col * width,
+                                        vcol * width,
                                         row_to_pixel(m_screen->cursor.row),
                                         width * columns,
                                         height,
@@ -9322,36 +9797,6 @@ Terminal::widget_draw(cairo_t *cr)
         /* Transform to view coordinates */
         cairo_region_translate(region, -m_padding.left, -m_padding.top);
 
-        cairo_rectangle_int_t *rectangles;
-        int n, n_rectangles;
-        n_rectangles = cairo_region_num_rectangles (region);
-        rectangles = g_new(cairo_rectangle_int_t, n_rectangles);
-        for (n = 0; n < n_rectangles; n++) {
-                cairo_region_get_rectangle (region, n, &rectangles[n]);
-        }
-
-        /* don't bother to enlarge an invalidate all */
-        if (!(n_rectangles == 1
-              && rectangles[0].width == allocated_width
-              && rectangles[0].height == allocated_height)) {
-                cairo_region_t *rr = cairo_region_create ();
-                /* Expand the rectangles so that they cover whole cells,
-                 * to avoid overlapping XY bands.
-                 */
-                for (n = 0; n < n_rectangles; n++) {
-                        expand_rectangle(rectangles[n]);
-                        cairo_region_union_rectangle(rr, &rectangles[n]);
-                }
-                g_free(rectangles);
-
-                n_rectangles = cairo_region_num_rectangles (rr);
-                rectangles = g_new (cairo_rectangle_int_t, n_rectangles);
-                for (n = 0; n < n_rectangles; n++) {
-                        cairo_region_get_rectangle(rr, n, &rectangles[n]);
-                }
-                cairo_region_destroy(rr);
-        }
-
         /* Whether blinking text should be visible now */
         m_text_blink_state = true;
         text_blink_enabled_now = m_text_blink_mode & (m_has_focus ? VTE_TEXT_BLINK_FOCUSED : VTE_TEXT_BLINK_UNFOCUSED);
@@ -9364,29 +9809,23 @@ Terminal::widget_draw(cairo_t *cr)
         m_text_to_blink = false;
 
         /* and now paint them */
-        for (n = 0; n < n_rectangles; n++) {
-                /* paint_area() paints more than asked to (entire rows). Without an individual
-                 * cropping rectangle around each invocation we might end up with text getting
-                 * overstriked with itself, thus appearing bolder. See vte#4.
-                 * TODO: refactor so that paint_area() is called at most once for each row, see vte#56. */
-                cairo_save(cr);
-                cairo_rectangle(cr, rectangles[n].x, rectangles[n].y, rectangles[n].width, rectangles[n].height);
-                cairo_clip(cr);
-
-                paint_area(&rectangles[n]);
-
-                cairo_restore(cr);
-        }
-        g_free (rectangles);
+        auto const first_row = first_displayed_row();
+        draw_rows(m_screen,
+                  region,
+                  first_row,
+                  last_displayed_row() + 1,
+                  row_to_pixel(first_row),
+                  m_cell_width,
+                  m_cell_height);
 
 	paint_im_preedit_string();
 
         cairo_restore(cr);
 
-        /* Re-clip, allowing 1 more pixel row for the outline cursor. */
+        /* Re-clip, allowing VTE_LINE_WIDTH more pixel rows for the outline cursor. */
         /* TODOegmont: It's really ugly to do it here. */
         cairo_save(cr);
-        extra_area_for_cursor = (decscusr_cursor_shape() == VTE_CURSOR_SHAPE_BLOCK && !m_has_focus) ? 1 : 0;
+        extra_area_for_cursor = (decscusr_cursor_shape() == VTE_CURSOR_SHAPE_BLOCK && !m_has_focus) ? VTE_LINE_WIDTH : 0;
         cairo_rectangle(cr, 0, m_padding.top - extra_area_for_cursor, allocated_width, allocated_height - m_padding.top - m_padding.bottom + 2 * extra_area_for_cursor);
         cairo_clip(cr);
 
@@ -9465,6 +9904,9 @@ Terminal::widget_scroll(GdkEventScroll *event)
 	gdouble v;
 	gint cnt, i;
 	int button;
+
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
 
         GdkEvent *base_event = reinterpret_cast<GdkEvent*>(event);
         auto rowcol = confined_grid_coords_from_event(base_event);
@@ -9574,6 +10016,42 @@ Terminal::set_text_blink_mode(VteTextBlinkMode setting)
 
         m_text_blink_mode = setting;
         invalidate_all();
+
+        return true;
+}
+
+bool
+Terminal::set_enable_bidi(bool setting)
+{
+        if (setting == m_enable_bidi)
+                return false;
+
+        m_enable_bidi = setting;
+        m_ringview.invalidate();
+        invalidate_all();
+
+        /* Chances are that we can free up some BiDi/shaping buffers that we
+         * won't need for a while. */
+        if (!setting)
+                m_ringview.pause();
+
+        return true;
+}
+
+bool
+Terminal::set_enable_shaping(bool setting)
+{
+        if (setting == m_enable_shaping)
+                return false;
+
+        m_enable_shaping = setting;
+        m_ringview.invalidate();
+        invalidate_all();
+
+        /* Chances are that we can free up some BiDi/shaping buffers that we
+         * won't need for a while. */
+        if (!setting)
+                m_ringview.pause();
 
         return true;
 }
@@ -9980,6 +10458,8 @@ Terminal::reset(bool clear_tabstops,
         /* Reset the saved cursor. */
         save_cursor(&m_normal_screen);
         save_cursor(&m_alternate_screen);
+        /* BiDi */
+        m_bidi_rtl = FALSE;
 	/* Cause everything to be redrawn (or cleared). */
 	invalidate_all();
 
