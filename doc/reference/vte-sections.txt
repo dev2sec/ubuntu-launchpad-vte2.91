@@ -81,8 +81,7 @@ vte_get_user_shell
 vte_get_features
 
 <SUBSECTION>
-VteTerminalSpawnAsyncCallback
-vte_terminal_spawn_async
+vte_terminal_spawn_sync
 vte_terminal_get_pty
 vte_terminal_set_pty
 vte_terminal_pty_new_sync
@@ -125,7 +124,6 @@ vte_terminal_match_add_gregex
 vte_terminal_search_get_gregex
 vte_terminal_search_set_gregex
 vte_terminal_event_check_gregex_simple
-vte_terminal_spawn_sync
 
 <SUBSECTION Private>
 VteCharAttributes
@@ -163,10 +161,6 @@ vte_pty_set_size
 vte_pty_get_size
 vte_pty_set_term
 vte_pty_set_utf8
-
-<SUBSECTION>
-vte_pty_spawn_async
-vte_pty_spawn_finish
 
 <SUBSECTION Standard>
 vte_pty_flags_get_type

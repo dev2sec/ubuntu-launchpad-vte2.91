@@ -1660,7 +1660,7 @@ static void
 vte_sequence_handler_next_line (VteTerminalPrivate *that, GValueArray *params)
 {
         that->set_cursor_column(0);
-        that->cursor_down(true);
+	that->cursor_down();
 }
 
 /* No-op. */
@@ -1817,7 +1817,7 @@ vte_sequence_handler_line_feed (VteTerminalPrivate *that, GValueArray *params)
 {
         that->ensure_cursor_is_onscreen();
 
-        that->cursor_down(true);
+	that->cursor_down();
 }
 
 /* Cursor up 1 line, with scrolling. */
@@ -2447,12 +2447,6 @@ VteTerminalPrivate::set_current_file_uri_changed(char* uri /* adopted */)
 {
         g_free(m_current_file_uri_changed);
         m_current_file_uri_changed = uri;
-}
-
-static void
-vte_sequence_handler_set_current_hyperlink (VteTerminalPrivate *that, GValueArray *params)
-{
-        /* Accept but ignore to prepare for the forthcoming hyperlink feature (bug #779734) */
 }
 
 /* Restrict the scrolling region. */

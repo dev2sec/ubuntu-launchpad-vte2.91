@@ -22,7 +22,6 @@
 
 #include "vtedefines.hh"
 #include "vtetypes.hh"
-#include "reaper.hh"
 #include "ring.h"
 #include "vteconv.h"
 #include "buffer.h"
@@ -287,7 +286,7 @@ public:
         guint m_pty_output_source;
         gboolean m_pty_input_active;
         GPid m_pty_pid;	                /* pid of child process */
-        VteReaper *m_reaper;
+        guint m_child_watch_source;
 
 	/* Input data queues. */
         const char *m_encoding;            /* the pty's encoding */
@@ -558,7 +557,7 @@ public:
         void cleanup_fragments(long start,
                                long end);
 
-        void cursor_down(bool explicit_sequence);
+        void cursor_down();
         void drop_scrollback();
 
         void restore_cursor(VteScreen *screen__);
@@ -774,21 +773,6 @@ public:
                         GPid *child_pid /* out */,
                         GCancellable *cancellable,
                         GError **error);
-#if 0
-        void spawn_async(VtePtyFlags pty_flags,
-                         const char *working_directory,
-                         char **argv,
-                         char **envv,
-                         GSpawnFlags spawn_flags_,
-                         GSpawnChildSetupFunc child_setup,
-                         gpointer child_setup_data,
-                         GDestroyNotify child_setup_data_destroy,
-                         GCancellable *cancellable,
-                         GAsyncReadyCallback callback,
-                         gpointer user_data);
-        bool spawn_finish(GAsyncResult *result,
-                          GPid *child_pid /* out */);
-#endif
 
         void reset(bool clear_tabstops,
                    bool clear_history,

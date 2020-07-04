@@ -1,4 +1,3 @@
-bindings/vala/app.ui
-bindings/vala/search-popover.ui
+src/app.ui
+src/search-popover.ui
 src/vteapp.c
-src/vtespawn.cc
