@@ -1,3 +1,142 @@
+commit 7241be371998976baa5b0fadbbb4ce32c7168289
+Author: Christian Persch <chpe@gnome.org>
+Date:   Mon Oct 13 20:01:23 2014 +0200
+
+    Revert "Post branch version bump"
+    
+    This reverts commit 9994c8a68fd47facdcdb2bed4b4f8cc7adf6cb10.
+
+ configure.ac | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit fc444ac4234212fe4cdeb9a5feee322939f47c27
+Author: Daniel Korostil <ted.korostiled@gmail.com>
+Date:   Tue Oct 7 01:43:19 2014 +0300
+
+    Updated Ukrainian translation
+
+ po/uk.po | 95 ++++++++++++++++++++++++++++++++++++++--------------------------
+ 1 file changed, 57 insertions(+), 38 deletions(-)
+
+commit 9994c8a68fd47facdcdb2bed4b4f8cc7adf6cb10
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun Sep 21 13:43:54 2014 +0200
+
+    Post branch version bump
+
+ configure.ac | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit ff1a7eea6d4b8ee7fe7e9f65a04432d73bcfaff2
+Author: Milo Casagrande <milo@ubuntu.com>
+Date:   Sun Oct 5 11:25:45 2014 +0000
+
+    Updated Italian translation
+
+ po/it.po | 85 ++++++++++++++++++++++++++++++++++++++++------------------------
+ 1 file changed, 53 insertions(+), 32 deletions(-)
+
+commit 54aded63551be4d03348f7ab64532a3eba02d999
+Author: GNOME Translation Robot <gnome-sysadmin@gnome.org>
+Date:   Tue Sep 23 14:44:42 2014 +0000
+
+    Added Scottish Gaelic translation
+
+ po/LINGUAS |   1 +
+ po/gd.po   | 102 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 103 insertions(+)
+
+commit 9ab55c925b7dfb49c033fb19cdef8c67febc5a4e
+Author: Iris Gou <gouyingqiyanxuan321@gmail.com>
+Date:   Tue Sep 23 11:47:11 2014 +0800
+
+    update zh_CN translation
+
+ po/zh_CN.po | 83 ++++++++++++++++++++++++++++++++++++++-----------------------
+ 1 file changed, 52 insertions(+), 31 deletions(-)
+
+commit 8bac81a6e22fd2a8ba5cf64d4c448103bbc266e1
+Author: A S Alam <aalam@users.sf.net>
+Date:   Sun Sep 21 09:01:07 2014 -0500
+
+    update Punjabi Translation -for 3.14 release
+
+ po/pa.po | 93 ++++++++++++++++++++++++++++++++++++----------------------------
+ 1 file changed, 53 insertions(+), 40 deletions(-)
+
+commit cde9a09cfa327bfcece8d539364c03c6c914fa17
+Author: Ask H. Larsen <asklarsen@gmail.com>
+Date:   Sat Sep 20 17:24:47 2014 +0200
+
+    Updated Danish translation
+
+ po/da.po | 75 ++++++++++++++++++++++++++++++++++++++++------------------------
+ 1 file changed, 47 insertions(+), 28 deletions(-)
+
+commit 7d5857e7115d42cc093f011b8bea42c6da016a3c
+Author: Мирослав Николић <miroslavnikolic@rocketmail.com>
+Date:   Wed Sep 17 21:38:51 2014 +0200
+
+    Updated Serbian translation
+
+ po/sr.po       | 90 +++++++++++++++++++++++++++++++++++-----------------------
+ po/sr@latin.po | 90 +++++++++++++++++++++++++++++++++++-----------------------
+ 2 files changed, 108 insertions(+), 72 deletions(-)
+
+commit f398086446f3bacc3cf878fc4e67fa2641729adb
+Author: Mattias Eriksson <snaggen@gmail.com>
+Date:   Tue Sep 16 19:05:49 2014 +0000
+
+    Updated Swedish translation
+
+ po/sv.po | 112 +++++++++++++++++++++++++++++++++++++++++++--------------------
+ 1 file changed, 77 insertions(+), 35 deletions(-)
+
+commit 5abcd4eeb611abbc3b77a837d3807d92262fbabe
+Author: Dušan Kazik <prescott66@gmail.com>
+Date:   Mon Sep 15 19:38:06 2014 +0000
+
+    Updated Slovak translation
+
+ po/sk.po | 88 +++++++++++++++++++++++++++++++++++++++++-----------------------
+ 1 file changed, 56 insertions(+), 32 deletions(-)
+
+commit 45deae03e8d0d53de82de14fbe189930d7133592
+Author: Jasper Lievisse Adriaanse <jasper@humppa.nl>
+Date:   Mon Sep 15 09:01:47 2014 +0200
+
+    Prevent redefinition of VteCharAttributes as that breaks GCC 4.2
+
+ src/vteterminal.h | 1 -
+ 1 file changed, 1 deletion(-)
+
+commit 1ee62000486bd146179555ea9645a210e30720f5
+Author: Matej Urbančič <mateju@svn.gnome.org>
+Date:   Sun Sep 14 21:13:55 2014 +0200
+
+    Updated Slovenian translation
+
+ po/sl.po | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit d233f03602777d8d68c8b587eeb7dc93aa791925
+Author: Matej Urbančič <mateju@svn.gnome.org>
+Date:   Sun Sep 14 21:12:43 2014 +0200
+
+    Added Slovenian translation
+
+ po/sl.po | 107 +++++++++++++++++++++++++++++++--------------------------------
+ 1 file changed, 52 insertions(+), 55 deletions(-)
+
+commit 43e082c61fabffe3bea9b7f6662d677b01a74dd4
+Author: Christian Persch <chpe@gnome.org>
+Date:   Sun Sep 14 10:20:20 2014 +0200
+
+    Post release version bump
+
+ configure.ac | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
 commit bc0fe14b8a470a717eb2e44ef110153327abd272
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Sep 14 09:55:49 2014 +0200
