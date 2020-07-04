@@ -1,0 +1,2 @@
+  * Revert the changes to revert-pcre2.patch in the previous SRU since they
+    introduced API incompatibilies which aren't OK in an SRU (LP: #1780501).
