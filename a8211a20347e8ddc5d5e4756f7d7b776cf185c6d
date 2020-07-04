@@ -1,0 +1,6 @@
+  * Team upload
+  * New upstream stable release
+    - vte.csh: Fix behavior if VTE_VERSION is undefined
+    - Fix g-i bindings for VtePty
+    - Fix a regression for terminals that have no pty, for example in
+      qemu (LP: #1868116)
