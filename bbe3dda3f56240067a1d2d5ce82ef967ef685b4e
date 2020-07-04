@@ -1,0 +1,7 @@
+  * Merge from Debian unstable.  Remaining changes (LP: 1557947)
+  * debian/control:
+    - Depend on libgnutls-dev instead of obsolete libgnutls28-dev
+  * debian/patches/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+    - Keep as it is require for the Ubuntu theming
+  * debian/patches/91_keep_fds.patch:
+    - Keep file descriptors open on vte_fork_pty()
