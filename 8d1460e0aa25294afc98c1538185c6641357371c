@@ -1,0 +1,2 @@
+  * Update Vcs fields for migration to https://salsa.debian.org/
+  * Bump debhelper compat to 11
