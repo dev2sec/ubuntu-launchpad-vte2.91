@@ -1,0 +1,6 @@
+  * Sync with Debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Refresh patches
+  * New upstream bugfix release
