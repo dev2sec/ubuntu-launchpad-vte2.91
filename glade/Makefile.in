@@ -91,7 +91,7 @@ am__configure_deps = $(am__aclocal_m4_deps) $(CONFIGURE_DEPENDENCIES) \
 	$(ACLOCAL_M4)
 mkinstalldirs = $(SHELL) $(top_srcdir)/mkinstalldirs
 CONFIG_HEADER = $(top_builddir)/config.h
-CONFIG_CLEAN_FILES = vte.xml.in
+CONFIG_CLEAN_FILES = vte-${VTE_API_VERSION}.xml.in
 CONFIG_CLEAN_VPATH_FILES =
 AM_V_P = $(am__v_P_@AM_V@)
 am__v_P_ = $(am__v_P_@AM_DEFAULT_V@)
@@ -140,7 +140,7 @@ am__uninstall_files_from_dir = { \
          $(am__cd) "$$dir" && rm -f $$files; }; \
   }
 am__installdirs = "$(DESTDIR)$(cataloguedir)"
-DATA = $(catalogue_DATA)
+DATA = $(nodist_catalogue_DATA)
 am__tagged_files = $(HEADERS) $(SOURCES) $(TAGS_FILES) $(LISP)
 DISTFILES = $(DIST_COMMON) $(DIST_SOURCES) $(TEXINFOS) $(EXTRA_DIST)
 ACLOCAL = @ACLOCAL@
@@ -343,8 +343,7 @@ top_builddir = @top_builddir@
 top_srcdir = @top_srcdir@
 NULL = 
 cataloguedir = $(GLADE_CATALOGUE_DIR)
-catalogue_in_files = vte.xml.in.in
-catalogue_DATA = $(catalogue_in_files:.xml.in.in=.xml)
+nodist_catalogue_DATA = vte-$(VTE_API_VERSION).xml
 icons = \
 	hicolor_actions_16x16_widget-vte-terminal.png \
 	hicolor_actions_22x22_widget-vte-terminal.png \
@@ -354,7 +353,6 @@ EXTRA_DIST = \
 	$(icons) \
 	$(NULL)
 
-MAINTAINERCLEANFILES = $(catalogue_DATA)
 all: all-am
 
 .SUFFIXES:
@@ -388,7 +386,7 @@ $(top_srcdir)/configure: @MAINTAINER_MODE_TRUE@ $(am__configure_deps)
 $(ACLOCAL_M4): @MAINTAINER_MODE_TRUE@ $(am__aclocal_m4_deps)
 	cd $(top_builddir) && $(MAKE) $(AM_MAKEFLAGS) am--refresh
 $(am__aclocal_m4_deps):
-vte.xml.in: $(top_builddir)/config.status $(srcdir)/vte.xml.in.in
+vte-${VTE_API_VERSION}.xml.in: $(top_builddir)/config.status $(srcdir)/vte.xml.in.in
 	cd $(top_builddir) && $(SHELL) ./config.status $(subdir)/$@
 
 mostlyclean-libtool:
@@ -396,9 +394,9 @@ mostlyclean-libtool:
 
 clean-libtool:
 	-rm -rf .libs _libs
-install-catalogueDATA: $(catalogue_DATA)
+install-nodist_catalogueDATA: $(nodist_catalogue_DATA)
 	@$(NORMAL_INSTALL)
-	@list='$(catalogue_DATA)'; test -n "$(cataloguedir)" || list=; \
+	@list='$(nodist_catalogue_DATA)'; test -n "$(cataloguedir)" || list=; \
 	if test -n "$$list"; then \
 	  echo " $(MKDIR_P) '$(DESTDIR)$(cataloguedir)'"; \
 	  $(MKDIR_P) "$(DESTDIR)$(cataloguedir)" || exit 1; \
@@ -412,9 +410,9 @@ install-catalogueDATA: $(catalogue_DATA)
 	  $(INSTALL_DATA) $$files "$(DESTDIR)$(cataloguedir)" || exit $$?; \
 	done
 
-uninstall-catalogueDATA:
+uninstall-nodist_catalogueDATA:
 	@$(NORMAL_UNINSTALL)
-	@list='$(catalogue_DATA)'; test -n "$(cataloguedir)" || list=; \
+	@list='$(nodist_catalogue_DATA)'; test -n "$(cataloguedir)" || list=; \
 	files=`for p in $$list; do echo $$p; done | sed -e 's|^.*/||'`; \
 	dir='$(DESTDIR)$(cataloguedir)'; $(am__uninstall_files_from_dir)
 tags TAGS:
@@ -491,7 +489,6 @@ distclean-generic:
 maintainer-clean-generic:
 	@echo "This command is intended for maintainers to use"
 	@echo "it deletes files that may require special tools to rebuild."
-	-test -z "$(MAINTAINERCLEANFILES)" || rm -f $(MAINTAINERCLEANFILES)
 clean: clean-am
 
 clean-am: clean-generic clean-libtool mostlyclean-am
@@ -512,7 +509,7 @@ info: info-am
 
 info-am:
 
-install-data-am: install-catalogueDATA install-data-local
+install-data-am: install-data-local install-nodist_catalogueDATA
 
 install-dvi: install-dvi-am
 
@@ -556,22 +553,23 @@ ps: ps-am
 
 ps-am:
 
-uninstall-am: uninstall-catalogueDATA uninstall-local
+uninstall-am: uninstall-local uninstall-nodist_catalogueDATA
 
 .MAKE: install-am install-strip
 
 .PHONY: all all-am check check-am clean clean-generic clean-libtool \
 	cscopelist-am ctags-am distclean distclean-generic \
 	distclean-libtool distdir dvi dvi-am html html-am info info-am \
-	install install-am install-catalogueDATA install-data \
-	install-data-am install-data-local install-dvi install-dvi-am \
-	install-exec install-exec-am install-html install-html-am \
-	install-info install-info-am install-man install-pdf \
-	install-pdf-am install-ps install-ps-am install-strip \
-	installcheck installcheck-am installdirs maintainer-clean \
-	maintainer-clean-generic mostlyclean mostlyclean-generic \
-	mostlyclean-libtool pdf pdf-am ps ps-am tags-am uninstall \
-	uninstall-am uninstall-catalogueDATA uninstall-local
+	install install-am install-data install-data-am \
+	install-data-local install-dvi install-dvi-am install-exec \
+	install-exec-am install-html install-html-am install-info \
+	install-info-am install-man install-nodist_catalogueDATA \
+	install-pdf install-pdf-am install-ps install-ps-am \
+	install-strip installcheck installcheck-am installdirs \
+	maintainer-clean maintainer-clean-generic mostlyclean \
+	mostlyclean-generic mostlyclean-libtool pdf pdf-am ps ps-am \
+	tags-am uninstall uninstall-am uninstall-local \
+	uninstall-nodist_catalogueDATA
 
 
 install-icons:
