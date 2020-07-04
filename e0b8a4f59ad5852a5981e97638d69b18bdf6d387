@@ -1,0 +1,2 @@
+  * Rename /etc/profile.d/vte.sh → vte-2.91.sh in override_dh_auto_install.
+    This avoids a build failure for binary-arch only builds.
