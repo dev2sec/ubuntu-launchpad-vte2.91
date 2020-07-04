@@ -1,0 +1,5 @@
+  * New upstream release.
+  * Refresh patches.
+  * Update debian/libvte-2.90-9.symbols, add new symbols.
+  * Update Build-Depends and Depends of libvte-2.91-dev as per configure.ac.
+  * Disable GnuTLS support for udeb build.
