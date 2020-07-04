@@ -1,0 +1,2 @@
+  * debian/rules: Fix FTBFS when only building arch:all packages
+  * debian/control.in: Mark the -doc package with Build-Profiles: <!nodoc>
