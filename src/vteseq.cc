@@ -441,8 +441,10 @@ Terminal::switch_screen(VteScreen *new_screen)
 
         /* cursor.row includes insert_delta, adjust accordingly */
         auto cr = m_screen->cursor.row - m_screen->insert_delta;
+        auto cc = m_screen->cursor.col;
         m_screen = new_screen;
         m_screen->cursor.row = cr + m_screen->insert_delta;
+        m_screen->cursor.col = cc;
 
         /* Make sure the ring is large enough */
         ensure_row();
@@ -968,7 +970,7 @@ Terminal::move_cursor_down(vte::grid::row_t rows)
 
         vte::grid::row_t end;
         // FIXMEchpe why not check DEC_ORIGIN here?
-        if (m_scrolling_restricted) {
+        if (m_scrolling_restricted && m_screen->cursor.row <= m_screen->insert_delta + m_scrolling_region.end) {
                 end = m_screen->insert_delta + m_scrolling_region.end;
 	} else {
                 end = m_screen->insert_delta + m_row_count - 1;
@@ -1140,7 +1142,7 @@ Terminal::move_cursor_up(vte::grid::row_t rows)
 
         vte::grid::row_t start;
         //FIXMEchpe why not check DEC_ORIGIN mode here?
-        if (m_scrolling_restricted) {
+        if (m_scrolling_restricted && m_screen->cursor.row >= m_screen->insert_delta + m_scrolling_region.start) {
                 start = m_screen->insert_delta + m_scrolling_region.start;
 	} else {
 		start = m_screen->insert_delta;
@@ -1317,15 +1319,21 @@ Terminal::erase_in_line(vte::parser::Sequence const& seq)
 void
 Terminal::insert_lines(vte::grid::row_t param)
 {
-        vte::grid::row_t end, i;
+        vte::grid::row_t start, end, i;
 
 	/* Find the region we're messing with. */
         auto row = m_screen->cursor.row;
         if (m_scrolling_restricted) {
+                start = m_screen->insert_delta + m_scrolling_region.start;
                 end = m_screen->insert_delta + m_scrolling_region.end;
 	} else {
+                start = m_screen->insert_delta;
                 end = m_screen->insert_delta + m_row_count - 1;
 	}
+
+        /* Don't do anything if the cursor is outside of the scrolling region: DEC STD 070 & bug #199. */
+        if (m_screen->cursor.row < start || m_screen->cursor.row > end)
+                return;
 
 	/* Only allow to insert as many lines as there are between this row
          * and the end of the scrolling region. See bug #676090.
@@ -1359,15 +1367,21 @@ Terminal::insert_lines(vte::grid::row_t param)
 void
 Terminal::delete_lines(vte::grid::row_t param)
 {
-        vte::grid::row_t end, i;
+        vte::grid::row_t start, end, i;
 
 	/* Find the region we're messing with. */
         auto row = m_screen->cursor.row;
         if (m_scrolling_restricted) {
+                start = m_screen->insert_delta + m_scrolling_region.start;
                 end = m_screen->insert_delta + m_scrolling_region.end;
 	} else {
+                start = m_screen->insert_delta;
                 end = m_screen->insert_delta + m_row_count - 1;
 	}
+
+        /* Don't do anything if the cursor is outside of the scrolling region: DEC STD 070 & bug #199. */
+        if (m_screen->cursor.row < start || m_screen->cursor.row > end)
+                return;
 
         /* Set the boundaries to hard wrapped where we're about to tear apart the contents.
          * Need to do it before scrolling up, for the end row to be the desired one. */
@@ -2162,6 +2176,7 @@ Terminal::CUD(vte::parser::Sequence const& seq)
          *   args[0]: 1
          *
          * References: ECMA-48 § 8.3.19
+         *             DEC STD 070 page 5-43
          */
 #if 0
         unsigned int num = 1;
@@ -2260,6 +2275,7 @@ Terminal::CUU(vte::parser::Sequence const& seq)
          *   args[0]: 1
          *
          * References: ECMA-48 § 8.3.22
+         *             DEC STD 070 page 5-41
          */
 #if 0
         unsigned int num = 1;
@@ -5009,6 +5025,7 @@ Terminal::DL(vte::parser::Sequence const& seq)
          *   args[0]: 1
          *
          * References: ECMA-48 § 8.3.32
+         *             DEC STD 070 page 5-148
          *             Terminal-wg/bidi
          */
 #if 0
@@ -6031,6 +6048,7 @@ Terminal::IL(vte::parser::Sequence const& seq)
          * and the SLH and SEE functions.
          *
          * References: ECMA-48 § 8.3.67
+         *             DEC STD 070 page 5-146
          *             Terminal-wg/bidi
          */
 #if 0
@@ -8695,17 +8713,8 @@ Terminal::XTERM_WM(vte::parser::Sequence const& seq)
                 break;
 
         case VTE_XTERM_WM_GET_WINDOW_POSITION: {
-                /* Send window location, in pixels. */
-                /* FIXME: this is not supported on wayland; just hardwire
-                 * it to a fixed return always.
-                 */
-                int x0, y0;
-                gdk_window_get_origin(gtk_widget_get_window(m_widget), &x0, &y0);
-                _vte_debug_print(VTE_DEBUG_EMULATION,
-                                 "Reporting window location (%d,%d).\n", x0, y0);
-
-                reply(seq, VTE_REPLY_XTERM_WM,
-                      {3, x0 + m_padding.left, y0 + m_padding.top});
+                /* Send window location, in pixels. Reply with fixed origin. */
+                reply(seq, VTE_REPLY_XTERM_WM, {3, 0, 0});
                 break;
         }
 
