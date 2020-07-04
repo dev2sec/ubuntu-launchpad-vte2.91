@@ -1,3 +1,32 @@
+commit 9032a81295fa48b088e6e5ceb366ab0676a5b6df
+Author: Daniel Șerbănescu <daniel@serbanescu.dk>
+Date:   Wed Sep 6 17:16:43 2017 +0000
+
+    Update Romanian translation
+
+ po/ro.po | 101 +++++++++++++++++++++++++++++++--------------------------------
+ 1 file changed, 49 insertions(+), 52 deletions(-)
+
+commit bdf5a0ea0370924a494214e9b492ac098e97c579
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Tue Sep 5 23:02:08 2017 +0200
+
+    widget: Fix a crash with hyperlinks if the mouse hasn't entered the widget
+    
+    https://bugzilla.gnome.org/show_bug.cgi?id=787283
+
+ src/vte.cc | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+commit 7f933a505a00864f87b1418f995efaddda29ba70
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Sep 4 20:14:59 2017 +0200
+
+    Post release version bump
+
+ configure.ac | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
 commit f6a7ad5555839e76d643448124cf6a96d7c5ddd6
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 4 20:11:16 2017 +0200
