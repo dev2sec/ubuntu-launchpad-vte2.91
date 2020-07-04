@@ -1,0 +1,3 @@
+  * debian/patches/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+    Replace with new version that does not cause gnome-terminal to
+    miscalculate the terminal size at startup.  (LP: #1528728)
