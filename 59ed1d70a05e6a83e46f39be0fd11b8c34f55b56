@@ -1,0 +1,16 @@
+  [ Marco Trevisan (Treviño) ]
+  * Merge with debian (LP: #1791373). Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #1636666)
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Rebased debian/patches
+    + d/p/revert-pcre2.patch:
+      - Updated to work with Terminal class
+  [ Iain Lane ]
+  * 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch: Add an
+    upstream bug reference.
