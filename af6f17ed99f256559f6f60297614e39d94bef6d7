@@ -1,0 +1,3 @@
+  * Take change from vte3:
+    - debian/patches/91_keep_fds.patch:
+      + Keep file descriptors open on vte_fork_pty()
