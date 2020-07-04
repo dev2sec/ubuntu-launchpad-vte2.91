@@ -1,0 +1,5 @@
+  * Team upload
+  * Don't do the udeb build if we are not building any udebs
+    (Closes: #935788)
+  * Don't build the udeb under the noudeb build-profile
+  * Standards-Version: 4.4.0 (no changes required)
