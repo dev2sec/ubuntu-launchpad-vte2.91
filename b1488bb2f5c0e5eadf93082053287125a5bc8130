@@ -1,0 +1,4 @@
+  * d/p/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch: Add
+    patch taken from upstream bug to add the VteTerminal css rule with a lower
+    priority than the theme, allowing themes to set their own values for
+    properties on the VteTerminal widget.
