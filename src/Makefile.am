@@ -11,6 +11,7 @@ EXTRA_DIST =
 headerdir = $(includedir)/vte-$(VTE_API_VERSION)/vte
 header_HEADERS = \
 	vte.h \
+	vtedeprecated.h \
 	vteenums.h \
 	vteglobals.h \
 	vtemacros.h \
@@ -28,15 +29,6 @@ lib_LTLIBRARIES = libvte-@VTE_API_MAJOR_VERSION@.@VTE_API_MINOR_VERSION@.la
 EXTRA_libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	box_drawing_generate.sh \
 	marshal.list \
-	mkunitables.sh \
-	unitable.CNS11643 \
-	unitable.CP437 \
-	unitable.GB12345 \
-	unitable.GB2312 \
-	unitable.JIS0201 \
-	unitable.JIS0208 \
-	unitable.JIS0212 \
-	unitable.KSX1001 \
 	vteseq-n.gperf \
 	vteseq-n.c \
 	vtetypebuiltins.c.template \
@@ -69,6 +61,7 @@ libvte_@VTE_API_MAJOR_VERSION@_@VTE_API_MINOR_VERSION@_la_SOURCES = \
 	vteconv.h \
 	vtedraw.c \
 	vtedraw.h \
+	vtedeprecated.h \
 	vteenums.h \
 	vteglobals.h \
 	vteint.h \
@@ -133,7 +126,7 @@ MAINTAINERCLEANFILES += $(VTESEQ_BUILTSOURCES)
 EXTRA_DIST += $(VTESEQ_BUILTSOURCES) box_drawing.txt box_drawing_generate.sh iso2022.txt
 CLEANFILES += box_drawing.h marshal.c marshal.h vtetypebuiltins.c vtetypebuiltins.h stamp-vtetypebuiltins.h vteresources.c
 
-box_drawing.h: box_drawing.txt
+box_drawing.h: box_drawing.txt box_drawing_generate.sh
 	$(AM_V_GEN) $(srcdir)/box_drawing_generate.sh < $< > $@
 
 marshal.c: marshal.list
@@ -144,13 +137,13 @@ marshal.h: marshal.list
 
 vtetypebuiltins.h: stamp-vtetypebuiltins.h
 	@true
-stamp-vtetypebuiltins.h: vtetypebuiltins.h.template vteenums.h
+stamp-vtetypebuiltins.h: vtetypebuiltins.h.template vteenums.h vtedeprecated.h
 	$(AM_V_GEN) $(GLIB_MKENUMS) --template $< $(filter %.h,$^) > xgen-vtbh \
 	&& (cmp -s xgen-vtbh vtetypebuiltins.h || cp xgen-vtbh vtetypebuiltins.h ) \
 	&& rm -f xgen-vtbh \
 	&& echo timestamp > $(@F)
 
-vtetypebuiltins.c: vtetypebuiltins.c.template vteenums.h
+vtetypebuiltins.c: vtetypebuiltins.c.template vteenums.h vtedeprecated.h
 	$(AM_V_GEN) $(GLIB_MKENUMS) --template $< $(filter %.h,$^) > xgen-vtbc \
 	&& (cmp -s xgen-vtbc vtetypebuiltins.c || cp xgen-vtbc vtetypebuiltins.c ) \
 	&& rm -f xgen-vtbc
@@ -185,6 +178,7 @@ Vte_@VTE_API_VERSION_U@_gir_SCANNERFLAGS = --c-include "vte/vte.h"
 Vte_@VTE_API_VERSION_U@_gir_FILES = \
 	vte.c \
 	vte.h \
+	vtedeprecated.h \
 	vteenums.h \
 	vteglobals.h \
 	vtemacros.h \
@@ -326,8 +320,8 @@ TEST_SH = \
 	$(NULL)
 EXTRA_DIST += $(TEST_SH)
 
-check_PROGRAMS = dumpkeys iso2022 reflect-text-view reflect-vte mev table xticker vteconv
-TESTS = table vteconv $(TEST_SH)
+check_PROGRAMS = dumpkeys reflect-text-view reflect-vte mev table xticker vteconv vtestream-file
+TESTS = table vteconv vtestream-file $(TEST_SH)
 
 reflect_text_view_CPPFLAGS = -DUSE_TEXT_VIEW $(AM_CPPFLAGS)
 reflect_text_view_CFLAGS = $(VTE_CFLAGS) $(AM_CFLAGS)
@@ -369,33 +363,6 @@ interpret_LDADD = \
 	$(GLIB_LIBS) \
 	$(GOBJECT_LIBS)
 
-iso2022_SOURCES = \
-	buffer.h \
-	caps.c \
-	caps.h \
-	debug.c \
-	debug.h \
-	iso2022.c \
-	iso2022.h \
-	matcher.c \
-	matcher.h \
-	table.c \
-	table.h \
-	vteconv.c \
-	vteconv.h \
-	vtetree.c \
-	vtetree.h
-iso2022_CPPFLAGS = \
-	-DISO2022_MAIN \
-	$(AM_CPPFLAGS)
-iso2022_CFLAGS = \
-	$(GLIB_CFLAGS) \
-	$(GTK_CFLAGS) \
-	$(AM_CFLAGS)
-iso2022_LDADD = \
-	$(GLIB_LIBS) \
-	$(GOBJECT_LIBS)
-
 slowcat_SOURCES = \
 	slowcat.c \
 	$(NULL)
@@ -424,6 +391,23 @@ table_CFLAGS = \
 table_LDADD = \
 	$(GLIB_LIBS) \
 	$(GOBJECT_LIBS)
+
+vtestream_file_SOURCES = \
+	vtestream-base.h \
+	vtestream-file.h \
+	vtestream.c \
+	vtestream.h \
+	vteutils.c \
+	vteutils.h \
+	$(NULL)
+vtestream_file_CPPFLAGS = \
+	-DVTESTREAM_MAIN \
+	$(AM_CPPFLAGS)
+vtestream_file_CFLAGS = \
+	$(VTE_CFLAGS) \
+	$(AM_CFLAGS)
+vtestream_file_LDADD = \
+	$(VTE_LIBS)
 
 vteconv_SOURCES = buffer.h debug.c debug.h vteconv.c vteconv.h
 vteconv_CPPFLAGS = -DVTECONV_MAIN $(AM_CPPFLAGS)

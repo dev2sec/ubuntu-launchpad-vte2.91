@@ -67,6 +67,8 @@
 <ANCHOR id="vte-terminal-get-cjk-ambiguous-width" href="vte/VteTerminal.html#vte-terminal-get-cjk-ambiguous-width">
 <ANCHOR id="vte-terminal-set-encoding" href="vte/VteTerminal.html#vte-terminal-set-encoding">
 <ANCHOR id="vte-terminal-get-encoding" href="vte/VteTerminal.html#vte-terminal-get-encoding">
+<ANCHOR id="vte-terminal-set-word-char-exceptions" href="vte/VteTerminal.html#vte-terminal-set-word-char-exceptions">
+<ANCHOR id="vte-terminal-get-word-char-exceptions" href="vte/VteTerminal.html#vte-terminal-get-word-char-exceptions">
 <ANCHOR id="vte-terminal-write-contents-sync" href="vte/VteTerminal.html#vte-terminal-write-contents-sync">
 <ANCHOR id="vte-terminal-search-find-next" href="vte/VteTerminal.html#vte-terminal-search-find-next">
 <ANCHOR id="vte-terminal-search-find-previous" href="vte/VteTerminal.html#vte-terminal-search-find-previous">
@@ -118,6 +120,7 @@
 <ANCHOR id="VteTerminal--scroll-on-output" href="vte/VteTerminal.html#VteTerminal--scroll-on-output">
 <ANCHOR id="VteTerminal--scrollback-lines" href="vte/VteTerminal.html#VteTerminal--scrollback-lines">
 <ANCHOR id="VteTerminal--window-title" href="vte/VteTerminal.html#VteTerminal--window-title">
+<ANCHOR id="VteTerminal--word-char-exceptions" href="vte/VteTerminal.html#VteTerminal--word-char-exceptions">
 <ANCHOR id="VteTerminal.signal-details" href="vte/VteTerminal.html#VteTerminal.signal-details">
 <ANCHOR id="VteTerminal-bell" href="vte/VteTerminal.html#VteTerminal-bell">
 <ANCHOR id="VteTerminal-char-size-changed" href="vte/VteTerminal.html#VteTerminal-char-size-changed">
