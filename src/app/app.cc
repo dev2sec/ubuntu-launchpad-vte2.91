@@ -23,18 +23,24 @@
 #include <unistd.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <termios.h>
 
 #include <glib.h>
 #include <glib/gprintf.h>
 #include <glib/gi18n.h>
+#include <glib-unix.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <gtk/gtk.h>
 #include <cairo/cairo-gobject.h>
 #include <vte/vte.h>
 #include "vtepcre2.h"
-#include "glib-glue.hh"
 
 #include <algorithm>
+#include <vector>
+
+#include "glib-glue.hh"
+#include "libc-glue.hh"
+#include "refptr.hh"
 
 /* options */
 
@@ -46,6 +52,7 @@ public:
         gboolean bold_is_bright{false};
         gboolean console{false};
         gboolean debug{false};
+        gboolean feed_stdin{false};
         gboolean icon_title{false};
         gboolean keep{false};
         gboolean no_argb_visual{false};
@@ -53,9 +60,11 @@ public:
         gboolean no_bold{false};
         gboolean no_builtin_dingus{false};
         gboolean no_context_menu{false};
+        gboolean no_decorations{false};
         gboolean no_double_buffer{false};
         gboolean no_geometry_hints{false};
         gboolean no_hyperlink{false};
+        gboolean no_pty{false};
         gboolean no_rewrap{false};
         gboolean no_scrollbar{false};
         gboolean no_shaping{false};
@@ -65,6 +74,7 @@ public:
         gboolean require_systemd_scope{false};
         gboolean reverse{false};
         gboolean test_mode{false};
+        gboolean use_theme_colors{false};
         gboolean version{false};
         gboolean whole_window_transparent{false};
         bool bg_color_set{false};
@@ -101,6 +111,7 @@ public:
         VteCursorBlinkMode cursor_blink_mode{VTE_CURSOR_BLINK_SYSTEM};
         VteCursorShape cursor_shape{VTE_CURSOR_SHAPE_BLOCK};
         VteTextBlinkMode text_blink_mode{VTE_TEXT_BLINK_ALWAYS};
+        vte::glib::RefPtr<GtkCssProvider> css{};
 
         ~Options() {
                 g_clear_object(&background_pixbuf);
@@ -116,7 +127,25 @@ public:
                 g_strfreev(environment);
         }
 
+        auto fds()
+        {
+                auto fds = std::vector<int>{};
+                fds.reserve(m_fds.size());
+                for (auto& fd : m_fds)
+                        fds.emplace_back(fd.get());
+
+                return fds;
+        }
+
+        auto map_fds()
+        {
+                return m_map_fds;
+        }
+
 private:
+
+        std::vector<vte::libc::FD> m_fds{};
+        std::vector<int> m_map_fds{};
 
         bool parse_enum(GType type,
                         char const* str,
@@ -173,6 +202,93 @@ private:
 
                 *value = color;
                 *value_set = true;
+                return true;
+        }
+
+        int parse_fd_arg(char const* arg,
+                         char** end_ptr,
+                         GError** error)
+        {
+                errno = 0;
+                char* end = nullptr;
+                auto const v = g_ascii_strtoll(arg, &end, 10);
+                if (errno || end == arg || v < G_MININT || v > G_MAXINT) {
+                        g_set_error (error, G_OPTION_ERROR, G_OPTION_ERROR_BAD_VALUE,
+                                     "Failed to parse \"%s\" as file descriptor number", arg);
+                        return -1;
+                }
+                if (v == -1) {
+                        g_set_error (error, G_OPTION_ERROR, G_OPTION_ERROR_BAD_VALUE,
+                                     "\"%s\" is not a valid file descriptor number", arg);
+                        return -1;
+                }
+
+                if (end_ptr) {
+                        *end_ptr = end;
+                } else if (*end) {
+                        g_set_error (error, G_OPTION_ERROR, G_OPTION_ERROR_BAD_VALUE,
+                                     "Extra characters after number in \"%s\"", arg);
+                        return -1;
+                }
+
+                return int(v);
+        }
+
+        bool parse_fd_arg(char const* str,
+                          GError** error)
+        {
+                char *end = nullptr;
+                auto fd = parse_fd_arg(str, &end, error);
+                if (fd == -1)
+                        return FALSE;
+
+                auto map_to = int{};
+                if (*end == '=' || *end == ':') {
+                        map_to = parse_fd_arg(end + 1, nullptr, error);
+                        if (map_to == -1)
+                                return false;
+
+                        if (map_to == STDIN_FILENO ||
+                            map_to == STDOUT_FILENO ||
+                            map_to == STDERR_FILENO) {
+                                g_set_error (error, G_OPTION_ERROR, G_OPTION_ERROR_BAD_VALUE,
+                                             "Cannot map file descriptor to %d (reserved)", map_to);
+                                return false;
+                        }
+                } else if (*end) {
+                        g_set_error (error, G_OPTION_ERROR, G_OPTION_ERROR_BAD_VALUE,
+                                     "Failed to parse \"%s\" as file descriptor assignment", str);
+                        return false;
+                } else {
+                        map_to = fd;
+                }
+
+                /* N:M assigns, N=M assigns a dup of N. Always dup stdin/out/err since
+                 * we need to output messages ourself there, too.
+                 */
+                auto new_fd = int{};
+                if (*end == '=' || fd < 3) {
+                        new_fd = vte::libc::fd_dup_cloexec(fd, 3);
+                        if (new_fd == -1) {
+                                auto errsv = vte::libc::ErrnoSaver{};
+                                g_set_error (error, G_IO_ERROR, g_io_error_from_errno(errsv),
+                                             "Failed to duplicate file descriptor %d: %s",
+                                             fd, g_strerror(errsv));
+                                return false;
+                        }
+                } else {
+                        new_fd = fd;
+                        if (vte::libc::fd_set_cloexec(fd) == -1) {
+                                auto errsv = vte::libc::ErrnoSaver{};
+                                g_set_error (error, G_IO_ERROR, g_io_error_from_errno(errsv),
+                                             "Failed to set cloexec on file descriptor %d: %s",
+                                             fd, g_strerror(errsv));
+                                return false;
+                        }
+                }
+
+                m_fds.emplace_back(new_fd);
+                m_map_fds.emplace_back(map_to);
                 return true;
         }
 
@@ -242,6 +358,26 @@ private:
         }
 
         static gboolean
+        parse_css_file(char const* option, char const* value, void* data, GError** error)
+        {
+                Options* that = static_cast<Options*>(data);
+
+                auto css = vte::glib::take_ref(gtk_css_provider_new());
+                if (!gtk_css_provider_load_from_path(css.get(), value, error))
+                    return false;
+
+                that->css = std::move(css);
+                return true;
+        }
+
+        static gboolean
+        parse_fd(char const* option, char const* value, void* data, GError** error)
+        {
+                Options* that = static_cast<Options*>(data);
+                return that->parse_fd_arg(value, error);
+        }
+
+        static gboolean
         parse_fg_color(char const* option, char const* value, void* data, GError** error)
         {
                 Options* that = static_cast<Options*>(data);
@@ -303,7 +439,7 @@ public:
                 return double(100 - CLAMP(transparency_percent, 0, 100)) / 100.0;
         }
 
-        GdkRGBA get_color_bg() const
+        double get_alpha_bg() const
         {
                 double alpha;
                 if (background_pixbuf != nullptr)
@@ -313,8 +449,13 @@ public:
                 else
                         alpha = get_alpha();
 
+                return alpha;
+        }
+
+        GdkRGBA get_color_bg() const
+        {
                 GdkRGBA color{bg_color};
-                color.alpha = alpha;
+                color.alpha = get_alpha_bg();
                 return color;
         }
 
@@ -360,6 +501,8 @@ public:
                           "Enable a colored cursor foreground", "COLOR" },
                         { "cursor-shape", 0, 0, G_OPTION_ARG_CALLBACK, (void*)parse_cursor_shape,
                           "Set cursor shape (block|underline|ibeam)", nullptr },
+                        { "css-file", 0, G_OPTION_FLAG_FILENAME, G_OPTION_ARG_CALLBACK, (void*)parse_css_file,
+                          "Load CSS from FILE", "FILE" },
                         { "dingu", 'D', 0, G_OPTION_ARG_STRING_ARRAY, &dingus,
                           "Add regex highlight", nullptr },
                         { "debug", 'd', 0,G_OPTION_ARG_NONE, &debug,
@@ -370,6 +513,10 @@ public:
                           "Add environment variable to the child\'s environment", "VAR=VALUE" },
                         { "extra-margin", 0, 0, G_OPTION_ARG_INT, &extra_margin,
                           "Add extra margin around the terminal widget", "MARGIN" },
+                        { "fd", 0, 0, G_OPTION_ARG_CALLBACK, (void*)parse_fd,
+                          "Pass file descriptor N (as M) to the child process", "N[=M]" },
+                        { "feed-stdin", 'B', 0, G_OPTION_ARG_NONE, &feed_stdin,
+                          "Feed input to the terminal", nullptr },
                         { "font", 'f', 0, G_OPTION_ARG_STRING, &font_string,
                           "Specify a font to use", nullptr },
                         { "foreground-color", 0, 0, G_OPTION_ARG_CALLBACK, (void*)parse_fg_color,
@@ -394,12 +541,16 @@ public:
                           "Highlight URLs inside the terminal", nullptr },
                         { "no-context-menu", 0, 0, G_OPTION_ARG_NONE, &no_context_menu,
                           "Disable context menu", nullptr },
+                        { "no-decorations", 0, 0, G_OPTION_ARG_NONE, &no_decorations,
+                          "Disable window decorations", nullptr },
                         { "no-double-buffer", '2', 0, G_OPTION_ARG_NONE, &no_double_buffer,
                           "Disable double-buffering", nullptr },
                         { "no-geometry-hints", 'G', 0, G_OPTION_ARG_NONE, &no_geometry_hints,
                           "Allow the terminal to be resized to any dimension, not constrained to fit to an integer multiple of characters", nullptr },
                         { "no-hyperlink", 'H', 0, G_OPTION_ARG_NONE, &no_hyperlink,
                           "Disable hyperlinks", nullptr },
+                        { "no-pty", 0, 0, G_OPTION_ARG_NONE, &no_pty,
+                          "Disable PTY creation with --no-shell", nullptr },
                         { "no-rewrap", 'R', 0, G_OPTION_ARG_NONE, &no_rewrap,
                           "Disable rewrapping on resize", nullptr },
                         { "no-scrollbar", 0, 0, G_OPTION_ARG_NONE, &no_scrollbar,
@@ -455,6 +606,8 @@ public:
                         { "test-mode", 0, 0, G_OPTION_ARG_NONE, &test_mode,
                           "Enable test mode", nullptr },
 #endif
+                        { "use-theme-colors", 0, 0, G_OPTION_ARG_NONE, &use_theme_colors,
+                          "Use foreground and background colors from the gtk+ theme", nullptr },
                         { nullptr }
                 };
 
@@ -464,6 +617,12 @@ public:
                                 continue;
 
                         i++; /* skip it */
+                        if (i == argc) {
+                                g_set_error(error, G_OPTION_ERROR, G_OPTION_ERROR_FAILED,
+                                            "No command specified after -- terminator");
+                                return false;
+                        }
+
                         exec_argv = g_new(char*, argc - i + 1);
                         int j;
                         for (j = 0; i < argc; i++, j++)
@@ -779,6 +938,8 @@ vteapp_search_popover_class_init(VteappSearchPopoverClass* klass)
         gtk_widget_class_bind_template_child(widget_class, VteappSearchPopover, entire_word_checkbutton);
         gtk_widget_class_bind_template_child(widget_class, VteappSearchPopover, regex_checkbutton);
         gtk_widget_class_bind_template_child(widget_class, VteappSearchPopover, wrap_around_checkbutton);
+
+        gtk_widget_class_set_css_name(widget_class, "vteapp-search-popover");
 }
 
 static GtkWidget*
@@ -892,6 +1053,8 @@ vteapp_terminal_draw(GtkWidget* widget,
         return rv;
 }
 
+static auto dti(double d) -> unsigned { return CLAMP((d*255), 0, 255); }
+
 static void
 vteapp_terminal_style_updated(GtkWidget* widget)
 {
@@ -902,6 +1065,23 @@ vteapp_terminal_style_updated(GtkWidget* widget)
 
         VteappTerminal* terminal = VTEAPP_TERMINAL(widget);
         terminal->has_backdrop = (flags & GTK_STATE_FLAG_BACKDROP) != 0;
+
+        if (options.use_theme_colors) {
+                auto theme_fg = GdkRGBA{};
+                gtk_style_context_get_color(context, flags, &theme_fg);
+                G_GNUC_BEGIN_IGNORE_DEPRECATIONS;
+                auto theme_bg = GdkRGBA{};
+                gtk_style_context_get_background_color(context, flags, &theme_bg);
+                G_GNUC_END_IGNORE_DEPRECATIONS;
+
+                verbose_print("Theme colors: foreground is #%02X%02X%02X, background is #%02X%02X%02X\n",
+                              dti(theme_fg.red), dti(theme_fg.green), dti(theme_fg.blue),
+                              dti(theme_bg.red), dti(theme_bg.green), dti(theme_bg.blue));
+
+                theme_fg.alpha = 1.;
+                theme_bg.alpha = options.get_alpha_bg();
+                vte_terminal_set_colors(VTE_TERMINAL(terminal), &theme_fg, &theme_bg, nullptr, 0);
+        }
 }
 
 static void
@@ -912,6 +1092,8 @@ vteapp_terminal_class_init(VteappTerminalClass *klass)
         widget_class->unrealize = vteapp_terminal_unrealize;
         widget_class->draw = vteapp_terminal_draw;
         widget_class->style_updated = vteapp_terminal_style_updated;
+
+        gtk_widget_class_set_css_name(widget_class, "vteapp-terminal");
 }
 
 static void
@@ -1200,7 +1382,10 @@ window_spawn_cb(VteTerminal* terminal,
         if (error != nullptr) {
                 verbose_printerr("Spawning failed: %s\n", error->message);
 
-                if (!options.keep)
+                auto msg = vte::glib::take_string(g_strdup_printf("Spawning failed: %s", error->message));
+                if (options.keep)
+                        vte_terminal_feed(window->terminal, msg.get(), -1);
+                else
                         gtk_widget_destroy(GTK_WIDGET(window));
         }
 }
@@ -1213,16 +1398,20 @@ vteapp_window_launch_argv(VteappWindow* window,
         auto const spawn_flags = GSpawnFlags(G_SPAWN_SEARCH_PATH_FROM_ENVP |
                                              (options.no_systemd_scope ? VTE_SPAWN_NO_SYSTEMD_SCOPE : 0) |
                                              (options.require_systemd_scope ? VTE_SPAWN_REQUIRE_SYSTEMD_SCOPE : 0));
-        vte_terminal_spawn_async(window->terminal,
-                                 VTE_PTY_DEFAULT,
-                                 options.working_directory,
-                                 argv,
-                                 options.environment,
-                                 spawn_flags,
-                                 nullptr, nullptr, nullptr, /* child setup, data and destroy */
-                                 30 * 1000 /* 30s timeout */,
-                                 nullptr /* cancellable */,
-                                 window_spawn_cb, window);
+        auto fds = options.fds();
+        auto map_fds = options.map_fds();
+        vte_terminal_spawn_with_fds_async(window->terminal,
+                                          VTE_PTY_DEFAULT,
+                                          options.working_directory,
+                                          argv,
+                                          options.environment,
+                                          fds.data(), fds.size(),
+                                          map_fds.data(), map_fds.size(),
+                                          spawn_flags,
+                                          nullptr, nullptr, nullptr, /* child setup, data and destroy */
+                                          -1 /* default timeout of 30s */,
+                                          nullptr /* cancellable */,
+                                          window_spawn_cb, window);
         return true;
 }
 
@@ -1274,9 +1463,12 @@ vteapp_window_fork(VteappWindow* window,
 
         auto pid = fork();
         switch (pid) {
-        case -1: /* error */
-                g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED, "Error forking: %m");
+        case -1: { /* error */
+                auto errsv = vte::libc::ErrnoSaver{};
+                g_set_error(error, G_IO_ERROR, g_io_error_from_errno(errsv),
+                            "Error forking: %s", g_strerror(errsv));
                 return false;
+        }
 
         case 0: /* child */ {
                 vte_pty_child_setup(pty);
@@ -1305,6 +1497,24 @@ vteapp_window_fork(VteappWindow* window,
         return true;
 }
 
+static gboolean
+tick_cb(VteappWindow* window)
+{
+        static int i = 0;
+        char buf[256];
+        auto s = g_snprintf(buf, sizeof(buf), "%d\r\n", i++);
+        vte_terminal_feed(window->terminal, buf, s);
+        return G_SOURCE_CONTINUE;
+}
+
+static bool
+vteapp_window_tick(VteappWindow* window,
+                   GError** error)
+{
+        g_timeout_add_seconds(1, (GSourceFunc) tick_cb, window);
+        return true;
+}
+
 static void
 vteapp_window_launch(VteappWindow* window)
 {
@@ -1317,8 +1527,10 @@ vteapp_window_launch(VteappWindow* window)
                 rv = vteapp_window_launch_commandline(window, options.command, error);
         else if (!options.no_shell)
                 rv = vteapp_window_launch_shell(window, error);
-        else
+        else if (!options.no_pty)
                 rv = vteapp_window_fork(window, error);
+        else
+                rv = vteapp_window_tick(window, error);
 
         if (!rv)
                 verbose_printerr("Error launching: %s\n", error.message());
@@ -1787,6 +1999,9 @@ vteapp_window_constructed(GObject *object)
 
         gtk_window_set_title(GTK_WINDOW(window), "Terminal");
 
+        if (options.no_decorations)
+                gtk_window_set_decorated(GTK_WINDOW(window), false);
+
         /* Create terminal and connect scrollbar */
         window->terminal = reinterpret_cast<VteTerminal*>(vteapp_terminal_new());
 
@@ -2030,6 +2245,7 @@ vteapp_window_class_init(VteappWindowClass* klass)
         widget_class->window_state_event = vteapp_window_state_event;
 
         gtk_widget_class_set_template_from_resource(widget_class, "/org/gnome/vte/app/ui/window.ui");
+        gtk_widget_class_set_css_name(widget_class, "vteapp-window");
 
         gtk_widget_class_bind_template_child(widget_class, VteappWindow, window_box);
         gtk_widget_class_bind_template_child(widget_class, VteappWindow, scrollbar);
@@ -2063,6 +2279,8 @@ typedef struct _VteappApplicationClass  VteappApplicationClass;
 
 struct _VteappApplication {
         GtkApplication parent;
+
+        guint input_source;
 };
 
 struct _VteappApplicationClass {
@@ -2094,6 +2312,37 @@ app_action_close_cb(GSimpleAction* action,
                 gtk_widget_destroy(GTK_WIDGET(window));
 }
 
+static gboolean
+app_stdin_readable_cb(int fd,
+                      GIOCondition condition,
+                      VteappApplication* application)
+{
+        auto eos = bool{false};
+        if (condition & G_IO_IN) {
+                auto window = gtk_application_get_active_window(GTK_APPLICATION(application));
+                auto terminal = VTEAPP_IS_WINDOW(window) ? VTEAPP_WINDOW(window)->terminal : nullptr;
+
+                char buf[4096];
+                auto r = int{0};
+                do {
+                        errno = 0;
+                        r = read(fd, buf, sizeof(buf));
+                        if (r > 0 && terminal != nullptr)
+                                vte_terminal_feed(terminal, buf, r);
+                } while (r > 0 || errno == EINTR);
+
+                if (r == 0)
+                        eos = true;
+        }
+
+        if (eos) {
+                application->input_source = 0;
+                return G_SOURCE_REMOVE;
+        }
+
+        return G_SOURCE_CONTINUE;
+}
+
 G_DEFINE_TYPE(VteappApplication, vteapp_application, GTK_TYPE_APPLICATION)
 
 static void
@@ -2105,6 +2354,33 @@ vteapp_application_init(VteappApplication* application)
                      /* Make gtk+ CSD not steal F10 from the terminal */
                      "gtk-menu-bar-accel", nullptr,
                      nullptr);
+
+        if (options.css) {
+                gtk_style_context_add_provider_for_screen(gdk_screen_get_default (),
+                                                          GTK_STYLE_PROVIDER(options.css.get()),
+                                                          GTK_STYLE_PROVIDER_PRIORITY_USER);
+        }
+
+        if (options.feed_stdin) {
+                g_unix_set_fd_nonblocking(STDIN_FILENO, true, nullptr);
+                application->input_source = g_unix_fd_add(STDIN_FILENO,
+                                                          GIOCondition(G_IO_IN | G_IO_HUP | G_IO_ERR),
+                                                          (GUnixFDSourceFunc)app_stdin_readable_cb,
+                                                          application);
+        }
+}
+
+static void
+vteapp_application_dispose(GObject* object)
+{
+        VteappApplication* application = VTEAPP_APPLICATION(object);
+
+        if (application->input_source != 0) {
+                g_source_remove(application->input_source);
+                application->input_source = 0;
+        }
+
+        G_OBJECT_CLASS(vteapp_application_parent_class)->dispose(object);
 }
 
 static void
@@ -2134,6 +2410,9 @@ vteapp_application_activate(GApplication* application)
 static void
 vteapp_application_class_init(VteappApplicationClass* klass)
 {
+        GObjectClass* object_class = G_OBJECT_CLASS(klass);
+        object_class->dispose = vteapp_application_dispose;
+
         GApplicationClass* application_class = G_APPLICATION_CLASS(klass);
         application_class->startup = vteapp_application_startup;
         application_class->activate = vteapp_application_activate;
@@ -2189,9 +2468,26 @@ main(int argc,
        }
 #endif
 
+       auto reset_termios = bool{false};
+       struct termios saved_tcattr;
+       if (options.feed_stdin && isatty(STDIN_FILENO)) {
+               /* Put terminal in raw mode */
+
+               struct termios tcattr;
+               if (tcgetattr(STDIN_FILENO, &tcattr) == 0) {
+                       saved_tcattr = tcattr;
+                       cfmakeraw(&tcattr);
+                       if (tcsetattr(STDIN_FILENO, TCSANOW, &tcattr) == 0)
+                               reset_termios = true;
+               }
+       }
+
        auto app = vteapp_application_new();
        auto rv = g_application_run(app, 0, nullptr);
        g_object_unref(app);
+
+       if (reset_termios)
+               tcsetattr(STDIN_FILENO, TCSANOW, &saved_tcattr);
 
        return rv;
 }

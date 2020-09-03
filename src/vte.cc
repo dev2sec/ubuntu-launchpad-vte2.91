@@ -17,7 +17,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
  */
 
-#include <config.h>
+#include "config.h"
 
 #include <math.h>
 #include <search.h>
@@ -39,7 +39,6 @@
 #include "bidi.hh"
 #include "buffer.h"
 #include "debug.h"
-#include "vtedraw.hh"
 #include "reaper.hh"
 #include "ring.hh"
 #include "ringview.hh"
@@ -64,6 +63,8 @@
 #include "marshal.h"
 #include "vtepty.h"
 #include "vtegtk.hh"
+#include "cxx-utils.hh"
+#include "gobject-glue.hh"
 
 #ifdef WITH_A11Y
 #include "vteaccess.h"
@@ -87,6 +88,8 @@ static inline double round(double x) {
 
 #define I_(string) (g_intern_static_string(string))
 
+#define VTE_DRAW_OPAQUE (1.0)
+
 namespace vte {
 namespace terminal {
 
@@ -96,8 +99,8 @@ static void add_process_timeout(vte::terminal::Terminal* that);
 static void add_update_timeout(vte::terminal::Terminal* that);
 static void remove_update_timeout(vte::terminal::Terminal* that);
 
-static gboolean process_timeout (gpointer data);
-static gboolean update_timeout (gpointer data);
+static gboolean process_timeout (gpointer data) noexcept;
+static gboolean update_timeout (gpointer data) noexcept;
 static cairo_region_t *vte_cairo_get_clip_region (cairo_t *cr);
 
 /* these static variables are guarded by the GDK mutex */
@@ -688,7 +691,7 @@ Terminal::invalidate_cursor_once(bool periodic)
 /* Invalidate the cursor repeatedly. */
 // FIXMEchpe this continually adds and removes the blink timeout. Find a better solution
 bool
-Terminal::cursor_blink_timer_callback() noexcept
+Terminal::cursor_blink_timer_callback()
 {
 	m_cursor_blink_state = !m_cursor_blink_state;
 	m_cursor_blink_time += m_cursor_blink_cycle;
@@ -834,7 +837,7 @@ Terminal::queue_child_exited()
 }
 
 bool
-Terminal::child_exited_eos_wait_callback() noexcept
+Terminal::child_exited_eos_wait_callback()
 {
         /* If we get this callback, there has been some time elapsed
          * after child-exited, but no EOS yet. This happens for example
@@ -1437,7 +1440,7 @@ Terminal::regex_match_check(vte::grid::column_t column,
 
 /*
  * Terminal::view_coords_from_event:
- * @event: a #GdkEvent
+ * @event: a mouse event
  *
  * Translates the event coordinates to view coordinates, by
  * subtracting the padding and window offset.
@@ -1446,15 +1449,9 @@ Terminal::regex_match_check(vte::grid::column_t column,
  * at that side; use view_coords_visible() to check for that.
  */
 vte::view::coords
-Terminal::view_coords_from_event(GdkEvent const* event) const
+Terminal::view_coords_from_event(MouseEvent const& event) const
 {
-        double x, y;
-        if (event == nullptr ||
-            ((reinterpret_cast<GdkEventAny const*>(event))->window != m_real_widget->event_window()) ||
-            !gdk_event_get_coords(event, &x, &y))
-                return vte::view::coords(-1, -1);
-
-        return vte::view::coords(x - m_padding.left, y - m_padding.top);
+        return vte::view::coords(event.x() - m_padding.left, event.y() - m_padding.top);
 }
 
 bool
@@ -1465,7 +1462,7 @@ Terminal::widget_realized() const noexcept
 
 /*
  * Terminal::grid_coords_from_event:
- * @event: a #GdkEvent
+ * @event: a mouse event
  *
  * Translates the event coordinates to view coordinates, by
  * subtracting the padding and window offset.
@@ -1474,20 +1471,20 @@ Terminal::widget_realized() const noexcept
  * at that side; use grid_coords_visible() to check for that.
  */
 vte::grid::coords
-Terminal::grid_coords_from_event(GdkEvent const* event) const
+Terminal::grid_coords_from_event(MouseEvent const& event) const
 {
         return grid_coords_from_view_coords(view_coords_from_event(event));
 }
 
 /*
  * Terminal::confined_grid_coords_from_event:
- * @event: a #GdkEvent
+ * @event: a mouse event
  *
  * Like grid_coords_from_event(), but also confines the coordinates
  * to an actual cell in the visible area.
  */
 vte::grid::coords
-Terminal::confined_grid_coords_from_event(GdkEvent const* event) const
+Terminal::confined_grid_coords_from_event(MouseEvent const& event) const
 {
         auto pos = view_coords_from_event(event);
         return confined_grid_coords_from_view_coords(pos);
@@ -1688,9 +1685,9 @@ Terminal::selection_maybe_swap_endpoints(vte::view::coords const& pos)
 }
 
 bool
-Terminal::rowcol_from_event(GdkEvent *event,
-                                      long *column,
-                                      long *row)
+Terminal::rowcol_from_event(MouseEvent const& event,
+                            long *column,
+                            long *row)
 {
         auto rowcol = grid_coords_from_event(event);
         if (!grid_coords_visible(rowcol))
@@ -1702,7 +1699,7 @@ Terminal::rowcol_from_event(GdkEvent *event,
 }
 
 char *
-Terminal::hyperlink_check(GdkEvent *event)
+Terminal::hyperlink_check(MouseEvent const& event)
 {
         long col, row;
         const char *hyperlink;
@@ -1734,7 +1731,7 @@ Terminal::hyperlink_check(GdkEvent *event)
 }
 
 char *
-Terminal::regex_match_check(GdkEvent* event,
+Terminal::regex_match_check(MouseEvent const& event,
                             int *tag)
 {
         long col, row;
@@ -1751,7 +1748,7 @@ Terminal::regex_match_check(GdkEvent* event,
 }
 
 bool
-Terminal::regex_match_check_extra(GdkEvent *event,
+Terminal::regex_match_check_extra(MouseEvent const& event,
                                   vte::base::Regex const** regexes,
                                   size_t n_regexes,
                                   uint32_t match_flags,
@@ -1764,7 +1761,6 @@ Terminal::regex_match_check_extra(GdkEvent *event,
         long col, row;
         guint i;
 
-        assert(event);
         assert(regexes != nullptr || n_regexes == 0);
         assert(matches != nullptr);
 
@@ -1820,7 +1816,7 @@ Terminal::emit_adjustment_changed()
 
                 auto vadjustment = m_vadjustment.get();
 
-                g_object_freeze_notify(G_OBJECT(vadjustment));
+                auto const freezer = vte::glib::FreezeObjectNotify{vadjustment};
 
 		v = _vte_ring_delta (m_screen->row_data);
                 current = gtk_adjustment_get_lower(vadjustment);
@@ -1875,8 +1871,6 @@ Terminal::emit_adjustment_changed()
 							  m_row_count);
 			changed = true;
 		}
-
-                g_object_thaw_notify(G_OBJECT(vadjustment));
 
 		if (changed)
 			_vte_debug_print(VTE_DEBUG_SIGNALS,
@@ -2028,6 +2022,10 @@ Terminal::set_encoding(char const* charset,
                 m_converter.reset();
                 m_data_syntax = DataSyntax::eECMA48_UTF8;
         } else {
+                if (data_syntax() == DataSyntax::eECMA48_PCTERM &&
+                    m_converter->charset() == charset)
+                        return true;
+
                 auto converter = vte::base::ICUConverter::make(charset, error);
                 if (!converter)
                         return false;
@@ -2053,12 +2051,6 @@ Terminal::set_encoding(char const* charset,
 	_vte_debug_print(VTE_DEBUG_IO,
                          "Set terminal encoding to `%s'.\n",
                          encoding());
-	_vte_debug_print(VTE_DEBUG_SIGNALS,
-                         "Emitting `encoding-changed'.\n");
-
-        GObject *object = G_OBJECT(m_terminal);
-	g_signal_emit(object, signals[SIGNAL_ENCODING_CHANGED], 0);
-        g_object_notify_by_pspec(object, pspecs[PROP_ENCODING]);
 
         return true;
 #else
@@ -2099,8 +2091,7 @@ Terminal::ensure_row()
 	VteRowData *row;
 
 	/* Figure out how many rows we need to add. */
-        //FIXMEchpe use long, not int
-	int delta = m_screen->cursor.row - _vte_ring_next(m_screen->row_data) + 1;
+	auto const delta = m_screen->cursor.row - _vte_ring_next(m_screen->row_data) + 1;
 	if (delta > 0) {
 		row = insert_rows(delta);
 		adjust_adjustments();
@@ -3096,10 +3087,15 @@ static void
 reaper_child_exited_cb(VteReaper *reaper,
                        int ipid,
                        int status,
-                       vte::terminal::Terminal* that)
+                       vte::terminal::Terminal* that) noexcept
+try
 {
         that->child_watch_done(pid_t{ipid}, status);
         // @that might be destroyed at this point
+}
+catch (...)
+{
+        vte::log_exception();
 }
 
 void
@@ -3286,8 +3282,7 @@ Terminal::watch_child (pid_t child_pid)
         if (!pty())
                 return;
 
-        GObject *object = G_OBJECT(m_terminal);
-        g_object_freeze_notify(object);
+        auto const freezer = vte::glib::FreezeObjectNotify{m_terminal};
 
         /* Set this as the child's pid. */
         m_pty_pid = child_pid;
@@ -3311,8 +3306,6 @@ Terminal::watch_child (pid_t child_pid)
         }
 
         /* FIXMEchpe: call set_size() here? */
-
-        g_object_thaw_notify(object);
 }
 
 /* Reset the input method context. */
@@ -4052,7 +4045,9 @@ out:
         case EBUSY: /* do nothing */
                 break;
         default:
-                _vte_debug_print (VTE_DEBUG_IO, "Error reading from child: %m");
+                auto errsv = vte::libc::ErrnoSaver{};
+                _vte_debug_print (VTE_DEBUG_IO, "Error reading from child: %s",
+                                  g_strerror(errsv));
                 break;
 	}
 
@@ -4414,38 +4409,41 @@ Terminal::im_update_cursor()
 }
 
 void
-Terminal::widget_style_updated()
+Terminal::set_border_padding(GtkBorder const* padding)
 {
-        set_font_desc(m_unscaled_font_desc.get());
-
-        auto context = gtk_widget_get_style_context(m_widget);
-        GtkBorder new_padding;
-        gtk_style_context_get_padding(context, gtk_style_context_get_state(context),
-                                      &new_padding);
-        if (memcmp(&new_padding, &m_padding, sizeof(GtkBorder)) != 0) {
+        if (memcmp(padding, &m_padding, sizeof(*padding)) != 0) {
                 _vte_debug_print(VTE_DEBUG_MISC | VTE_DEBUG_WIDGET_SIZE,
                                  "Setting padding to (%d,%d,%d,%d)\n",
-                                 new_padding.left, new_padding.right,
-                                 new_padding.top, new_padding.bottom);
+                                 padding->left, padding->right,
+                                 padding->top, padding->bottom);
 
-                m_padding = new_padding;
+                m_padding = *padding;
                 update_view_extents();
                 gtk_widget_queue_resize(m_widget);
         } else {
                 _vte_debug_print(VTE_DEBUG_MISC | VTE_DEBUG_WIDGET_SIZE,
                                  "Keeping padding the same at (%d,%d,%d,%d)\n",
-                                 new_padding.left, new_padding.right,
-                                 new_padding.top, new_padding.bottom);
+                                 padding->left, padding->right,
+                                 padding->top, padding->bottom);
 
         }
+}
 
-        float aspect;
-        gtk_widget_style_get(m_widget, "cursor-aspect-ratio", &aspect, nullptr);
-        if (!_vte_double_equal(aspect, m_cursor_aspect_ratio)) {
-                m_cursor_aspect_ratio = aspect;
-                invalidate_cursor_once();
-        }
+void
+Terminal::set_cursor_aspect(float aspect)
+{
+        if (_vte_double_equal(aspect, m_cursor_aspect_ratio))
+                return;
 
+        m_cursor_aspect_ratio = aspect;
+        invalidate_cursor_once();
+}
+
+void
+Terminal::widget_style_updated()
+{
+        // FIXMEchpe: remove taking font info from the widget style
+        set_font_desc(m_unscaled_font_desc.get());
 }
 
 void
@@ -4490,81 +4488,25 @@ Terminal::beep()
                 m_real_widget->beep();
 }
 
-guint
-Terminal::translate_ctrlkey(GdkEventKey *event)
-{
-	guint keyval;
-	GdkKeymap *keymap;
-	unsigned int i;
-
-	if (event->keyval < 128)
-		return event->keyval;
-
-        keymap = gdk_keymap_get_for_display(gdk_window_get_display (event->window));
-
-	/* Try groups in order to find one mapping the key to ASCII */
-	for (i = 0; i < 4; i++) {
-		GdkModifierType consumed_modifiers;
-
-		gdk_keymap_translate_keyboard_state (keymap,
-                                                     event->hardware_keycode,
-                                                     (GdkModifierType)event->state,
-                                                     i,
-                                                     &keyval, NULL, NULL, &consumed_modifiers);
-		if (keyval < 128) {
-			_vte_debug_print (VTE_DEBUG_EVENTS,
-					"ctrl+Key, group=%d de-grouped into keyval=0x%x\n",
-					event->group, keyval);
-			return keyval;
-		}
-	}
-
-	return event->keyval;
-}
-
-void
-Terminal::read_modifiers(GdkEvent *event)
-{
-        GdkKeymap *keymap;
-	GdkModifierType mods;
-        guint mask;
-
-	/* Read the modifiers. */
-	if (!gdk_event_get_state((GdkEvent*)event, &mods))
-                return;
-
-        keymap = gdk_keymap_get_for_display(gdk_window_get_display(((GdkEventAny*)event)->window));
-
-        gdk_keymap_add_virtual_modifiers (keymap, &mods);
-
-        mask = (guint)mods;
-#if 1
-        /* HACK! Treat ALT as META; see bug #663779. */
-        if (mask & GDK_MOD1_MASK)
-                mask |= VTE_META_MASK;
-#endif
-
-        m_modifiers = mask;
-}
-
 bool
-Terminal::widget_key_press(GdkEventKey *event)
+Terminal::widget_key_press(KeyEvent const& event)
 {
 	char *normal = NULL;
 	gsize normal_length = 0;
 	struct termios tio;
 	gboolean scrolled = FALSE, steal = FALSE, modifier = FALSE, handled,
-		 suppress_meta_esc = FALSE, add_modifiers = FALSE;
+		 suppress_alt_esc = FALSE, add_modifiers = FALSE;
 	guint keyval = 0;
 	gunichar keychar = 0;
 	char keybuf[VTE_UTF8_BPC];
 
 	/* If it's a keypress, record that we got the event, in case the
 	 * input method takes the event from us. */
-	if (event->type == GDK_KEY_PRESS) {
+        // FIXMEchpe this is ::widget_key_press; what other event type could it even be!?
+	if (event.is_key_press()) {
 		/* Store a copy of the key. */
-		keyval = event->keyval;
-		read_modifiers((GdkEvent*)event);
+                keyval = event.keyval();
+                m_modifiers = event.modifiers();
 
                 // FIXMEchpe?
 		if (m_cursor_blink_timer) {
@@ -4584,7 +4526,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 				"Keypress, modifiers=0x%x, "
 				"keyval=0x%x, raw string=`%s'.\n",
 				m_modifiers,
-				keyval, event->string);
+                                 keyval, event.string());
 
 		/* We steal many keypad keys here. */
 		if (!m_im_preedit_active) {
@@ -4599,7 +4541,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 			default:
 				break;
 			}
-			if (m_modifiers & VTE_META_MASK) {
+			if (m_modifiers & VTE_ALT_MASK) {
 				steal = TRUE;
 			}
 			switch (keyval) {
@@ -4683,27 +4625,27 @@ Terminal::widget_key_press(GdkEventKey *event)
 	}
 
 	/* Now figure out what to send to the child. */
-	if ((event->type == GDK_KEY_PRESS) && !modifier) {
+	if (event.is_key_press() && !modifier) {
 		handled = FALSE;
 		/* Map the key to a sequence name if we can. */
-		switch (keyval) {
+		switch (event.keyval()) {
 		case GDK_KEY_BackSpace:
 			switch (m_backspace_binding) {
 			case EraseMode::eASCII_BACKSPACE:
 				normal = g_strdup("");
 				normal_length = 1;
-				suppress_meta_esc = FALSE;
+				suppress_alt_esc = FALSE;
 				break;
 			case EraseMode::eASCII_DELETE:
 				normal = g_strdup("");
 				normal_length = 1;
-				suppress_meta_esc = FALSE;
+				suppress_alt_esc = FALSE;
 				break;
 			case EraseMode::eDELETE_SEQUENCE:
                                 normal = g_strdup("\e[3~");
                                 normal_length = 4;
                                 add_modifiers = TRUE;
-				suppress_meta_esc = TRUE;
+				suppress_alt_esc = TRUE;
 				break;
 			case EraseMode::eTTY:
 				if (pty() &&
@@ -4712,7 +4654,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 					normal = g_strdup_printf("%c", tio.c_cc[VERASE]);
 					normal_length = 1;
 				}
-				suppress_meta_esc = FALSE;
+				suppress_alt_esc = FALSE;
 				break;
 			case EraseMode::eAUTO:
 			default:
@@ -4730,9 +4672,9 @@ Terminal::widget_key_press(GdkEventKey *event)
 				{
 					normal = g_strdup("");
 					normal_length = 1;
-					suppress_meta_esc = FALSE;
+					suppress_alt_esc = FALSE;
 				}
-				suppress_meta_esc = FALSE;
+				suppress_alt_esc = FALSE;
 				break;
 			}
                         /* Toggle ^H vs ^? if Ctrl is pressed */
@@ -4762,7 +4704,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 					normal = g_strdup_printf("%c", tio.c_cc[VERASE]);
 					normal_length = 1;
 				}
-				suppress_meta_esc = FALSE;
+				suppress_alt_esc = FALSE;
 				break;
 			case EraseMode::eDELETE_SEQUENCE:
 			case EraseMode::eAUTO:
@@ -4774,7 +4716,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 			}
 			handled = TRUE;
                         /* FIXMEchpe: why? this overrides the FALSE set above? */
-			suppress_meta_esc = TRUE;
+			suppress_alt_esc = TRUE;
 			break;
 		case GDK_KEY_KP_Insert:
 		case GDK_KEY_Insert:
@@ -4782,16 +4724,16 @@ Terminal::widget_key_press(GdkEventKey *event)
 				if (m_modifiers & GDK_CONTROL_MASK) {
                                         emit_paste_clipboard();
 					handled = TRUE;
-					suppress_meta_esc = TRUE;
+					suppress_alt_esc = TRUE;
 				} else {
                                         widget_paste(GDK_SELECTION_PRIMARY);
 					handled = TRUE;
-					suppress_meta_esc = TRUE;
+					suppress_alt_esc = TRUE;
 				}
 			} else if (m_modifiers & GDK_CONTROL_MASK) {
                                 emit_copy_clipboard();
 				handled = TRUE;
-				suppress_meta_esc = TRUE;
+				suppress_alt_esc = TRUE;
 			}
 			break;
 		/* Keypad/motion keys. */
@@ -4803,7 +4745,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 				scroll_lines(-1);
 				scrolled = TRUE;
 				handled = TRUE;
-				suppress_meta_esc = TRUE;
+				suppress_alt_esc = TRUE;
 			}
 			break;
 		case GDK_KEY_KP_Down:
@@ -4814,7 +4756,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 				scroll_lines(1);
 				scrolled = TRUE;
 				handled = TRUE;
-				suppress_meta_esc = TRUE;
+				suppress_alt_esc = TRUE;
 			}
 			break;
 		case GDK_KEY_KP_Page_Up:
@@ -4824,7 +4766,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 				scroll_pages(-1);
 				scrolled = TRUE;
 				handled = TRUE;
-				suppress_meta_esc = TRUE;
+				suppress_alt_esc = TRUE;
 			}
 			break;
 		case GDK_KEY_KP_Page_Down:
@@ -4834,7 +4776,7 @@ Terminal::widget_key_press(GdkEventKey *event)
 				scroll_pages(1);
 				scrolled = TRUE;
 				handled = TRUE;
-				suppress_meta_esc = TRUE;
+				suppress_alt_esc = TRUE;
 			}
 			break;
 		case GDK_KEY_KP_Home:
@@ -4863,12 +4805,12 @@ Terminal::widget_key_press(GdkEventKey *event)
 				case GDK_KEY_KP_Add:
 					emit_increase_font_size();
 					handled = TRUE;
-					suppress_meta_esc = TRUE;
+					suppress_alt_esc = TRUE;
 					break;
 				case GDK_KEY_KP_Subtract:
 					emit_decrease_font_size();
 					handled = TRUE;
-					suppress_meta_esc = TRUE;
+					suppress_alt_esc = TRUE;
 					break;
 				}
 			}
@@ -4931,15 +4873,15 @@ Terminal::widget_key_press(GdkEventKey *event)
 					&normal,
 					&normal_length);
 			/* If we found something this way, suppress
-			 * escape-on-meta. */
+			 * escape-on-alt. */
                         if (normal != NULL && normal_length > 0) {
-				suppress_meta_esc = TRUE;
+				suppress_alt_esc = TRUE;
 			}
 		}
 
 		/* Shall we do this here or earlier?  See bug 375112 and bug 589557 */
-		if (m_modifiers & GDK_CONTROL_MASK)
-			keyval = translate_ctrlkey(event);
+		if (m_modifiers & GDK_CONTROL_MASK && widget())
+                        keyval = widget()->key_event_translate_ctrlkey(event);
 
 		/* If we didn't manage to do anything, try to salvage a
 		 * printable string. */
@@ -4989,9 +4931,9 @@ Terminal::widget_key_press(GdkEventKey *event)
                                                                   &normal_length);
                         }
 			if (m_modes_private.XTERM_META_SENDS_ESCAPE() &&
-			    !suppress_meta_esc &&
+			    !suppress_alt_esc &&
 			    (normal_length > 0) &&
-			    (m_modifiers & VTE_META_MASK)) {
+			    (m_modifiers & VTE_ALT_MASK)) {
 				feed_child(_VTE_CAP_ESC, 1);
 			}
 			if (normal_length > 0) {
@@ -5010,9 +4952,9 @@ Terminal::widget_key_press(GdkEventKey *event)
 }
 
 bool
-Terminal::widget_key_release(GdkEventKey *event)
+Terminal::widget_key_release(KeyEvent const& event)
 {
-	read_modifiers((GdkEvent*)event);
+        m_modifiers = event.modifiers();
 
 	if (m_input_enabled &&
             m_real_widget->im_filter_keypress(event))
@@ -5606,7 +5548,7 @@ Terminal::feed_mouse_event(vte::grid::coords const& rowcol /* confined */,
                 if (m_modifiers & GDK_SHIFT_MASK) {
                         cb |= 4;
                 }
-                if (m_modifiers & VTE_META_MASK) {
+                if (m_modifiers & VTE_ALT_MASK) {
                         cb |= 8;
                 }
                 if (m_modifiers & GDK_CONTROL_MASK) {
@@ -5649,7 +5591,7 @@ Terminal::feed_focus_event_initial()
         /* We immediately send the terminal a focus event, since otherwise
          * it has no way to know the current status.
          */
-        feed_focus_event(gtk_widget_has_focus(m_widget));
+        feed_focus_event(m_has_focus);
 }
 
 void
@@ -5671,31 +5613,30 @@ Terminal::maybe_feed_focus_event(bool in)
  */
 bool
 Terminal::maybe_send_mouse_button(vte::grid::coords const& unconfined_rowcol,
-                                            GdkEventType event_type,
-                                            int event_button)
+                                  MouseEvent const& event)
 {
-	switch (event_type) {
-	case GDK_BUTTON_PRESS:
+	switch (event.type()) {
+        case EventBase::Type::eMOUSE_PRESS:
 		if (m_mouse_tracking_mode < MouseTrackingMode::eSEND_XY_ON_CLICK) {
 			return false;
 		}
 		break;
-	case GDK_BUTTON_RELEASE: {
+        case EventBase::Type::eMOUSE_RELEASE:
 		if (m_mouse_tracking_mode < MouseTrackingMode::eSEND_XY_ON_BUTTON) {
 			return false;
 		}
 		break;
-	}
+        case EventBase::Type::eMOUSE_DOUBLE_PRESS:
+        case EventBase::Type::eMOUSE_TRIPLE_PRESS:
 	default:
 		return false;
-		break;
 	}
 
         auto rowcol = confine_grid_coords(unconfined_rowcol);
         return feed_mouse_event(rowcol,
-                                event_button,
+                                event.button_value(),
                                 false /* not drag */,
-                                event_type == GDK_BUTTON_RELEASE);
+                                event.is_mouse_release());
 }
 
 /*
@@ -5710,7 +5651,7 @@ Terminal::maybe_send_mouse_button(vte::grid::coords const& unconfined_rowcol,
  */
 bool
 Terminal::maybe_send_mouse_drag(vte::grid::coords const& unconfined_rowcol,
-                                          GdkEventType event_type)
+                                MouseEvent const& event)
 {
         /* Need to ensure the ringview is updated. */
         ringview_update();
@@ -5718,8 +5659,8 @@ Terminal::maybe_send_mouse_drag(vte::grid::coords const& unconfined_rowcol,
         auto rowcol = confine_grid_coords(unconfined_rowcol);
 
 	/* First determine if we even want to send notification. */
-	switch (event_type) {
-	case GDK_MOTION_NOTIFY:
+        switch (event.type()) {
+        case EventBase::Type::eMOUSE_MOTION:
 		if (m_mouse_tracking_mode < MouseTrackingMode::eCELL_MOTION_TRACKING)
 			return false;
 
@@ -5738,7 +5679,6 @@ Terminal::maybe_send_mouse_drag(vte::grid::coords const& unconfined_rowcol,
 		break;
 	default:
 		return false;
-		break;
 	}
 
         /* As per xterm, report the leftmost pressed button - if any. */
@@ -6790,7 +6730,7 @@ Terminal::select_all()
 }
 
 bool
-Terminal::mouse_autoscroll_timer_callback() noexcept
+Terminal::mouse_autoscroll_timer_callback()
 {
 	bool extend = false;
 	long x, y, xmax, ymax;
@@ -6854,58 +6794,50 @@ Terminal::start_autoscroll()
 }
 
 bool
-Terminal::widget_motion_notify(GdkEventMotion *event)
+Terminal::widget_mouse_motion(MouseEvent const& event)
 {
-	bool handled = false;
-
         /* Need to ensure the ringview is updated. */
         ringview_update();
 
-        GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
-        auto pos = view_coords_from_event(base_event);
+        auto pos = view_coords_from_event(event);
         auto rowcol = grid_coords_from_view_coords(pos);
 
 	_vte_debug_print(VTE_DEBUG_EVENTS,
                          "Motion notify %s %s\n",
                          pos.to_string(), rowcol.to_string());
 
-	read_modifiers(base_event);
+        m_modifiers = event.modifiers();
 
-	switch (event->type) {
-	case GDK_MOTION_NOTIFY:
-                if (m_will_select_after_threshold) {
-			if (!gtk_drag_check_threshold (m_widget,
-						       m_mouse_last_position.x,
-						       m_mouse_last_position.y,
-						       pos.x, pos.y))
-				return true;
+        if (m_will_select_after_threshold) {
+                if (!gtk_drag_check_threshold(m_widget,
+                                              m_mouse_last_position.x,
+                                              m_mouse_last_position.y,
+                                              pos.x, pos.y))
+                        return true;
 
-                        start_selection(vte::view::coords(m_mouse_last_position.x, m_mouse_last_position.y),
-                                        SelectionType::eCHAR);
-		}
+                start_selection(vte::view::coords(m_mouse_last_position.x, m_mouse_last_position.y),
+                                SelectionType::eCHAR);
+        }
 
-		if (m_selecting &&
-                    (m_mouse_handled_buttons & 1) != 0) {
-			_vte_debug_print(VTE_DEBUG_EVENTS, "Mousing drag 1.\n");
-                        modify_selection(pos);
+        auto handled = bool{false};
+        if (m_selecting &&
+            (m_mouse_handled_buttons & 1) != 0) {
+                _vte_debug_print(VTE_DEBUG_EVENTS, "Mousing drag 1.\n");
+                modify_selection(pos);
 
-			/* Start scrolling if we need to. */
-			if (pos.y < 0 || pos.y >= m_view_usable_extents.height()) {
-				/* Give mouse wigglers something. */
-                                stop_autoscroll();
-				mouse_autoscroll_timer_callback();
-				start_autoscroll();
-			}
+                /* Start scrolling if we need to. */
+                if (pos.y < 0 || pos.y >= m_view_usable_extents.height()) {
+                        /* Give mouse wigglers something. */
+                        stop_autoscroll();
+                        mouse_autoscroll_timer_callback();
+                        start_autoscroll();
+                }
 
-			handled = true;
-		}
+                handled = true;
+        }
 
-		if (!handled && m_input_enabled)
-			maybe_send_mouse_drag(rowcol, event->type);
-		break;
-	default:
-		break;
-	}
+        if (!handled && m_input_enabled)
+                maybe_send_mouse_drag(rowcol, event);
 
         if (pos != m_mouse_last_position) {
                 m_mouse_last_position = pos;
@@ -6919,7 +6851,7 @@ Terminal::widget_motion_notify(GdkEventMotion *event)
 }
 
 bool
-Terminal::widget_button_press(GdkEventButton *event)
+Terminal::widget_mouse_press(MouseEvent const& event)
 {
 	bool handled = false;
 	gboolean start_selecting = FALSE, extend_selecting = FALSE;
@@ -6927,27 +6859,25 @@ Terminal::widget_button_press(GdkEventButton *event)
         /* Need to ensure the ringview is updated. */
         ringview_update();
 
-        GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
-        auto pos = view_coords_from_event(base_event);
+        auto pos = view_coords_from_event(event);
         auto rowcol = grid_coords_from_view_coords(pos);
 
-	read_modifiers(base_event);
+        m_modifiers = event.modifiers();
 
-	switch (event->type) {
-	case GDK_BUTTON_PRESS:
+        switch (event.type()) {
+        case EventBase::Type::eMOUSE_PRESS:
 		_vte_debug_print(VTE_DEBUG_EVENTS,
                                  "Button %d single-click at %s\n",
-                                 event->button,
+                                 event.button_value(),
                                  rowcol.to_string());
 		/* Handle this event ourselves. */
-		switch (event->button) {
-		case 1:
+                switch (event.button()) {
+                case MouseEvent::Button::eLEFT:
 			_vte_debug_print(VTE_DEBUG_EVENTS,
 					"Handling click ourselves.\n");
 			/* Grab focus. */
-			if (!gtk_widget_has_focus(m_widget)) {
-				gtk_widget_grab_focus(m_widget);
-			}
+			if (!m_has_focus)
+                                widget()->grab_focus();
 
 			/* If we're in event mode, and the user held down the
 			 * shift key, we start selecting. */
@@ -6983,42 +6913,38 @@ Terminal::widget_button_press(GdkEventButton *event)
 			break;
 		/* Paste if the user pressed shift or we're not sending events
 		 * to the app. */
-		case 2:
+                case MouseEvent::Button::eMIDDLE:
 			if ((m_modifiers & GDK_SHIFT_MASK) ||
 			    m_mouse_tracking_mode == MouseTrackingMode::eNONE) {
-                                gboolean do_paste;
-
-                                g_object_get (gtk_widget_get_settings(m_widget),
-                                              "gtk-enable-primary-paste",
-                                              &do_paste, nullptr);
-                                if (do_paste)
+                                if (widget()->primary_paste_enabled()) {
                                         widget_paste(GDK_SELECTION_PRIMARY);
-				handled = do_paste;
+                                        handled = true;
+                                }
 			}
 			break;
-		case 3:
+                case MouseEvent::Button::eRIGHT:
 		default:
 			break;
 		}
-                if (event->button >= 1 && event->button <= 3) {
+                if (event.button_value() >= 1 && event.button_value() <= 3) {
                         if (handled)
-                                m_mouse_handled_buttons |= (1 << (event->button - 1));
+                                m_mouse_handled_buttons |= (1 << (event.button_value() - 1));
                         else
-                                m_mouse_handled_buttons &= ~(1 << (event->button - 1));
+                                m_mouse_handled_buttons &= ~(1 << (event.button_value() - 1));
                 }
 		/* If we haven't done anything yet, try sending the mouse
 		 * event to the app. */
 		if (handled == FALSE) {
-			handled = maybe_send_mouse_button(rowcol, event->type, event->button);
+                        handled = maybe_send_mouse_button(rowcol, event);
 		}
 		break;
-	case GDK_2BUTTON_PRESS:
+        case EventBase::Type::eMOUSE_DOUBLE_PRESS:
 		_vte_debug_print(VTE_DEBUG_EVENTS,
                                  "Button %d double-click at %s\n",
-                                 event->button,
+                                 event.button_value(),
                                  rowcol.to_string());
-		switch (event->button) {
-		case 1:
+                switch (event.button()) {
+                case MouseEvent::Button::eLEFT:
                         if (m_will_select_after_threshold) {
                                 start_selection(pos,
                                                 SelectionType::eCHAR);
@@ -7030,27 +6956,27 @@ Terminal::widget_button_press(GdkEventButton *event)
 				handled = true;
 			}
 			break;
-		case 2:
-		case 3:
+                case MouseEvent::Button::eMIDDLE:
+                case MouseEvent::Button::eRIGHT:
 		default:
 			break;
 		}
 		break;
-	case GDK_3BUTTON_PRESS:
+        case EventBase::Type::eMOUSE_TRIPLE_PRESS:
 		_vte_debug_print(VTE_DEBUG_EVENTS,
                                  "Button %d triple-click at %s\n",
-                                 event->button,
+                                 event.button_value(),
                                  rowcol.to_string());
-		switch (event->button) {
-		case 1:
+                switch (event.button()) {
+                case MouseEvent::Button::eLEFT:
                         if ((m_mouse_handled_buttons & 1) != 0) {
                                 start_selection(pos,
                                                 SelectionType::eLINE);
 				handled = true;
 			}
 			break;
-		case 2:
-		case 3:
+                case MouseEvent::Button::eMIDDLE:
+                case MouseEvent::Button::eRIGHT:
 		default:
 			break;
 		}
@@ -7059,8 +6985,8 @@ Terminal::widget_button_press(GdkEventButton *event)
 	}
 
 	/* Save the pointer state for later use. */
-        if (event->button >= 1 && event->button <= 3)
-                m_mouse_pressed_buttons |= (1 << (event->button - 1));
+        if (event.button_value() >= 1 && event.button_value() <= 3)
+                m_mouse_pressed_buttons |= (1 << (event.button_value() - 1));
 
 	m_mouse_last_position = pos;
 
@@ -7072,41 +6998,40 @@ Terminal::widget_button_press(GdkEventButton *event)
 }
 
 bool
-Terminal::widget_button_release(GdkEventButton *event)
+Terminal::widget_mouse_release(MouseEvent const& event)
 {
 	bool handled = false;
 
         /* Need to ensure the ringview is updated. */
         ringview_update();
 
-        GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
-        auto pos = view_coords_from_event(base_event);
+        auto pos = view_coords_from_event(event);
         auto rowcol = grid_coords_from_view_coords(pos);
 
 	stop_autoscroll();
 
-	read_modifiers(base_event);
+        m_modifiers = event.modifiers();
 
-	switch (event->type) {
-	case GDK_BUTTON_RELEASE:
+        switch (event.type()) {
+        case EventBase::Type::eMOUSE_RELEASE:
 		_vte_debug_print(VTE_DEBUG_EVENTS,
                                  "Button %d released at %s\n",
-                                 event->button, rowcol.to_string());
-		switch (event->button) {
-		case 1:
+                                 event.button_value(), rowcol.to_string());
+                switch (event.button()) {
+                case MouseEvent::Button::eLEFT:
                         if ((m_mouse_handled_buttons & 1) != 0)
                                 handled = maybe_end_selection();
 			break;
-		case 2:
+                case MouseEvent::Button::eMIDDLE:
                         handled = (m_mouse_handled_buttons & 2) != 0;
                         m_mouse_handled_buttons &= ~2;
 			break;
-		case 3:
+                case MouseEvent::Button::eRIGHT:
 		default:
 			break;
 		}
 		if (!handled && m_input_enabled) {
-			handled = maybe_send_mouse_button(rowcol, event->type, event->button);
+                        handled = maybe_send_mouse_button(rowcol, event);
 		}
 		break;
 	default:
@@ -7114,8 +7039,8 @@ Terminal::widget_button_release(GdkEventButton *event)
 	}
 
 	/* Save the pointer state for later use. */
-        if (event->button >= 1 && event->button <= 3)
-                m_mouse_pressed_buttons &= ~(1 << (event->button - 1));
+        if (event.button_value() >= 1 && event.button_value() <= 3)
+                m_mouse_pressed_buttons &= ~(1 << (event.button_value() - 1));
 
 	m_mouse_last_position = pos;
         m_will_select_after_threshold = false;
@@ -7128,20 +7053,17 @@ Terminal::widget_button_release(GdkEventButton *event)
 }
 
 void
-Terminal::widget_focus_in(GdkEventFocus *event)
+Terminal::widget_focus_in()
 {
 	_vte_debug_print(VTE_DEBUG_EVENTS, "Focus in.\n");
 
-	gtk_widget_grab_focus(m_widget);
-
-	/* Read the keyboard modifiers, though they're probably garbage. */
-	read_modifiers((GdkEvent*)event);
+        m_has_focus = true;
+        widget()->grab_focus();
 
 	/* We only have an IM context when we're realized, and there's not much
 	 * point to painting the cursor if we don't have a window. */
 	if (widget_realized()) {
 		m_cursor_blink_state = TRUE;
-		m_has_focus = TRUE;
 
                 /* If blinking gets enabled now, do a full repaint.
                  * If blinking gets disabled, only repaint if there's blinking stuff present
@@ -7160,12 +7082,9 @@ Terminal::widget_focus_in(GdkEventFocus *event)
 }
 
 void
-Terminal::widget_focus_out(GdkEventFocus *event)
+Terminal::widget_focus_out()
 {
 	_vte_debug_print(VTE_DEBUG_EVENTS, "Focus out.\n");
-
-	/* Read the keyboard modifiers, though they're probably garbage. */
-	read_modifiers((GdkEvent*)event);
 
 	/* We only have an IM context when we're realized, and there's not much
 	 * point to painting ourselves if we don't have a window. */
@@ -7194,10 +7113,11 @@ Terminal::widget_focus_out(GdkEventFocus *event)
 }
 
 void
-Terminal::widget_enter(GdkEventCrossing *event)
+Terminal::widget_mouse_enter(MouseEvent const& event)
 {
-        GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
-        auto pos = view_coords_from_event(base_event);
+        auto pos = view_coords_from_event(event);
+
+        // FIXMEchpe read event modifiers here
 
 	_vte_debug_print(VTE_DEBUG_EVENTS, "Enter at %s\n", pos.to_string());
 
@@ -7211,10 +7131,11 @@ Terminal::widget_enter(GdkEventCrossing *event)
 }
 
 void
-Terminal::widget_leave(GdkEventCrossing *event)
+Terminal::widget_mouse_leave(MouseEvent const& event)
 {
-        GdkEvent* base_event = reinterpret_cast<GdkEvent*>(event);
-        auto pos = view_coords_from_event(base_event);
+        auto pos = view_coords_from_event(event);
+
+        // FIXMEchpe read event modifiers here
 
 	_vte_debug_print(VTE_DEBUG_EVENTS, "Leave at %s\n", pos.to_string());
 
@@ -7224,19 +7145,6 @@ Terminal::widget_leave(GdkEventCrossing *event)
         hyperlink_hilite_update();
         match_hilite_update();
         apply_mouse_cursor();
-}
-
-static G_GNUC_UNUSED inline const char *
-visibility_state_str(GdkVisibilityState state)
-{
-	switch(state){
-		case GDK_VISIBILITY_FULLY_OBSCURED:
-			return "fully-obscured";
-		case GDK_VISIBILITY_UNOBSCURED:
-			return "unobscured";
-		default:
-			return "partial";
-	}
 }
 
 /* Apply the changed metrics, and queue a resize if need be.
@@ -7313,6 +7221,13 @@ Terminal::apply_font_metrics(int cell_width,
 	}
 	/* Emit a signal that the font changed. */
 	if (cresize) {
+                if (pty()) {
+                        /* Update pixel size of PTY. */
+                        pty()->set_size(m_row_count,
+                                        m_column_count,
+                                        m_cell_height,
+                                        m_cell_width);
+                }
 		emit_char_size_changed(m_cell_width, m_cell_height);
 	}
 	/* Repaint. */
@@ -7322,7 +7237,7 @@ Terminal::apply_font_metrics(int cell_width,
 void
 Terminal::ensure_font()
 {
-	if (m_draw != NULL) {
+	{
 		/* Load default fonts, if no fonts have been loaded. */
 		if (!m_has_fonts) {
 			set_font_desc(m_unscaled_font_desc.get());
@@ -7332,12 +7247,12 @@ Terminal::ensure_font()
                         int char_ascent, char_descent;
                         GtkBorder char_spacing;
 			m_fontdirty = false;
-			_vte_draw_set_text_font (m_draw,
+			m_draw.set_text_font(
                                                  m_widget,
                                                  m_fontdesc.get(),
                                                  m_cell_width_scale,
                                                  m_cell_height_scale);
-			_vte_draw_get_text_metrics (m_draw,
+			m_draw.get_text_metrics(
                                                     &cell_width, &cell_height,
                                                     &char_ascent, &char_descent,
                                                     &char_spacing);
@@ -7364,7 +7279,7 @@ Terminal::update_font()
                 pango_font_description_set_size(desc, m_font_scale * size);
         }
 
-        m_fontdesc = {desc, &pango_font_description_free};
+        m_fontdesc.reset(desc); /* adopts */
         m_fontdirty = true;
         m_has_fonts = true;
 
@@ -7421,7 +7336,7 @@ Terminal::set_font_desc(PangoFontDescription const* font_desc)
 	 * detected at font creation time and respected.
 	 */
 
-        m_unscaled_font_desc = {desc, &pango_font_description_free};
+        m_unscaled_font_desc.reset(desc); /* adopts */
         update_font();
 
         return !same_desc;
@@ -7654,8 +7569,12 @@ Terminal::set_size(long columns,
 		/* Try to set the terminal size, and read it back,
 		 * in case something went awry.
                  */
-		if (!pty()->set_size(rows, columns))
-			g_warning("Failed to set PTY size: %m\n");
+		if (!pty()->set_size(rows,
+                                     columns,
+                                     m_cell_height,
+                                     m_cell_width)) {
+                        // nothing we can do here
+                }
 		refresh_size();
 	} else {
 		m_row_count = rows;
@@ -7692,9 +7611,14 @@ Terminal::set_size(long columns,
 
 /* Redraw the widget. */
 static void
-vte_terminal_vadjustment_value_changed_cb(vte::terminal::Terminal* that)
+vte_terminal_vadjustment_value_changed_cb(vte::terminal::Terminal* that) noexcept
+try
 {
         that->vadjustment_value_changed();
+}
+catch (...)
+{
+        vte::log_exception();
 }
 
 void
@@ -7824,9 +7748,6 @@ Terminal::Terminal(vte::platform::Widget* w,
         m_match_span.clear(); // FIXMEchpe unnecessary
 	match_hilite_clear(); // FIXMEchpe unnecessary
 
-	/* Rendering data */
-	m_draw = _vte_draw_new();
-
         /* Word chars */
         set_word_char_exceptions(WORD_CHAR_EXCEPTIONS_DEFAULT);
 
@@ -7847,16 +7768,6 @@ Terminal::Terminal(vte::platform::Widget* w,
 
         feed(str, false);
 #endif
-}
-
-void
-Terminal::widget_constructed()
-{
-        /* Set the style as early as possible, before GTK+ starts
-         * invoking various callbacks. This is needed in order to
-         * compute the initial geometry correctly in presence of
-         * non-default padding, see bug 787710. */
-        widget_style_updated();
 }
 
 void
@@ -7982,18 +7893,9 @@ Terminal::widget_unrealize()
 
 	m_im_preedit_active = FALSE;
 
-	/* Clean up our draw structure. */
-	if (m_draw != NULL) {
-		_vte_draw_free(m_draw);
-		m_draw = NULL;
-	}
+	/* Drop font cache */
+        m_draw.clear_font_cache();
 	m_fontdirty = true;
-
-	/* Unmap the widget if it hasn't been already. */
-        // FIXMEchpe this can't happen
-	if (gtk_widget_get_mapped(m_widget)) {
-		gtk_widget_unmap(m_widget);
-	}
 
         /* Remove the cursor blink timeout function. */
 	remove_cursor_timeout();
@@ -8049,11 +7951,6 @@ Terminal::~Terminal()
 
         /* Stop processing input. */
         stop_processing(this);
-
-	/* Free the draw structure. */
-	if (m_draw != NULL) {
-		_vte_draw_free(m_draw);
-	}
 
 	/* Free matching data. */
 	if (m_match_attributes != NULL) {
@@ -8116,16 +8013,12 @@ Terminal::widget_realize()
 {
         m_mouse_cursor_over_widget = FALSE;  /* We'll receive an enter_notify_event if the window appears under the cursor. */
 
-	/* Create rendering data if this is a re-realise */
-        if (m_draw == NULL) {
-                m_draw = _vte_draw_new();
-        }
-
 	m_im_preedit_active = FALSE;
 
 	/* Clear modifiers. */
 	m_modifiers = 0;
 
+        // Create the font cache
 	ensure_font();
 }
 
@@ -8255,7 +8148,7 @@ Terminal::determine_cursor_colors(VteCell const* cell,
 
 // FIXMEchpe this constantly removes and reschedules the timer. improve this!
 bool
-Terminal::text_blink_timer_callback() noexcept
+Terminal::text_blink_timer_callback()
 {
         invalidate_all();
         return false; /* don't run again */
@@ -8263,7 +8156,7 @@ Terminal::text_blink_timer_callback() noexcept
 
 /* Draw a string of characters with similar attributes. */
 void
-Terminal::draw_cells(struct _vte_draw_text_request *items,
+Terminal::draw_cells(vte::view::DrawingContext::TextRequest* items,
                                gssize n,
                                uint32_t fore,
                                uint32_t back,
@@ -8325,7 +8218,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                                         break;                                  /* break the run */
                                 }
                         }
-			_vte_draw_fill_rectangle(m_draw,
+			m_draw.fill_rectangle(
                                                  xl,
                                                  y,
                                                  xr - xl, row_height,
@@ -8378,7 +8271,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
 			}
                         switch (vte_attr_get_value(attr, VTE_ATTR_UNDERLINE_VALUE_MASK, VTE_ATTR_UNDERLINE_SHIFT)) {
                         case 1:
-                                _vte_draw_draw_line(m_draw,
+                                m_draw.draw_line(
                                                     xl,
                                                     y + m_underline_position,
                                                     xr - 1,
@@ -8387,14 +8280,14 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                                                     &dc, VTE_DRAW_OPAQUE);
                                 break;
                         case 2:
-                                _vte_draw_draw_line(m_draw,
+                                m_draw.draw_line(
                                                     xl,
                                                     y + m_double_underline_position,
                                                     xr - 1,
                                                     y + m_double_underline_position + m_double_underline_thickness - 1,
                                                     VTE_LINE_WIDTH,
                                                     &dc, VTE_DRAW_OPAQUE);
-                                _vte_draw_draw_line(m_draw,
+                                m_draw.draw_line(
                                                     xl,
                                                     y + m_double_underline_position + 2 * m_double_underline_thickness,
                                                     xr - 1,
@@ -8403,7 +8296,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                                                     &dc, VTE_DRAW_OPAQUE);
                                 break;
                         case 3:
-                                _vte_draw_draw_undercurl(m_draw,
+                                m_draw.draw_undercurl(
                                                          xl,
                                                          y + m_undercurl_position,
                                                          m_undercurl_thickness,
@@ -8412,7 +8305,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                                 break;
 			}
 			if (attr & VTE_ATTR_STRIKETHROUGH) {
-                                _vte_draw_draw_line(m_draw,
+                                m_draw.draw_line(
                                                     xl,
                                                     y + m_strikethrough_position,
                                                     xr - 1,
@@ -8421,7 +8314,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                                                     &fg, VTE_DRAW_OPAQUE);
 			}
                         if (attr & VTE_ATTR_OVERLINE) {
-                                _vte_draw_draw_line(m_draw,
+                                m_draw.draw_line(
                                                     xl,
                                                     y + m_overline_position,
                                                     xr - 1,
@@ -8430,7 +8323,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                                                     &fg, VTE_DRAW_OPAQUE);
                         }
 			if (hilite) {
-                                _vte_draw_draw_line(m_draw,
+                                m_draw.draw_line(
                                                     xl,
                                                     y + m_regex_underline_position,
                                                     xr - 1,
@@ -8439,7 +8332,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                                                     &fg, VTE_DRAW_OPAQUE);
                         } else if (hyperlink) {
                                 for (double j = 1.0 / 6.0; j < columns; j += 0.5) {
-                                        _vte_draw_fill_rectangle(m_draw,
+                                        m_draw.fill_rectangle(
                                                                  xl + j * column_width,
                                                                  y + m_regex_underline_position,
                                                                  MAX(column_width / 6.0, 1.0),
@@ -8448,7 +8341,7 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                                 }
                         }
 			if (attr & VTE_ATTR_BOXED) {
-                                _vte_draw_draw_rectangle(m_draw,
+                                m_draw.draw_rectangle(
                                                          xl,
                                                          y,
                                                          xr - xl,
@@ -8458,12 +8351,10 @@ Terminal::draw_cells(struct _vte_draw_text_request *items,
                 }
 	}
 
-        _vte_draw_text(m_draw,
+        m_draw.draw_text(
                        items, n,
                        attr,
-                       &fg, VTE_DRAW_OPAQUE,
-                       _vte_draw_get_style(attr & VTE_ATTR_BOLD,
-                                           attr & VTE_ATTR_ITALIC));
+                       &fg, VTE_DRAW_OPAQUE);
 }
 
 /* FIXME: we don't have a way to tell GTK+ what the default text attributes
@@ -8689,7 +8580,7 @@ Terminal::translate_pango_cells(PangoAttrList *attrs,
  * attribute string is indexed by byte in the UTF-8 representation of the string
  * of characters.  Because we draw a character at a time, this is slower. */
 void
-Terminal::draw_cells_with_attributes(struct _vte_draw_text_request *items,
+Terminal::draw_cells_with_attributes(vte::view::DrawingContext::TextRequest* items,
                                                gssize n,
                                                PangoAttrList *attrs,
                                                bool draw_default_bg,
@@ -8755,7 +8646,6 @@ Terminal::draw_rows(VteScreen *screen_,
                     gint column_width,
                     gint row_height)
 {
-        struct _vte_draw_text_request *items;
         vte::grid::row_t row;
         vte::grid::column_t i, j, lcol, vcol;
         int y;
@@ -8776,7 +8666,7 @@ Terminal::draw_rows(VteScreen *screen_,
         /* Need to ensure the ringview is updated. */
         ringview_update();
 
-        items = g_newa (struct _vte_draw_text_request, column_count);
+        auto items = g_newa(vte::view::DrawingContext::TextRequest, column_count);
 
         /* Paint the background.
          * Do it first for all the cells we're about to paint, before drawing the glyphs,
@@ -8807,13 +8697,13 @@ Terminal::draw_rows(VteScreen *screen_,
                                 bg.red   = (bg.red   + 0xC000) / 2;
                                 bg.green = (bg.green + 0xC000) / 2;
                                 bg.blue  = (bg.blue  + 0xC000) / 2;
-                                _vte_draw_fill_rectangle (m_draw,
+                                m_draw.fill_rectangle(
                                                           -m_padding.left,
                                                           y,
                                                           m_padding.left,
                                                           row_height,
                                                           &bg, VTE_DRAW_OPAQUE);
-                                _vte_draw_fill_rectangle (m_draw,
+                                m_draw.fill_rectangle(
                                                           column_count * column_width,
                                                           y,
                                                           rect_width - m_padding.left - column_count * column_width,
@@ -8849,7 +8739,7 @@ Terminal::draw_rows(VteScreen *screen_,
                         if (back != VTE_DEFAULT_BG) {
                                 vte::color::rgb bg;
                                 rgb_from_index<8, 8, 8>(back, bg);
-                                _vte_draw_fill_rectangle (m_draw,
+                                m_draw.fill_rectangle(
                                                           i * column_width,
                                                           y,
                                                           (j - i) * column_width,
@@ -8870,13 +8760,13 @@ Terminal::draw_rows(VteScreen *screen_,
                                 /* Paint the top and bottom eighth of the cell with this more gray background
                                  * if the paragraph has a resolved RTL base direction. */
                                 if (bidirow->base_is_rtl()) {
-                                        _vte_draw_fill_rectangle (m_draw,
+                                        m_draw.fill_rectangle(
                                                                   i * column_width,
                                                                   y,
                                                                   (j - i) * column_width,
                                                                   y1 - y,
                                                                   &bg, VTE_DRAW_OPAQUE);
-                                        _vte_draw_fill_rectangle (m_draw,
+                                        m_draw.fill_rectangle(
                                                                   i * column_width,
                                                                   y2,
                                                                   (j - i) * column_width,
@@ -8886,7 +8776,7 @@ Terminal::draw_rows(VteScreen *screen_,
                                 /* Paint the middle three quarters of the cell with this more gray background
                                  * if the current character has a resolved RTL direction. */
                                 if (rtl) {
-                                        _vte_draw_fill_rectangle (m_draw,
+                                        m_draw.fill_rectangle(
                                                                   i * column_width,
                                                                   y1,
                                                                   (j - i) * column_width,
@@ -9040,11 +8930,10 @@ Terminal::draw_rows(VteScreen *screen_,
 void
 Terminal::paint_cursor()
 {
-	struct _vte_draw_text_request item;
+        vte::view::DrawingContext::TextRequest item;
         vte::grid::row_t drow;
         vte::grid::column_t lcol, vcol;
         int width, height, cursor_width;
-        guint style = 0;
         guint fore, back, deco;
 	vte::color::rgb bg;
 	int x, y;
@@ -9095,9 +8984,7 @@ Terminal::paint_cursor()
 	item.y = row_to_pixel(drow);
         item.mirror = bidirow->vis_is_rtl(vcol);
         item.box_mirror = (row_data && (row_data->attr.bidi_flags & VTE_BIDI_FLAG_BOX_MIRROR));
-	if (cell && cell->c != 0) {
-		style = _vte_draw_get_style(cell->attr.bold(), cell->attr.italic());
-	}
+        auto const attr = cell && cell->c ? cell->attr.attr : 0;
 
         selected = cell_is_selected_log(lcol, drow);
         determine_cursor_colors(cell, selected, &fore, &back, &deco);
@@ -9125,7 +9012,7 @@ Terminal::paint_cursor()
                         if (bidirow->vis_is_rtl(vcol))
                                 x += item.columns * m_cell_width - stem_width;
 
-                        _vte_draw_fill_rectangle(m_draw,
+                        m_draw.fill_rectangle(
                                                  x, y + m_char_padding.top, stem_width, m_char_ascent + m_char_descent,
                                                  &bg, VTE_DRAW_OPAQUE);
 
@@ -9133,7 +9020,7 @@ Terminal::paint_cursor()
                          * of directions.
                          * FIXME Do this for the other cursor shapes, too. Need to find a good visual design. */
                         if (focus && bidirow->has_foreign())
-                                _vte_draw_fill_rectangle(m_draw,
+                                m_draw.fill_rectangle(
                                                          bidirow->vis_is_rtl(vcol) ? x - stem_width : x + stem_width,
                                                          y + m_char_padding.top,
                                                          stem_width, stem_width,
@@ -9160,12 +9047,12 @@ Terminal::paint_cursor()
 
                         if (cell && cell->c != 0 && cell->c != ' ' && cell->c != '\t') {
                                 int l, r;
-                                _vte_draw_get_char_edges (m_draw, cell->c, cell->attr.columns(), style, &l, &r);
+                                m_draw.get_char_edges(cell->c, cell->attr.columns(), attr, l, r);
                                 left = MIN(left, l);
                                 right = MAX(right, r);
                         }
 
-                        _vte_draw_fill_rectangle(m_draw,
+                        m_draw.fill_rectangle(
                                                  x + left, y + m_cell_height - m_char_padding.bottom - line_height,
                                                  right - left, line_height,
                                                  &bg, VTE_DRAW_OPAQUE);
@@ -9178,8 +9065,8 @@ Terminal::paint_cursor()
 
                         cursor_width = item.columns * width;
                         if (cell && cell->c != 0 && cell->c != ' ' && cell->c != '\t') {
-                                int r;
-                                _vte_draw_get_char_edges (m_draw, cell->c, cell->attr.columns(), style, NULL, &r);
+                                int l, r;
+                                m_draw.get_char_edges(cell->c, cell->attr.columns(), attr, l /* unused */, r);
                                 cursor_width = MAX(cursor_width, r);
 			}
 
@@ -9187,7 +9074,7 @@ Terminal::paint_cursor()
 
 			if (focus) {
 				/* just reverse the character under the cursor */
-                                _vte_draw_fill_rectangle(m_draw,
+                                m_draw.fill_rectangle(
 							     x, y,
                                                          cursor_width, height,
                                                          &bg, VTE_DRAW_OPAQUE);
@@ -9205,7 +9092,7 @@ Terminal::paint_cursor()
 
 			} else {
 				/* draw a box around the character */
-                                _vte_draw_draw_rectangle(m_draw,
+                                m_draw.draw_rectangle(
 							     x - VTE_LINE_WIDTH,
 							     y - VTE_LINE_WIDTH,
 							     cursor_width + 2*VTE_LINE_WIDTH,
@@ -9254,11 +9141,10 @@ Terminal::paint_im_preedit_string()
 
 	/* Draw the preedit string, boxed. */
 	if (len > 0) {
-		struct _vte_draw_text_request *items;
 		const char *preedit = m_im_preedit.c_str();
 		int preedit_cursor;
 
-                items = g_new0(struct _vte_draw_text_request, len);
+                auto items = g_new0(vte::view::DrawingContext::TextRequest, len);
 		for (i = columns = 0; i < len; i++) {
 			items[i].c = g_utf8_get_char(preedit);
                         items[i].columns = _vte_unichar_width(items[i].c,
@@ -9269,7 +9155,7 @@ Terminal::paint_im_preedit_string()
 			preedit = g_utf8_next_char(preedit);
 		}
                 if (G_LIKELY(m_clear_background)) {
-                        _vte_draw_clear(m_draw,
+                        m_draw.clear(
                                         vcol * width,
                                         row_to_pixel(m_screen->cursor.row),
                                         width * columns,
@@ -9329,10 +9215,10 @@ Terminal::widget_draw(cairo_t *cr)
         allocated_height = get_allocated_height();
 
 	/* Designate the start of the drawing operation and clear the area. */
-	_vte_draw_set_cairo(m_draw, cr);
+	m_draw.set_cairo(cr);
 
         if (G_LIKELY(m_clear_background)) {
-                _vte_draw_clear (m_draw, 0, 0,
+                m_draw.clear(0, 0,
                                  allocated_width, allocated_height,
                                  get_color(VTE_DEFAULT_BG), m_background_alpha);
         }
@@ -9387,7 +9273,7 @@ Terminal::widget_draw(cairo_t *cr)
 	cairo_restore(cr);
 
 	/* Done with various structures. */
-	_vte_draw_set_cairo(m_draw, NULL);
+	m_draw.set_cairo(nullptr);
 
         cairo_region_destroy (region);
 
@@ -9445,10 +9331,9 @@ vte_cairo_get_clip_region (cairo_t *cr)
         return region;
 }
 
-void
-Terminal::widget_scroll(GdkEventScroll *event)
+bool
+Terminal::widget_mouse_scroll(MouseEvent const& event)
 {
-	gdouble delta_x, delta_y;
 	gdouble v;
 	gint cnt, i;
 	int button;
@@ -9456,27 +9341,27 @@ Terminal::widget_scroll(GdkEventScroll *event)
         /* Need to ensure the ringview is updated. */
         ringview_update();
 
-        GdkEvent *base_event = reinterpret_cast<GdkEvent*>(event);
-        auto rowcol = confined_grid_coords_from_event(base_event);
+        auto rowcol = confined_grid_coords_from_event(event);
 
-	read_modifiers(base_event);
+        m_modifiers = event.modifiers();
 
-	switch (event->direction) {
-	case GDK_SCROLL_UP:
+        switch (event.scroll_direction()) {
+        case MouseEvent::ScrollDirection::eUP:
 		m_mouse_smooth_scroll_delta -= 1.;
 		_vte_debug_print(VTE_DEBUG_EVENTS, "Scroll up\n");
 		break;
-	case GDK_SCROLL_DOWN:
+        case MouseEvent::ScrollDirection::eDOWN:
 		m_mouse_smooth_scroll_delta += 1.;
 		_vte_debug_print(VTE_DEBUG_EVENTS, "Scroll down\n");
 		break;
-	case GDK_SCROLL_SMOOTH:
-		gdk_event_get_scroll_deltas ((GdkEvent*) event, &delta_x, &delta_y);
+        case MouseEvent::ScrollDirection::eSMOOTH: {
+                auto const delta_y = event.scroll_delta_y();
 		m_mouse_smooth_scroll_delta += delta_y;
 		_vte_debug_print(VTE_DEBUG_EVENTS,
 				"Smooth scroll by %f, delta now at %f\n",
 				delta_y, m_mouse_smooth_scroll_delta);
 		break;
+        }
 	default:
 		break;
 	}
@@ -9486,7 +9371,7 @@ Terminal::widget_scroll(GdkEventScroll *event)
 	if (m_mouse_tracking_mode != MouseTrackingMode::eNONE) {
 		cnt = m_mouse_smooth_scroll_delta;
 		if (cnt == 0)
-			return;
+			return true;
 		m_mouse_smooth_scroll_delta -= cnt;
 		_vte_debug_print(VTE_DEBUG_EVENTS,
 				"Scroll application by %d lines, smooth scroll delta set back to %f\n",
@@ -9502,7 +9387,7 @@ Terminal::widget_scroll(GdkEventScroll *event)
                                          false /* not drag */,
                                          false /* not release */);
 		}
-		return;
+		return true;
 	}
 
         v = MAX (1., ceil (gtk_adjustment_get_page_increment (m_vadjustment.get()) / 10.));
@@ -9516,7 +9401,7 @@ Terminal::widget_scroll(GdkEventScroll *event)
 
 		cnt = v * m_mouse_smooth_scroll_delta;
 		if (cnt == 0)
-			return;
+			return true;
 		m_mouse_smooth_scroll_delta -= cnt / v;
 		_vte_debug_print(VTE_DEBUG_EVENTS,
 				"Scroll by %d lines, smooth scroll delta set back to %f\n",
@@ -9538,12 +9423,18 @@ Terminal::widget_scroll(GdkEventScroll *event)
 			send_child({normal, normal_length});
 		}
 		g_free (normal);
+
+                return true;
 	} else {
 		/* Perform a history scroll. */
 		double dcnt = m_screen->scroll_delta + v * m_mouse_smooth_scroll_delta;
 		queue_adjustment_value_changed_clamped(dcnt);
 		m_mouse_smooth_scroll_delta = 0;
+
+                return true;
 	}
+
+        return true;
 }
 
 bool
@@ -9932,8 +9823,7 @@ Terminal::reset(bool clear_tabstops,
         if (from_api && !m_input_enabled)
                 return;
 
-        GObject *object = G_OBJECT(m_terminal);
-        g_object_freeze_notify(object);
+        auto const freezer = vte::glib::FreezeObjectNotify{m_terminal};
 
         m_bell_pending = false;
 
@@ -10026,8 +9916,6 @@ Terminal::reset(bool clear_tabstops,
 
         /* Reset XTerm window controls */
         m_xterm_wm_iconified = false;
-
-        g_object_thaw_notify(object);
 }
 
 void
@@ -10073,8 +9961,9 @@ Terminal::set_pty(vte::base::Pty *new_pty)
 
         set_size(m_column_count, m_row_count);
 
-        if (!pty()->set_utf8(data_syntax() == DataSyntax::eECMA48_UTF8))
-                g_warning ("Failed to set UTF8 mode: %m\n");
+        if (!pty()->set_utf8(data_syntax() == DataSyntax::eECMA48_UTF8)) {
+                // nothing we can do here
+        }
 
         /* Open channels to listen for input on. */
         connect_pty_read();
@@ -10089,7 +9978,7 @@ Terminal::terminate_child() noexcept
                 return false;
 
         auto pgrp = getpgid(m_pty_pid);
-        if (pgrp != -1) {
+        if (pgrp != -1 && pgrp != getpgid(getpid())) {
                 kill(-pgrp, SIGHUP);
         }
 
@@ -10242,8 +10131,7 @@ Terminal::start_processing()
 void
 Terminal::emit_pending_signals()
 {
-	GObject *object = G_OBJECT(m_terminal);
-        g_object_freeze_notify(object);
+        auto const freezer = vte::glib::FreezeObjectNotify{m_terminal};
 
 	emit_adjustment_changed();
 
@@ -10253,8 +10141,8 @@ Terminal::emit_pending_signals()
 
                         _vte_debug_print(VTE_DEBUG_SIGNALS,
                                          "Emitting `window-title-changed'.\n");
-                        g_signal_emit(object, signals[SIGNAL_WINDOW_TITLE_CHANGED], 0);
-                        g_object_notify_by_pspec(object, pspecs[PROP_WINDOW_TITLE]);
+                        g_signal_emit(freezer.get(), signals[SIGNAL_WINDOW_TITLE_CHANGED], 0);
+                        g_object_notify_by_pspec(freezer.get(), pspecs[PROP_WINDOW_TITLE]);
                 }
 
                 m_window_title_pending.clear();
@@ -10267,8 +10155,8 @@ Terminal::emit_pending_signals()
 
                         _vte_debug_print(VTE_DEBUG_SIGNALS,
                                          "Emitting `current-directory-uri-changed'.\n");
-                        g_signal_emit(object, signals[SIGNAL_CURRENT_DIRECTORY_URI_CHANGED], 0);
-                        g_object_notify_by_pspec(object, pspecs[PROP_CURRENT_DIRECTORY_URI]);
+                        g_signal_emit(freezer.get(), signals[SIGNAL_CURRENT_DIRECTORY_URI_CHANGED], 0);
+                        g_object_notify_by_pspec(freezer.get(), pspecs[PROP_CURRENT_DIRECTORY_URI]);
                 }
 
                 m_current_directory_uri_pending.clear();
@@ -10281,8 +10169,8 @@ Terminal::emit_pending_signals()
 
                         _vte_debug_print(VTE_DEBUG_SIGNALS,
                                          "Emitting `current-file-uri-changed'.\n");
-                        g_signal_emit(object, signals[SIGNAL_CURRENT_FILE_URI_CHANGED], 0);
-                        g_object_notify_by_pspec(object, pspecs[PROP_CURRENT_FILE_URI]);
+                        g_signal_emit(freezer.get(), signals[SIGNAL_CURRENT_FILE_URI_CHANGED], 0);
+                        g_object_notify_by_pspec(freezer.get(), pspecs[PROP_CURRENT_FILE_URI]);
                 }
 
                 m_current_file_uri_pending.clear();
@@ -10294,7 +10182,7 @@ Terminal::emit_pending_signals()
         if (m_cursor_moved_pending) {
                 _vte_debug_print(VTE_DEBUG_SIGNALS,
                                  "Emitting `cursor-moved'.\n");
-                g_signal_emit(object, signals[SIGNAL_CURSOR_MOVED], 0);
+                g_signal_emit(freezer.get(), signals[SIGNAL_CURSOR_MOVED], 0);
                 m_cursor_moved_pending = false;
         }
         if (m_text_modified_flag) {
@@ -10339,8 +10227,6 @@ Terminal::emit_pending_signals()
 
                 m_bell_pending = false;
         }
-
-        g_object_thaw_notify(object);
 
         auto const eos = m_eos_pending;
         if (m_eos_pending) {
@@ -10400,7 +10286,8 @@ Terminal::process(bool emit_adj_changed)
  * It makes sure initial output is never delayed by more than DISPLAY_TIMEOUT
  */
 static gboolean
-process_timeout (gpointer data)
+process_timeout (gpointer data) noexcept
+try
 {
 	GList *l, *next;
 	gboolean again;
@@ -10454,6 +10341,11 @@ process_timeout (gpointer data)
 	}
 
 	return again;
+}
+catch (...)
+{
+        vte::log_exception();
+        return true; // false?
 }
 
 bool
@@ -10553,7 +10445,8 @@ update_repeat_timeout (gpointer data)
 }
 
 static gboolean
-update_timeout (gpointer data)
+update_timeout (gpointer data) noexcept
+try
 {
 	GList *l, *next;
 
@@ -10592,6 +10485,11 @@ update_timeout (gpointer data)
 	in_update_timeout = FALSE;
 
 	return FALSE;
+}
+catch (...)
+{
+        vte::log_exception();
+        return true; // false?
 }
 
 bool
@@ -10877,14 +10775,14 @@ Terminal::set_input_enabled (bool enabled)
         /* FIXME: maybe hide cursor when input disabled, too? */
 
         if (enabled) {
-                if (gtk_widget_has_focus(m_widget))
-                        m_real_widget->im_focus_in();
+                if (m_has_focus)
+                        widget()->im_focus_in();
 
                 gtk_style_context_remove_class (context, GTK_STYLE_CLASS_READ_ONLY);
         } else {
                 im_reset();
-                if (gtk_widget_has_focus(m_widget))
-                        m_real_widget->im_focus_out();
+                if (m_has_focus)
+                        widget()->im_focus_out();
 
                 disconnect_pty_write();
                 _vte_byte_array_clear(m_outgoing);

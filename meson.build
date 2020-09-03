@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.60.3',
+  version: '0.61.91',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -190,14 +190,11 @@ foreach func: check_functions_required
 endforeach
 
 check_functions = [
-  # Misc I/O routines.
   'explicit_bzero',
+  'fdwalk',
   'pread',
   'pwrite',
-  # Misc string routines.
   'strchrnul',
-  # for vtespawn
-  'fdwalk',
 ]
 
 foreach func: check_functions
@@ -336,8 +333,6 @@ compiler_flags_cxx_only = [
 ]
 
 compiler_flags_cxx_required = [
-  '-fno-exceptions',
-  '-fno-rtti',
   '-fvisibility-inlines-hidden',
   '-fvisibility=hidden',
 ]
@@ -383,7 +378,8 @@ add_project_arguments(global_cxxflags, language: 'cpp')
 # Linker flags
 
 linker_flags = [
-  [ '-Wl,-Bsymbolic-functions', get_option('_b_symbolic_functions'),],
+  ['-Wl,-Bsymbolic', false,],
+  ['-Wl,-Bsymbolic-functions', get_option('_b_symbolic_functions'),],
 ]
 
 foreach flag: linker_flags

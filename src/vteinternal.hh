@@ -20,17 +20,12 @@
 
 /* BEGIN sanity checks */
 
-/* Some distributions pass -fexceptions in a way that overrides vte's
- * own -fno-exceptions. This is a hard error; fail the build.
- * See https://gitlab.gnome.org/GNOME/gnome-build-meta/issues/207
- */
-#ifdef __EXCEPTIONS
-#error You MUST NOT use -fexceptions to build vte! Fix your build; and DO NOT file a bug upstream!
+#ifndef __EXCEPTIONS
+#error You MUST NOT use -fno-exceptions to build vte! Fix your build; and DO NOT file a bug upstream!
 #endif
 
-/* While we're at it, check -fno-rtti too */
-#ifdef __GXX_RTTI
-#error You MUST NOT use -frtti to build vte! Fix your build system; and DO NOT file a bug upstream!
+#ifndef __GXX_RTTI
+#error You MUST NOT use -fno-rtti to build vte! Fix your build system; and DO NOT file a bug upstream!
 #endif
 
 /* END sanity checks */
@@ -38,9 +33,9 @@
 #include <glib.h>
 #include "glib-glue.hh"
 
+#include "drawing-cairo.hh"
 #include "vtedefines.hh"
 #include "vtetypes.hh"
-#include "vtedraw.hh"
 #include "reaper.hh"
 #include "ring.hh"
 #include "ringview.hh"
@@ -78,17 +73,6 @@ enum {
 };
 
 namespace vte {
-
-// This is like std::clamp, except that it doesn't throw when
-// max_v<min_v, but instead returns min_v in that case.
-template<typename T>
-constexpr inline T const&
-clamp(T const& v,
-      T const& min_v,
-      T const& max_v)
-{
-        return std::max(std::min(v, max_v), min_v);
-}
 
 namespace platform {
 
@@ -267,6 +251,219 @@ class Widget;
 
 namespace terminal {
 
+class EventBase {
+        friend class vte::platform::Widget;
+        friend class Terminal;
+
+public:
+        enum class Type {
+                eKEY_PRESS,
+                eKEY_RELEASE,
+                eMOUSE_DOUBLE_PRESS,
+                eMOUSE_ENTER,
+                eMOUSE_LEAVE,
+                eMOUSE_MOTION,
+                eMOUSE_PRESS,
+                eMOUSE_RELEASE,
+                eMOUSE_SCROLL,
+                eMOUSE_TRIPLE_PRESS,
+        };
+
+protected:
+
+        EventBase() noexcept = default;
+
+        constexpr EventBase(GdkEvent* gdk_event,
+                            Type type,
+                            unsigned timestamp) noexcept
+                : m_platform_event{gdk_event},
+                  m_type{type},
+                  m_timestamp{timestamp}
+        {
+        }
+
+        constexpr auto platform_event() const noexcept { return m_platform_event; }
+
+public:
+        ~EventBase() noexcept = default;
+
+        EventBase(EventBase const&) = default;
+        EventBase(EventBase&&) = default;
+        EventBase& operator=(EventBase const&) = delete;
+        EventBase& operator=(EventBase&&) = delete;
+
+        constexpr auto const timestamp()   const noexcept { return m_timestamp;   }
+        constexpr auto const type()        const noexcept { return m_type;        }
+
+private:
+        GdkEvent* m_platform_event;
+        Type m_type;
+        unsigned m_timestamp;
+}; // class EventBase
+
+class KeyEvent : public EventBase {
+        friend class vte::platform::Widget;
+        friend class Terminal;
+
+protected:
+
+        KeyEvent() noexcept = default;
+
+        constexpr KeyEvent(GdkEvent* gdk_event,
+                           Type type,
+                           unsigned timestamp,
+                           unsigned modifiers,
+                           unsigned keyval,
+                           unsigned keycode,
+                           uint8_t group,
+                           bool is_modifier) noexcept
+                : EventBase{gdk_event,
+                            type,
+                            timestamp},
+                  m_modifiers{modifiers},
+                  m_keyval{keyval},
+                  m_keycode{keycode},
+                  m_group{group},
+                  m_is_modifier{is_modifier}
+        {
+        }
+
+public:
+        ~KeyEvent() noexcept = default;
+
+        KeyEvent(KeyEvent const&) = delete;
+        KeyEvent(KeyEvent&&) = delete;
+        KeyEvent& operator=(KeyEvent const&) = delete;
+        KeyEvent& operator=(KeyEvent&&) = delete;
+
+        constexpr auto const group()       const noexcept { return m_group;       }
+        constexpr auto const is_modifier() const noexcept { return m_is_modifier; }
+        constexpr auto const keycode()     const noexcept { return m_keycode;     }
+        constexpr auto const keyval()      const noexcept { return m_keyval;      }
+        constexpr auto const modifiers()   const noexcept { return m_modifiers;   }
+
+        constexpr auto const is_key_press()   const noexcept { return type() == Type::eKEY_PRESS;   }
+        constexpr auto const is_key_release() const noexcept { return type() == Type::eKEY_RELEASE; }
+
+        auto const string() const noexcept
+        {
+                return reinterpret_cast<GdkEventKey*>(platform_event())->string;
+        }
+
+private:
+        unsigned m_modifiers;
+        unsigned m_keyval;
+        unsigned m_keycode;
+        uint8_t m_group;
+        bool m_is_modifier;
+}; // class KeyEvent
+
+class MouseEvent : public EventBase {
+        friend class vte::platform::Widget;
+        friend class Terminal;
+
+public:
+        enum class Button {
+                eNONE   = 0,
+                eLEFT   = 1,
+                eMIDDLE = 2,
+                eRIGHT  = 3,
+                eFOURTH = 4,
+                eFIFTH  = 5,
+        };
+
+        enum class ScrollDirection {
+                eUP,
+                eDOWN,
+                eLEFT,
+                eRIGHT,
+                eSMOOTH,
+                eNONE,
+        };
+
+protected:
+
+        MouseEvent() noexcept = default;
+
+        constexpr MouseEvent(GdkEvent* gdk_event,
+                             Type type,
+                             unsigned timestamp,
+                             unsigned modifiers,
+                             Button button,
+                             double x,
+                             double y) noexcept
+                : EventBase{gdk_event,
+                            type,
+                            timestamp},
+                  m_modifiers{modifiers},
+                  m_button{button},
+                  m_x{x},
+                  m_y{y}
+        {
+        }
+
+public:
+        ~MouseEvent() noexcept = default;
+
+        MouseEvent(MouseEvent const&) = default;
+        MouseEvent(MouseEvent&&) = default;
+        MouseEvent& operator=(MouseEvent const&) = delete;
+        MouseEvent& operator=(MouseEvent&&) = delete;
+
+        constexpr auto const button()       const noexcept { return m_button;           }
+        constexpr auto const button_value() const noexcept { return unsigned(m_button); }
+        constexpr auto const modifiers()    const noexcept { return m_modifiers;        }
+        constexpr auto const x()            const noexcept { return m_x;                }
+        constexpr auto const y()            const noexcept { return m_y;                }
+
+        constexpr auto const is_mouse_double_press() const noexcept { return type() == Type::eMOUSE_DOUBLE_PRESS; }
+        constexpr auto const is_mouse_enter()        const noexcept { return type() == Type::eMOUSE_ENTER;        }
+        constexpr auto const is_mouse_leave()        const noexcept { return type() == Type::eMOUSE_LEAVE;        }
+        constexpr auto const is_mouse_motion()       const noexcept { return type() == Type::eMOUSE_MOTION;       }
+        constexpr auto const is_mouse_press()        const noexcept { return type() == Type::eMOUSE_PRESS;      }
+        constexpr auto const is_mouse_release()      const noexcept { return type() == Type::eMOUSE_RELEASE;      }
+        constexpr auto const is_mouse_scroll()       const noexcept { return type() == Type::eMOUSE_SCROLL;       }
+        constexpr auto const is_mouse_single_press() const noexcept { return type() == Type::eMOUSE_PRESS;        }
+        constexpr auto const is_mouse_triple_press() const noexcept { return type() == Type::eMOUSE_TRIPLE_PRESS; }
+
+        ScrollDirection scroll_direction() const noexcept
+        {
+                /* Note that we cannot use gdk_event_get_scroll_direction() here since it
+                 * returns false for smooth scroll events.
+                 */
+                if (!is_mouse_scroll())
+                        return ScrollDirection::eNONE;
+                switch (reinterpret_cast<GdkEventScroll*>(platform_event())->direction) {
+                case GDK_SCROLL_UP:     return ScrollDirection::eUP;
+                case GDK_SCROLL_DOWN:   return ScrollDirection::eDOWN;
+                case GDK_SCROLL_LEFT:   return ScrollDirection::eLEFT;
+                case GDK_SCROLL_RIGHT:  return ScrollDirection::eRIGHT;
+                case GDK_SCROLL_SMOOTH: return ScrollDirection::eSMOOTH;
+                default: return ScrollDirection::eNONE;
+                }
+        }
+
+        auto scroll_delta_x() const noexcept
+        {
+                auto delta = double{0.};
+                gdk_event_get_scroll_deltas(platform_event(), &delta, nullptr);
+                return delta;
+        }
+
+        auto scroll_delta_y() const noexcept
+        {
+                auto delta = double{0.};
+                gdk_event_get_scroll_deltas(platform_event(), nullptr, &delta);
+                return delta;
+        }
+
+private:
+        unsigned m_modifiers;
+        Button m_button;
+        double m_x;
+        double m_y;
+}; // class MouseEvent
+
 class Terminal {
         friend class vte::platform::Widget;
 
@@ -386,7 +583,7 @@ public:
         int m_child_exit_status{-1};   /* pid's exit status, or -1 */
         bool m_eos_pending{false};
         bool m_child_exited_after_eos_pending{false};
-        bool child_exited_eos_wait_callback() noexcept;
+        bool child_exited_eos_wait_callback();
         vte::glib::Timer m_child_exited_eos_wait_timer{std::bind(&Terminal::child_exited_eos_wait_callback,
                                                                  this),
                                                        "child-exited-eos-wait-timer"};
@@ -510,6 +707,7 @@ public:
         double m_cursor_aspect_ratio{0.04};
 
 	/* Cursor blinking */
+        bool cursor_blink_timer_callback();
         vte::glib::Timer m_cursor_blink_timer{std::bind(&Terminal::cursor_blink_timer_callback,
                                                         this),
                                               "cursor-blink-timer"};
@@ -519,10 +717,10 @@ public:
         gint m_cursor_blink_cycle;          /* gtk-cursor-blink-time / 2 */
         int m_cursor_blink_timeout{500};        /* gtk-cursor-blink-timeout */
         gint64 m_cursor_blink_time;         /* how long the cursor has been blinking yet */
-        gboolean m_has_focus;               /* is the terminal window focused */
+        bool m_has_focus{false};            /* is the widget focused */
 
         /* Contents blinking */
-        bool text_blink_timer_callback() noexcept;
+        bool text_blink_timer_callback();
         vte::glib::Timer m_text_blink_timer{std::bind(&Terminal::text_blink_timer_callback,
                                                       this),
                                             "text-blink-timer"};
@@ -549,7 +747,7 @@ public:
          */
         vte::view::coords m_mouse_last_position{-1, -1};
         double m_mouse_smooth_scroll_delta{0.0};
-        bool mouse_autoscroll_timer_callback() noexcept;
+        bool mouse_autoscroll_timer_callback();
         vte::glib::Timer m_mouse_autoscroll_timer{std::bind(&Terminal::mouse_autoscroll_timer_callback,
                                                             this),
                                                   "mouse-autoscroll-timer"};
@@ -645,9 +843,9 @@ public:
 
 	/* Data used when rendering the text which does not require server
 	 * resources and which can be kept after unrealizing. */
-        using pango_font_description_unique_type = std::unique_ptr<PangoFontDescription, decltype(&pango_font_description_free)>;
-        pango_font_description_unique_type m_unscaled_font_desc{nullptr, &pango_font_description_free};
-        pango_font_description_unique_type  m_fontdesc{nullptr, &pango_font_description_free};
+        using pango_font_description_type = vte::FreeablePtr<PangoFontDescription, decltype(&pango_font_description_free), &pango_font_description_free>;
+        pango_font_description_type m_unscaled_font_desc{};
+        pango_font_description_type  m_fontdesc{};
         double m_font_scale{1.};
 
         auto unscaled_font_description() const noexcept { return m_unscaled_font_desc.get(); }
@@ -655,7 +853,7 @@ public:
         /* First, the dimensions of ASCII characters are measured. The result
          * could probably be called char_{width,height} or font_{width,height}
          * but these aren't stored directly here, not to accidentally be confused
-         * with m_cell_{width_height}. The values are stored in vtedraw's font_info.
+         * with m_cell_{width_height}. The values are stored in FontInfo.
          *
          * Then in case of nondefault m_cell_{width,height}_scale an additional
          * m_char_padding is added, resulting in m_cell_{width,height} which are
@@ -691,10 +889,8 @@ public:
                 return int(m_overline_position + m_overline_thickness);
         }
 
-	/* Data used when rendering the text which reflects server resources
-	 * and data, which should be dropped when unrealizing and (re)created
-	 * when realizing. */
-        struct _vte_draw *m_draw;
+	/* Data used when rendering */
+        vte::view::DrawingContext m_draw{};
         bool m_clear_background{true};
 
         VtePaletteColor m_palette[VTE_PALETTE_SIZE];
@@ -855,7 +1051,6 @@ public:
         gssize get_preedit_length(bool left_only);
 
         void invalidate_cursor_once(bool periodic = false);
-        bool cursor_blink_timer_callback() noexcept;
         void check_cursor_blink();
         void add_cursor_timeout();
         void remove_cursor_timeout();
@@ -882,8 +1077,8 @@ public:
         inline vte::view::coord_t get_allocated_width() const { return m_allocated_rect.width; }
         inline vte::view::coord_t get_allocated_height() const { return m_allocated_rect.height; }
 
-        vte::view::coords view_coords_from_event(GdkEvent const* event) const;
-        vte::grid::coords grid_coords_from_event(GdkEvent const* event) const;
+        vte::view::coords view_coords_from_event(MouseEvent const& event) const;
+        vte::grid::coords grid_coords_from_event(MouseEvent const& event) const;
 
         vte::view::coords view_coords_from_grid_coords(vte::grid::coords const& rowcol) const;
         vte::grid::coords grid_coords_from_view_coords(vte::view::coords const& pos) const;
@@ -896,11 +1091,14 @@ public:
 
         vte::grid::row_t confine_grid_row(vte::grid::row_t const& row) const;
         vte::grid::coords confine_grid_coords(vte::grid::coords const& rowcol) const;
-        vte::grid::coords confined_grid_coords_from_event(GdkEvent const* event) const;
+        vte::grid::coords confined_grid_coords_from_event(MouseEvent const&) const;
         vte::grid::coords confined_grid_coords_from_view_coords(vte::view::coords const& pos) const;
 
         void confine_coordinates(long *xp,
                                  long *yp);
+
+        void set_border_padding(GtkBorder const* padding);
+        void set_cursor_aspect(float aspect);
 
         void widget_paste(GdkAtom board);
         void widget_copy(VteSelection sel,
@@ -913,21 +1111,20 @@ public:
 
         void widget_set_vadjustment(vte::glib::RefPtr<GtkAdjustment>&& adjustment);
 
-        void widget_constructed();
         void widget_realize();
         void widget_unrealize();
         void widget_unmap();
         void widget_style_updated();
-        void widget_focus_in(GdkEventFocus *event);
-        void widget_focus_out(GdkEventFocus *event);
-        bool widget_key_press(GdkEventKey *event);
-        bool widget_key_release(GdkEventKey *event);
-        bool widget_button_press(GdkEventButton *event);
-        bool widget_button_release(GdkEventButton *event);
-        void widget_enter(GdkEventCrossing *event);
-        void widget_leave(GdkEventCrossing *event);
-        void widget_scroll(GdkEventScroll *event);
-        bool widget_motion_notify(GdkEventMotion *event);
+        void widget_focus_in();
+        void widget_focus_out();
+        bool widget_key_press(KeyEvent const& event);
+        bool widget_key_release(KeyEvent const& event);
+        bool widget_mouse_motion(MouseEvent const& event);
+        bool widget_mouse_press(MouseEvent const& event);
+        bool widget_mouse_release(MouseEvent const& event);
+        void widget_mouse_enter(MouseEvent const& event);
+        void widget_mouse_leave(MouseEvent const& event);
+        bool widget_mouse_scroll(MouseEvent const& event);
         void widget_draw(cairo_t *cr);
         void widget_get_preferred_width(int *minimum_width,
                                         int *natural_width);
@@ -941,7 +1138,7 @@ public:
 
         void paint_cursor();
         void paint_im_preedit_string();
-        void draw_cells(struct _vte_draw_text_request *items,
+        void draw_cells(vte::view::DrawingContext::TextRequest* items,
                         gssize n,
                         uint32_t fore,
                         uint32_t back,
@@ -962,7 +1159,7 @@ public:
         void translate_pango_cells(PangoAttrList *attrs,
                                    VteCell *cells,
                                    gsize n_cells);
-        void draw_cells_with_attributes(struct _vte_draw_text_request *items,
+        void draw_cells_with_attributes(vte::view::DrawingContext::TextRequest* items,
                                         gssize n,
                                         PangoAttrList *attrs,
                                         bool draw_default_bg,
@@ -1109,8 +1306,7 @@ public:
 
         void vadjustment_value_changed();
 
-        void read_modifiers(GdkEvent *event);
-        guint translate_ctrlkey(GdkEventKey *event);
+        unsigned translate_ctrlkey(KeyEvent const& event) const noexcept;
 
         void apply_mouse_cursor();
         void set_pointer_autohidden(bool autohidden);
@@ -1164,13 +1360,13 @@ public:
         void match_hilite_clear();
         void match_hilite_update();
 
-        bool rowcol_from_event(GdkEvent *event,
+        bool rowcol_from_event(MouseEvent const& event,
                                long *column,
                                long *row);
 
-        char *hyperlink_check(GdkEvent *event);
+        char *hyperlink_check(MouseEvent const& event);
 
-        bool regex_match_check_extra(GdkEvent* event,
+        bool regex_match_check_extra(MouseEvent const& event,
                                      vte::base::Regex const** regexes,
                                      size_t n_regexes,
                                      uint32_t match_flags,
@@ -1179,7 +1375,7 @@ public:
         char *regex_match_check(vte::grid::column_t column,
                                 vte::grid::row_t row,
                                 int *tag);
-        char *regex_match_check(GdkEvent *event,
+        char *regex_match_check(MouseEvent const& event,
                                 int *tag);
         void regex_match_remove(int tag) noexcept;
         void regex_match_remove_all() noexcept;
@@ -1225,10 +1421,9 @@ public:
                               bool is_drag,
                               bool is_release);
         bool maybe_send_mouse_button(vte::grid::coords const& rowcol,
-                                     GdkEventType event_type,
-                                     int event_button);
+                                     MouseEvent const& event);
         bool maybe_send_mouse_drag(vte::grid::coords const& rowcol,
-                                   GdkEventType event_type);
+                                   MouseEvent const& event);
 
         void feed_focus_event(bool in);
         void feed_focus_event_initial();

@@ -22,9 +22,11 @@
 
 #include <sys/wait.h> // for W_EXITCODE
 
+#include <exception>
 #include <new>
 #include <string>
 
+#include "cxx-utils.hh"
 #include "vtegtk.hh"
 #include "vteptyinternal.hh"
 #include "debug.h"
@@ -38,70 +40,106 @@ namespace platform {
 static void
 im_commit_cb(GtkIMContext* im_context,
              char const* text,
-             Widget* that)
+             Widget* that) noexcept
+try
 {
         if (text == nullptr)
                 return;
 
         that->terminal()->im_commit(text);
 }
+catch (...)
+{
+        vte::log_exception();
+}
 
 static void
 im_preedit_start_cb(GtkIMContext* im_context,
-                    Widget* that)
+                    Widget* that) noexcept
+try
 {
         _vte_debug_print(VTE_DEBUG_EVENTS, "Input method pre-edit started.\n");
         that->terminal()->im_preedit_set_active(true);
 }
+catch (...)
+{
+        vte::log_exception();
+}
 
 static void
 im_preedit_end_cb(GtkIMContext* im_context,
-                  Widget* that)
+                  Widget* that) noexcept
+try
 {
         _vte_debug_print(VTE_DEBUG_EVENTS, "Input method pre-edit ended.\n");
         that->terminal()->im_preedit_set_active(false);
 }
+catch (...)
+{
+        vte::log_exception();
+}
 
 static void
 im_preedit_changed_cb(GtkIMContext* im_context,
-                      Widget* that)
+                      Widget* that) noexcept
+try
 {
         that->im_preedit_changed();
+}
+catch (...)
+{
+        vte::log_exception();
 }
 
 static gboolean
 im_retrieve_surrounding_cb(GtkIMContext* im_context,
-                           Widget* that)
+                           Widget* that) noexcept
+try
 {
         _vte_debug_print(VTE_DEBUG_EVENTS, "Input method retrieve-surrounding.\n");
         return that->terminal()->im_retrieve_surrounding();
+}
+catch (...)
+{
+        vte::log_exception();
+        return false;
 }
 
 static gboolean
 im_delete_surrounding_cb(GtkIMContext* im_context,
                          int offset,
                          int n_chars,
-                         Widget* that)
+                         Widget* that) noexcept
+try
 {
         _vte_debug_print(VTE_DEBUG_EVENTS,
                          "Input method delete-surrounding offset %d n-chars %d.\n",
                          offset, n_chars);
         return that->terminal()->im_delete_surrounding(offset, n_chars);
 }
+catch (...)
+{
+        vte::log_exception();
+        return false;
+}
 
 static void
 settings_notify_cb(GtkSettings* settings,
                    GParamSpec* pspec,
-                   vte::platform::Widget* that)
+                   vte::platform::Widget* that) noexcept
+try
 {
         that->settings_changed();
 }
+catch (...)
+{
+        vte::log_exception();
+}
 
-Widget::Widget(VteTerminal* t) noexcept :
-        m_widget{&t->widget},
-        m_hscroll_policy{GTK_SCROLL_NATURAL},
-        m_vscroll_policy{GTK_SCROLL_NATURAL}
-
+Widget::Widget(VteTerminal* t)
+        : m_widget{&t->widget},
+          m_hscroll_policy{GTK_SCROLL_NATURAL},
+          m_vscroll_policy{GTK_SCROLL_NATURAL}
 {
         gtk_widget_set_can_focus(gtk(), true);
 
@@ -115,6 +153,7 @@ Widget::Widget(VteTerminal* t) noexcept :
 }
 
 Widget::~Widget() noexcept
+try
 {
         g_signal_handlers_disconnect_matched(gtk_widget_get_settings(m_widget),
                                              G_SIGNAL_MATCH_DATA,
@@ -125,6 +164,10 @@ Widget::~Widget() noexcept
 
         m_terminal->~Terminal();
         g_free(m_terminal);
+}
+catch (...)
+{
+        vte::log_exception();
 }
 
 void
@@ -178,6 +221,17 @@ Widget::set_cursor(Cursor const& cursor) noexcept
 }
 
 void
+Widget::constructed() noexcept
+{
+        /* Set the style as early as possible, before GTK+ starts
+         * invoking various callbacks. This is needed in order to
+         * compute the initial geometry correctly in presence of
+         * non-default padding, see bug 787710.
+         */
+        style_updated();
+}
+
+void
 Widget::dispose() noexcept
 {
         if (m_terminal->terminate_child()) {
@@ -201,11 +255,12 @@ Widget::emit_eof() noexcept
 }
 
 bool
-Widget::im_filter_keypress(GdkEventKey* event) noexcept
+Widget::im_filter_keypress(vte::terminal::KeyEvent const& event) noexcept
 {
         // FIXMEchpe this can only be called when realized, so the m_im_context check is redundant
         return m_im_context &&
-                gtk_im_context_filter_keypress(m_im_context.get(), event);
+                gtk_im_context_filter_keypress(m_im_context.get(),
+                                               reinterpret_cast<GdkEventKey*>(event.platform_event()));
 }
 
 void
@@ -245,11 +300,130 @@ Widget::im_set_cursor_location(cairo_rectangle_int_t const* rect) noexcept
         gtk_im_context_set_cursor_location(m_im_context.get(), rect);
 }
 
+unsigned
+Widget::read_modifiers_from_gdk(GdkEvent* event) const noexcept
+{
+        /* Read the modifiers. See bug #663779 for more information on why we do this. */
+        auto mods = GdkModifierType{};
+        if (!gdk_event_get_state(event, &mods))
+                return 0;
+
+        #if 1
+        /* HACK! Treat META as ALT; see bug #663779. */
+        if (mods & GDK_META_MASK)
+                mods = GdkModifierType(mods | GDK_MOD1_MASK);
+        #endif
+
+        /* Map non-virtual modifiers to virtual modifiers (Super, Hyper, Meta) */
+        auto display = gdk_window_get_display(gdk_event_get_window(event));
+        auto keymap = gdk_keymap_get_for_display(display);
+        gdk_keymap_add_virtual_modifiers(keymap, &mods);
+
+        return unsigned(mods);
+}
+
+unsigned
+Widget::key_event_translate_ctrlkey(vte::terminal::KeyEvent const& event) const noexcept
+{
+	if (event.keyval() < 128)
+		return event.keyval();
+
+        auto display = gdk_window_get_display(gdk_event_get_window(event.platform_event()));
+        auto keymap = gdk_keymap_get_for_display(display);
+        auto keyval = unsigned{event.keyval()};
+
+	/* Try groups in order to find one mapping the key to ASCII */
+	for (auto i = unsigned{0}; i < 4; i++) {
+		auto consumed_modifiers = GdkModifierType{};
+		gdk_keymap_translate_keyboard_state (keymap,
+                                                     event.keycode(),
+                                                     GdkModifierType(event.modifiers()),
+                                                     i,
+                                                     &keyval, NULL, NULL, &consumed_modifiers);
+		if (keyval < 128) {
+			_vte_debug_print (VTE_DEBUG_EVENTS,
+                                          "ctrl+Key, group=%d de-grouped into keyval=0x%x\n",
+                                          event.group(), keyval);
+                        break;
+		}
+	}
+
+        return keyval;
+}
+
+vte::terminal::KeyEvent
+Widget::key_event_from_gdk(GdkEventKey* event) const
+{
+        auto type = vte::terminal::EventBase::Type{};
+        switch (gdk_event_get_event_type(reinterpret_cast<GdkEvent*>(event))) {
+        case GDK_KEY_PRESS: type = vte::terminal::KeyEvent::Type::eKEY_PRESS;     break;
+        case GDK_KEY_RELEASE: type = vte::terminal::KeyEvent::Type::eKEY_RELEASE; break;
+        default: g_assert_not_reached(); return {};
+        }
+
+        auto base_event = reinterpret_cast<GdkEvent*>(event);
+        return {base_event,
+                type,
+                event->time,
+                read_modifiers_from_gdk(base_event),
+                event->keyval,
+                event->hardware_keycode, // gdk_event_get_scancode(event),
+                event->group,
+                event->is_modifier != 0};
+}
+
+std::optional<vte::terminal::MouseEvent>
+Widget::mouse_event_from_gdk(GdkEvent* event) const
+{
+        auto type = vte::terminal::EventBase::Type{};
+        switch (gdk_event_get_event_type(event)) {
+        case GDK_2BUTTON_PRESS:  type = vte::terminal::MouseEvent::Type::eMOUSE_DOUBLE_PRESS; break;
+        case GDK_3BUTTON_PRESS:  type = vte::terminal::MouseEvent::Type::eMOUSE_TRIPLE_PRESS; break;
+        case GDK_BUTTON_PRESS:   type = vte::terminal::MouseEvent::Type::eMOUSE_PRESS;        break;
+        case GDK_BUTTON_RELEASE: type = vte::terminal::MouseEvent::Type::eMOUSE_RELEASE;      break;
+        case GDK_ENTER_NOTIFY:   type = vte::terminal::MouseEvent::Type::eMOUSE_ENTER;        break;
+        case GDK_LEAVE_NOTIFY:   type = vte::terminal::MouseEvent::Type::eMOUSE_LEAVE;        break;
+        case GDK_MOTION_NOTIFY:  type = vte::terminal::MouseEvent::Type::eMOUSE_MOTION;       break;
+        case GDK_SCROLL:         type = vte::terminal::MouseEvent::Type::eMOUSE_SCROLL;       break;
+        default:
+                return std::nullopt;
+        }
+
+        auto x = double{};
+        auto y = double{};
+        if (gdk_event_get_window(event) != m_event_window ||
+            !gdk_event_get_coords(event, &x, &y))
+                x = y = -1.; // FIXMEchpe or return std::nullopt?
+
+        auto button = unsigned{0};
+        (void)gdk_event_get_button(event, &button);
+
+        auto mouse_event = vte::terminal::MouseEvent{event,
+                                                     type,
+                                                     gdk_event_get_time(event),
+                                                     read_modifiers_from_gdk(event),
+                                                     vte::terminal::MouseEvent::Button(button),
+                                                     x,
+                                                     y};
+        return mouse_event;
+}
+
 void
 Widget::map() noexcept
 {
         if (m_event_window)
                 gdk_window_show_unraised(m_event_window);
+}
+
+bool
+Widget::primary_paste_enabled() const noexcept
+{
+        auto primary_paste = gboolean{};
+        g_object_get(gtk_widget_get_settings(gtk()),
+                     "gtk-enable-primary-paste", &primary_paste,
+                     nullptr);
+
+        return primary_paste != false;
 }
 
 void
@@ -303,7 +477,7 @@ Widget::realize() noexcept
         gtk_widget_register_window(m_widget, m_event_window);
 
         assert(!m_im_context);
-	m_im_context = gtk_im_multicontext_new();
+	m_im_context.reset(gtk_im_multicontext_new());
 #if GTK_CHECK_VERSION (3, 24, 14)
         g_object_set(m_im_context.get(),
                      "input-purpose", GTK_INPUT_PURPOSE_TERMINAL,
@@ -356,10 +530,9 @@ Widget::screen_changed(GdkScreen *previous_screen) noexcept
 void
 Widget::settings_changed() noexcept
 {
-        gboolean blink;
-        int blink_time;
-        int blink_timeout;
-
+        auto blink = gboolean{};
+        auto blink_time = int{};
+        auto blink_timeout = int{};
         g_object_get(gtk_widget_get_settings(m_widget),
                      "gtk-cursor-blink", &blink,
                      "gtk-cursor-blink-time", &blink_time,
@@ -444,6 +617,22 @@ Widget::should_emit_signal(int id) noexcept
                                             signals[id],
                                             0 /* detail */,
                                             false /* not interested in blocked handlers */) != FALSE;
+}
+
+void
+Widget::style_updated() noexcept
+{
+        auto padding = GtkBorder{};
+        auto context = gtk_widget_get_style_context(gtk());
+        gtk_style_context_get_padding(context, gtk_style_context_get_state(context),
+                                      &padding);
+        m_terminal->set_border_padding(&padding);
+
+        auto aspect = float{};
+        gtk_widget_style_get(gtk(), "cursor-aspect-ratio", &aspect, nullptr);
+        m_terminal->set_cursor_aspect(aspect);
+
+        m_terminal->widget_style_updated();
 }
 
 void
