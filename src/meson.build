@@ -41,6 +41,10 @@ icu_sources = files(
   'icu-glue.hh',
 )
 
+libc_glue_sources = files(
+  'libc-glue.hh',
+)
+
 modes_sources = files(
   'modes-ecma.hh',
   'modes-private.hh',
@@ -74,6 +78,10 @@ pty_sources = files(
   'vteptyinternal.hh',
 )
 
+refptr_sources = files(
+  'refptr.hh',
+)
+
 regex_sources = files(
   'regex.cc',
   'regex.hh'
@@ -89,31 +97,41 @@ utf8_sources = files(
   'utf8.hh',
 )
 
-libvte_common_sources = debug_sources + glib_glue_sources + modes_sources + parser_sources + pty_sources + regex_sources + utf8_sources + files(
+libvte_common_sources = debug_sources + glib_glue_sources + libc_glue_sources + modes_sources + parser_sources + pty_sources + refptr_sources + regex_sources + utf8_sources + files(
   'attr.hh',
   'bidi.cc',
   'bidi.hh',
   'buffer.h',
+  'cairo-glue.hh',
   'caps.hh',
   'cell.hh',
   'chunk.cc',
   'chunk.hh',
   'color-triple.hh',
+  'cxx-utils.hh',
+  'drawing-cairo.cc',
+  'drawing-cairo.hh',
+  'fonts-pangocairo.cc',
+  'fonts-pangocairo.hh',
+  'gobject-glue.hh',
   'keymap.cc',
   'keymap.h',
+  'minifont.cc',
+  'minifont.hh',
+  'missing.cc',
+  'missing.hh',
   'reaper.cc',
   'reaper.hh',
-  'refptr.hh',
   'ring.cc',
   'ring.hh',
   'ringview.cc',
   'ringview.hh',
+  'spawn.cc',
+  'spawn.hh',
   'utf8.cc',
   'utf8.hh',
   'vte.cc',
   'vtedefines.hh',
-  'vtedraw.cc',
-  'vtedraw.hh',
   'vtegtk.cc',
   'vtegtk.hh',
   'vteinternal.hh',
@@ -254,7 +272,7 @@ endif
 
 # decoder cat
 
-decoder_cat_sources = glib_glue_sources + utf8_sources + debug_sources + files(
+decoder_cat_sources = glib_glue_sources + libc_glue_sources + utf8_sources + debug_sources + files(
   'decoder-cat.cc',
 )
 
@@ -273,7 +291,7 @@ decoder_cat = executable(
 
 # parser cat
 
-parser_cat_sources = glib_glue_sources + parser_sources + utf8_sources + debug_sources + files(
+parser_cat_sources = glib_glue_sources + libc_glue_sources + parser_sources + utf8_sources + debug_sources + files(
   'parser-cat.cc',
 )
 
@@ -484,7 +502,7 @@ test_utf8 = executable(
   install: false,
 )
 
-test_vtetypes_sources = files(
+test_vtetypes_sources = libc_glue_sources + files(
    'vtetypes.cc',
    'vtetypes.hh',
 )

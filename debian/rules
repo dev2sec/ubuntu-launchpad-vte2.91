@@ -6,6 +6,7 @@ UDEB_PKG := $(LIB_PKG)-udeb
 
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 export DEB_LDFLAGS_MAINT_APPEND = -Wl,-O1 -Wl,-z,defs
+include /usr/share/dpkg/default.mk
 
 %:
 	dh $@
@@ -19,12 +20,15 @@ CONFFLAGS_udeb = \
 	-Ddocs=false \
 	-Dgir=false \
 	-Dgnutls=false \
+	-Dicu=false \
 	-Dvapi=false \
 	-D_systemd=false
 
 override_dh_auto_configure:
 	dh_auto_configure --builddirectory=build-deb -- $(CONFFLAGS_deb)
 ifneq ($(filter %-udeb,$(binaries)),)
+	CFLAGS='$(CFLAGS) -static-libgcc' \
+	CXXFLAGS='$(CXXFLAGS) -static-libgcc -static-libstdc++' \
 	dh_auto_configure --builddirectory=build-udeb -- $(CONFFLAGS_udeb)
 endif
 

@@ -1,3 +1,22 @@
+vte2.91 (0.61.91-1) experimental; urgency=medium
+
+  * Team upload
+  * d/watch: Watch for development versions
+  * New upstream release
+  * Drop patch 01_scroll_notebook.patch.
+    This never went upstream, and is intended to work with a corresponding
+    patch in GTK 3 that was rejected upstream and disabled in Debian's
+    GTK packaging in 2012.
+  * Don't install NEWS, no longer provided
+  * Disable icu support for the udeb
+  * Build udeb with -static-libgcc -static-libstdc++
+    There's no libstdc++ udeb, and vte exports a C ABI but is C++ internally,
+    so this might be a way to make the udeb installable.
+  * Add proposed patch to revert an ABI break
+  * Update symbols file
+
+ -- Simon McVittie <smcv@debian.org>  Thu, 03 Sep 2020 12:23:17 +0100
+
 vte2.91 (0.60.3-1) unstable; urgency=medium
 
   * New upstream stable release

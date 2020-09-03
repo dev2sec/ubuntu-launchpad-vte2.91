@@ -24,30 +24,52 @@
 
 #include <glib.h>
 
+#include "cxx-utils.hh"
+
 namespace vte::glib {
 
 template<typename T>
-using free_ptr = std::unique_ptr<T, decltype(&g_free)>;
+using FreePtr = vte::FreeablePtr<T, decltype(&g_free), &g_free>;
 
 template<typename T>
-free_ptr<T>
+FreePtr<T>
 take_free_ptr(T* ptr)
 {
-        return {ptr, &g_free};
+        return FreePtr<T>{ptr};
 }
 
-using string_ptr = free_ptr<char>;
+using StringPtr = FreePtr<char>;
 
-inline string_ptr
+inline StringPtr
 take_string(char* str)
 {
         return take_free_ptr(str);
 }
 
+inline StringPtr
+dup_string(char const* str)
+{
+        return take_string(g_strdup(str));
+}
+
+using StrvPtr = vte::FreeablePtr<char*, decltype(&g_strfreev), &g_strfreev>;
+
+inline StrvPtr
+take_strv(char** strv)
+{
+        return StrvPtr{strv};
+}
+
+inline StrvPtr
+dup_strv(char const* const* strv)
+{
+        return take_strv(g_strdupv(const_cast<char**>(strv)));
+}
+
 class Error {
 public:
-        Error() = default;
-        ~Error() { reset(); }
+        Error() noexcept = default;
+        ~Error() noexcept { reset(); }
 
         Error(Error const&) = delete;
         Error(Error&&) = delete;
@@ -64,6 +86,25 @@ public:
 
         void assert_no_error() const noexcept { g_assert_no_error(m_error); }
 
+        G_GNUC_PRINTF(4, 5)
+        void set(GQuark domain,
+                 int code,
+                 char const* format,
+                 ...)
+        {
+                va_list args;
+                va_start(args, format);
+                g_propagate_error(&m_error, g_error_new_valist(domain, code, format, args));
+                va_end(args);
+        }
+
+        void set_literal(GQuark domain,
+                         int code,
+                         char const* msg)
+        {
+                g_propagate_error(&m_error, g_error_new_literal(domain, code, msg));
+        }
+
         bool matches(GQuark domain, int code) const noexcept
         {
                 return error() && g_error_matches(m_error, domain, code);
@@ -71,7 +112,9 @@ public:
 
         void reset() noexcept { g_clear_error(&m_error); }
 
-        bool propagate(GError** error) noexcept { g_propagate_error(error, m_error); m_error = nullptr; return false; }
+        GError* release() noexcept { auto err = m_error; m_error = nullptr; return err; }
+
+        bool propagate(GError** error) noexcept { g_propagate_error(error, release()); return false; }
 
 private:
         GError* m_error{nullptr};
@@ -86,8 +129,10 @@ public:
 
         Timer(callback_type callback,
               char const* name)
-                : m_callback(callback),
-                  m_name(name)
+                : m_callback(callback)
+#ifdef VTE_DEBUG
+                , m_name(name)
+#endif
         {
         }
 
@@ -123,6 +168,7 @@ public:
                                                  s_dispatch_timer_cb,
                                                  this,
                                                  s_destroy_timer_cb);
+                set_source_name();
         }
 
         void schedule_seconds(unsigned int timeout,
@@ -134,6 +180,7 @@ public:
                                                          s_dispatch_timer_cb,
                                                          this,
                                                          s_destroy_timer_cb);
+                set_source_name();
         }
 
         void schedule_idle(int priority = Priority::eDEFAULT) noexcept
@@ -143,6 +190,7 @@ public:
                                               s_dispatch_timer_cb,
                                               this,
                                               s_destroy_timer_cb);
+                set_source_name();
         }
 
         void abort() noexcept
@@ -157,13 +205,22 @@ public:
 
 private:
         callback_type m_callback{};
+#ifdef VTE_DEBUG
         char const* m_name{nullptr};
+#endif
         guint m_source_id{0};
         bool m_rescheduled{false};
 
-        bool dispatch() noexcept {
+        bool dispatch() noexcept
+        {
                 auto const id = m_source_id;
-                auto const rv = m_callback();
+
+                auto rv = false;
+                try {
+                        rv = m_callback();
+                } catch (...) {
+                        vte::log_exception();
+                }
 
                 /* The Timer may have been re-scheduled or removed from within
                  * the callback. In this case, the callback must return false!
@@ -177,6 +234,13 @@ private:
                 m_rescheduled = id != m_source_id;
                 assert(!m_rescheduled || rv == false);
                 return rv;
+        }
+
+        inline void set_source_name() const noexcept
+        {
+                #ifdef VTE_DEBUG
+                g_source_set_name_by_id(m_source_id, m_name);
+                #endif
         }
 
         static gboolean s_dispatch_timer_cb(void* data) noexcept
@@ -198,5 +262,13 @@ private:
                 timer->invalidate_source();
         }
 };
+
+bool set_error_from_exception(GError** error
+#ifdef VTE_DEBUG
+                              , char const* func = __builtin_FUNCTION()
+                              , char const* filename = __builtin_FILE()
+                              , int const line = __builtin_LINE()
+#endif
+                              ) noexcept;
 
 } // namespace vte::glib

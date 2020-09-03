@@ -22,27 +22,12 @@
 
 #include <glib.h>
 
-gboolean vte_spawn_async_cancellable (const gchar          *working_directory,
-                                      gchar               **argv,
-                                      gchar               **envp,
-                                      GSpawnFlags           flags,
-                                      GSpawnChildSetupFunc  child_setup,
-                                      gpointer              user_data,
-                                      GPid                 *child_pid,
-                                      gint                  timeout,
-                                      GPollFD              *pollfd,
-                                      GError              **error);
+int _vte_execute(char const* file,
+                 char** argv,
+                 char** envp,
+                 char const* path_env,
+                 void* workbuf,
+                 size_t workbufsize) noexcept;
 
-gboolean vte_spawn_async_with_pipes_cancellable (const gchar          *working_directory,
-                                                 gchar               **argv,
-                                                 gchar               **envp,
-                                                 GSpawnFlags           flags,
-                                                 GSpawnChildSetupFunc  child_setup,
-                                                 gpointer              user_data,
-                                                 GPid                 *child_pid,
-                                                 gint                 *standard_input,
-                                                 gint                 *standard_output,
-                                                 gint                 *standard_error,
-                                                 gint                  timeout,
-                                                 GPollFD              *pollfd,
-                                                 GError              **error);
+void _vte_write_err (int fd,
+                     int msg) noexcept;

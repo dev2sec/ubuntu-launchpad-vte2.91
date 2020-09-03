@@ -19,28 +19,24 @@
 
 #include <memory>
 
+#include <gio/gio.h>
+
 #include "vte/vteenums.h"
-#include "vtetypes.hh"
+
+#include "libc-glue.hh"
 
 namespace vte::base {
 
 class Pty {
 private:
         mutable volatile int m_refcount{1};
-
-        mutable struct {
-                GSpawnChildSetupFunc func{nullptr};
-                void* data{nullptr};
-        } m_extra_child_setup;
-
-        vte::util::smart_fd m_pty_fd{};
-
+        vte::libc::FD m_pty_fd{};
         VtePtyFlags m_flags{VTE_PTY_DEFAULT};
 
 public:
-        constexpr Pty(int fd = -1,
+        constexpr Pty(vte::libc::FD&& fd,
                       VtePtyFlags flags = VTE_PTY_DEFAULT) noexcept
-                : m_pty_fd{fd},
+                : m_pty_fd{std::move(fd)},
                   m_flags{flags}
         {
         }
@@ -53,24 +49,17 @@ public:
         Pty* ref() noexcept;
         void unref() noexcept;
 
-        inline constexpr int fd() const noexcept { return m_pty_fd; }
+        inline constexpr int fd() const noexcept { return m_pty_fd.get(); }
         inline constexpr auto flags() const noexcept { return m_flags; }
+
+        int get_peer(bool cloexec = false) const noexcept;
 
         void child_setup() const noexcept;
 
-        bool spawn(char const* directory,
-                   char** argv,
-                   char** envv,
-                   GSpawnFlags spawn_flags_,
-                   GSpawnChildSetupFunc child_setup,
-                   void* child_setup_data,
-                   GPid* child_pid /* out */,
-                   int timeout,
-                   GCancellable* cancellable,
-                   GError** error) noexcept;
-
         bool set_size(int rows,
-                      int columns) const noexcept;
+                      int columns,
+                      int cell_height_px,
+                      int cell_width_px) const noexcept;
         bool get_size(int* rows,
                       int* columns) const noexcept;
         bool set_utf8(bool utf8) const noexcept;
