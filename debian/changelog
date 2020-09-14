@@ -1,3 +1,18 @@
+vte2.91 (0.62.0-1) unstable; urgency=medium
+
+  * Team upload
+  * d/watch: Watch for git tags, not for upstream tarball releases.
+    The upstream maintainer of vte does not always upload tarballs to
+    download.gnome.org.
+  * New upstream stable release
+    - Translation updates
+    - Fix ABI regression (previously avoided in Debian via a patch)
+  * Drop patch, applied upstream
+  * d/watch: Only watch for stable (even-numbered) releases
+  * Release to unstable
+
+ -- Simon McVittie <smcv@debian.org>  Mon, 14 Sep 2020 10:11:37 +0100
+
 vte2.91 (0.61.91-1) experimental; urgency=medium
 
   * Team upload
