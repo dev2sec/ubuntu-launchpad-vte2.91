@@ -1,0 +1,10 @@
+  * Team upload
+  * d/watch: Watch for git tags, not for upstream tarball releases.
+    The upstream maintainer of vte does not always upload tarballs to
+    download.gnome.org.
+  * New upstream stable release
+    - Translation updates
+    - Fix ABI regression (previously avoided in Debian via a patch)
+  * Drop patch, applied upstream
+  * d/watch: Only watch for stable (even-numbered) releases
+  * Release to unstable
