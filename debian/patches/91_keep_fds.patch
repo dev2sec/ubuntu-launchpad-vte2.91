@@ -1,0 +1,165 @@
+From: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Date: Mon, 10 Sep 2018 09:30:52 -0500
+Subject: Keep file descriptors open on vte_fork_pty().
+
+Make possible for an application to use vte spawning with
+G_SPAWN_LEAVE_DESCRIPTORS_OPEN when that is provided via
+$VTE_PTY_KEEP_FD env variable.
+This is currently needed only by gdebi-gtk not to get its
+fd to be closed on spawn.
+
+TODO: As per upstream, this patch should not be needed anymore,
+      so we should fix gdebi-gtk to work as upstream suggested:
+      https://bugzilla.gnome.org/show_bug.cgi?id=320128#c23
+
+Upstream: http://bugzilla.gnome.org/show_bug.cgi?id=320128
+https://launchpad.net/bugs/1756238
+---
+ src/spawn.cc  | 25 ++++++++++++++++++++++++-
+ src/spawn.hh  |  3 +++
+ src/vtepty.cc | 46 ++++++++++++++++++++++++++++++++++++----------
+ 3 files changed, 63 insertions(+), 11 deletions(-)
+
+diff --git a/src/spawn.cc b/src/spawn.cc
+index 7bc5d8c..237862c 100644
+--- a/src/spawn.cc
++++ b/src/spawn.cc
+@@ -72,6 +72,29 @@ cloexec_from(int fd)
+         return fdwalk(set_cloexec_cb, &fd);
+ }
+ 
++static int
++set_cloexec_filtered_cb(void* data,
++                        int fd)
++{
++        int *fds = reinterpret_cast<int*>(data);
++
++        if (fd == fds[1])
++                return 0;
++
++        return set_cloexec_cb(&fds[0], fd);
++}
++
++static int
++cloexec_from_filtered(int fd,
++                      int filter)
++{
++        if (filter < 0)
++                return cloexec_from(fd);
++
++        int fds[2] = { fd, filter };
++        return fdwalk(set_cloexec_filtered_cb, fds);
++}
++
+ static bool
+ make_pipe(int flags,
+           vte::libc::FD& read_fd,
+@@ -350,7 +373,7 @@ SpawnContext::exec(vte::libc::FD& child_report_error_pipe_write,
+          * child_error_report_pipe_write, which keeps the parent from blocking
+          * forever on the other end of that pipe.
+          */
+-        if (cloexec_from(3) < 0)
++        if (cloexec_from_filtered(3, m_keep_open_fd) < 0)
+                 return ExecError::FDWALK;
+ 
+         /* Working directory */
+diff --git a/src/spawn.hh b/src/spawn.hh
+index 5623050..fcf603a 100644
+--- a/src/spawn.hh
++++ b/src/spawn.hh
+@@ -60,6 +60,7 @@ private:
+         bool m_systemd_scope{true};
+         bool m_require_systemd_scope{false};
+         bool m_search_path{false};
++        int m_keep_open_fd{-1};
+ 
+ public:
+         SpawnContext() = default;
+@@ -144,6 +145,8 @@ public:
+                 add_map_fds(&fd, 1, &map_to, 1);
+         }
+ 
++        void set_keep_open_fd(int fd) noexcept { m_keep_open_fd = fd; }
++
+         void set_no_inherit_environ()    noexcept { m_inherit_environ = false;      }
+         void set_no_systemd_scope()      noexcept { m_systemd_scope = false;        }
+         void set_require_systemd_scope() noexcept { m_require_systemd_scope = true; }
+diff --git a/src/vtepty.cc b/src/vtepty.cc
+index 4705ff9..efb0ccc 100644
+--- a/src/vtepty.cc
++++ b/src/vtepty.cc
+@@ -588,13 +588,34 @@ all_spawn_flags() noexcept
+                            VTE_SPAWN_REQUIRE_SYSTEMD_SCOPE);
+ }
+ 
+-static constexpr inline auto
+-forbidden_spawn_flags() noexcept
++static constexpr inline int
++_vte_pty_keep_fd(char const* const* env_add)
+ {
+-        return GSpawnFlags(G_SPAWN_LEAVE_DESCRIPTORS_OPEN |
+-                           G_SPAWN_STDOUT_TO_DEV_NULL |
+-                           G_SPAWN_STDERR_TO_DEV_NULL |
+-                           G_SPAWN_CHILD_INHERITS_STDIN);
++        const gchar *needle = "VTE_PTY_KEEP_FD=";
++
++        if (env_add == NULL)
++                return -1;
++
++        for (int i = 0; env_add[i] != NULL; i++) {
++                const char *s = strstr(env_add[i], needle);
++                if (s != NULL)
++                        return atoi(&s[strlen(needle)]);
++        }
++
++        return -1;
++}
++
++static inline auto
++forbidden_spawn_flags(char const* const* envv) noexcept
++{
++        auto args = GSpawnFlags(G_SPAWN_STDOUT_TO_DEV_NULL |
++                                G_SPAWN_STDERR_TO_DEV_NULL |
++                                G_SPAWN_CHILD_INHERITS_STDIN);
++
++        if (_vte_pty_keep_fd(envv) < 0)
++                args = GSpawnFlags(G_SPAWN_LEAVE_DESCRIPTORS_OPEN | args);
++
++        return args;
+ }
+ 
+ static constexpr inline auto
+@@ -633,6 +654,9 @@ spawn_context_from_args(VtePty* pty,
+         else
+                 context.set_argv(argv[0], argv);
+ 
++        if (spawn_flags & G_SPAWN_LEAVE_DESCRIPTORS_OPEN)
++                context.set_keep_open_fd(_vte_pty_keep_fd(envv));
++
+         context.set_environ(envv);
+         if (spawn_flags & VTE_SPAWN_NO_PARENT_ENVV)
+                 context.set_no_inherit_environ();
+@@ -667,8 +691,9 @@ try
+         g_warn_if_fail((spawn_flags & ignored_spawn_flags()) == 0);
+ 
+         /* This may be upgraded to a g_return_if_fail in the future */
+-        g_warn_if_fail((spawn_flags & forbidden_spawn_flags()) == 0);
+-        spawn_flags = GSpawnFlags(spawn_flags & ~forbidden_spawn_flags());
++        auto const forbidden_args = forbidden_spawn_flags(envv);
++        g_warn_if_fail((spawn_flags & forbidden_args) == 0);
++        spawn_flags = GSpawnFlags(spawn_flags & ~forbidden_args);
+ 
+         auto op = vte::base::SpawnOperation{spawn_context_from_args(pty,
+                                                                     working_directory,
+@@ -810,8 +835,9 @@ try
+         g_warn_if_fail((spawn_flags & ignored_spawn_flags()) == 0);
+ 
+         /* This may be upgraded to a g_return_if_fail in the future */
+-        g_warn_if_fail((spawn_flags & forbidden_spawn_flags()) == 0);
+-        spawn_flags = GSpawnFlags(spawn_flags & ~forbidden_spawn_flags());
++        auto const forbidden_args = forbidden_spawn_flags(envv);
++        g_warn_if_fail((spawn_flags & forbidden_args) == 0);
++        spawn_flags = GSpawnFlags(spawn_flags & ~forbidden_args);
+ 
+         auto op = new vte::base::SpawnOperation{spawn_context_from_args(pty,
+                                                                         working_directory,

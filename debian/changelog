@@ -1,3 +1,23 @@
+vte2.91 (0.62.0-1ubuntu1) groovy; urgency=medium
+
+  * Merge with debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+    - Breaks/Replaces with libvte-2.91-0 (<= 0.60.0-2ubuntu1)
+    - Ubuntu gbp.conf and debian/control VCS informations
+  * debian/control: Don't build-depend on libicu-dev:
+    - This is an optional dependency and we explicitly disable it in rules, so
+      does debian, so let's not diverge here.
+  * d/p/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+    - Add clarification about why this is needed
+  * d/p/91_keep_fds.patch:
+    - Refactor as per upstream spawning system changes, fixes issue causing
+      some FDs not to be non-closed at all.
+    - Clarify what this is needed for
+
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Tue, 22 Sep 2020 20:37:48 +0200
+
 vte2.91 (0.62.0-1) unstable; urgency=medium
 
   * Team upload
@@ -38,12 +58,36 @@ vte2.91 (0.60.3-1) unstable; urgency=medium
 
  -- Ken VanDine <ken.vandine@canonical.com>  Thu, 11 Jun 2020 23:31:10 +0200
 
+vte2.91 (0.60.3-0ubuntu1) groovy; urgency=medium
+
+  * New upstream release (LP: #1883015)
+
+ -- Ken VanDine <ken.vandine@canonical.com>  Thu, 11 Jun 2020 13:44:25 -0400
+
+vte2.91 (0.60.2-1ubuntu1) groovy; urgency=medium
+
+  * Merge with debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Ken VanDine <ken.vandine@canonical.com>  Wed, 10 Jun 2020 16:07:20 -0400
+
 vte2.91 (0.60.2-1) unstable; urgency=medium
 
   * Team upload
   * New upstream stable release
 
  -- Simon McVittie <smcv@debian.org>  Thu, 30 Apr 2020 17:56:59 +0100
+
+vte2.91 (0.60.1-1ubuntu1) focal; urgency=medium
+
+  * Merge with debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Olivier Tilloy <olivier.tilloy@canonical.com>  Thu, 09 Apr 2020 22:00:56 +0200
 
 vte2.91 (0.60.1-1) unstable; urgency=medium
 
@@ -55,6 +99,25 @@ vte2.91 (0.60.1-1) unstable; urgency=medium
       qemu (LP: #1868116)
 
  -- Simon McVittie <smcv@debian.org>  Sat, 28 Mar 2020 09:55:25 +0000
+
+vte2.91 (0.60.0-2ubuntu2) focal; urgency=medium
+
+  * debian/libvte-2.91-0.install
+    - Dropped files duplicated in libvte-2.91-common
+  * debian/control.in
+    - Add appropriate Breaks/Replaces for moved files.
+
+ -- Ken VanDine <ken.vandine@canonical.com>  Fri, 27 Mar 2020 16:07:28 -0400
+
+vte2.91 (0.60.0-2ubuntu1) focal; urgency=medium
+
+  * Merge with debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+    - git-no-pty-fix.patch (LP: #1868116)
+
+ -- Ken VanDine <ken.vandine@canonical.com>  Fri, 27 Mar 2020 12:26:15 -0400
 
 vte2.91 (0.60.0-2) unstable; urgency=medium
 
@@ -74,6 +137,17 @@ vte2.91 (0.60.0-1) unstable; urgency=medium
     helper executable and systemd config file
 
  -- Laurent Bigonville <bigon@debian.org>  Tue, 10 Mar 2020 12:21:26 +0100
+
+vte2.91 (0.59.91-0ubuntu1) focal; urgency=medium
+
+  * New upstream release
+  * debian/control:
+    - Bump build-depends on libglib2.0-dev
+    - Add build-depends on libsystemd-dev, libicu-dev
+  * libvte-2.91-0.symbols:
+    - Updated with new symbols
+
+ -- Robert Ancell <robert.ancell@canonical.com>  Thu, 20 Feb 2020 11:19:41 +1300
 
 vte2.91 (0.58.3-1) unstable; urgency=medium
 
@@ -102,6 +176,17 @@ vte2.91 (0.58.1-1) unstable; urgency=medium
 
  -- Jeremy Bicha <jbicha@debian.org>  Wed, 09 Oct 2019 20:37:01 -0400
 
+vte2.91 (0.58.0-1ubuntu1) eoan; urgency=medium
+
+  * Merge with debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Iain Lane <iain.lane@canonical.com>  Thu, 12 Sep 2019 11:44:50 +0100
+
 vte2.91 (0.58.0-1) unstable; urgency=medium
 
   * New upstream release
@@ -118,6 +203,20 @@ vte2.91 (0.57.90-2) experimental; urgency=medium
 
  -- Simon McVittie <smcv@debian.org>  Mon, 26 Aug 2019 10:35:17 +0100
 
+vte2.91 (0.57.90-1ubuntu1) eoan; urgency=medium
+
+  * Merge with debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #1636666)
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Iain Lane <iain.lane@canonical.com>  Wed, 21 Aug 2019 16:08:37 +0100
+
 vte2.91 (0.57.90-1) experimental; urgency=medium
 
   * debian/watch: Find unstable versions
@@ -130,17 +229,45 @@ vte2.91 (0.57.90-1) experimental; urgency=medium
 
  -- Iain Lane <laney@debian.org>  Wed, 21 Aug 2019 15:45:12 +0100
 
+vte2.91 (0.56.3-1ubuntu1) eoan; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Iain Lane <iain.lane@canonical.com>  Mon, 13 May 2019 07:22:37 +0100
+
 vte2.91 (0.56.3-1) experimental; urgency=medium
 
   * New upstream bugfix release
 
  -- Iain Lane <laney@debian.org>  Fri, 10 May 2019 17:55:41 +0100
 
+vte2.91 (0.56.2-1ubuntu1) eoan; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Refresh patches
+
+ -- Iain Lane <iain.lane@canonical.com>  Wed, 01 May 2019 12:54:25 +0100
+
 vte2.91 (0.56.2-1) experimental; urgency=medium
 
   * New upstream bugfix release
 
  -- Iain Lane <laney@debian.org>  Wed, 01 May 2019 12:31:17 +0100
+
+vte2.91 (0.56.1-1ubuntu1) disco; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Iain Lane <iain.lane@canonical.com>  Tue, 09 Apr 2019 13:12:11 +0100
 
 vte2.91 (0.56.1-1) experimental; urgency=medium
 
@@ -149,11 +276,29 @@ vte2.91 (0.56.1-1) experimental; urgency=medium
 
  -- Iain Lane <laney@debian.org>  Tue, 09 Apr 2019 13:10:42 +0100
 
+vte2.91 (0.56.0-1ubuntu1) disco; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 13 Mar 2019 18:54:42 -0400
+
 vte2.91 (0.56.0-1) experimental; urgency=medium
 
   * New upstream release
 
  -- Jeremy Bicha <jbicha@debian.org>  Wed, 13 Mar 2019 18:53:20 -0400
+
+vte2.91 (0.55.90-1ubuntu1) disco; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 06 Feb 2019 09:15:43 -0500
 
 vte2.91 (0.55.90-1) experimental; urgency=medium
 
@@ -161,6 +306,28 @@ vte2.91 (0.55.90-1) experimental; urgency=medium
   * debian/libvte-2.91-0.symbols: Add new symbol
 
  -- Jeremy Bicha <jbicha@debian.org>  Wed, 06 Feb 2019 09:12:59 -0500
+
+vte2.91 (0.54.2-2ubuntu2) disco; urgency=medium
+
+  * Build with pcre2 support instead of older pcre3 (LP: #1636666)
+  * Drop revert-pcre2.patch
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 23 Jan 2019 09:26:46 -0500
+
+vte2.91 (0.54.2-2ubuntu1) disco; urgency=medium
+
+  * Merge with debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #1636666)
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Refresh patches
+
+ -- Iain Lane <iain.lane@canonical.com>  Fri, 11 Jan 2019 12:17:39 +0000
 
 vte2.91 (0.54.2-2) unstable; urgency=medium
 
@@ -180,6 +347,20 @@ vte2.91 (0.54.2-1) unstable; urgency=medium
 
  -- Simon McVittie <smcv@debian.org>  Fri, 02 Nov 2018 14:02:46 +0000
 
+vte2.91 (0.54.1-1ubuntu1) cosmic; urgency=medium
+
+  * Merge with debian (LP: #1796422). Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #1636666)
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Iain Lane <iain.lane@canonical.com>  Wed, 10 Oct 2018 17:44:18 +0100
+
 vte2.91 (0.54.1-1) unstable; urgency=medium
 
   * Team upload
@@ -188,6 +369,28 @@ vte2.91 (0.54.1-1) unstable; urgency=medium
     - Fixes a crash on repeated encoding changes (Closes: #910208)
 
  -- Simon McVittie <smcv@debian.org>  Fri, 05 Oct 2018 10:20:37 +0100
+
+vte2.91 (0.54.0-1ubuntu1) cosmic; urgency=medium
+
+  [ Marco Trevisan (Treviño) ]
+  * Merge with debian (LP: #1791373). Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #1636666)
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Rebased debian/patches
+    + d/p/revert-pcre2.patch:
+      - Updated to work with Terminal class
+
+  [ Iain Lane ]
+  * 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch: Add an
+    upstream bug reference.
+
+ -- Marco Trevisan (Treviño) <marco@ubuntu.com>  Wed, 12 Sep 2018 15:29:35 +0100
 
 vte2.91 (0.54.0-1) unstable; urgency=medium
 
@@ -218,16 +421,54 @@ vte2.91 (0.53.0-1) experimental; urgency=medium
 
  -- Simon McVittie <smcv@debian.org>  Wed, 22 Aug 2018 11:17:41 +0100
 
+vte2.91 (0.52.2-1ubuntu1) cosmic; urgency=medium
+
+  [ Iain Lane ]
+  * Merge with Debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #163666)
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * debian/gbp.conf: Update for Ubuntu
+
+   [ Rico Tzschichholz ]
+   * revert-pcre2.patch:
+     - Don't revert unrelated g-i annotation changes to avoid unnecessary
+       gir/vapi API changes compared to upstream (LP: #1765389)
+  * revert-pcre2.patch: Refresh, fix a conflict.
+  * debian/control{,.in}: Update Vcs-* for LP git
+
+ -- Iain Lane <laney@debian.org>  Wed, 30 May 2018 13:09:28 +0100
+
 vte2.91 (0.52.2-1) unstable; urgency=medium
 
   [ Iain Lane ]
   * New upstream release 0.52.2 (LP: #1774167):
     + [5966e8b] ring: Proper boundary checking for hyperlink position.
       This fixes a rare crash around hyperlinks in a non grid aligned VTE
-      widget when the mouse enters the extra padding at the bottom.
+      widget when the mouse enters the extra padding at the bottom. (LP:
+      #1772506)
     + [7322c27] all: Fix spelling
 
  -- Iain Lane <laney@debian.org>  Wed, 30 May 2018 11:57:52 +0100
+
+vte2.91 (0.52.1-1ubuntu1) bionic; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #163666)
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Tue, 10 Apr 2018 13:58:05 -0400
 
 vte2.91 (0.52.1-1) unstable; urgency=medium
 
@@ -236,6 +477,26 @@ vte2.91 (0.52.1-1) unstable; urgency=medium
   * Bump Standards-Version to 4.1.4
 
  -- Jeremy Bicha <jbicha@debian.org>  Mon, 09 Apr 2018 18:05:22 -0400
+
+vte2.91 (0.52.0-1ubuntu2) bionic; urgency=medium
+
+  * Restore 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Sat, 31 Mar 2018 16:56:28 -0400
+
+vte2.91 (0.52.0-1ubuntu1) bionic; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #163666)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Drop obsolete debian/xterm. Thanks Egmont Koblinger! (Closes: #889898)
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 21 Mar 2018 10:08:58 -0400
 
 vte2.91 (0.52.0-1) unstable; urgency=medium
 
@@ -249,6 +510,47 @@ vte2.91 (0.51.92-1) unstable; urgency=medium
   * Release to unstable
 
  -- Jeremy Bicha <jbicha@debian.org>  Tue, 06 Mar 2018 09:43:13 -0500
+
+vte2.91 (0.51.92-1ubuntu1) bionic; urgency=medium
+
+  * Sync with Debian. Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #163666)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Refresh patches
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Tue, 06 Mar 2018 12:03:12 -0500
+
+vte2.91 (0.51.92-1) unstable; urgency=medium
+
+  * New upstream release candidate
+  * Release to unstable
+
+ -- Jeremy Bicha <jbicha@debian.org>  Tue, 06 Mar 2018 09:43:13 -0500
+
+vte2.91 (0.51.90-1ubuntu1) bionic; urgency=medium
+
+  [ Jeremy Bicha ]
+  * Merge with Debian (LP: #1744711). Remaining changes:
+    - debian/rules:
+      + Use --without-pcre2
+    - Add revert-pcre2.patch:
+      + Revert changes that require PCRE2 since it's not in main
+        (see MIR #163666)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+  * Dropped change, apparently hasn't been needed for years:
+    - Add 91_keep_fds.patch:
+      + Keep file descriptors open on vte_fork_pty()
+
+   [ Egmont Koblinger ]
+   * Update revert-pcre2.patch to apply against vte2.91 0.51.90
+
+ -- Egmont Koblinger <egmont@gmail.com>  Fri, 16 Feb 2018 13:48:13 -0500
 
 vte2.91 (0.51.90-1) experimental; urgency=medium
 
