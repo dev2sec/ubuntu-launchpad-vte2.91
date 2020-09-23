@@ -1,0 +1,15 @@
+  * Merge with debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+    - Breaks/Replaces with libvte-2.91-0 (<= 0.60.0-2ubuntu1)
+    - Ubuntu gbp.conf and debian/control VCS informations
+  * debian/control: Don't build-depend on libicu-dev:
+    - This is an optional dependency and we explicitly disable it in rules, so
+      does debian, so let's not diverge here.
+  * d/p/0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+    - Add clarification about why this is needed
+  * d/p/91_keep_fds.patch:
+    - Refactor as per upstream spawning system changes, fixes issue causing
+      some FDs not to be non-closed at all.
+    - Clarify what this is needed for
