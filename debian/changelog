@@ -1,3 +1,15 @@
+vte2.91 (0.62.0-2) unstable; urgency=medium
+
+  * Team upload
+  * d/p/widget-Define-text_view_bg-in-fallback-CSS-if-the-theme-d.patch:
+    Add patch to work around themes that don't define @text_view_bg.
+    Note that upstream considers this to be a workaround, and it is likely
+    to be reverted in vte 0.63.x post-bullseye - please update third-party
+    themes accordingly. (Closes: #970664)
+  * d/upstream/metadata: Add
+
+ -- Simon McVittie <smcv@debian.org>  Sun, 27 Sep 2020 20:46:51 +0100
+
 vte2.91 (0.62.0-1) unstable; urgency=medium
 
   * Team upload
