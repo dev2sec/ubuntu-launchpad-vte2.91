@@ -1,0 +1,7 @@
+  * Team upload
+  * d/p/widget-Define-text_view_bg-in-fallback-CSS-if-the-theme-d.patch:
+    Add patch to work around themes that don't define @text_view_bg.
+    Note that upstream considers this to be a workaround, and it is likely
+    to be reverted in vte 0.63.x post-bullseye - please update third-party
+    themes accordingly. (Closes: #970664)
+  * d/upstream/metadata: Add
