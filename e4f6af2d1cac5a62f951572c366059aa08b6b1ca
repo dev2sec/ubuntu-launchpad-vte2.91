@@ -1,0 +1,8 @@
+  * Team upload
+  * d/p/vte.sh-Avoid-warnings-if-shell-is-configured-with-set-u.patch:
+  * Add patch to fix warnings in shells that use 'set -u'.
+    Thanks to Marko Mäkelä (Closes: #941247)
+  * d/p/lib-Abort-when-alloc-returns-nullptr.patch:
+    Add patch from upstream to make out-of-memory handling more consistent
+  * d/p/gtk-Allow-passing-null-callback-to-spawn_async.patch:
+    Add patch from upstream to fix a regression in mssh (Closes: #971422)
