@@ -1,1 +1,4 @@
 widget-Define-text_view_bg-in-fallback-CSS-if-the-theme-d.patch
+vte.sh-Avoid-warnings-if-shell-is-configured-with-set-u.patch
+lib-Abort-when-alloc-returns-nullptr.patch
+gtk-Allow-passing-null-callback-to-spawn_async.patch
