@@ -1,3 +1,11 @@
+vte2.91 (0.62.1-1) unstable; urgency=medium
+
+  * Team upload
+  * New upstream release
+  * Drop patches that were applied upstream
+
+ -- Simon McVittie <smcv@debian.org>  Mon, 02 Nov 2020 10:26:13 +0000
+
 vte2.91 (0.62.0-3) unstable; urgency=medium
 
   * Team upload
