@@ -1,0 +1,13 @@
+  [ Gunnar Hjalmarsson ]
+  * Merge with debian. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch:
+      + Keep as it is required for the Ubuntu theming
+    - Breaks/Replaces with libvte-2.91-0 (<= 0.60.0-2ubuntu1)
+    - Ubuntu gbp.conf and debian/control VCS informations
+  [ Iain Lane ]
+  * Drop 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch and
+    add Allow-background-color-and-color-on-VteTerminal-widgets-t.patch.
+    There was a fallback style provider added upstream in 0.62.1. Adjust our
+    previous approach to apply to this fallback provider instead of adding our
+    own new one.
