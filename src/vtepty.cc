@@ -588,13 +588,34 @@ all_spawn_flags() noexcept
                            VTE_SPAWN_REQUIRE_SYSTEMD_SCOPE);
 }
 
-static constexpr inline auto
-forbidden_spawn_flags() noexcept
+static constexpr inline int
+_vte_pty_keep_fd(char const* const* env_add)
 {
-        return GSpawnFlags(G_SPAWN_LEAVE_DESCRIPTORS_OPEN |
-                           G_SPAWN_STDOUT_TO_DEV_NULL |
-                           G_SPAWN_STDERR_TO_DEV_NULL |
-                           G_SPAWN_CHILD_INHERITS_STDIN);
+        const gchar *needle = "VTE_PTY_KEEP_FD=";
+
+        if (env_add == NULL)
+                return -1;
+
+        for (int i = 0; env_add[i] != NULL; i++) {
+                const char *s = strstr(env_add[i], needle);
+                if (s != NULL)
+                        return atoi(&s[strlen(needle)]);
+        }
+
+        return -1;
+}
+
+static inline auto
+forbidden_spawn_flags(char const* const* envv) noexcept
+{
+        auto args = GSpawnFlags(G_SPAWN_STDOUT_TO_DEV_NULL |
+                                G_SPAWN_STDERR_TO_DEV_NULL |
+                                G_SPAWN_CHILD_INHERITS_STDIN);
+
+        if (_vte_pty_keep_fd(envv) < 0)
+                args = GSpawnFlags(G_SPAWN_LEAVE_DESCRIPTORS_OPEN | args);
+
+        return args;
 }
 
 static constexpr inline auto
@@ -633,6 +654,9 @@ spawn_context_from_args(VtePty* pty,
         else
                 context.set_argv(argv[0], argv);
 
+        if (spawn_flags & G_SPAWN_LEAVE_DESCRIPTORS_OPEN)
+                context.set_keep_open_fd(_vte_pty_keep_fd(envv));
+
         context.set_environ(envv);
         if (spawn_flags & VTE_SPAWN_NO_PARENT_ENVV)
                 context.set_no_inherit_environ();
@@ -667,8 +691,9 @@ try
         g_warn_if_fail((spawn_flags & ignored_spawn_flags()) == 0);
 
         /* This may be upgraded to a g_return_if_fail in the future */
-        g_warn_if_fail((spawn_flags & forbidden_spawn_flags()) == 0);
-        spawn_flags = GSpawnFlags(spawn_flags & ~forbidden_spawn_flags());
+        auto const forbidden_args = forbidden_spawn_flags(envv);
+        g_warn_if_fail((spawn_flags & forbidden_args) == 0);
+        spawn_flags = GSpawnFlags(spawn_flags & ~forbidden_args);
 
         auto op = vte::base::SpawnOperation{spawn_context_from_args(pty,
                                                                     working_directory,
@@ -811,8 +836,9 @@ try
         g_warn_if_fail((spawn_flags & ignored_spawn_flags()) == 0);
 
         /* This may be upgraded to a g_return_if_fail in the future */
-        g_warn_if_fail((spawn_flags & forbidden_spawn_flags()) == 0);
-        spawn_flags = GSpawnFlags(spawn_flags & ~forbidden_spawn_flags());
+        auto const forbidden_args = forbidden_spawn_flags(envv);
+        g_warn_if_fail((spawn_flags & forbidden_args) == 0);
+        spawn_flags = GSpawnFlags(spawn_flags & ~forbidden_args);
 
         auto op = new vte::base::SpawnOperation{spawn_context_from_args(pty,
                                                                         working_directory,

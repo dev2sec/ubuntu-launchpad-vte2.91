@@ -72,6 +72,29 @@ cloexec_from(int fd)
         return fdwalk(set_cloexec_cb, &fd);
 }
 
+static int
+set_cloexec_filtered_cb(void* data,
+                        int fd)
+{
+        int *fds = reinterpret_cast<int*>(data);
+
+        if (fd == fds[1])
+                return 0;
+
+        return set_cloexec_cb(&fds[0], fd);
+}
+
+static int
+cloexec_from_filtered(int fd,
+                      int filter)
+{
+        if (filter < 0)
+                return cloexec_from(fd);
+
+        int fds[2] = { fd, filter };
+        return fdwalk(set_cloexec_filtered_cb, fds);
+}
+
 static bool
 make_pipe(int flags,
           vte::libc::FD& read_fd,
@@ -350,7 +373,7 @@ SpawnContext::exec(vte::libc::FD& child_report_error_pipe_write,
          * child_error_report_pipe_write, which keeps the parent from blocking
          * forever on the other end of that pipe.
          */
-        if (cloexec_from(3) < 0)
+        if (cloexec_from_filtered(3, m_keep_open_fd) < 0)
                 return ExecError::FDWALK;
 
         /* Working directory */
