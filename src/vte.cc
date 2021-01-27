@@ -784,10 +784,15 @@ Terminal::emit_eof()
 
 static gboolean
 emit_eof_idle_cb(VteTerminal *terminal)
+try
 {
         _vte_terminal_get_impl(terminal)->emit_eof();
-        // @terminal might be destroyed at this point
 
+        return G_SOURCE_REMOVE;
+}
+catch (...)
+{
+        vte::log_exception();
         return G_SOURCE_REMOVE;
 }
 
@@ -814,10 +819,15 @@ Terminal::emit_child_exited()
 
 static gboolean
 emit_child_exited_idle_cb(VteTerminal *terminal)
+try
 {
         _vte_terminal_get_impl(terminal)->emit_child_exited();
-        // @terminal might be destroyed at this point
 
+        return G_SOURCE_REMOVE;
+}
+catch (...)
+{
+        vte::log_exception();
         return G_SOURCE_REMOVE;
 }
 
@@ -6709,7 +6719,10 @@ Terminal::maybe_end_selection()
 /*
  * Terminal::select_all:
  *
- * Selects all text within the terminal (including the scrollback buffer).
+ * Selects all text within the terminal. Note that we only select the writable
+ * region, *not* the scrollback buffer, due to this potentially selecting so
+ * much data that putting it on the clipboard either hangs the process for a long
+ * time or even crash it directly. (FIXME!)
  */
 void
 Terminal::select_all()
@@ -6718,8 +6731,8 @@ Terminal::select_all()
 
 	m_selecting_had_delta = TRUE;
 
-        m_selection_resolved.set ({ _vte_ring_delta (m_screen->row_data), 0 },
-                                  { _vte_ring_next  (m_screen->row_data), 0 });
+        m_selection_resolved.set({m_screen->insert_delta, 0},
+                                 {_vte_ring_next(m_screen->row_data), 0});
 
 	_vte_debug_print(VTE_DEBUG_SELECTION, "Selecting *all* text.\n");
 
@@ -7326,6 +7339,14 @@ Terminal::set_font_desc(PangoFontDescription const* font_desc)
 		_vte_debug_print(VTE_DEBUG_MISC,
 				"Using default monospace font.\n");
 	}
+
+        /* Sanitise the  font description. Style and weight need to be default here,
+         * since those are set via SGR attributes; and gravity makes no sense in vte.
+         */
+        pango_font_description_unset_fields(desc,
+                                            PangoFontMask(PANGO_FONT_MASK_GRAVITY |
+                                                          PANGO_FONT_MASK_STYLE |
+                                                          PANGO_FONT_MASK_WEIGHT));
 
         bool const same_desc = m_unscaled_font_desc &&
                 pango_font_description_equal(m_unscaled_font_desc.get(), desc);
