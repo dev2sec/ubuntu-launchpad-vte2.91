@@ -452,6 +452,17 @@ public:
                 return alpha;
         }
 
+        double get_alpha_bg_for_draw() const
+        {
+                double alpha;
+                if (whole_window_transparent)
+                        alpha = 1.0;
+                else
+                        alpha = get_alpha();
+
+                return alpha;
+        }
+
         GdkRGBA get_color_bg() const
         {
                 GdkRGBA color{bg_color};
@@ -812,12 +823,12 @@ vteapp_search_popover_update_regex(VteappSearchPopover* popover)
                         vte_regex_unref(regex);
 
                 if (error.error()) {
-                        popover->has_regex = true;
+                        popover->has_regex = false;
                         popover->regex_pattern = pattern; /* adopt */
                         pattern = nullptr; /* adopted */
                         gtk_widget_set_tooltip_text(popover->search_entry, nullptr);
                 } else {
-                        popover->has_regex = false;
+                        popover->has_regex = true;
                         gtk_widget_set_tooltip_text(popover->search_entry, error.message());
                 }
         }
@@ -1035,7 +1046,7 @@ vteapp_terminal_draw(GtkWidget* widget,
                 cairo_paint(cr);
 
                 cairo_pop_group_to_source(cr);
-                cairo_paint_with_alpha(cr, bg.alpha);
+                cairo_paint_with_alpha(cr, options.get_alpha_bg_for_draw());
 
         }
 
