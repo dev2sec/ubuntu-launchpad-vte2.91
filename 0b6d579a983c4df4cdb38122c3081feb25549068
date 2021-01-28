@@ -1,0 +1,10 @@
+  * Team upload
+  [ Iain Lane ]
+  * d/p/Allow-background-color-and-color-on-VteTerminal-widgets-t.patch:
+    - Allow VteTerminal style customization via the theme.
+  [ Simon McVittie ]
+  * New upstream release
+  * Refresh patch series
+  * d/patches: Apply post-release commits from vte-0-62 branch
+  * d/copyright: Update
+  * Standards-Version: 4.5.1 (no changes required)
