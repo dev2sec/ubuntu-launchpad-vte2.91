@@ -1,3 +1,14 @@
+vte2.91 (0.62.3-1) unstable; urgency=medium
+
+  * Team upload
+  * New upstream release
+    - Use int8_t instead of ssize_t for length of short keymap strings
+  * Drop patches that were applied upstream
+  * d/gbp.conf: Use upstream/0.62.x branch for new imports from upstream.
+    0.63.x releases have already happened.
+
+ -- Simon McVittie <smcv@debian.org>  Wed, 17 Feb 2021 21:05:29 +0000
+
 vte2.91 (0.62.2-1) unstable; urgency=medium
 
   * Team upload
