@@ -1,0 +1,6 @@
+  * Team upload
+  * New upstream release
+    - Use int8_t instead of ssize_t for length of short keymap strings
+  * Drop patches that were applied upstream
+  * d/gbp.conf: Use upstream/0.62.x branch for new imports from upstream.
+    0.63.x releases have already happened.
