@@ -60,6 +60,7 @@ private:
         bool m_systemd_scope{true};
         bool m_require_systemd_scope{false};
         bool m_search_path{false};
+        int m_keep_open_fd{-1};
 
 public:
         SpawnContext() = default;
@@ -143,6 +144,8 @@ public:
         {
                 add_map_fds(&fd, 1, &map_to, 1);
         }
+
+        void set_keep_open_fd(int fd) noexcept { m_keep_open_fd = fd; }
 
         void set_no_inherit_environ()    noexcept { m_inherit_environ = false;      }
         void set_no_systemd_scope()      noexcept { m_systemd_scope = false;        }
