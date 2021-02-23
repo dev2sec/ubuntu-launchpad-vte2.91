@@ -1,7 +1,8 @@
 Source: vte2.91
 Section: libs
 Priority: optional
-Maintainer: Debian GNOME Maintainers <pkg-gnome-maintainers@lists.alioth.debian.org>
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+XSBC-Original-Maintainer: Debian GNOME Maintainers <pkg-gnome-maintainers@lists.alioth.debian.org>
 Uploaders: @GNOME_TEAM@
 Build-Depends: debhelper-compat (= 12),
                dh-sequence-gnome,
@@ -23,6 +24,8 @@ Build-Depends-Indep: libatk1.0-doc <!nodoc>,
                      libglib2.0-doc <!nodoc>,
                      libgtk-3-doc <!nodoc>
 Standards-Version: 4.5.1
+XS-Debian-Vcs-Git: https://salsa.debian.org/gnome-team/vte2.91.git
+XS-Debian-Vcs-Browser: https://salsa.debian.org/gnome-team/vte2.91
 Vcs-Browser: https://salsa.debian.org/gnome-team/vte2.91
 Vcs-Git: https://salsa.debian.org/gnome-team/vte2.91.git
 Homepage: https://wiki.gnome.org/Apps/Terminal/VTE
@@ -100,6 +103,8 @@ Description: Terminal emulator widget for GTK+ 3.0 - development files
 Package: libvte-2.91-common
 Architecture: any
 Depends: ${misc:Depends}, ${shlibs:Depends}
+Replaces: libvte-2.91-0 (<= 0.60.0-2ubuntu1)
+Breaks: libvte-2.91-0 (<= 0.60.0-2ubuntu1)
 Multi-Arch: foreign
 Description: Terminal emulator widget for GTK+ 3.0 - common files
  The VTE library provides a terminal emulator widget VteTerminal for
