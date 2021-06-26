@@ -2,18 +2,18 @@
  * Copyright © 2008, 2009, 2010, 2018 Christian Persch
  * Copyright © 2001-2004,2009,2010 Red Hat, Inc.
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #include "config.h"
@@ -24,6 +24,7 @@
 
 #include <exception>
 #include <new>
+#include <stdexcept>
 #include <string>
 
 #include "cxx-utils.hh"
@@ -178,9 +179,9 @@ Widget::beep() noexcept
 }
 
 vte::glib::RefPtr<GdkCursor>
-Widget::create_cursor(GdkCursorType cursor_type) const noexcept
+Widget::create_cursor(std::string const& name) const noexcept
 {
-	return vte::glib::take_ref(gdk_cursor_new_for_display(gtk_widget_get_display(m_widget), cursor_type));
+	return vte::glib::take_ref(gdk_cursor_new_from_name(gtk_widget_get_display(m_widget), name.c_str()));
 }
 
 void
@@ -220,6 +221,75 @@ Widget::set_cursor(Cursor const& cursor) noexcept
                 g_object_unref(gdk_cursor);
 }
 
+Clipboard&
+Widget::clipboard_get(ClipboardType type) const
+{
+        switch (type) {
+        case ClipboardType::CLIPBOARD: return *m_clipboard;
+        case ClipboardType::PRIMARY: return *m_primary_clipboard;
+        default: g_assert_not_reached(); throw std::runtime_error{""}; break;
+        }
+}
+
+std::optional<std::string_view>
+Widget::clipboard_data_get_cb(Clipboard const& clipboard,
+                              ClipboardFormat format)
+{
+        return terminal()->widget_clipboard_data_get(clipboard, format);
+}
+
+void
+Widget::clipboard_data_clear_cb(Clipboard const& clipboard)
+{
+        terminal()->widget_clipboard_data_clear(clipboard);
+}
+
+void
+Widget::clipboard_request_received_cb(Clipboard const& clipboard,
+                                      std::string_view const& text)
+{
+        terminal()->widget_clipboard_text_received(clipboard, text);
+}
+
+void
+Widget::clipboard_request_failed_cb(Clipboard const& clipboard)
+{
+        gtk_widget_error_bell(gtk());
+}
+
+void
+Widget::clipboard_offer_data(ClipboardType type,
+                             ClipboardFormat format) noexcept
+{
+        try {
+                clipboard_get(type).offer_data(format,
+                                               &Widget::clipboard_data_get_cb,
+                                               &Widget::clipboard_data_clear_cb);
+        } catch (...) {
+                /* Let the caller know the request failed */
+                terminal()->widget_clipboard_data_clear(clipboard_get(type));
+        }
+}
+
+void
+Widget::clipboard_request_text(ClipboardType type) noexcept
+{
+        try {
+                clipboard_get(type).request_text(&Widget::clipboard_request_received_cb,
+                                                 &Widget::clipboard_request_failed_cb);
+        } catch (...) {
+                /* Let the caller know the request failed */
+                clipboard_request_failed_cb(clipboard_get(type));
+        }
+}
+
+void
+Widget::clipboard_set_text(ClipboardType type,
+                           std::string_view const& str) noexcept
+{
+        clipboard_get(type).set_text(str);
+}
+
 void
 Widget::constructed() noexcept
 {
@@ -255,7 +325,7 @@ Widget::emit_eof() noexcept
 }
 
 bool
-Widget::im_filter_keypress(vte::terminal::KeyEvent const& event) noexcept
+Widget::im_filter_keypress(KeyEvent const& event) noexcept
 {
         // FIXMEchpe this can only be called when realized, so the m_im_context check is redundant
         return m_im_context &&
@@ -278,20 +348,18 @@ Widget::im_focus_out() noexcept
 void
 Widget::im_preedit_changed() noexcept
 {
-        char* str = nullptr;
-	PangoAttrList* attrs = nullptr;
-	int cursorpos = 0;
-
-        gtk_im_context_get_preedit_string(m_im_context.get(), &str, &attrs, &cursorpos);
+        auto str = vte::glib::StringPtr{};
+        auto attrs = vte::Freeable<PangoAttrList>{};
+        auto cursorpos = 0;
+        gtk_im_context_get_preedit_string(m_im_context.get(),
+                                          vte::glib::StringGetter{str},
+                                          vte::get_freeable(attrs),
+                                          &cursorpos);
         _vte_debug_print(VTE_DEBUG_EVENTS, "Input method pre-edit changed (%s,%d).\n",
-                         str, cursorpos);
+                         str.get(), cursorpos);
 
-        if (str != nullptr)
-                m_terminal->im_preedit_changed(str, cursorpos, {attrs, &pango_attr_list_unref});
-        else
-                pango_attr_list_unref(attrs);
-
-        g_free(str);
+        if (str)
+                m_terminal->im_preedit_changed(str.get(), cursorpos, std::move(attrs));
 }
 
 void
@@ -323,7 +391,7 @@ Widget::read_modifiers_from_gdk(GdkEvent* event) const noexcept
 }
 
 unsigned
-Widget::key_event_translate_ctrlkey(vte::terminal::KeyEvent const& event) const noexcept
+Widget::key_event_translate_ctrlkey(KeyEvent const& event) const noexcept
 {
 	if (event.keyval() < 128)
 		return event.keyval();
@@ -351,20 +419,19 @@ Widget::key_event_translate_ctrlkey(vte::terminal::KeyEvent const& event) const 
         return keyval;
 }
 
-vte::terminal::KeyEvent
+KeyEvent
 Widget::key_event_from_gdk(GdkEventKey* event) const
 {
-        auto type = vte::terminal::EventBase::Type{};
+        auto type = EventBase::Type{};
         switch (gdk_event_get_event_type(reinterpret_cast<GdkEvent*>(event))) {
-        case GDK_KEY_PRESS: type = vte::terminal::KeyEvent::Type::eKEY_PRESS;     break;
-        case GDK_KEY_RELEASE: type = vte::terminal::KeyEvent::Type::eKEY_RELEASE; break;
+        case GDK_KEY_PRESS: type = KeyEvent::Type::eKEY_PRESS;     break;
+        case GDK_KEY_RELEASE: type = KeyEvent::Type::eKEY_RELEASE; break;
         default: g_assert_not_reached(); return {};
         }
 
         auto base_event = reinterpret_cast<GdkEvent*>(event);
         return {base_event,
                 type,
-                event->time,
                 read_modifiers_from_gdk(base_event),
                 event->keyval,
                 event->hardware_keycode, // gdk_event_get_scancode(event),
@@ -372,40 +439,77 @@ Widget::key_event_from_gdk(GdkEventKey* event) const
                 event->is_modifier != 0};
 }
 
-std::optional<vte::terminal::MouseEvent>
-Widget::mouse_event_from_gdk(GdkEvent* event) const
+MouseEvent
+Widget::mouse_event_from_gdk(GdkEvent* event) const /* throws */
 {
-        auto type = vte::terminal::EventBase::Type{};
+        auto type = EventBase::Type{};
+        auto press_count = 0u;
         switch (gdk_event_get_event_type(event)) {
-        case GDK_2BUTTON_PRESS:  type = vte::terminal::MouseEvent::Type::eMOUSE_DOUBLE_PRESS; break;
-        case GDK_3BUTTON_PRESS:  type = vte::terminal::MouseEvent::Type::eMOUSE_TRIPLE_PRESS; break;
-        case GDK_BUTTON_PRESS:   type = vte::terminal::MouseEvent::Type::eMOUSE_PRESS;        break;
-        case GDK_BUTTON_RELEASE: type = vte::terminal::MouseEvent::Type::eMOUSE_RELEASE;      break;
-        case GDK_ENTER_NOTIFY:   type = vte::terminal::MouseEvent::Type::eMOUSE_ENTER;        break;
-        case GDK_LEAVE_NOTIFY:   type = vte::terminal::MouseEvent::Type::eMOUSE_LEAVE;        break;
-        case GDK_MOTION_NOTIFY:  type = vte::terminal::MouseEvent::Type::eMOUSE_MOTION;       break;
-        case GDK_SCROLL:         type = vte::terminal::MouseEvent::Type::eMOUSE_SCROLL;       break;
+        case GDK_2BUTTON_PRESS:
+                type = MouseEvent::Type::eMOUSE_PRESS;
+                press_count = 2;
+                break;
+        case GDK_3BUTTON_PRESS:
+                type = MouseEvent::Type::eMOUSE_PRESS;
+                press_count = 3;
+                break;
+        case GDK_BUTTON_PRESS:
+                type = MouseEvent::Type::eMOUSE_PRESS;
+                press_count = 1;
+                break;
+        case GDK_BUTTON_RELEASE:
+                type = MouseEvent::Type::eMOUSE_RELEASE;
+                press_count = 1;
+                break;
+        case GDK_ENTER_NOTIFY:   type = MouseEvent::Type::eMOUSE_ENTER;        break;
+        case GDK_LEAVE_NOTIFY:   type = MouseEvent::Type::eMOUSE_LEAVE;        break;
+        case GDK_MOTION_NOTIFY:  type = MouseEvent::Type::eMOUSE_MOTION;       break;
+        case GDK_SCROLL:
+                type = MouseEvent::Type::eMOUSE_SCROLL;
+                press_count = 1;
+                break;
         default:
-                return std::nullopt;
+                throw std::runtime_error{"Unexpected event type"};
         }
 
         auto x = double{};
         auto y = double{};
         if (gdk_event_get_window(event) != m_event_window ||
             !gdk_event_get_coords(event, &x, &y))
-                x = y = -1.; // FIXMEchpe or return std::nullopt?
+                x = y = -1.; // FIXMEchpe or throw?
 
         auto button = unsigned{0};
         (void)gdk_event_get_button(event, &button);
 
-        auto mouse_event = vte::terminal::MouseEvent{event,
-                                                     type,
-                                                     gdk_event_get_time(event),
-                                                     read_modifiers_from_gdk(event),
-                                                     vte::terminal::MouseEvent::Button(button),
-                                                     x,
-                                                     y};
-        return mouse_event;
+        return {type,
+                press_count,
+                read_modifiers_from_gdk(event),
+                MouseEvent::Button(button),
+                x,
+                y};
+}
+
+ScrollEvent
+Widget::scroll_event_from_gdk(GdkEvent* event) const /* throws */
+{
+        auto dx = double{}, dy = double{};
+        if (!gdk_event_get_scroll_deltas(event, &dx, &dy)) {
+                auto dir = GdkScrollDirection{};
+                if (!gdk_event_get_scroll_direction(event, &dir))
+                        __builtin_unreachable();
+
+                switch (dir) {
+                case GDK_SCROLL_UP:     dx =  0.; dy = -1.; break;
+                case GDK_SCROLL_DOWN:   dx =  0.; dy =  1.; break;
+                case GDK_SCROLL_LEFT:   dx = -1.; dy =  0.; break;
+                case GDK_SCROLL_RIGHT:  dx =  1.; dy =  0.; break;
+                case GDK_SCROLL_SMOOTH: break;
+                default: __builtin_unreachable();
+                }
+        }
+
+        return {read_modifiers_from_gdk(event),
+                dx, dy};
 }
 
 void
@@ -433,7 +537,7 @@ Widget::realize() noexcept
 
 	/* Create stock cursors */
 	m_default_cursor = create_cursor(VTE_DEFAULT_CURSOR);
-	m_invisible_cursor = create_cursor(GDK_BLANK_CURSOR);
+	m_invisible_cursor = create_cursor("none"s);
 	m_mousing_cursor = create_cursor(VTE_MOUSING_CURSOR);
         if (_vte_debug_on(VTE_DEBUG_HYPERLINK))
                 /* Differ from the standard regex match cursor in debug mode. */
@@ -497,6 +601,9 @@ Widget::realize() noexcept
 	g_signal_connect(m_im_context.get(), "delete-surrounding",
 			 G_CALLBACK(im_delete_surrounding_cb), this);
 	gtk_im_context_set_use_preedit(m_im_context.get(), true);
+
+        m_clipboard = std::make_shared<Clipboard>(*this, ClipboardType::CLIPBOARD);
+        m_primary_clipboard = std::make_shared<Clipboard>(*this, ClipboardType::PRIMARY);
 
         m_terminal->widget_realize();
 }
@@ -648,6 +755,17 @@ void
 Widget::unrealize() noexcept
 {
         m_terminal->widget_unrealize();
+
+        if (m_clipboard) {
+                terminal()->widget_clipboard_data_clear(*m_clipboard);
+                m_clipboard->disown();
+        }
+        if (m_primary_clipboard) {
+                terminal()->widget_clipboard_data_clear(*m_primary_clipboard);
+                m_primary_clipboard->disown();
+        }
+        m_clipboard.reset();
+        m_primary_clipboard.reset();
 
         m_default_cursor.reset();
         m_invisible_cursor.reset();

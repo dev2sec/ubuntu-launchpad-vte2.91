@@ -1,19 +1,18 @@
 /*
  * Copyright (C) 2002,2009,2010 Red Hat, Inc.
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public
- * License along with this library; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  *
  * Red Hat Author(s): Behdad Esfahbod
  */
@@ -124,7 +123,7 @@ private:
                 guint8 bidi_flags: 4;
         } RowRecord;
 
-        static_assert(std::is_pod<RowRecord>::value, "Ring::RowRecord is not POD");
+        static_assert(std::is_standard_layout_v<RowRecord> && std::is_trivial_v<RowRecord>, "Ring::RowRecord is not POD");
 
         /* Represents a cell position, see ../doc/rewrap.txt */
         typedef struct _CellTextOffset {
@@ -133,7 +132,7 @@ private:
                 int eol_cells;       /* -1 if over a character, >=0 if at EOL or beyond */
         } CellTextOffset;
 
-        static_assert(std::is_pod<CellTextOffset>::value, "Ring::CellTextOffset is not POD");
+        static_assert(std::is_standard_layout_v<CellTextOffset> && std::is_trivial_v<CellTextOffset>, "Ring::CellTextOffset is not POD");
 
         inline bool read_row_record(RowRecord* record /* out */,
                                     row_t position)

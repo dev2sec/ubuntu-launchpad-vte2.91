@@ -1,19 +1,18 @@
 /*
  * Copyright (C) 2001-2004 Red Hat, Inc.
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public
- * License along with this library; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #pragma once
@@ -32,7 +31,10 @@
 
 #include <glib.h>
 #include "glib-glue.hh"
+#include "pango-glue.hh"
 
+#include "debug.h"
+#include "clipboard-gtk.hh"
 #include "drawing-cairo.hh"
 #include "vtedefines.hh"
 #include "vtetypes.hh"
@@ -45,8 +47,9 @@
 #include "modes.hh"
 #include "tabstops.hh"
 #include "refptr.hh"
+#include "fwd.hh"
 
-#include "vtepcre2.h"
+#include "pcre2-glue.hh"
 #include "vteregexinternal.hh"
 
 #include "chunk.hh"
@@ -130,344 +133,25 @@ public:
         } saved;
 };
 
-/* Until the selection can be generated on demand, let's not enable this on stable */
-#include "vte/vteversion.h"
-#if (VTE_MINOR_VERSION % 2) == 0
-#undef HTML_SELECTION
-#else
-#define HTML_SELECTION
-#endif
-
-/* For unified handling of PRIMARY and CLIPBOARD selection */
-typedef enum {
-	VTE_SELECTION_PRIMARY,
-	VTE_SELECTION_CLIPBOARD,
-	LAST_VTE_SELECTION
-} VteSelection;
-
-/* Used in the GtkClipboard API, to distinguish requests for HTML and TEXT
- * contents of a clipboard */
-typedef enum {
-        VTE_TARGET_TEXT,
-        VTE_TARGET_HTML,
-        LAST_VTE_TARGET
-} VteSelectionTarget;
-
 struct vte_scrolling_region {
         int start, end;
-};
-
-template <class T>
-class ClipboardTextRequestGtk {
-public:
-        typedef void (T::* Callback)(char const*);
-
-        ClipboardTextRequestGtk() : m_request(nullptr) { }
-        ~ClipboardTextRequestGtk() { cancel(); }
-
-        void request_text(GtkClipboard *clipboard,
-                          Callback callback,
-                          T* that)
-        {
-                cancel();
-                new Request(clipboard, callback, that, &m_request);
-        }
-
-private:
-
-        class Request {
-        public:
-                Request(GtkClipboard *clipboard,
-                        Callback callback,
-                        T* that,
-                        Request** location) :
-                        m_callback(callback),
-                        m_that(that),
-                        m_location(location)
-                {
-                        /* We need to store this here instead of doing it after the |new| above,
-                         * since gtk_clipboard_request_text may dispatch the callback
-                         * immediately or only later, with no way to know this beforehand.
-                         */
-                        *m_location = this;
-                        gtk_clipboard_request_text(clipboard, text_received, this);
-                }
-
-                ~Request()
-                {
-                        invalidate();
-                }
-
-                void cancel()
-                {
-                        invalidate();
-                        m_that = nullptr;
-                        m_location = nullptr;
-                }
-
-        private:
-                Callback m_callback;
-                T *m_that;
-                Request** m_location;
-
-                void invalidate()
-                {
-                        if (m_that && m_location)
-                                *m_location = nullptr;
-                }
-
-                void dispatch(char const *text)
-                {
-                        if (m_that) {
-                                g_assert(m_location == nullptr || *m_location == this);
-
-                                (m_that->*m_callback)(text);
-                        }
-                }
-
-                static void text_received(GtkClipboard *clipboard, char const* text, gpointer data) {
-                        Request* request = reinterpret_cast<Request*>(data);
-                        request->dispatch(text);
-                        delete request;
-                }
-        };
-
-private:
-        void cancel()
-        {
-                if (m_request)
-                        m_request->cancel();
-                g_assert(m_request == nullptr);
-        }
-
-        Request *m_request;
 };
 
 namespace vte {
 
 namespace platform {
 class Widget;
+enum class ClipboardType;
 }
 
 namespace terminal {
-
-class EventBase {
-        friend class vte::platform::Widget;
-        friend class Terminal;
-
-public:
-        enum class Type {
-                eKEY_PRESS,
-                eKEY_RELEASE,
-                eMOUSE_DOUBLE_PRESS,
-                eMOUSE_ENTER,
-                eMOUSE_LEAVE,
-                eMOUSE_MOTION,
-                eMOUSE_PRESS,
-                eMOUSE_RELEASE,
-                eMOUSE_SCROLL,
-                eMOUSE_TRIPLE_PRESS,
-        };
-
-protected:
-
-        EventBase() noexcept = default;
-
-        constexpr EventBase(GdkEvent* gdk_event,
-                            Type type,
-                            unsigned timestamp) noexcept
-                : m_platform_event{gdk_event},
-                  m_type{type},
-                  m_timestamp{timestamp}
-        {
-        }
-
-        constexpr auto platform_event() const noexcept { return m_platform_event; }
-
-public:
-        ~EventBase() noexcept = default;
-
-        EventBase(EventBase const&) = default;
-        EventBase(EventBase&&) = default;
-        EventBase& operator=(EventBase const&) = delete;
-        EventBase& operator=(EventBase&&) = delete;
-
-        constexpr auto const timestamp()   const noexcept { return m_timestamp;   }
-        constexpr auto const type()        const noexcept { return m_type;        }
-
-private:
-        GdkEvent* m_platform_event;
-        Type m_type;
-        unsigned m_timestamp;
-}; // class EventBase
-
-class KeyEvent : public EventBase {
-        friend class vte::platform::Widget;
-        friend class Terminal;
-
-protected:
-
-        KeyEvent() noexcept = default;
-
-        constexpr KeyEvent(GdkEvent* gdk_event,
-                           Type type,
-                           unsigned timestamp,
-                           unsigned modifiers,
-                           unsigned keyval,
-                           unsigned keycode,
-                           uint8_t group,
-                           bool is_modifier) noexcept
-                : EventBase{gdk_event,
-                            type,
-                            timestamp},
-                  m_modifiers{modifiers},
-                  m_keyval{keyval},
-                  m_keycode{keycode},
-                  m_group{group},
-                  m_is_modifier{is_modifier}
-        {
-        }
-
-public:
-        ~KeyEvent() noexcept = default;
-
-        KeyEvent(KeyEvent const&) = delete;
-        KeyEvent(KeyEvent&&) = delete;
-        KeyEvent& operator=(KeyEvent const&) = delete;
-        KeyEvent& operator=(KeyEvent&&) = delete;
-
-        constexpr auto const group()       const noexcept { return m_group;       }
-        constexpr auto const is_modifier() const noexcept { return m_is_modifier; }
-        constexpr auto const keycode()     const noexcept { return m_keycode;     }
-        constexpr auto const keyval()      const noexcept { return m_keyval;      }
-        constexpr auto const modifiers()   const noexcept { return m_modifiers;   }
-
-        constexpr auto const is_key_press()   const noexcept { return type() == Type::eKEY_PRESS;   }
-        constexpr auto const is_key_release() const noexcept { return type() == Type::eKEY_RELEASE; }
-
-        auto const string() const noexcept
-        {
-                return reinterpret_cast<GdkEventKey*>(platform_event())->string;
-        }
-
-private:
-        unsigned m_modifiers;
-        unsigned m_keyval;
-        unsigned m_keycode;
-        uint8_t m_group;
-        bool m_is_modifier;
-}; // class KeyEvent
-
-class MouseEvent : public EventBase {
-        friend class vte::platform::Widget;
-        friend class Terminal;
-
-public:
-        enum class Button {
-                eNONE   = 0,
-                eLEFT   = 1,
-                eMIDDLE = 2,
-                eRIGHT  = 3,
-                eFOURTH = 4,
-                eFIFTH  = 5,
-        };
-
-        enum class ScrollDirection {
-                eUP,
-                eDOWN,
-                eLEFT,
-                eRIGHT,
-                eSMOOTH,
-                eNONE,
-        };
-
-protected:
-
-        MouseEvent() noexcept = default;
-
-        constexpr MouseEvent(GdkEvent* gdk_event,
-                             Type type,
-                             unsigned timestamp,
-                             unsigned modifiers,
-                             Button button,
-                             double x,
-                             double y) noexcept
-                : EventBase{gdk_event,
-                            type,
-                            timestamp},
-                  m_modifiers{modifiers},
-                  m_button{button},
-                  m_x{x},
-                  m_y{y}
-        {
-        }
-
-public:
-        ~MouseEvent() noexcept = default;
-
-        MouseEvent(MouseEvent const&) = default;
-        MouseEvent(MouseEvent&&) = default;
-        MouseEvent& operator=(MouseEvent const&) = delete;
-        MouseEvent& operator=(MouseEvent&&) = delete;
-
-        constexpr auto const button()       const noexcept { return m_button;           }
-        constexpr auto const button_value() const noexcept { return unsigned(m_button); }
-        constexpr auto const modifiers()    const noexcept { return m_modifiers;        }
-        constexpr auto const x()            const noexcept { return m_x;                }
-        constexpr auto const y()            const noexcept { return m_y;                }
-
-        constexpr auto const is_mouse_double_press() const noexcept { return type() == Type::eMOUSE_DOUBLE_PRESS; }
-        constexpr auto const is_mouse_enter()        const noexcept { return type() == Type::eMOUSE_ENTER;        }
-        constexpr auto const is_mouse_leave()        const noexcept { return type() == Type::eMOUSE_LEAVE;        }
-        constexpr auto const is_mouse_motion()       const noexcept { return type() == Type::eMOUSE_MOTION;       }
-        constexpr auto const is_mouse_press()        const noexcept { return type() == Type::eMOUSE_PRESS;      }
-        constexpr auto const is_mouse_release()      const noexcept { return type() == Type::eMOUSE_RELEASE;      }
-        constexpr auto const is_mouse_scroll()       const noexcept { return type() == Type::eMOUSE_SCROLL;       }
-        constexpr auto const is_mouse_single_press() const noexcept { return type() == Type::eMOUSE_PRESS;        }
-        constexpr auto const is_mouse_triple_press() const noexcept { return type() == Type::eMOUSE_TRIPLE_PRESS; }
-
-        ScrollDirection scroll_direction() const noexcept
-        {
-                /* Note that we cannot use gdk_event_get_scroll_direction() here since it
-                 * returns false for smooth scroll events.
-                 */
-                if (!is_mouse_scroll())
-                        return ScrollDirection::eNONE;
-                switch (reinterpret_cast<GdkEventScroll*>(platform_event())->direction) {
-                case GDK_SCROLL_UP:     return ScrollDirection::eUP;
-                case GDK_SCROLL_DOWN:   return ScrollDirection::eDOWN;
-                case GDK_SCROLL_LEFT:   return ScrollDirection::eLEFT;
-                case GDK_SCROLL_RIGHT:  return ScrollDirection::eRIGHT;
-                case GDK_SCROLL_SMOOTH: return ScrollDirection::eSMOOTH;
-                default: return ScrollDirection::eNONE;
-                }
-        }
-
-        auto scroll_delta_x() const noexcept
-        {
-                auto delta = double{0.};
-                gdk_event_get_scroll_deltas(platform_event(), &delta, nullptr);
-                return delta;
-        }
-
-        auto scroll_delta_y() const noexcept
-        {
-                auto delta = double{0.};
-                gdk_event_get_scroll_deltas(platform_event(), nullptr, &delta);
-                return delta;
-        }
-
-private:
-        unsigned m_modifiers;
-        Button m_button;
-        double m_x;
-        double m_y;
-}; // class MouseEvent
 
 class Terminal {
         friend class vte::platform::Widget;
 
 private:
+        class ProcessingContext;
+
         /* These correspond to the parameters for DECSCUSR (Set cursor style). */
         enum class CursorStyle {
                 /* We treat 0 and 1 differently, assuming that the VT510 does so too.
@@ -597,16 +281,37 @@ public:
         vte::base::UTF8Decoder m_utf8_decoder;
 
         enum class DataSyntax {
-                eECMA48_UTF8,
+                /* The primary data syntax is always one of the following: */
+                ECMA48_UTF8,
                 #ifdef WITH_ICU
-                eECMA48_PCTERM,
+                ECMA48_PCTERM,
                 #endif
-                /* eECMA48_ECMA35, not supported */
+                /* ECMA48_ECMA35, not supported */
+
+                /* The following can never be primary data syntax: */
         };
 
-        DataSyntax m_data_syntax{DataSyntax::eECMA48_UTF8};
+        DataSyntax m_primary_data_syntax{DataSyntax::ECMA48_UTF8};
+        DataSyntax m_current_data_syntax{DataSyntax::ECMA48_UTF8};
 
-        auto data_syntax() const noexcept { return m_data_syntax; }
+        auto primary_data_syntax() const noexcept { return m_primary_data_syntax; }
+        auto current_data_syntax() const noexcept { return m_current_data_syntax; }
+
+        void push_data_syntax(DataSyntax syntax) noexcept
+        {
+                _vte_debug_print(VTE_DEBUG_IO, "Pushing data syntax %d -> %d\n",
+                                 int(m_current_data_syntax), int(syntax));
+                m_current_data_syntax = syntax;
+        }
+
+        void pop_data_syntax() noexcept
+        {
+                _vte_debug_print(VTE_DEBUG_IO, "Popping data syntax %d -> %d\n",
+                                 int(m_current_data_syntax), int(m_primary_data_syntax));
+                m_current_data_syntax = m_primary_data_syntax;
+        }
+
+        void reset_data_syntax();
 
         int m_utf8_ambiguous_width{VTE_DEFAULT_UTF8_AMBIGUOUS_WIDTH};
         gunichar m_last_graphic_character{0}; /* for REP */
@@ -633,10 +338,10 @@ public:
 
         char const* encoding() const noexcept
         {
-                switch (m_data_syntax) {
-                case DataSyntax::eECMA48_UTF8:   return "UTF-8";
+                switch (primary_data_syntax()) {
+                case DataSyntax::ECMA48_UTF8:   return "UTF-8";
                 #ifdef WITH_ICU
-                case DataSyntax::eECMA48_PCTERM: return m_converter->charset().c_str();
+                case DataSyntax::ECMA48_PCTERM: return m_converter->charset().c_str();
                 #endif
                 default: g_assert_not_reached(); return nullptr;
                 }
@@ -674,13 +379,10 @@ public:
         vte::grid::span m_selection_resolved;
 
 	/* Clipboard data information. */
-        bool m_selection_owned[LAST_VTE_SELECTION];
-        VteFormat m_selection_format[LAST_VTE_SELECTION];
-        bool m_changing_selection;
-        GString *m_selection[LAST_VTE_SELECTION];  // FIXMEegmont rename this so that m_selection_resolved can become m_selection?
-        GtkClipboard *m_clipboard[LAST_VTE_SELECTION];
-
-        ClipboardTextRequestGtk<Terminal> m_paste_request;
+        bool m_selection_owned[2]{false, false};
+        bool m_changing_selection{false};
+        vte::platform::ClipboardFormat m_selection_format[2];
+        GString *m_selection[2];  // FIXMEegmont rename this so that m_selection_resolved can become m_selection?
 
 	/* Miscellaneous options. */
         EraseMode m_backspace_binding{EraseMode::eAUTO};
@@ -694,6 +396,7 @@ public:
         gboolean m_text_deleted_flag;
 
 	/* Scrolling options. */
+        bool m_fallback_scrolling{true};
         bool m_scroll_on_output{false};
         bool m_scroll_on_keystroke{true};
         vte::grid::row_t m_scrollback_lines{0};
@@ -843,9 +546,9 @@ public:
 
 	/* Data used when rendering the text which does not require server
 	 * resources and which can be kept after unrealizing. */
-        using pango_font_description_type = vte::FreeablePtr<PangoFontDescription, decltype(&pango_font_description_free), &pango_font_description_free>;
-        pango_font_description_type m_unscaled_font_desc{};
-        pango_font_description_type  m_fontdesc{};
+        vte::Freeable<PangoFontDescription> m_api_font_desc{};
+        vte::Freeable<PangoFontDescription> m_unscaled_font_desc{};
+        vte::Freeable<PangoFontDescription> m_fontdesc{};
         double m_font_scale{1.};
 
         auto unscaled_font_description() const noexcept { return m_unscaled_font_desc.get(); }
@@ -872,6 +575,8 @@ public:
         GtkBorder m_char_padding{0, 0, 0, 0};
         long m_cell_width{0};
         long m_cell_height{0};
+        long m_cell_width_unscaled{0};
+        long m_cell_height_unscaled{0};
 
         /* We allow the cell's text to draw a bit outside the cell at the top
          * and bottom. The following two functions return how much is the
@@ -903,8 +608,7 @@ public:
 	/* Input method support. */
         bool m_im_preedit_active;
         std::string m_im_preedit;
-        using pango_attr_list_unique_type = std::unique_ptr<PangoAttrList, decltype(&pango_attr_list_unref)>;
-        pango_attr_list_unique_type m_im_preedit_attrs{nullptr, &pango_attr_list_unref};
+        vte::Freeable<PangoAttrList> m_im_preedit_attrs{};
         int m_im_preedit_cursor;
 
         #ifdef WITH_A11Y
@@ -923,11 +627,15 @@ public:
         std::string m_window_title_pending{};
         std::string m_current_directory_uri_pending{};
         std::string m_current_file_uri_pending{};
-        bool m_window_title_changed{false};
-        bool m_current_directory_uri_changed{false};
-        bool m_current_file_uri_changed{false};
 
         std::vector<std::string> m_window_title_stack{};
+
+        enum class PendingChanges {
+                TITLE = 1u << 0,
+                CWD   = 1u << 1,
+                CWF   = 1u << 2,
+        };
+        unsigned m_pending_changes{0};
 
 	/* Background */
         double m_background_alpha{1.};
@@ -1040,9 +748,11 @@ public:
         bool invalidate_dirty_rects_and_process_updates();
         void time_process_incoming();
         void process_incoming();
-        void process_incoming_utf8();
+        void process_incoming_utf8(ProcessingContext& context,
+                                   vte::base::Chunk& chunk);
         #ifdef WITH_ICU
-        void process_incoming_pcterm();
+        void process_incoming_pcterm(ProcessingContext& context,
+                                     vte::base::Chunk& chunk);
         #endif
         bool process(bool emit_adj_changed);
         inline bool is_processing() const { return m_active_terminals_link != nullptr; }
@@ -1078,8 +788,8 @@ public:
         inline vte::view::coord_t get_allocated_width() const { return m_allocated_rect.width; }
         inline vte::view::coord_t get_allocated_height() const { return m_allocated_rect.height; }
 
-        vte::view::coords view_coords_from_event(MouseEvent const& event) const;
-        vte::grid::coords grid_coords_from_event(MouseEvent const& event) const;
+        vte::view::coords view_coords_from_event(vte::platform::MouseEvent const& event) const;
+        vte::grid::coords grid_coords_from_event(vte::platform::MouseEvent const& event) const;
 
         vte::view::coords view_coords_from_grid_coords(vte::grid::coords const& rowcol) const;
         vte::grid::coords grid_coords_from_view_coords(vte::view::coords const& pos) const;
@@ -1092,7 +802,7 @@ public:
 
         vte::grid::row_t confine_grid_row(vte::grid::row_t const& row) const;
         vte::grid::coords confine_grid_coords(vte::grid::coords const& rowcol) const;
-        vte::grid::coords confined_grid_coords_from_event(MouseEvent const&) const;
+        vte::grid::coords confined_grid_coords_from_event(vte::platform::MouseEvent const&) const;
         vte::grid::coords confined_grid_coords_from_view_coords(vte::view::coords const& pos) const;
 
         void confine_coordinates(long *xp,
@@ -1101,14 +811,15 @@ public:
         void set_border_padding(GtkBorder const* padding);
         void set_cursor_aspect(float aspect);
 
-        void widget_paste(GdkAtom board);
-        void widget_copy(VteSelection sel,
-                         VteFormat format);
-        void widget_paste_received(char const* text);
-        void widget_clipboard_cleared(GtkClipboard *clipboard);
-        void widget_clipboard_requested(GtkClipboard *target_clipboard,
-                                        GtkSelectionData *data,
-                                        guint info);
+        void widget_copy(vte::platform::ClipboardType selection,
+                         vte::platform::ClipboardFormat format);
+
+        void widget_clipboard_text_received(vte::platform::Clipboard const& clipboard,
+                                            std::string_view const& text);
+
+        std::optional<std::string_view> widget_clipboard_data_get(vte::platform::Clipboard const& clipboard,
+                                                                  vte::platform::ClipboardFormat format);
+        void widget_clipboard_data_clear(vte::platform::Clipboard const& clipboard);
 
         void widget_set_vadjustment(vte::glib::RefPtr<GtkAdjustment>&& adjustment);
 
@@ -1118,14 +829,14 @@ public:
         void widget_style_updated();
         void widget_focus_in();
         void widget_focus_out();
-        bool widget_key_press(KeyEvent const& event);
-        bool widget_key_release(KeyEvent const& event);
-        bool widget_mouse_motion(MouseEvent const& event);
-        bool widget_mouse_press(MouseEvent const& event);
-        bool widget_mouse_release(MouseEvent const& event);
-        void widget_mouse_enter(MouseEvent const& event);
-        void widget_mouse_leave(MouseEvent const& event);
-        bool widget_mouse_scroll(MouseEvent const& event);
+        bool widget_key_press(vte::platform::KeyEvent const& event);
+        bool widget_key_release(vte::platform::KeyEvent const& event);
+        bool widget_mouse_motion(vte::platform::MouseEvent const& event);
+        bool widget_mouse_press(vte::platform::MouseEvent const& event);
+        bool widget_mouse_release(vte::platform::MouseEvent const& event);
+        void widget_mouse_enter(vte::platform::MouseEvent const& event);
+        void widget_mouse_leave(vte::platform::MouseEvent const& event);
+        bool widget_mouse_scroll(vte::platform::ScrollEvent const& event);
         void widget_draw(cairo_t *cr);
         void widget_get_preferred_width(int *minimum_width,
                                         int *natural_width);
@@ -1205,7 +916,7 @@ public:
         void im_preedit_reset() noexcept;
         void im_preedit_changed(std::string_view const& str,
                                 int cursorpos,
-                                pango_attr_list_unique_type&& attrs) noexcept;
+                                vte::Freeable<PangoAttrList> attrs) noexcept;
         bool im_retrieve_surrounding();
         bool im_delete_surrounding(int offset,
                                    int n_chars);
@@ -1266,6 +977,12 @@ public:
                                             guint *pback,
                                             guint *pdeco) const;
 
+        void resolve_normal_colors(VteCell const* cell,
+                                   unsigned* pfore,
+                                   unsigned* pback,
+                                   vte::color::rgb& fg,
+                                   vte::color::rgb& bg);
+
         char *cellattr_to_html(VteCellAttr const* attr,
                                char const* text) const;
         VteCellAttr const* char_to_cell_attr(VteCharAttributes const* attr) const;
@@ -1293,7 +1010,9 @@ public:
 
         void ensure_font();
         void update_font();
-        void apply_font_metrics(int cell_width,
+        void apply_font_metrics(int cell_width_unscaled,
+                                int cell_height_unscaled,
+                                int cell_width,
                                 int cell_height,
                                 int char_ascent,
                                 int char_descent,
@@ -1307,7 +1026,7 @@ public:
 
         void vadjustment_value_changed();
 
-        unsigned translate_ctrlkey(KeyEvent const& event) const noexcept;
+        unsigned translate_ctrlkey(vte::platform::KeyEvent const& event) const noexcept;
 
         void apply_mouse_cursor();
         void set_pointer_autohidden(bool autohidden);
@@ -1361,13 +1080,13 @@ public:
         void match_hilite_clear();
         void match_hilite_update();
 
-        bool rowcol_from_event(MouseEvent const& event,
+        bool rowcol_from_event(vte::platform::MouseEvent const& event,
                                long *column,
                                long *row);
 
-        char *hyperlink_check(MouseEvent const& event);
+        char *hyperlink_check(vte::platform::MouseEvent const& event);
 
-        bool regex_match_check_extra(MouseEvent const& event,
+        bool regex_match_check_extra(vte::platform::MouseEvent const& event,
                                      vte::base::Regex const** regexes,
                                      size_t n_regexes,
                                      uint32_t match_flags,
@@ -1376,7 +1095,7 @@ public:
         char *regex_match_check(vte::grid::column_t column,
                                 vte::grid::row_t row,
                                 int *tag);
-        char *regex_match_check(MouseEvent const& event,
+        char *regex_match_check(vte::platform::MouseEvent const& event,
                                 int *tag);
         void regex_match_remove(int tag) noexcept;
         void regex_match_remove_all() noexcept;
@@ -1392,7 +1111,7 @@ public:
                                     gsize *sattr_ptr,
                                     gsize *eattr_ptr);
 
-        pcre2_match_context_8 *create_match_context();
+        vte::Freeable<pcre2_match_context_8> create_match_context();
         bool match_check_pcre(pcre2_match_data_8 *match_data,
                               pcre2_match_context_8 *match_context,
                               vte::base::Regex const* regex,
@@ -1422,9 +1141,9 @@ public:
                               bool is_drag,
                               bool is_release);
         bool maybe_send_mouse_button(vte::grid::coords const& rowcol,
-                                     MouseEvent const& event);
+                                     vte::platform::MouseEvent const& event);
         bool maybe_send_mouse_drag(vte::grid::coords const& rowcol,
-                                   MouseEvent const& event);
+                                   vte::platform::MouseEvent const& event);
 
         void feed_focus_event(bool in);
         void feed_focus_event_initial();
@@ -1502,14 +1221,18 @@ public:
         bool set_enable_shaping(bool setting);
         bool set_encoding(char const* codeset,
                           GError** error);
-        bool set_font_desc(PangoFontDescription const* desc);
+        bool set_font_desc(vte::Freeable<PangoFontDescription> desc);
+        bool update_font_desc();
         bool set_font_scale(double scale);
         bool set_input_enabled(bool enabled);
         bool set_mouse_autohide(bool autohide);
         bool set_rewrap_on_resize(bool rewrap);
         bool set_scrollback_lines(long lines);
+        bool set_fallback_scrolling(bool set);
+        auto fallback_scrolling() const noexcept { return m_fallback_scrolling; }
         bool set_scroll_on_keystroke(bool scroll);
         bool set_scroll_on_output(bool scroll);
+        bool set_images_enabled(bool enabled);
         bool set_word_char_exceptions(std::optional<std::string_view> stropt);
         void set_clear_background(bool setting);
 
@@ -1563,7 +1286,8 @@ public:
         inline vte::grid::column_t get_cursor_column_unclamped() const;
         inline void move_cursor_up(vte::grid::row_t rows);
         inline void move_cursor_down(vte::grid::row_t rows);
-        inline void erase_characters(long count);
+        inline void erase_characters(long count,
+                                     bool use_basic = false);
         inline void insert_blank_character();
 
         template<unsigned int redbits, unsigned int greenbits, unsigned int bluebits>
@@ -1663,12 +1387,16 @@ public:
         /* Sequence handlers */
         bool m_line_wrapped; // signals line wrapped from character insertion
         // Note: inlining the handlers seems to worsen the performance, so we don't do that
-#define _VTE_CMD(cmd) \
+#define _VTE_CMD_HANDLER(cmd) \
 	/* inline */ void cmd (vte::parser::Sequence const& seq);
-#define _VTE_NOP(cmd) G_GNUC_UNUSED _VTE_CMD(cmd)
-#include "parser-cmd.hh"
-#undef _VTE_CMD
-#undef _VTE_NOP
+#define _VTE_CMD_HANDLER_NOP(cmd) \
+	/* inline */ void cmd (vte::parser::Sequence const& seq);
+#define _VTE_CMD_HANDLER_R(cmd) \
+	/* inline */ bool cmd (vte::parser::Sequence const& seq);
+#include "parser-cmd-handlers.hh"
+#undef _VTE_CMD_HANDLER
+#undef _VTE_CMD_HANDLER_NOP
+#undef _VTE_CMD_HANDLER_R
 };
 
 } // namespace terminal

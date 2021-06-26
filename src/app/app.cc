@@ -13,7 +13,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #include "config.h"
@@ -33,14 +33,20 @@
 #include <gtk/gtk.h>
 #include <cairo/cairo-gobject.h>
 #include <vte/vte.h>
-#include "vtepcre2.h"
 
 #include <algorithm>
 #include <vector>
 
+#include "std-glue.hh"
 #include "glib-glue.hh"
 #include "libc-glue.hh"
+#include "pango-glue.hh"
+#include "pcre2-glue.hh"
 #include "refptr.hh"
+
+namespace vte {
+VTE_DECLARE_FREEABLE(VteRegex, vte_regex_unref);
+} // namespace vte
 
 /* options */
 
@@ -62,6 +68,7 @@ public:
         gboolean no_context_menu{false};
         gboolean no_decorations{false};
         gboolean no_double_buffer{false};
+        gboolean no_fallback_scrolling{false};
         gboolean no_geometry_hints{false};
         gboolean no_hyperlink{false};
         gboolean no_pty{false};
@@ -74,6 +81,7 @@ public:
         gboolean require_systemd_scope{false};
         gboolean reverse{false};
         gboolean test_mode{false};
+        gboolean track_clipboard_targets{false};
         gboolean use_theme_colors{false};
         gboolean version{false};
         gboolean whole_window_transparent{false};
@@ -479,7 +487,7 @@ public:
                         char* argv[],
                         GError** error)
         {
-                bool dummy_bool;
+                gboolean dummy_bool;
                 char* dummy_string = nullptr;
                 GOptionEntry const entries[] = {
                         { "allow-window-ops", 0, 0, G_OPTION_ARG_NONE, &allow_window_ops,
@@ -556,6 +564,8 @@ public:
                           "Disable window decorations", nullptr },
                         { "no-double-buffer", '2', 0, G_OPTION_ARG_NONE, &no_double_buffer,
                           "Disable double-buffering", nullptr },
+                        { "no-fallback-scrolling", 0, 0, G_OPTION_ARG_NONE, &no_fallback_scrolling,
+                          "Disable fallback scrolling", nullptr },
                         { "no-geometry-hints", 'G', 0, G_OPTION_ARG_NONE, &no_geometry_hints,
                           "Allow the terminal to be resized to any dimension, not constrained to fit to an integer multiple of characters", nullptr },
                         { "no-hyperlink", 'H', 0, G_OPTION_ARG_NONE, &no_hyperlink,
@@ -584,6 +594,8 @@ public:
                           "Specify the number of scrollback-lines (-1 for infinite)", nullptr },
                         { "transparent", 'T', 0, G_OPTION_ARG_INT, &transparency_percent,
                           "Enable the use of a transparent background", "0..100" },
+                        { "track-clipboard-targets", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_NONE, &track_clipboard_targets,
+                          "Track clipboard targets", nullptr },
                         { "verbose", 'v', G_OPTION_FLAG_NO_ARG, G_OPTION_ARG_CALLBACK,
                           (void*)parse_verbosity,
                           "Enable verbose debug output", nullptr },
@@ -642,24 +654,26 @@ public:
                         break;
                 }
 
-                auto context = g_option_context_new("[-- COMMAND …] — VTE test application");
-                g_option_context_set_help_enabled(context, true);
-                g_option_context_set_translation_domain(context, GETTEXT_PACKAGE);
+                auto context = vte::take_freeable
+                        (g_option_context_new("[-- COMMAND …] — VTE test application"));
+                g_option_context_set_help_enabled(context.get(), true);
+                g_option_context_set_translation_domain(context.get(), GETTEXT_PACKAGE);
 
                 auto group = g_option_group_new(nullptr, nullptr, nullptr, this, nullptr);
                 g_option_group_set_translation_domain(group, GETTEXT_PACKAGE);
                 g_option_group_add_entries(group, entries);
-                g_option_context_set_main_group(context, group);
+                g_option_context_set_main_group(context.get(), group);
 
-                g_option_context_add_group(context, gtk_get_option_group(true));
+                g_option_context_add_group(context.get(), gtk_get_option_group(true));
 
-                bool rv = g_option_context_parse(context, &argc, &argv, error);
+                bool rv = g_option_context_parse(context.get(), &argc, &argv, error);
 
-                g_option_context_free(context);
                 g_free(dummy_string);
 
-                if (reverse)
-                        std::swap(fg_color, bg_color);
+                if (reverse) {
+                        using std::swap;
+                        swap(fg_color, bg_color);
+                }
 
                 return rv;
         }
@@ -700,7 +714,7 @@ jit_regex(VteRegex* regex,
         }
 }
 
-static VteRegex*
+static vte::Freeable<VteRegex>
 compile_regex_for_search(char const* pattern,
                          bool caseless,
                          GError** error)
@@ -713,10 +727,10 @@ compile_regex_for_search(char const* pattern,
         if (regex != nullptr)
                 jit_regex(regex, pattern);
 
-        return regex;
+        return vte::take_freeable(regex);
 }
 
-static VteRegex*
+static vte::Freeable<VteRegex>
 compile_regex_for_match(char const* pattern,
                         bool caseless,
                         GError** error)
@@ -729,7 +743,7 @@ compile_regex_for_match(char const* pattern,
         if (regex != nullptr)
                 jit_regex(regex, pattern);
 
-        return regex;
+        return vte::take_freeable(regex);
 }
 
 /* search popover */
@@ -818,9 +832,7 @@ vteapp_search_popover_update_regex(VteappSearchPopover* popover)
         if (search_text[0] != '\0') {
                 auto error = vte::glib::Error{};
                 auto regex = compile_regex_for_search(pattern, caseless, error);
-                vte_terminal_search_set_regex(popover->terminal, regex, 0);
-                if (regex != nullptr)
-                        vte_regex_unref(regex);
+                vte_terminal_search_set_regex(popover->terminal, regex.get(), 0);
 
                 if (error.error()) {
                         popover->has_regex = false;
@@ -1140,9 +1152,9 @@ struct _VteappWindow {
         GtkApplicationWindow parent;
 
         /* from GtkWidget template */
-        GtkWidget* window_box;
+        GtkWidget* window_grid;
         GtkScrollbar* scrollbar;
-        /* GtkBox* notifications_box; */
+        /* GtkGrid* notifications_grid; */
         GtkWidget* readonly_emblem;
         /* GtkButton* copy_button; */
         /* GtkButton* paste_button; */
@@ -1187,12 +1199,11 @@ vteapp_window_add_dingus(VteappWindow* window,
                          char const* const* dingus)
 {
         for (auto i = 0; dingus[i] != nullptr; i++) {
-                auto tag = int{-1};
+                auto tag = -1;
                 auto error = vte::glib::Error{};
                 auto regex = compile_regex_for_match(dingus[i], true, error);
                 if (regex) {
-                        tag = vte_terminal_match_add_regex(window->terminal, regex, 0);
-                        vte_regex_unref(regex);
+                        tag = vte_terminal_match_add_regex(window->terminal, regex.get(), 0);
                 }
 
                 if (error.error()) {
@@ -1221,7 +1232,7 @@ vteapp_window_update_geometry(VteappWindow* window)
          * This includes the terminal's padding in the chrome.
          */
         GtkRequisition contents_req;
-        gtk_widget_get_preferred_size(window->window_box, nullptr, &contents_req);
+        gtk_widget_get_preferred_size(window->window_grid, nullptr, &contents_req);
         int chrome_width = contents_req.width - cell_width * columns;
         int chrome_height = contents_req.height - cell_height * rows;
         g_assert_cmpint(chrome_width, >=, 0);
@@ -1235,7 +1246,7 @@ vteapp_window_update_geometry(VteappWindow* window)
                  */
                 GtkAllocation toplevel, contents;
                 gtk_widget_get_allocation(window_widget, &toplevel);
-                gtk_widget_get_allocation(window->window_box, &contents);
+                gtk_widget_get_allocation(window->window_grid, &contents);
 
                 csd_width = toplevel.width - contents.width;
                 csd_height = toplevel.height - contents.height;
@@ -1468,8 +1479,8 @@ static bool
 vteapp_window_fork(VteappWindow* window,
                    GError** error)
 {
-        auto pty = vte_pty_new_sync(VTE_PTY_DEFAULT, nullptr, error);
-        if (pty == nullptr)
+        auto pty = vte::glib::take_ref(vte_pty_new_sync(VTE_PTY_DEFAULT, nullptr, error));
+        if (!pty)
                 return false;
 
         auto pid = fork();
@@ -1482,7 +1493,7 @@ vteapp_window_fork(VteappWindow* window,
         }
 
         case 0: /* child */ {
-                vte_pty_child_setup(pty);
+                vte_pty_child_setup(pty.get());
 
                 for (auto i = 0; ; i++) {
                         switch (i % 3) {
@@ -1498,13 +1509,12 @@ vteapp_window_fork(VteappWindow* window,
                 }
         }
         default: /* parent */
-                vte_terminal_set_pty(window->terminal, pty);
+                vte_terminal_set_pty(window->terminal, pty.get());
                 vte_terminal_watch_child(window->terminal, pid);
                 verbose_print("Child PID is %d (mine is %d).\n", (int)pid, (int)getpid());
                 break;
         }
 
-        g_object_unref(pty);
         return true;
 }
 
@@ -1567,7 +1577,7 @@ window_update_paste_sensitivity(VteappWindow* window)
                 g_free(targets);
         }
 
-        auto action = g_action_map_lookup_action(G_ACTION_MAP(window), "copy");
+        auto action = g_action_map_lookup_action(G_ACTION_MAP(window), "paste");
         g_simple_action_set_enabled(G_SIMPLE_ACTION(action), can_paste);
 }
 
@@ -1670,21 +1680,19 @@ vteapp_window_show_context_menu(VteappWindow* window,
                 auto hyperlink = vte_terminal_hyperlink_check_event(window->terminal, event);
                 if (hyperlink != nullptr) {
                         verbose_print("Hyperlink: %s\n", hyperlink);
-                        GVariant* target = g_variant_new_string(hyperlink);
-                        auto item = g_menu_item_new("Copy _Hyperlink", nullptr);
-                        g_menu_item_set_action_and_target_value(item, "win.copy-match", target);
-                        g_menu_append_item(menu, item);
-                        g_object_unref(item);
+                        auto target = g_variant_new_string(hyperlink); /* floating */
+                        auto item = vte::glib::take_ref(g_menu_item_new("Copy _Hyperlink", nullptr));
+                        g_menu_item_set_action_and_target_value(item.get(), "win.copy-match", target);
+                        g_menu_append_item(menu, item.get());
                 }
 
                 auto match = vte_terminal_match_check_event(window->terminal, event, nullptr);
                 if (match != nullptr) {
                         verbose_print("Match: %s\n", match);
-                        GVariant* target = g_variant_new_string(match);
-                        auto item = g_menu_item_new("Copy _Match", nullptr);
-                        g_menu_item_set_action_and_target_value(item, "win.copy-match", target);
-                        g_menu_append_item(menu, item);
-                        g_object_unref(item);
+                        auto target = g_variant_new_string(match); /* floating */
+                        auto item = vte::glib::take_ref(g_menu_item_new("Copy _Match", nullptr));
+                        g_menu_item_set_action_and_target_value(item.get(), "win.copy-match", target);
+                        g_menu_append_item(menu, item.get());
                 }
 
                 /* Test extra match API */
@@ -1694,19 +1702,20 @@ vteapp_window_show_context_menu(VteappWindow* window,
                 auto error = vte::glib::Error{};
                 auto regex = compile_regex_for_match(extra_pattern, false, error);
                 error.assert_no_error();
+
+                VteRegex* regexes[1] = {regex.get()};
                 vte_terminal_event_check_regex_simple(window->terminal, event,
-                                                      &regex, 1, 0,
+                                                      regexes, G_N_ELEMENTS(regexes),
+                                                      0,
                                                       &extra_match);
 
                 if (extra_match != nullptr &&
-                    (extra_subst = vte_regex_substitute(regex, extra_match, "$2 $1",
+                    (extra_subst = vte_regex_substitute(regex.get(), extra_match, "$2 $1",
                                                         PCRE2_SUBSTITUTE_EXTENDED |
                                                         PCRE2_SUBSTITUTE_GLOBAL,
                                                         error)) == nullptr) {
                         verbose_printerr("Substitution failed: %s\n", error.message());
                 }
-
-                vte_regex_unref(regex);
 
                 if (extra_match != nullptr) {
                         if (extra_subst != nullptr)
@@ -1775,16 +1784,22 @@ window_child_exited_cb(VteTerminal* term,
                 verbose_printerr("Child terminated\n");
 
         if (options.output_filename != nullptr) {
-                auto file = g_file_new_for_commandline_arg(options.output_filename);
+                auto file = vte::glib::take_ref
+                        (g_file_new_for_commandline_arg(options.output_filename));
                 auto error = vte::glib::Error{};
-                auto stream = g_file_replace(file, nullptr, false, G_FILE_CREATE_NONE, nullptr, error);
-                g_object_unref(file);
-                if (stream != nullptr) {
+                auto stream = vte::glib::take_ref(g_file_replace(file.get(),
+                                                                 nullptr,
+                                                                 false,
+                                                                 G_FILE_CREATE_NONE,
+                                                                 nullptr,
+                                                                 error));
+
+                if (stream) {
                         vte_terminal_write_contents_sync(window->terminal,
-                                                         G_OUTPUT_STREAM(stream),
+                                                         G_OUTPUT_STREAM(stream.get()),
                                                          VTE_WRITE_DEFAULT,
-                                                         nullptr, error);
-                        g_object_unref(stream);
+                                                         nullptr,
+                                                         error);
                 }
 
                 if (error.error()) {
@@ -2016,6 +2031,9 @@ vteapp_window_constructed(GObject *object)
         /* Create terminal and connect scrollbar */
         window->terminal = reinterpret_cast<VteTerminal*>(vteapp_terminal_new());
 
+        gtk_widget_set_hexpand(GTK_WIDGET(window->terminal), true);
+        gtk_widget_set_vexpand(GTK_WIDGET(window->terminal), true);
+
         auto margin = options.extra_margin;
         if (margin >= 0) {
                 gtk_widget_set_margin_start(GTK_WIDGET(window->terminal), margin);
@@ -2045,10 +2063,10 @@ vteapp_window_constructed(GObject *object)
         g_action_map_add_action_entries(map, entries, G_N_ELEMENTS(entries), window);
 
         /* Property actions */
-        auto action = g_property_action_new("input-enabled", window->terminal, "input-enabled");
-        g_action_map_add_action(map, G_ACTION(action));
-        g_object_unref(action);
-        g_signal_connect(action, "notify::state", G_CALLBACK(window_input_enabled_state_cb), window);
+        auto action = vte::glib::take_ref
+                (g_property_action_new("input-enabled", window->terminal, "input-enabled"));
+        g_action_map_add_action(map, G_ACTION(action.get()));
+        g_signal_connect(action.get(), "notify::state", G_CALLBACK(window_input_enabled_state_cb), window);
 
         /* Find */
         window->search_popover = vteapp_search_popover_new(window->terminal,
@@ -2124,6 +2142,7 @@ vteapp_window_constructed(GObject *object)
         vte_terminal_set_cursor_shape(window->terminal, options.cursor_shape);
         vte_terminal_set_enable_bidi(window->terminal, !options.no_bidi);
         vte_terminal_set_enable_shaping(window->terminal, !options.no_shaping);
+        vte_terminal_set_enable_fallback_scrolling(window->terminal, !options.no_fallback_scrolling);
         vte_terminal_set_mouse_autohide(window->terminal, true);
         vte_terminal_set_rewrap_on_resize(window->terminal, !options.no_rewrap);
         vte_terminal_set_scroll_on_output(window->terminal, false);
@@ -2133,9 +2152,8 @@ vteapp_window_constructed(GObject *object)
 
         /* Style */
         if (options.font_string != nullptr) {
-                auto desc = pango_font_description_from_string(options.font_string);
-                vte_terminal_set_font(window->terminal, desc);
-                pango_font_description_free(desc);
+                auto desc = vte::take_freeable(pango_font_description_from_string(options.font_string));
+                vte_terminal_set_font(window->terminal, desc.get());
         }
 
         auto fg = options.get_color_fg();
@@ -2160,8 +2178,8 @@ vteapp_window_constructed(GObject *object)
                 vteapp_window_add_dingus(window, options.dingus);
 
         /* Done! */
-        gtk_box_pack_start(GTK_BOX(window->window_box), GTK_WIDGET(window->terminal),
-                           true, true, 0);
+        gtk_grid_attach(GTK_GRID(window->window_grid), GTK_WIDGET(window->terminal),
+                        0, 0, 1, 1);
         gtk_widget_show(GTK_WIDGET(window->terminal));
 
         window_update_paste_sensitivity(window);
@@ -2258,9 +2276,9 @@ vteapp_window_class_init(VteappWindowClass* klass)
         gtk_widget_class_set_template_from_resource(widget_class, "/org/gnome/vte/app/ui/window.ui");
         gtk_widget_class_set_css_name(widget_class, "vteapp-window");
 
-        gtk_widget_class_bind_template_child(widget_class, VteappWindow, window_box);
+        gtk_widget_class_bind_template_child(widget_class, VteappWindow, window_grid);
         gtk_widget_class_bind_template_child(widget_class, VteappWindow, scrollbar);
-        /* gtk_widget_class_bind_template_child(widget_class, VteappWindow, notification_box); */
+        /* gtk_widget_class_bind_template_child(widget_class, VteappWindow, notification_grid); */
         gtk_widget_class_bind_template_child(widget_class, VteappWindow, readonly_emblem);
         /* gtk_widget_class_bind_template_child(widget_class, VteappWindow, copy_button); */
         /* gtk_widget_class_bind_template_child(widget_class, VteappWindow, paste_button); */
@@ -2354,6 +2372,36 @@ app_stdin_readable_cb(int fd,
         return G_SOURCE_CONTINUE;
 }
 
+static void
+app_clipboard_targets_received_cb(GtkClipboard* clipboard,
+                                  GdkAtom* targets,
+                                  int n_targets,
+                                  VteappApplication* application)
+{
+        verbose_print("Clipboard has %d targets:", n_targets);
+
+        for (auto i = 0; i < n_targets; ++i) {
+                auto atom_name = vte::glib::take_string(gdk_atom_name(targets[i]));
+                verbose_print(" %s", atom_name.get());
+        }
+        verbose_print("\n");
+}
+
+static void
+app_clipboard_owner_change_cb(GtkClipboard* clipboard,
+                              GdkEvent* event G_GNUC_UNUSED,
+                              VteappApplication* application)
+{
+        verbose_print("Clipboard owner-change, requesting targets\n");
+
+        /* We can do this without holding a reference to @application since
+         * the application lives as long as the process.
+         */
+        gtk_clipboard_request_targets(clipboard,
+                                      (GtkClipboardTargetsReceivedFunc)app_clipboard_targets_received_cb,
+                                      application);
+}
+
 G_DEFINE_TYPE(VteappApplication, vteapp_application, GTK_TYPE_APPLICATION)
 
 static void
@@ -2378,6 +2426,14 @@ vteapp_application_init(VteappApplication* application)
                                                           GIOCondition(G_IO_IN | G_IO_HUP | G_IO_ERR),
                                                           (GUnixFDSourceFunc)app_stdin_readable_cb,
                                                           application);
+        }
+
+        if (options.track_clipboard_targets) {
+                auto clipboard = gtk_clipboard_get_for_display(gdk_display_get_default(),
+                                                               GDK_SELECTION_CLIPBOARD);
+                app_clipboard_owner_change_cb(clipboard, nullptr, application);
+                g_signal_connect(clipboard, "owner-change",
+                                 G_CALLBACK(app_clipboard_owner_change_cb), application);
         }
 }
 
@@ -2493,9 +2549,8 @@ main(int argc,
                }
        }
 
-       auto app = vteapp_application_new();
-       auto rv = g_application_run(app, 0, nullptr);
-       g_object_unref(app);
+       auto app = vte::glib::take_ref(vteapp_application_new());
+       auto rv = g_application_run(app.get(), 0, nullptr);
 
        if (reset_termios)
                tcsetattr(STDIN_FILENO, TCSANOW, &saved_tcattr);
