@@ -1,18 +1,18 @@
 /*
  * Copyright © 2017, 2018 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #pragma once
@@ -56,6 +56,16 @@ public:
         inline void reset() noexcept
         {
                 vte_parser_reset(&m_parser);
+        }
+
+        inline void set_dispatch_unripe(bool enable) noexcept
+        {
+                vte_parser_set_dispatch_unripe(&m_parser, enable);
+        }
+
+        inline void ignore_until_st() noexcept
+        {
+                vte_parser_ignore_until_st(&m_parser);
         }
 
 protected:
@@ -150,16 +160,57 @@ public:
                 return m_seq->terminator;
         }
 
+        /* st:
+         *
+         * This is the string terminator ending a OSC, DCS, APC, PM, or SOS sequence
+         *
+         * Returns: the string terminator character
+         */
+        inline constexpr uint32_t st() const noexcept
+        {
+                return m_seq->st;
+        }
 
         /* is_c1:
          *
          * Whether the sequence was introduced with a C0 or C1 control.
          *
-         * Returns: the introducing character
+         * Returns: true iff the introducer was a C1 control
          */
         inline constexpr bool is_c1() const noexcept
         {
                 return (introducer() & 0x80) != 0;
+        }
+
+        /* is_st_c1:
+         *
+         * Whether the control string was terminated with a C0 or C1 control.
+         *
+         * Returns: true iff the terminator was the C1 ST
+         */
+        inline constexpr bool is_st_c1() const noexcept
+        {
+                return (st() & 0x80) != 0;
+        }
+
+        /* is_ripe:
+         *
+         * Whether the control string is complete.
+         * This returns true when the final character has been received,
+         * and false when the string terminator has been received.
+         * This is only meaningful for DCS sequences, which are dispatched
+         * twice.
+         *
+         * Returns: true iff the DCS sequence is complete
+         */
+        inline constexpr bool is_ripe() const noexcept
+        {
+                return st() != 0;
+        }
+
+        inline constexpr bool is_unripe() const noexcept
+        {
+                return !is_ripe();
         }
 
         /* intermediates:
@@ -530,17 +581,40 @@ public:
                 m_seq.args[m_seq.n_args++] = vte_seq_arg_init(std::min(p, 0xffff));
         }
 
+        /*
+         * append_parms:
+         * @params:
+         *
+         * Appends the parameters from @params to @this. Parameter values must be
+         * in the range -1..MAXUSHORT; use -2 to skip a parameter
+         *
+         */
         inline void append_params(std::initializer_list<int> params) noexcept
         {
                 assert(m_seq.n_args + params.size() <= (sizeof(m_seq.args) / sizeof(m_seq.args[0])));
-                for (int p : params)
+                for (auto p : params) {
+                        if (p == -2)
+                                continue;
+
                         m_seq.args[m_seq.n_args++] = vte_seq_arg_init(std::min(p, 0xffff));
+                }
         }
 
+        /*
+         * append_subparms:
+         * @subparams:
+         *
+         * Appends the subparameters from @params to @this. Subparameter values must be
+         * in the range -1..MAXUSHORT; use -2 to skip a subparameter
+         *
+         */
         inline void append_subparams(std::initializer_list<int> subparams) noexcept
         {
                 assert(m_seq.n_args + subparams.size() <= (sizeof(m_seq.args) / sizeof(m_seq.args[0])));
-                for (int p : subparams) {
+                for (auto p : subparams) {
+                        if (p == -2)
+                                continue;
+
                         int* arg = &m_seq.args[m_seq.n_args++];
                         *arg = vte_seq_arg_init(std::min(p, 0xffff));
                         vte_seq_arg_finish(arg, false);

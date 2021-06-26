@@ -1,18 +1,18 @@
 /*
  * Copyright © 2018, 2019 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #pragma once
@@ -210,7 +210,9 @@ private:
 
         static void delete_cb(void* that)
         {
-                delete reinterpret_cast<SpawnOperation*>(that);
+                /* Take ownership */
+                auto op = std::unique_ptr<SpawnOperation>
+                        (reinterpret_cast<SpawnOperation*>(that));
         }
 
         static void run_in_thread_cb(GTask* task,
@@ -239,12 +241,14 @@ public:
         SpawnOperation operator=(SpawnOperation const&) = delete;
         SpawnOperation operator=(SpawnOperation&&) = delete;
 
-        void run_async(void *source_tag,
-                       GAsyncReadyCallback callback,
-                       void* user_data); /* takes ownership of @this ! */
+        static void run_async(std::unique_ptr<SpawnOperation> op,
+                              void *source_tag,
+                              GAsyncReadyCallback callback,
+                              void* user_data);
 
-        bool run_sync(GPid* pid,
-                      vte::glib::Error& error);
+        static bool run_sync(SpawnOperation& op,
+                             GPid* pid,
+                             vte::glib::Error& error);
 
 }; // class SpawnOperation
 

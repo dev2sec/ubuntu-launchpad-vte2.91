@@ -1,18 +1,18 @@
 /*
  * Copyright © 2020 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #include "config.h"
@@ -94,8 +94,8 @@ create_scope_for_pid_sync(pid_t pid,
         g_variant_builder_close(builder);
 
         // Create transient scope
-        auto reply = std::unique_ptr<GVariant, decltype(&g_variant_unref)>
-                {g_dbus_connection_call_sync(bus.get(),
+        auto reply = vte::take_freeable
+                (g_dbus_connection_call_sync(bus.get(),
                                              "org.freedesktop.systemd1",
                                              "/org/freedesktop/systemd1",
                                              "org.freedesktop.systemd1.Manager",
@@ -105,8 +105,7 @@ create_scope_for_pid_sync(pid_t pid,
                                              GDBusCallFlags{G_DBUS_CALL_FLAGS_NO_AUTO_START},
                                              timeout, // in ms
                                              cancellable,
-                                             error),
-                 &g_variant_unref};
+                                             error));
 
         return bool(reply);
 }

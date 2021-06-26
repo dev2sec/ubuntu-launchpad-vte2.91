@@ -1,3 +1,17 @@
+vte2.91 (0.64.2-1) experimental; urgency=medium
+
+  * d/gbp.conf: Back to upstream/latest
+  * New upstream release
+  * Bump to debhelper-compat 13
+  * d/libvte-2.91-dev.install:
+    - Install glade/catalogs/vte-2.91.xml
+  * d/libvte-2.91-common.install:
+    - Install glade/pixmaps/hicolor/*/actions/widget-vte-terminal.png
+  * d/libvte-2.91-0.symbols: Add new symbols
+  * Refresh patch
+
+ -- Gunnar Hjalmarsson <gunnarhj@debian.org>  Sun, 27 Jun 2021 01:28:22 +0200
+
 vte2.91 (0.62.3-1) unstable; urgency=medium
 
   * Team upload

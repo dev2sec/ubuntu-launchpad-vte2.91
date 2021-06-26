@@ -2,18 +2,18 @@
  * Copyright © 2015 David Herrmann <dh.herrmann@gmail.com>
  * Copyright © 2018 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #pragma once
@@ -170,6 +170,8 @@ enum {
 #undef _VTE_NGR
 };
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-declarations"
 enum {
 #define _VTE_SGR(name, value) VTE_DECSGR_##name = value,
 #define _VTE_NGR(...)
@@ -177,11 +179,16 @@ enum {
 #undef _VTE_SGR
 #undef _VTE_NGR
 };
+#pragma GCC diagnostic pop
 
 #define VTE_CHARSET_CHARSET_MASK   ((1U << 16) - 1U)
 #define VTE_CHARSET_SLOT_OFFSET    (16)
 #define VTE_CHARSET_GET_CHARSET(c) ((c) & VTE_CHARSET_CHARSET_MASK)
 #define VTE_CHARSET_GET_SLOT(c)    ((c) >> VTE_CHARSET_SLOT_OFFSET)
+
+enum {
+      VTE_DISPATCH_UNRIPE = 1u << 0,
+};
 
 struct vte_seq_t {
         unsigned int type;
@@ -195,11 +202,13 @@ struct vte_seq_t {
         vte_seq_arg_t args[VTE_PARSER_ARG_MAX];
         vte_seq_string_t arg_str;
         uint32_t introducer;
+        uint32_t st;
 };
 
 struct vte_parser_t {
         vte_seq_t seq;
         unsigned int state;
+        bool dispatch_unripe;
 };
 
 void vte_parser_init(vte_parser_t* parser);
@@ -207,3 +216,6 @@ void vte_parser_deinit(vte_parser_t* parser);
 int vte_parser_feed(vte_parser_t* parser,
                     uint32_t raw);
 void vte_parser_reset(vte_parser_t* parser);
+void vte_parser_set_dispatch_unripe(vte_parser_t* parser,
+                                    bool enable);
+void vte_parser_ignore_until_st(vte_parser_t* parser);

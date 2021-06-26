@@ -1,19 +1,18 @@
 /*
  * Copyright (C) 2002 Red Hat, Inc.
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public
- * License along with this library; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 /* The interfaces in this file are subject to change at any time. */
@@ -36,38 +35,38 @@
 
 G_BEGIN_DECLS
 
-typedef enum {
-	VTE_DEBUG_MISC		= 1 << 0,
-	VTE_DEBUG_PARSER	= 1 << 1,
-	VTE_DEBUG_IO		= 1 << 2,
-	VTE_DEBUG_UPDATES	= 1 << 3,
-	VTE_DEBUG_EVENTS	= 1 << 4,
-	VTE_DEBUG_SIGNALS	= 1 << 5,
-	VTE_DEBUG_SELECTION	= 1 << 6,
-	VTE_DEBUG_SUBSTITUTION	= 1 << 7,
-	VTE_DEBUG_RING		= 1 << 8,
-	VTE_DEBUG_PTY		= 1 << 9,
-	VTE_DEBUG_CURSOR	= 1 << 10,
-	VTE_DEBUG_KEYBOARD	= 1 << 11,
-	VTE_DEBUG_LIFECYCLE	= 1 << 12,
-	VTE_DEBUG_WORK		= 1 << 13,
-	VTE_DEBUG_CELLS		= 1 << 14,
-	VTE_DEBUG_TIMEOUT	= 1 << 15,
-	VTE_DEBUG_DRAW		= 1 << 16,
-	VTE_DEBUG_ALLY		= 1 << 17,
-	VTE_DEBUG_ADJ		= 1 << 18,
-	VTE_DEBUG_PANGOCAIRO    = 1 << 19,
-	VTE_DEBUG_WIDGET_SIZE   = 1 << 20,
-        VTE_DEBUG_STYLE         = 1 << 21,
-	VTE_DEBUG_RESIZE        = 1 << 22,
-        VTE_DEBUG_REGEX         = 1 << 23,
-        VTE_DEBUG_HYPERLINK     = 1 << 24,
-        VTE_DEBUG_MODES         = 1 << 25,
-        VTE_DEBUG_EMULATION     = 1 << 26,
-        VTE_DEBUG_RINGVIEW      = 1 << 27,
-        VTE_DEBUG_BIDI          = 1 << 28,
-        VTE_DEBUG_CONVERSION    = 1 << 29,
-        VTE_DEBUG_EXCEPTIONS    = 1 << 30,
+typedef enum : unsigned {
+        VTE_DEBUG_MISC          = 1u << 0,
+        VTE_DEBUG_PARSER        = 1u << 1,
+        VTE_DEBUG_IO            = 1u << 2,
+        VTE_DEBUG_UPDATES       = 1u << 3,
+        VTE_DEBUG_EVENTS        = 1u << 4,
+        VTE_DEBUG_SIGNALS       = 1u << 5,
+        VTE_DEBUG_SELECTION     = 1u << 6,
+        VTE_DEBUG_SUBSTITUTION  = 1u << 7,
+        VTE_DEBUG_RING          = 1u << 8,
+        VTE_DEBUG_PTY           = 1u << 9,
+        VTE_DEBUG_CURSOR        = 1u << 10,
+        VTE_DEBUG_KEYBOARD      = 1u << 11,
+        VTE_DEBUG_LIFECYCLE     = 1u << 12,
+        VTE_DEBUG_WORK          = 1u << 13,
+        VTE_DEBUG_CELLS         = 1u << 14,
+        VTE_DEBUG_TIMEOUT       = 1u << 15,
+        VTE_DEBUG_DRAW          = 1u << 16,
+        VTE_DEBUG_ALLY          = 1u << 17,
+        VTE_DEBUG_ADJ           = 1u << 18,
+        VTE_DEBUG_PANGOCAIRO    = 1u << 19,
+        VTE_DEBUG_WIDGET_SIZE   = 1u << 20,
+        VTE_DEBUG_STYLE         = 1u << 21,
+        VTE_DEBUG_RESIZE        = 1u << 22,
+        VTE_DEBUG_REGEX         = 1u << 23,
+        VTE_DEBUG_HYPERLINK     = 1u << 24,
+        VTE_DEBUG_MODES         = 1u << 25,
+        VTE_DEBUG_EMULATION     = 1u << 26,
+        VTE_DEBUG_RINGVIEW      = 1u << 27,
+        VTE_DEBUG_BIDI          = 1u << 28,
+        VTE_DEBUG_CONVERSION    = 1u << 29,
+        VTE_DEBUG_EXCEPTIONS    = 1u << 30,
 } VteDebugFlags;
 
 void _vte_debug_init(void);

@@ -3,19 +3,18 @@
  * Copyright © 2015 David Herrmann <dh.herrmann@gmail.com>
  * Copyright © 2008-2018 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public
- * License along with this library; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #include "config.h"
@@ -88,7 +87,7 @@ vte::parser::Sequence::print() const noexcept
                 }
                 g_printerr(" ]");
         }
-        if (m_seq->type == VTE_SEQ_OSC) {
+        if (m_seq->type == VTE_SEQ_OSC || m_seq->type == VTE_SEQ_DCS) {
                 char* str = string_param();
                 g_printerr(" \"%s\"", str);
                 g_free(str);
@@ -478,7 +477,7 @@ Terminal::update_mouse_protocol() noexcept
 
 void
 Terminal::set_mode_private(int mode,
-                                     bool set) noexcept
+                           bool set) noexcept
 {
         /* Pre actions */
         switch (mode) {
@@ -945,7 +944,8 @@ Terminal::move_cursor_down(vte::grid::row_t rows)
 }
 
 void
-Terminal::erase_characters(long count)
+Terminal::erase_characters(long count,
+                           bool use_basic)
 {
 	VteCell *cell;
 	long col, i;
@@ -968,10 +968,10 @@ Terminal::erase_characters(long count)
 					/* Replace this cell with the current
 					 * defaults. */
 					cell = _vte_row_data_get_writable (rowdata, col);
-                                        *cell = m_color_defaults;
+                                        *cell = use_basic ? basic_cell : m_color_defaults;
 				} else {
 					/* Add new cells until we have one here. */
-                                        _vte_row_data_fill (rowdata, &m_color_defaults, col + 1);
+                                        _vte_row_data_fill (rowdata, use_basic ? &basic_cell : &m_color_defaults, col + 1);
 				}
 			}
 		}
@@ -1542,7 +1542,7 @@ Terminal::set_current_directory_uri(vte::parser::Sequence const& seq,
         }
 
         m_current_directory_uri_pending.swap(uri);
-        m_current_directory_uri_changed = true;
+        m_pending_changes |= vte::to_integral(PendingChanges::CWD);
 }
 
 void
@@ -1565,7 +1565,7 @@ Terminal::set_current_file_uri(vte::parser::Sequence const& seq,
         }
 
         m_current_file_uri_pending.swap(uri);
-        m_current_file_uri_changed = true;
+        m_pending_changes |= vte::to_integral(PendingChanges::CWF);
 }
 
 void
@@ -2376,7 +2376,8 @@ Terminal::DA1(vte::parser::Sequence const& seq)
         if (seq.collect1(0, 0) != 0)
                 return;
 
-        reply(seq, VTE_REPLY_DECDA1R, {65, 1, 9});
+        reply(seq, VTE_REPLY_DECDA1R, {65, 1,
+                                       9});
 }
 
 void
@@ -3030,7 +3031,7 @@ Terminal::DECFRA(vte::parser::Sequence const& seq)
          * and cursor position are unchanged.
          *
          * Note: DECSACE selects whether this function operates on the
-         * rectangular area or the data stream between the star and end
+         * rectangular area or the data stream between the start and end
          * positions.
          *
          * References: VT525
@@ -3042,6 +3043,7 @@ Terminal::DECFRA(vte::parser::Sequence const& seq)
          * either each UTF-8 byte in a subparam of its own, or just split
          * the unicode plane off into the leading subparam (plane:remaining 16 bits).
          * Or by using the last graphic character for it, like REP.
+         * See also the changes wrt. UTF-8 handling here in XTERM 357.
          */
 }
 
@@ -3627,9 +3629,9 @@ Terminal::DECRQM_DEC(vte::parser::Sequence const& seq)
 
         int value;
         switch (mode) {
-        case vte::terminal::modes::ECMA::eUNKNOWN:      value = 0; break;
-        case vte::terminal::modes::ECMA::eALWAYS_SET:   value = 3; break;
-        case vte::terminal::modes::ECMA::eALWAYS_RESET: value = 4; break;
+        case vte::terminal::modes::Private::eUNKNOWN:      value = 0; break;
+        case vte::terminal::modes::Private::eALWAYS_SET:   value = 3; break;
+        case vte::terminal::modes::Private::eALWAYS_RESET: value = 4; break;
         default: assert(mode >= 0); value = m_modes_private.get(mode) ? 1 : 2; break;
         }
 
@@ -4054,6 +4056,10 @@ Terminal::DECSCL(vte::parser::Sequence const& seq)
          *   args[0]: 64
          *   args[1]: 0
          *
+         * When not using private colour registers, this
+         * must also clear (assign to black) all SIXEL
+         * colour registers. (DEC PPLV2 § 5.8)
+         *
          * References: VT525
          */
 #if 0
@@ -4330,8 +4336,28 @@ Terminal::DECSIXEL(vte::parser::Sequence const& seq)
 {
         /*
          * DECSIXEL - SIXEL graphics
+         * Image data in DECSIXEL format.
+         *
+         * Arguments:
+         *  args[0]: macro parameter (should always use 0 and use DECGRA instead)
+         *    See DEC PPLV Table 5–2 in § 5.4.1.1 for more information.
+         *  args[1]: background
+         *    0: device default (same as 2)
+         *    1: pixels with colour 0 retain the colour
+         *    2: pixels with colour 0 are set to the current background
+         *    5: OR mode (nonstandard NetBSD/x68k extension, see
+         *       [https://qiita.com/arakiken/items/26f6c67da5a9f9f907ac])
+         *  args[2]: horizontal grid size in the unit set by SSU
+         *  args[3]: image ID (range 0..1024) (nonstandard RLogin extension)
+         *
+         * Defaults:
+         *   args[0]: 0
+         *   args[1]: 2 (1 for printers)
+         *   args[2]: no default
+         *   args[3]: no default
          *
          * References: VT330
+         *             DEC PPLV2 § 5.4
          */
 }
 
@@ -4415,6 +4441,20 @@ Terminal::DECSLPP(vte::parser::Sequence const& seq)
         _vte_debug_print(VTE_DEBUG_EMULATION, "Resizing to %d rows.\n", param);
 
         emit_resize_window(m_column_count, param);
+}
+
+void
+Terminal::DECSLPP_OR_XTERM_WM(vte::parser::Sequence const& seq)
+{
+        /*
+         * DECSLPP and XTERM_WM use the same sequence, but we can
+         * distinguish between them by the parameter value.
+         */
+        auto const param = seq.collect1(0);
+        if (param > 0 && param < 24)
+                XTERM_WM(seq);
+        else
+                DECSLPP(seq);
 }
 
 void
@@ -4820,6 +4860,10 @@ Terminal::DECSTR(vte::parser::Sequence const& seq)
          * DECSTR - soft-terminal-reset
          * Perform a soft reset to the default values.
          * [list of default values]
+         *
+         * When not using private colour registers, this
+         * must also clear (assign to black) all SIXEL
+         * colour registers. (DEC PPLV2 § 5.8)
          *
          * References: VT525
          */
@@ -5386,7 +5430,7 @@ Terminal::ECH(vte::parser::Sequence const& seq)
 
         // FIXMEchpe limit to column_count - cursor.x ?
         auto const count = seq.collect1(0, 1, 1, int(65535));
-        erase_characters(count);
+        erase_characters(count, false);
 }
 
 void
@@ -6421,7 +6465,7 @@ Terminal::OSC(vte::parser::Sequence const& seq)
                     it.size_remaining() < VTE_WINDOW_TITLE_MAX_LENGTH)
                         title = it.string_remaining();
                 m_window_title_pending.swap(title);
-                m_window_title_changed = true;
+                m_pending_changes |= vte::to_integral(PendingChanges::TITLE);
                 break;
         }
 
@@ -6800,6 +6844,10 @@ Terminal::RIS(vte::parser::Sequence const& seq)
          * Reset to initial state.
          * [list of things reset]
          *
+         * When not using private colour registers, this
+         * must also clear (assign to black) all SIXEL
+         * colour registers. (DEC PPLV2 § 5.8)
+         *
          * References: ECMA-48 § 8.3.105
          */
 
@@ -6811,6 +6859,16 @@ Terminal::RLOGIN_MML(vte::parser::Sequence const& seq)
 {
         /*
          * RLOGIN_MML - RLogin music markup language
+         * Music macro language and Midi file support.
+         *
+         * The music macro language appears to be (a variant of,
+         * or based on) the Microsoft and/or Tandy BASIC MML, see
+         * [http://www.vgmpf.com/Wiki/index.php?title=Microsoft_BASIC_MML]
+         * and
+         * [http://www.vgmpf.com/Wiki/index.php?title=Tandy_BASIC_MML].
+         * for more information on them, and the RLogin source code; as
+         * well as [http://nanno.dip.jp/softlib/man/rlogin/ctrlcode.html#DCS]
+         * for this escape sequence's parameters.
          *
          * Probably not worth implementing.
          *
@@ -6847,6 +6905,23 @@ Terminal::RM_DEC(vte::parser::Sequence const& seq)
         set_mode_private(seq, false);
 }
 
+
+void
+Terminal::RM_HP(vte::parser::Sequence const& seq)
+{
+        /*
+         * RM_HP - set mode hp
+         * This is the same as RM_ECMA but for HP private modes.
+         *
+         * See SM_HP for information about known modes.
+         *
+         * Defaults: none
+         *
+         * References: HP 2397A
+         */
+
+        /* Not worth implementing */
+}
 void
 Terminal::SCORC(vte::parser::Sequence const& seq)
 {
@@ -7399,6 +7474,28 @@ Terminal::SM_DEC(vte::parser::Sequence const& seq)
          */
 
         set_mode_private(seq, true);
+}
+
+void
+Terminal::SM_HP(vte::parser::Sequence const& seq)
+{
+        /*
+         * SM_HP - set mode hp
+         * This is the same as SM_ECMA but for HP private modes.
+         *
+         * Known modes:
+         *   1: multipage mode
+         *      If reset, the terminal only has one page of 24 lines of display memory
+         *      Default: reset
+         *   2: memory lock
+         *      Default: reset
+         *
+         * Defaults: none
+         *
+         * References: HP 2397A
+         */
+
+        /* Not worth implementing */
 }
 
 void
@@ -8333,9 +8430,21 @@ Terminal::XTERM_CHECKSUM_MODE(vte::parser::Sequence const& seq)
          * Defaults:
          *   args[0]: 0, matching the output from VTxxx terminals
          *
-         * References: XTERM (since 335)
+         * References: XTERM 335
          *
          * Probably not worth implementing.
+         */
+}
+
+void
+Terminal::XTERM_GETXRES(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_GETXRES - xterm get X resource
+         *
+         * References: XTERM 350
+         *
+         * Won't implement.
          */
 }
 
@@ -8355,7 +8464,12 @@ Terminal::XTERM_MLHP(vte::parser::Sequence const& seq)
         /*
          * XTERM_MLHP - xterm-memory-lock-hp-bugfix
          *
-         * Probably not worth implementing.
+         * This seems bogus; SM_HP 2 is the way to set the memory lock on
+         * HP terminal.
+         *
+         * References: XTERM
+         *
+         * Not worth implementing.
          */
 }
 
@@ -8365,7 +8479,159 @@ Terminal::XTERM_MUHP(vte::parser::Sequence const& seq)
         /*
          * XTERM_MUHP - xterm-memory-unlock-hp-bugfix
          *
+         * This seems bogus; RM_HP 2 is the way to unset the memory lock on
+         * HP terminal.
+         *
+         * References: XTERM
+         *
+         * Not worth implementing.
+         */
+}
+
+void
+Terminal::XTERM_MODKEYS(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_MODKEYS - xterm set key modifier options
+         *
          * Probably not worth implementing.
+         */
+}
+
+void
+Terminal::XTERM_POPCOLORS(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_POPCOLORS: pop color palette stack
+         * Restore color palette attributes previously pushed to the stack
+         * with XTERM_PUSHCOLORS. If there is nothing on the
+         * stack, does nothing.
+         *
+         * Arguments: none
+         *
+         * References: XTERM 357
+         *
+         * See issue vte#23.
+         */
+}
+
+void
+Terminal::XTERM_POPSGR(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_POPSGR: pop SGR stack
+         * Restore SGR attributes previously pushed to the stack
+         * with XTERM_PUSHSGR. If there is nothing on the
+         * stack, does nothing.
+         *
+         * Arguments: none
+         *
+         * References: XTERM 334
+         *
+         * Note: The {PUSH,POP,REPORT}SGR protocol is poorly thought-out, and has
+         * no real use case. See the discussion at issue vte#23.
+         * Probably won't implement.
+         */
+}
+
+void
+Terminal::XTERM_PUSHCOLORS(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_PUSHSGR: push color palette stack
+         * Push current color palette to the stack.
+         * If the stack is full, drops the bottommost item before
+         * pushing on the stack.
+         *
+         * If there are any arguments, they are interpreted as in SGR
+         * to denote which attributes to save; if there are no arguments,
+         * all attributes are saved.
+         *
+         * Arguments:
+         *   args[0:]: the attributes
+         *     0 = save all attributes
+         *
+         * Defaults:
+         *   args[0]: 0 (save all attributes)
+         *
+         * References: XTERM 357
+         *
+         * See issue vte#23.
+         */
+}
+
+void
+Terminal::XTERM_PUSHSGR(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_PUSHSGR: push SGR stack
+         * Push current SGR attributes to the stack.
+         * If the stack is full, drops the bottommost item before
+         * pushing on the stack.
+         *
+         * If there are any arguments, they are interpreted as in SGR
+         * to denote which attributes to save; if there are no arguments,
+         * all attributes are saved.
+         *
+         * Arguments:
+         *   args[0:]: the attributes
+         *     0 = save all attributes
+         *
+         * Defaults:
+         *   args[0]: 0 (save all attributes)
+         *
+         * References: XTERM 334
+         *
+         * Note: The {PUSH,POP,REPORT}SGR protocol is poorly thought-out, and has
+         * no real use case. See the discussion at issue vte#23.
+         * Probably won't implement.
+         */
+}
+
+void
+Terminal::XTERM_REPORTCOLORS(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_REPORTCOLORS: report color palette on stack
+         *
+         * References: XTERM 357
+         *
+         * See issue vte#23.
+         */
+}
+
+void
+Terminal::XTERM_REPORTSGR(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_REPORTSGR: report SGR attributes in rectangular area
+         * Report common character attributes in the specified rectangle.
+         *
+         * Arguments;
+         *   args[0..3]: top, left, bottom, right of the rectangle (1-based)
+         *
+         * Defaults:
+         *   args[0]: 1
+         *   args[1]: 1
+         *   args[2]: height of current page
+         *   args[3]: width of current page
+         *
+         * Reply: SGR
+         *
+         * If the top > bottom or left > right, the command is ignored.
+         *
+         * These coordinates are interpreted according to origin mode (DECOM),
+         * but unaffected by the page margins (DECSLRM?).
+         *
+         * Note: DECSACE selects whether this function operates on the
+         * rectangular area or the data stream between the star and end
+         * positions.
+         *
+         * References: XTERM 334
+         *
+         * Note: The {PUSH,POP,REPORT}SGR protocol is poorly thought-out, and has
+         * no real use case. See the discussion at issue vte#23.
+         * Probably won't implement.
          */
 }
 
@@ -8414,86 +8680,74 @@ Terminal::XTERM_RTM(vte::parser::Sequence const& seq)
 }
 
 void
-Terminal::XTERM_SGFX(vte::parser::Sequence const& seq)
+Terminal::XTERM_SHIFTESCAPE(vte::parser::Sequence const& seq)
 {
         /*
-         * XTERM_SGFX - xterm-sixel-graphics
-         *
-         * Probably not worth implementing.
-         */
-}
-
-void
-Terminal::XTERM_SGR_REPORT(vte::parser::Sequence const& seq)
-{
-        /*
-         * XTERM_SGR_REPORT: report SGR attributes in rectangular area
-         * Report common character attributes in the specified rectangle.
-         *
-         * Arguments;
-         *   args[0..3]: top, left, bottom, right of the rectangle (1-based)
-         *
-         * Defaults:
-         *   args[0]: 1
-         *   args[1]: 1
-         *   args[2]: height of current page
-         *   args[3]: width of current page
-         *
-         * Reply: SGR
-         *
-         * If the top > bottom or left > right, the command is ignored.
-         *
-         * These coordinates are interpreted according to origin mode (DECOM),
-         * but unaffected by the page margins (DECSLRM?).
-         *
-         * Note: DECSACE selects whether this function operates on the
-         * rectangular area or the data stream between the star and end
-         * positions.
-         *
-         * References: XTERM 334
-         */
-        /* TODO: Implement this */
-}
-
-void
-Terminal::XTERM_SGR_STACK_POP(vte::parser::Sequence const& seq)
-{
-        /*
-         * XTERM_SGR_STACK_POP: pop SGR stack
-         * Restore SGR attributes previously pushed to the stack
-         * with XTERM_SGR_STACK_PUSH. If there is nothing on the
-         * stack, does nothing.
-         *
-         * Arguments: none
-         *
-         * References: XTERM 334
-         */
-        /* TODO: Implement this: https://gitlab.gnome.org/GNOME/vte/issues/23 */
-}
-
-void
-Terminal::XTERM_SGR_STACK_PUSH(vte::parser::Sequence const& seq)
-{
-        /*
-         * XTERM_SGR_STACK_PUSH: push SGR stack
-         * Push current SGR attributes to the stack.
-         * If the stack is full, drops the bottommost item before
-         * pushing on the stack.
-         *
-         * If there are any arguments, they are interpreted as in SGR
-         * to denote which attributes to save; if there are no arguments,
-         * all attributes are saved.
+         * XTERM_SHIFTESCAPE - xterm set/reset shift escape
+         * Selects whether the SHIFT key acts as a modifier in the mouse
+         * protocol, or overrides the mouse protocol.
          *
          * Arguments:
-         *   args[0:]: the attributes
-         *     0 = save all attributes
+         *   args[0]:
+         *     0: overrides mouse protocol
+         *     1: conditionally acts as modifier
+         *     2: always acts as modifier
+         *     3: never acts as modifier
          *
          * Defaults:
-         *   args[0]: 0 (save all attributes)
+         *   args[0]: 0
          *
-         * References: XTERM 334
+         * Note that args[0] values 2 and 3 are not actually executed
+         * from an escape sequence, they correspond to the value of the
+         * xterm resource controlling this setting.
+         *
+         * References: XTERM 362
          */
-        /* TODO: Implement this: https://gitlab.gnome.org/GNOME/vte/issues/23 */
+        /* Not worth implementing this */
+}
+
+
+void
+Terminal::XTERM_SMGRAPHICS(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_SMGRAPHICS - xterm set or request graphics attributes
+         * Set or request graphics attributes for SIXEL and REGIS.
+         *
+         * Reply: XTERM_SMGRAPHICS_REPORT
+         *
+         * Arguments:
+         *   args[0]: select function
+         *     0: number of colour registers
+         *     1: SIXEL geometry
+         *     2: REGIS geometry
+         *   args[1]: select subfunction
+         *     1: read attribute
+         *     2: reset attribute
+         *     3: set attribute
+         *     4: read maximum value of attribute
+         *   args[2:]: values, used only for subfuncion 3
+         *
+         * Defaults:
+         *   args[0]: no default
+         *   args[1]: no default
+         *   args[2:]: no default
+         *
+         * The reply is XTERM_SMGRAPHICS_REPORT, with arguments:
+         *   args[0]: function
+         *   args[1]: status
+         *     0: success
+         *     1: error in function parameter
+         *     2: error in subfunction parameter
+         *     3: failure
+         *
+         * References: XTERM
+         */
+
+        auto const attr = seq.collect1(0);
+        auto status = 1, rv0 = -2, rv1 = -2;
+
+        reply(seq, VTE_REPLY_XTERM_SMGRAPHICS_REPORT, {attr, status, rv0, rv1});
 }
 
 void
@@ -8519,16 +8773,6 @@ Terminal::XTERM_PTRMODE(vte::parser::Sequence const& seq)
          * Defaults: none
          *
          * References: XTERM
-         *
-         * Probably not worth implementing.
-         */
-}
-
-void
-Terminal::XTERM_SRV(vte::parser::Sequence const& seq)
-{
-        /*
-         * XTERM_SRV - xterm-set-resource-value
          *
          * Probably not worth implementing.
          */
@@ -8662,8 +8906,8 @@ Terminal::XTERM_WM(vte::parser::Sequence const& seq)
                 break;
 
         case VTE_XTERM_WM_GET_WINDOW_SIZE_PIXELS: {
-                int width = m_row_count * m_cell_height;
-                int height = m_column_count * m_cell_width;
+                int width = m_row_count * m_cell_height_unscaled;
+                int height = m_column_count * m_cell_width_unscaled;
                 reply(seq, VTE_REPLY_XTERM_WM, {4, height, width});
                 break;
         }
@@ -8725,7 +8969,7 @@ Terminal::XTERM_WM(vte::parser::Sequence const& seq)
                                 m_window_title_stack.erase(m_window_title_stack.cbegin());
                         }
 
-                        if (m_window_title_changed)
+                        if (m_pending_changes & vte::to_integral(PendingChanges::TITLE))
                                 m_window_title_stack.emplace(m_window_title_stack.cend(),
                                                              m_window_title_pending);
                         else
@@ -8749,7 +8993,7 @@ Terminal::XTERM_WM(vte::parser::Sequence const& seq)
                         if (m_window_title_stack.empty())
                                 break;
 
-                        m_window_title_changed = true;
+                        m_pending_changes |= vte::to_integral(PendingChanges::TITLE);
                         m_window_title_pending.swap(m_window_title_stack.back());
                         m_window_title_stack.pop_back();
                         break;
@@ -8761,7 +9005,7 @@ Terminal::XTERM_WM(vte::parser::Sequence const& seq)
                 break;
 
         default:
-                DECSLPP(seq);
+                /* DECSLPP, handled elsewhere */
                 break;
         }
 }

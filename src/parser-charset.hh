@@ -1,18 +1,18 @@
 /*
  * Copyright © 2018 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #define IR_NAME(num) ISO_2375_IR_##num
@@ -30,6 +30,7 @@ _VTE_CHARSET(NONE)
 /* See ECMA-35 § 14.4 for the meaning of this */
 _VTE_CHARSET(DRCS)
 
+/* See ECMA-35 § 14.1 (and ECMA-6 § 9.2) for the meaning of this */
 _VTE_CHARSET(EMPTY)
 
 /* Return to ISO-2022 */
@@ -294,6 +295,12 @@ ALIAS(SUPPLEMENTAL_NAME(LATIN_1), IR_NAME(100))
 ALIAS(SUPPLEMENTAL_NAME(LATIN_2), IR_NAME(101))
 ALIAS(SUPPLEMENTAL_NAME(LATIN_5), IR_NAME(148))
 ALIAS(SUPPLEMENTAL_NAME(LATIN_CYRILLIC), IR_NAME(144))
+
+/* Multi-byte charsets not registered in ISO IR */
+
+_VTE_CHARSET(EUCTW_G2) /* 4-byte */
+_VTE_CHARSET(HKCS_EXT)
+_VTE_CHARSET(MS_950_UTC_EXT)
 
 /* Other coding systems */
 

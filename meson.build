@@ -1,15 +1,15 @@
 # Copyright © 2018, 2019 Iñigo Martínez
 # Copyright © 2019 Christian Persch
 #
-# This library is free software; you can redistribute it and/or modify it
-# under the terms of the GNU Lesser General Public License as published by
-# the Free Software Foundation; either version 3 of the License, or (at your
-# option) any later version.
+# This library is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Lesser General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
 #
-# This library is distributed in the hope that it will be useful, but
-# WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser
-# General Public License for more details.
+# This library is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Lesser General Public License for more details.
 #
 # You should have received a copy of the GNU Lesser General Public License
 # along with this library.  If not, see <https://www.gnu.org/licenses/>.
@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.62.3',
+  version: '0.64.2',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -151,6 +151,7 @@ check_headers = [
   'stropts.h',
   'sys/resource.h',
   'sys/select.h',
+  'sys/stream.h',
   'sys/syslimits.h',
   'sys/termios.h',
   'sys/types.h',
@@ -446,10 +447,12 @@ config_h.set('WITH_SYSTEMD', systemd_dep.found())
 
 # Write config.h
 
-configure_file(
-  output: 'config.h',
-  configuration: config_h,
-)
+config_sources = [
+  configure_file(
+    output: 'config.h',
+    configuration: config_h,
+  ),
+]
 
 # Subdirs
 
@@ -459,6 +462,16 @@ subdir('po')
 
 if get_option('docs')
   subdir('doc/reference')
+endif
+
+# Dist
+
+# Meson bug https://github.com/mesonbuild/meson/issues/8440 breaks using vte
+# as subproject; see vte#345.
+if meson.version().version_compare('>= 0.58.0') or not meson.is_subproject()
+  meson.add_dist_script(
+    find_program('meson_changelog.sh'),
+  )
 endif
 
 # Simple compat Makefile
@@ -505,6 +518,7 @@ output += '  GTK+ 4.0:     ' + get_option('gtk4').to_string() + '\n'
 output += '  ICU:          ' + get_option('icu').to_string() + '\n'
 output += '  GIR:          ' + get_option('gir').to_string() + '\n'
 output += '  systemd:      ' + systemd_dep.found().to_string() + '\n'
+output += '  Glade:        ' + get_option('glade').to_string() + '\n'
 output += '  Vala:         ' + get_option('vapi').to_string() + '\n'
 output += '\n'
 output += '  Prefix:       ' + get_option('prefix') + '\n'
