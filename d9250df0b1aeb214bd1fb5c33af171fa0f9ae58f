@@ -1,0 +1,14 @@
+  * Merge with debian experimental. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - Breaks/Replaces with libvte-2.91-0 (<= 0.60.0-2ubuntu1)
+    - Ubuntu gbp.conf and debian/control VCS information
+  * Refresh 91_keep_fds.patch
+  * d/gbp.conf: Back to upstream/latest
+  * New upstream release
+  * Bump to debhelper-compat 13
+  * d/libvte-2.91-dev.install:
+    - Install glade/catalogs/vte-2.91.xml
+  * d/libvte-2.91-common.install:
+    - Install glade/pixmaps/hicolor/*/actions/widget-vte-terminal.png
+  * d/libvte-2.91-0.symbols: Add new symbols
+  * Refresh patch
