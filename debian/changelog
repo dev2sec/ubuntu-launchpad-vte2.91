@@ -1,3 +1,27 @@
+vte2.91 (0.64.2-1ubuntu1) impish; urgency=medium
+
+  * Merge with debian experimental. Remaining changes:
+    - Add 91_keep_fds.patch since gdebi still requires it (LP: #1756238)
+    - Breaks/Replaces with libvte-2.91-0 (<= 0.60.0-2ubuntu1)
+    - Ubuntu gbp.conf and debian/control VCS information
+  * Refresh 91_keep_fds.patch
+
+ -- Gunnar Hjalmarsson <gunnarhj@ubuntu.com>  Sun, 27 Jun 2021 03:32:52 +0200
+
+vte2.91 (0.64.2-1) experimental; urgency=medium
+
+  * d/gbp.conf: Back to upstream/latest
+  * New upstream release
+  * Bump to debhelper-compat 13
+  * d/libvte-2.91-dev.install:
+    - Install glade/catalogs/vte-2.91.xml
+  * d/libvte-2.91-common.install:
+    - Install glade/pixmaps/hicolor/*/actions/widget-vte-terminal.png
+  * d/libvte-2.91-0.symbols: Add new symbols
+  * Refresh patch
+
+ -- Gunnar Hjalmarsson <gunnarhj@debian.org>  Sun, 27 Jun 2021 01:28:22 +0200
+
 vte2.91 (0.62.3-1ubuntu1) hirsute; urgency=medium
 
   * Merge with debian. Remaining changes:

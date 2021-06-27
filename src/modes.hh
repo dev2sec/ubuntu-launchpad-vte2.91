@@ -1,18 +1,18 @@
 /*
  * Copyright © 2018 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #pragma once
@@ -129,6 +129,11 @@ public:
                 eALWAYS_RESET = -1,
 
 #define MODE(name,param) e##name,
+#define MODE_FIXED(name,param,value)
+#include "modes-ecma.hh"
+#undef MODE
+#undef MODE_FIXED
+#define MODE(name,param)
 #define MODE_FIXED(name,param,value) e##name,
 #include "modes-ecma.hh"
 #undef MODE
@@ -183,8 +188,13 @@ public:
                 eALWAYS_RESET = -1,
 
 #define MODE(name,param) e##name,
+#define MODE_FIXED(name,param,value)
+#include "modes-dec.hh"
+#undef MODE
+#undef MODE_FIXED
+#define MODE(name,param)
 #define MODE_FIXED(name,param,value) e##name,
-#include "modes-private.hh"
+#include "modes-dec.hh"
 #undef MODE
 #undef MODE_FIXED
         };
@@ -194,7 +204,7 @@ public:
                 switch (param) {
 #define MODE(name,param) case param: return e##name;
 #define MODE_FIXED(name,param,value) case param: return e##value;
-#include "modes-private.hh"
+#include "modes-dec.hh"
 #undef MODE
 #undef MODE_FIXED
                 default:
@@ -210,7 +220,7 @@ public:
                 case eALWAYS_RESET: return "ALWAYS_RESET";
 #define MODE(name,param) case e##name: return #name;
 #define MODE_FIXED(name,param,value)
-#include "modes-private.hh"
+#include "modes-dec.hh"
 #undef MODE
 #undef MODE_FIXED
                 default:
@@ -220,15 +230,19 @@ public:
 
 #define MODE(name,param) MODE_ACCESSOR(name)
 #define MODE_FIXED(name,param,value) MODE_FIXED_ACCESSOR(name, e##value == eALWAYS_SET)
-#include "modes-private.hh"
+#include "modes-dec.hh"
 #undef MODE
 #undef MODE_FIXED
 
         constexpr Private() : Self{eDEC_AUTOWRAP,
                                    eDEC_TEXT_CURSOR,
+                                   eDECSDM,
                                    eVTE_BIDI_SWAP_ARROW_KEYS,
                                    eXTERM_ALTBUF_SCROLL,
-                                   eXTERM_META_SENDS_ESCAPE} { }
+                                   eXTERM_META_SENDS_ESCAPE,
+                                   eXTERM_SIXEL_PRIVATE_COLOR_REGISTERS}
+        {
+        }
 
         inline void push_saved(int mode)
         {

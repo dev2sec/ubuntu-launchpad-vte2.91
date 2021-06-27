@@ -1,18 +1,18 @@
 /*
  * Copyright © 2019 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #pragma once
@@ -67,6 +67,21 @@ public:
                       bool flush = false) noexcept;
 
         void reset() noexcept;
+
+        /*
+         * pending():
+         *
+         * Returns whether the converter has output pending (i.e. will produce more
+         * output without consuming more input.
+         */
+        constexpr auto pending() const noexcept
+        {
+                /* Due to the way we drive the ICU converter and the way ICU converters work
+                 * by first writing out any internally buffered output before consuming more
+                 * input, this should be a safe guess about whether there is pending output.
+                 */
+                return m_index + 1 < m_available;
+        }
 
 private:
         enum class State {

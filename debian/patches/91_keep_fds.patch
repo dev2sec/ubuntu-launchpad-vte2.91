@@ -161,5 +161,5 @@ index 128c021..bf8de16 100644
 +        g_warn_if_fail((spawn_flags & forbidden_args) == 0);
 +        spawn_flags = GSpawnFlags(spawn_flags & ~forbidden_args);
  
-         auto op = new vte::base::SpawnOperation{spawn_context_from_args(pty,
-                                                                         working_directory,
+         auto op = std::make_unique<vte::base::SpawnOperation>
+                 (spawn_context_from_args(pty,

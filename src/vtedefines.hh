@@ -1,19 +1,18 @@
 /*
  * Copyright (C) 2001-2004 Red Hat, Inc.
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public
- * License along with this library; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #pragma once
@@ -75,10 +74,10 @@
 #define VTE_PALETTE_SIZE		263
 
 #define VTE_SCROLLBACK_INIT		512
-#define VTE_DEFAULT_CURSOR		GDK_XTERM
-#define VTE_MOUSING_CURSOR		GDK_LEFT_PTR
-#define VTE_HYPERLINK_CURSOR		GDK_HAND2
-#define VTE_HYPERLINK_CURSOR_DEBUG	GDK_SPIDER
+#define VTE_DEFAULT_CURSOR		std::string{"text"}
+#define VTE_MOUSING_CURSOR		std::string{"default"}
+#define VTE_HYPERLINK_CURSOR		std::string{"pointer"}
+#define VTE_HYPERLINK_CURSOR_DEBUG	std::string{"crosshair"}
 #define VTE_CHILD_INPUT_PRIORITY	G_PRIORITY_DEFAULT_IDLE
 #define VTE_CHILD_OUTPUT_PRIORITY	G_PRIORITY_HIGH
 #define VTE_MAX_INPUT_READ		0x1000
