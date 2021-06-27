@@ -2,18 +2,18 @@
  * Copyright (C) 2003,2008 Red Hat, Inc.
  * Copyright © 2019, 2020 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #pragma once
@@ -24,6 +24,7 @@
 #include <pango/pangocairo.h>
 #include <gtk/gtk.h>
 
+#include "pango-glue.hh"
 #include "refptr.hh"
 #include "vteunistr.h"
 
@@ -144,9 +145,9 @@ public:
                         return;
 
                 /* Delay destruction by a few seconds, in case we need it again */
-                m_destroy_timeout = gdk_threads_add_timeout_seconds(font_cache_timeout,
-                                                                    (GSourceFunc)destroy_delayed_cb,
-                                                                    this);
+                m_destroy_timeout = g_timeout_add_seconds(font_cache_timeout,
+                                                          (GSourceFunc)destroy_delayed_cb,
+                                                          this);
         }
 
         struct UnistrInfo {
@@ -264,7 +265,6 @@ private:
 	int m_coverage_count[4]{0, 0, 0, 0};
 #endif
 
-        static FontInfo* find_for_context(vte::glib::RefPtr<PangoContext>& context);
         static FontInfo* create_for_context(vte::glib::RefPtr<PangoContext> context,
                                             PangoFontDescription const* desc,
                                             PangoLanguage* language,

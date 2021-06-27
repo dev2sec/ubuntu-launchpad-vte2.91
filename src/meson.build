@@ -1,15 +1,15 @@
 # Copyright © 2018, 2019 Iñigo Martínez
 # Copyright © 2019 Christian Persch
 #
-# This library is free software; you can redistribute it and/or modify it
-# under the terms of the GNU Lesser General Public License as published by
-# the Free Software Foundation; either version 3 of the License, or (at your
-# option) any later version.
+# This library is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Lesser General Public License as published
+# by the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
 #
-# This library is distributed in the hope that it will be useful, but
-# WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser
-# General Public License for more details.
+# This library is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Lesser General Public License for more details.
 #
 # You should have received a copy of the GNU Lesser General Public License
 # along with this library.  If not, see <https://www.gnu.org/licenses/>.
@@ -32,6 +32,10 @@ glib_glue_sources = files(
   'glib-glue.hh',
 )
 
+gtk_glue_sources = files(
+  'gtk-glue.hh',
+)
+
 icu_sources = files(
   'icu-converter.cc',
   'icu-converter.hh',
@@ -46,29 +50,61 @@ libc_glue_sources = files(
 )
 
 modes_sources = files(
-  'modes-ecma.hh',
-  'modes-private.hh',
   'modes.hh',
+)
+
+modes_sources += custom_target(
+  'modes',
+  command: [
+    files('modes.py'),
+    '--destdir', '@OUTDIR@',
+  ],
+  input: [],
+  install: false,
+  output: [
+    'modes-dec.hh',
+    'modes-ecma.hh',
+  ],
+)
+
+pango_glue_sources = files(
+  'pango-glue.hh',
 )
 
 parser_sources = files(
   'parser-arg.hh',
-  'parser-c01.hh',
   'parser-charset-tables.hh',
   'parser-charset.hh',
-  'parser-cmd.hh',
-  'parser-csi.hh',
-  'parser-dcs.hh',
   'parser-decsgr.hh',
-  'parser-esc.hh',
   'parser-glue.hh',
   'parser-osc.hh',
   'parser-reply.hh',
-  'parser-sci.hh',
   'parser-sgr.hh',
   'parser-string.hh',
   'parser.cc',
   'parser.hh',
+)
+
+parser_sources += custom_target(
+  'parser-seq',
+  command: [
+    files('parser-seq.py'),
+    '--destdir', '@OUTDIR@',
+  ],
+  input: [],
+  install: false,
+  output: [
+    'parser-c01.hh',
+    'parser-cmd.hh',
+    'parser-csi.hh',
+    'parser-dcs.hh',
+    'parser-esc.hh',
+    'parser-sci.hh',
+  ],
+)
+
+pcre2_glue_sources = files(
+  'pcre2-glue.hh',
 )
 
 pty_sources = files(
@@ -87,6 +123,10 @@ regex_sources = files(
   'regex.hh'
 )
 
+std_glue_sources = files(
+  'std-glue.hh',
+)
+
 systemd_sources = files(
   'systemd.cc',
   'systemd.hh',
@@ -97,7 +137,7 @@ utf8_sources = files(
   'utf8.hh',
 )
 
-libvte_common_sources = debug_sources + glib_glue_sources + libc_glue_sources + modes_sources + parser_sources + pty_sources + refptr_sources + regex_sources + utf8_sources + files(
+libvte_common_sources = config_sources + debug_sources + glib_glue_sources + gtk_glue_sources + libc_glue_sources + modes_sources + pango_glue_sources + parser_sources + pcre2_glue_sources + pty_sources + refptr_sources + regex_sources + std_glue_sources + utf8_sources + files(
   'attr.hh',
   'bidi.cc',
   'bidi.hh',
@@ -107,6 +147,8 @@ libvte_common_sources = debug_sources + glib_glue_sources + libc_glue_sources + 
   'cell.hh',
   'chunk.cc',
   'chunk.hh',
+  'clipboard-gtk.cc',
+  'clipboard-gtk.hh',
   'color-triple.hh',
   'cxx-utils.hh',
   'drawing-cairo.cc',
@@ -135,7 +177,6 @@ libvte_common_sources = debug_sources + glib_glue_sources + libc_glue_sources + 
   'vtegtk.cc',
   'vtegtk.hh',
   'vteinternal.hh',
-  'vtepcre2.h',
   'vteregex.cc',
   'vteregexinternal.hh',
   'vterowdata.cc',
@@ -272,7 +313,7 @@ endif
 
 # decoder cat
 
-decoder_cat_sources = glib_glue_sources + libc_glue_sources + utf8_sources + debug_sources + files(
+decoder_cat_sources = config_sources + glib_glue_sources + libc_glue_sources + utf8_sources + debug_sources + files(
   'decoder-cat.cc',
 )
 
@@ -291,8 +332,9 @@ decoder_cat = executable(
 
 # parser cat
 
-parser_cat_sources = glib_glue_sources + libc_glue_sources + parser_sources + utf8_sources + debug_sources + files(
+parser_cat_sources = config_sources + glib_glue_sources + libc_glue_sources + parser_sources + std_glue_sources + utf8_sources + debug_sources + files(
   'parser-cat.cc',
+  'vtedefines.hh',
 )
 
 parser_cat = executable(
@@ -306,7 +348,7 @@ parser_cat = executable(
 
 # dumpkeys
 
-dumpkeys_sources = files(
+dumpkeys_sources = config_sources + files(
   'dumpkeys.c'
 )
 
@@ -320,7 +362,7 @@ dumpkeys = executable(
 
 # mev
 
-mev_sources = files(
+mev_sources = config_sources + files(
   'mev.c'
 )
 
@@ -334,7 +376,7 @@ mev = executable(
 
 # slowcat
 
-slowcat_sources = files(
+slowcat_sources = config_sources + files(
   'slowcat.c'
 )
 
@@ -348,7 +390,7 @@ slowcat = executable(
 
 # reflect
 
-reflect_sources = files(
+reflect_sources = config_sources + files(
   'reflect.c'
 )
 
@@ -375,7 +417,7 @@ reflect_vte = executable(
 
 # vte-urlencode-cwd
 
-vte_urlencode_cwd_sources = files(
+vte_urlencode_cwd_sources = config_sources + files(
   'urlencode.cc',
 )
 
@@ -392,7 +434,7 @@ vte_urlencode_cwd = executable(
 
 # xticker
 
-xticker_sources = files(
+xticker_sources = config_sources + files(
   'xticker.c'
 )
 
@@ -407,7 +449,7 @@ xticker = executable(
 
 # Unit tests
 
-test_modes_sources = modes_sources + files(
+test_modes_sources = config_sources + modes_sources + files(
   'modes-test.cc',
 )
 
@@ -419,7 +461,7 @@ test_modes = executable(
   install: false,
 )
 
-test_parser_sources = parser_sources + files(
+test_parser_sources = config_sources + parser_sources + files(
   'parser-test.cc',
 )
 
@@ -432,7 +474,7 @@ test_parser = executable(
   install: false,
 )
 
-test_reaper_sources = debug_sources + files(
+test_reaper_sources = config_sources + debug_sources + files(
   'reaper.cc',
   'reaper.hh'
 )
@@ -446,7 +488,7 @@ test_reaper = executable(
   install: false,
 )
 
-test_refptr_sources = files(
+test_refptr_sources = config_sources + files(
   'refptr-test.cc',
   'refptr.hh'
 )
@@ -459,12 +501,7 @@ test_refptr = executable(
   install: false,
 )
 
-test_tabstops_sources = files(
-  'tabstops-test.cc',
-  'tabstops.hh'
-)
-
-test_stream_sources = files(
+test_stream_sources = config_sources + files(
   'vtestream-base.h',
   'vtestream-file.h',
   'vtestream.cc',
@@ -482,6 +519,11 @@ test_stream = executable(
   install: false,
 )
 
+test_tabstops_sources = config_sources + files(
+  'tabstops-test.cc',
+  'tabstops.hh'
+)
+
 test_tabstops = executable(
   'test-tabstops',
   sources: test_tabstops_sources,
@@ -490,7 +532,7 @@ test_tabstops = executable(
   install: false,
 )
 
-test_utf8_sources = utf8_sources + files(
+test_utf8_sources = config_sources + utf8_sources + files(
   'utf8-test.cc',
 )
 
@@ -502,7 +544,7 @@ test_utf8 = executable(
   install: false,
 )
 
-test_vtetypes_sources = libc_glue_sources + files(
+test_vtetypes_sources = config_sources + libc_glue_sources + files(
    'vtetypes.cc',
    'vtetypes.hh',
 )

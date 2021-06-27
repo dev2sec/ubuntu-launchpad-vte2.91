@@ -2,18 +2,18 @@
  * Copyright (C) 2001-2004,2009,2010 Red Hat, Inc.
  * Copyright © 2008, 2009, 2010, 2015 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 2.1 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 /**
@@ -33,6 +33,7 @@
 
 #include <new> /* placement new */
 #include <exception>
+#include <stdexcept>
 
 #include <pwd.h>
 
@@ -79,16 +80,49 @@ struct _VteTerminalClassPrivate {
         GtkStyleProvider *style_provider;
 };
 
-static void vte_terminal_scrollable_iface_init(GtkScrollableInterface* iface) noexcept;
+class VteTerminalPrivate {
+public:
+        VteTerminalPrivate(VteTerminal* terminal)
+                : m_widget{std::make_shared<vte::platform::Widget>(terminal)}
+        {
+        }
+
+        ~VteTerminalPrivate() = default;
+
+        VteTerminalPrivate(VteTerminalPrivate const&) = delete;
+        VteTerminalPrivate(VteTerminalPrivate&&) = delete;
+
+        VteTerminalPrivate& operator=(VteTerminalPrivate const&) = delete;
+        VteTerminalPrivate& operator=(VteTerminalPrivate&&) = delete;
+
+        auto get() const /* throws */
+        {
+                if (!m_widget)
+                        throw std::runtime_error{"Widget is nullptr"};
+
+                return m_widget.get();
+        }
+
+        void reset()
+        {
+                if (m_widget)
+                        m_widget->dispose();
+
+                m_widget.reset();
+        }
+
+private:
+        std::shared_ptr<vte::platform::Widget> m_widget;
+};
 
 #ifdef VTE_DEBUG
 G_DEFINE_TYPE_WITH_CODE(VteTerminal, vte_terminal, GTK_TYPE_WIDGET,
                         {
                                 VteTerminal_private_offset =
-                                        g_type_add_instance_private(g_define_type_id, sizeof(vte::platform::Widget));
+                                        g_type_add_instance_private(g_define_type_id, sizeof(VteTerminalPrivate));
                         }
                         g_type_add_class_private (g_define_type_id, sizeof (VteTerminalClassPrivate));
-                        G_IMPLEMENT_INTERFACE(GTK_TYPE_SCROLLABLE, vte_terminal_scrollable_iface_init)
+                        G_IMPLEMENT_INTERFACE(GTK_TYPE_SCROLLABLE, nullptr)
                         if (_vte_debug_on(VTE_DEBUG_LIFECYCLE)) {
                                 g_printerr("vte_terminal_get_type()\n");
                         })
@@ -96,22 +130,30 @@ G_DEFINE_TYPE_WITH_CODE(VteTerminal, vte_terminal, GTK_TYPE_WIDGET,
 G_DEFINE_TYPE_WITH_CODE(VteTerminal, vte_terminal, GTK_TYPE_WIDGET,
                         {
                                 VteTerminal_private_offset =
-                                        g_type_add_instance_private(g_define_type_id, sizeof(vte::platform::Widget));
+                                        g_type_add_instance_private(g_define_type_id, sizeof(VteTerminalPrivate));
                         }
                         g_type_add_class_private (g_define_type_id, sizeof (VteTerminalClassPrivate));
-                        G_IMPLEMENT_INTERFACE(GTK_TYPE_SCROLLABLE, vte_terminal_scrollable_iface_init))
+                        G_IMPLEMENT_INTERFACE(GTK_TYPE_SCROLLABLE, nullptr))
 #endif
 
-static inline
-vte::platform::Widget* get_widget(VteTerminal* terminal)
+static inline auto
+get_private(VteTerminal* terminal)
 {
-        return reinterpret_cast<vte::platform::Widget*>(vte_terminal_get_instance_private(terminal));
+        return reinterpret_cast<VteTerminalPrivate*>(vte_terminal_get_instance_private(terminal));
+}
+
+#define PRIVATE(t) (get_private(t))
+
+static inline auto
+get_widget(VteTerminal* terminal) /* throws */
+{
+        return get_private(terminal)->get();
 }
 
 #define WIDGET(t) (get_widget(t))
 
 vte::terminal::Terminal*
-_vte_terminal_get_impl(VteTerminal *terminal)
+_vte_terminal_get_impl(VteTerminal* terminal) /* throws */
 {
         return WIDGET(terminal)->terminal();
 }
@@ -130,6 +172,16 @@ valid_color(GdkRGBA const* color) noexcept
                color->green >= 0. && color->green <= 1. &&
                color->blue >= 0. && color->blue <= 1. &&
                color->alpha >= 0. && color->alpha <= 1.;
+}
+
+static vte::platform::ClipboardFormat
+clipboard_format_from_vte(VteFormat format)
+{
+        switch (format) {
+        case VTE_FORMAT_TEXT: return vte::platform::ClipboardFormat::TEXT;
+        case VTE_FORMAT_HTML: return vte::platform::ClipboardFormat::HTML;
+        default: throw std::runtime_error{"Unknown VteFormat enum value"};
+        }
 }
 
 static void
@@ -188,7 +240,8 @@ static void
 vte_terminal_real_copy_clipboard(VteTerminal *terminal) noexcept
 try
 {
-	WIDGET(terminal)->copy(VTE_SELECTION_CLIPBOARD, VTE_FORMAT_TEXT);
+	WIDGET(terminal)->copy(vte::platform::ClipboardType::CLIPBOARD,
+                               vte::platform::ClipboardFormat::TEXT);
 }
 catch (...)
 {
@@ -199,7 +252,7 @@ static void
 vte_terminal_real_paste_clipboard(VteTerminal *terminal) noexcept
 try
 {
-	WIDGET(terminal)->paste(GDK_SELECTION_CLIPBOARD);
+	WIDGET(terminal)->paste(vte::platform::ClipboardType::CLIPBOARD);
 }
 catch (...)
 {
@@ -313,9 +366,8 @@ vte_terminal_scroll(GtkWidget *widget,
                     GdkEventScroll *event) noexcept
 try
 {
-	VteTerminal *terminal = VTE_TERMINAL(widget);
-        WIDGET(terminal)->scroll(event);
-        return TRUE;
+        auto terminal = VTE_TERMINAL(widget);
+        return WIDGET(terminal)->scroll(event);
 }
 catch (...)
 {
@@ -567,9 +619,8 @@ try
 
         gtk_widget_set_has_window(&terminal->widget, FALSE);
 
-	/* Initialize private data. NOTE: place is zeroed */
 	place = vte_terminal_get_instance_private(terminal);
-        new (place) vte::platform::Widget(terminal);
+        new (place) VteTerminalPrivate{terminal};
 }
 catch (...)
 {
@@ -577,7 +628,7 @@ catch (...)
 
         // There's not really anything we can do after the
         // construction of Widget failed... we'll crash soon anyway.
-        g_assert_not_reached();
+        g_error("Widget::Widget threw\n");
 }
 
 static void
@@ -587,7 +638,7 @@ vte_terminal_dispose(GObject *object) noexcept
 
         try {
                 VteTerminal *terminal = VTE_TERMINAL (object);
-                WIDGET(terminal)->dispose();
+                PRIVATE(terminal)->reset();
         } catch (...) {
                 vte::log_exception();
         }
@@ -601,12 +652,8 @@ vte_terminal_finalize(GObject *object) noexcept
 {
 	_vte_debug_print(VTE_DEBUG_LIFECYCLE, "vte_terminal_finalize()\n");
 
-        try {
-                VteTerminal *terminal = VTE_TERMINAL (object);
-                WIDGET(terminal)->~Widget();
-        } catch (...) {
-                vte::log_exception();
-        }
+        auto terminal = VTE_TERMINAL(object);
+        PRIVATE(terminal)->~VteTerminalPrivate();
 
 	/* Call the inherited finalize() method. */
 	G_OBJECT_CLASS(vte_terminal_parent_class)->finalize(object);
@@ -678,6 +725,9 @@ try
                         break;
                 case PROP_ENABLE_BIDI:
                         g_value_set_boolean (value, vte_terminal_get_enable_bidi (terminal));
+                        break;
+                case PROP_ENABLE_FALLBACK_SCROLLING:
+                        g_value_set_boolean (value, vte_terminal_get_enable_fallback_scrolling(terminal));
                         break;
                 case PROP_ENABLE_SHAPING:
                         g_value_set_boolean (value, vte_terminal_get_enable_shaping (terminal));
@@ -799,6 +849,9 @@ try
                         break;
                 case PROP_ENABLE_BIDI:
                         vte_terminal_set_enable_bidi (terminal, g_value_get_boolean (value));
+                        break;
+                case PROP_ENABLE_FALLBACK_SCROLLING:
+                        vte_terminal_set_enable_fallback_scrolling (terminal, g_value_get_boolean (value));
                         break;
                 case PROP_ENABLE_SHAPING:
                         vte_terminal_set_enable_shaping (terminal, g_value_get_boolean (value));
@@ -1936,6 +1989,20 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
         /**
+         * VteTerminal:handle-scroll:
+         *
+         * Controls whether or not the terminal manages its own scrolling. This can be
+         * disabled when the terminal is the child of a GtkScrolledWindow to take
+         * advantage of kinetic scrolling.
+         *
+         * Since: 0.64
+         */
+        pspecs[PROP_ENABLE_FALLBACK_SCROLLING] =
+                g_param_spec_boolean ("enable-fallback-scrolling", nullptr, nullptr,
+                                      true,
+                                      GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
          * VteTerminal:text-blink-mode:
          *
          * Controls whether or not the terminal will allow blinking text.
@@ -2026,7 +2093,11 @@ vte_terminal_class_init(VteTerminalClass *klass)
         gtk_css_provider_load_from_data (GTK_CSS_PROVIDER (klass->priv->fallback_style_provider),
                                          "@define-color text_view_bg @theme_base_color;\n"
                                          "VteTerminal, " VTE_TERMINAL_CSS_NAME " {\n"
+#if GTK_CHECK_VERSION (3, 24, 22)
                                          "background-color: @text_view_bg;\n"
+#else
+                                         "background-color: @theme_base_color;\n"
+#endif
                                          "color: @theme_text_color;\n"
                                          "}\n",
                                          -1, NULL);
@@ -2041,26 +2112,6 @@ vte_terminal_class_init(VteTerminalClass *klass)
         /* a11y */
         gtk_widget_class_set_accessible_type(widget_class, VTE_TYPE_TERMINAL_ACCESSIBLE);
 #endif
-}
-
-static gboolean
-vte_terminal_scrollable_get_border(GtkScrollable* scrollable,
-                                   GtkBorder* border) noexcept
-try
-{
-        *border = *WIDGET(VTE_TERMINAL(scrollable))->padding();
-        return true;
-}
-catch (...)
-{
-        vte::log_exception();
-        return false;
-}
-
-static void
-vte_terminal_scrollable_iface_init(GtkScrollableInterface* iface) noexcept
-{
-        iface->get_border = vte_terminal_scrollable_get_border;
 }
 
 /* public API */
@@ -2095,8 +2146,8 @@ vte_get_features (void) noexcept
 #else
                 "-ICU"
 #endif
-                " "
 #ifdef __linux__
+                " "
 #ifdef WITH_SYSTEMD
                 "+SYSTEMD"
 #else
@@ -2357,7 +2408,8 @@ try
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
         g_return_if_fail(format == VTE_FORMAT_TEXT || format == VTE_FORMAT_HTML);
 
-        WIDGET(terminal)->copy(VTE_SELECTION_CLIPBOARD, format);
+        WIDGET(terminal)->copy(vte::platform::ClipboardType::CLIPBOARD,
+                               clipboard_format_from_vte(format));
 }
 catch (...)
 {
@@ -2377,7 +2429,8 @@ try
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
 	_vte_debug_print(VTE_DEBUG_SELECTION, "Copying to PRIMARY.\n");
-	WIDGET(terminal)->copy(VTE_SELECTION_PRIMARY, VTE_FORMAT_TEXT);
+	WIDGET(terminal)->copy(vte::platform::ClipboardType::PRIMARY,
+                               vte::platform::ClipboardFormat::TEXT);
 }
 catch (...)
 {
@@ -2420,7 +2473,7 @@ try
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
 	_vte_debug_print(VTE_DEBUG_SELECTION, "Pasting PRIMARY.\n");
-	WIDGET(terminal)->paste(GDK_SELECTION_PRIMARY);
+	WIDGET(terminal)->paste(vte::platform::ClipboardType::PRIMARY);
 }
 catch (...)
 {
@@ -3012,7 +3065,7 @@ catch (...)
  * vte_terminal_select_all:
  * @terminal: a #VteTerminal
  *
- * Selects all text within the terminal (including the scrollback buffer).
+ * Selects all text within the terminal (not including the scrollback buffer).
  */
 void
 vte_terminal_select_all (VteTerminal *terminal) noexcept
@@ -3110,8 +3163,8 @@ try
         _vte_pty_set_size(pty.get(),
                           impl->m_row_count,
                           impl->m_column_count,
-                          impl->m_cell_height,
-                          impl->m_cell_width,
+                          impl->m_cell_height_unscaled,
+                          impl->m_cell_width_unscaled,
                           nullptr);
 
         return pty.release();
@@ -4818,7 +4871,7 @@ try
 {
 	g_return_if_fail(VTE_IS_TERMINAL(terminal));
 
-        if (IMPL(terminal)->set_font_desc(font_desc))
+        if (IMPL(terminal)->set_font_desc(vte::take_freeable(pango_font_description_copy(font_desc))))
                 g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_FONT_DESC]);
 }
 catch (...)
@@ -5452,6 +5505,56 @@ catch (...)
 }
 
 /**
+ * vte_terminal_set_enable_fallback_scrolling:
+ * @terminal: a #VteTerminal
+ * @enable: whether to enable fallback scrolling
+ *
+ * Controls whether the terminal uses scroll events to scroll the history
+ * if the event was not otherwise consumed by it.
+ *
+ * This function is rarely useful, except when the terminal is added to a
+ * #GtkScrolledWindow, to perform kinetic scrolling (while vte itself does
+ * not, yet, implement kinetic scrolling by itself).
+ *
+ * Since: 0.64
+ */
+void
+vte_terminal_set_enable_fallback_scrolling(VteTerminal *terminal,
+                                           gboolean enable) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (WIDGET(terminal)->set_fallback_scrolling(enable != false))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_ENABLE_FALLBACK_SCROLLING]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_enable_fallback_scrolling:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: %TRUE if fallback scrolling is enabled
+ *
+ * Since: 0.64
+ */
+gboolean
+vte_terminal_get_enable_fallback_scrolling(VteTerminal *terminal) noexcept
+try
+{
+    g_return_val_if_fail(VTE_IS_TERMINAL(terminal), false);
+    return WIDGET(terminal)->fallback_scrolling();
+}
+catch (...)
+{
+        vte::log_exception();
+        return true;
+}
+
+/**
  * vte_terminal_get_window_title:
  * @terminal: a #VteTerminal
  *
@@ -5642,7 +5745,7 @@ catch (...)
  * @terminal: a #VteTerminal
  * @enabled: whether to enable SIXEL images
  *
- * This function does nothing.
+ * Set whether to enable SIXEL images.
  *
  * Since: 0.62
  */
@@ -5651,6 +5754,7 @@ vte_terminal_set_enable_sixel(VteTerminal *terminal,
                               gboolean enabled) noexcept
 try
 {
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
 }
 catch (...)
 {

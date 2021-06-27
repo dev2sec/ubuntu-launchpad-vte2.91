@@ -1,18 +1,18 @@
 /*
  * Copyright © 2017, 2018 Christian Persch
  *
- * This library is free software; you can redistribute it and/or
- * modify it under the terms of the GNU Lesser General Public
- * License as published by the Free Software Foundation; either
- * version 3 of the License, or (at your option) any later version.
+ * This library is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
  *
  * This library is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * Lesser General Public License for more details.
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 #include "config.h"
@@ -291,7 +291,7 @@ test_seq_control(void)
                 uint32_t c;
                 unsigned int cmd;
         } const controls [] = {
-#define _VTE_SEQ(cmd,type,f,pi,ni,i0) { f, VTE_CMD_##cmd },
+#define _VTE_SEQ(cmd,type,f,pi,ni,i0,flags) { f, VTE_CMD_##cmd },
 #include "parser-c01.hh"
 #undef _VTE_SEQ
         };
@@ -396,6 +396,10 @@ test_seq_esc_charset(uint32_t i[], /* intermediates */
 
                 if (f >= ts && f < (ts + ntable))
                         cs = table[f - ts];
+                else if (f == 0x7e &&
+                         cmd != VTE_CMD_DOCS &&
+                         defaultcs != VTE_CHARSET_DRCS)
+                        cs = VTE_CHARSET_EMPTY;
                 else
                         cs = defaultcs;
 
@@ -507,8 +511,14 @@ test_seq_esc_charset_94_n(void)
                 test_seq_esc_charset(i, 3, nullptr, 0, 0,
                                      VTE_CMD_GnDMm, VTE_CHARSET_DRCS, slot);
 
+                i[2] = 0x21;
+                test_seq_esc_charset(i, 3,
+                                     charset_graphic_94_n_with_2_1,
+                                     G_N_ELEMENTS(charset_graphic_94_n_with_2_1),
+                                     0x30, VTE_CMD_GnDMm, VTE_CHARSET_NONE, slot);
+
                 /* There could be one more intermediate byte. */
-                for (i[2] = 0x21; i[2] < 0x28; i[2]++) {
+                for (i[2] = 0x22; i[2] < 0x28; i[2]++) {
                         if (i[2] == 0x24) /* TODO */
                                 continue;
 
@@ -644,7 +654,7 @@ test_seq_esc_known(void)
 {
         parser.reset();
 
-#define _VTE_SEQ(cmd,type,f,p,ni,i) \
+#define _VTE_SEQ(cmd,type,f,p,ni,i,flags) \
         test_seq_esc_known(f, VTE_SEQ_INTERMEDIATE_CHAR_##i, VTE_CMD_##cmd);
 #include "parser-esc.hh"
 #undef _VTE_SEQ
@@ -782,7 +792,7 @@ test_seq_sci_known(void)
 {
         parser.reset();
 
-#define _VTE_SEQ(cmd,type,f,p,ni,i) \
+#define _VTE_SEQ(cmd,type,f,p,ni,i,flags) \
         test_seq_sci_known(f, VTE_CMD_##cmd);
 #include "parser-sci.hh"
 #undef _VTE_SEQ
@@ -810,7 +820,7 @@ test_seq_csi_known(void)
 {
         parser.reset();
 
-#define _VTE_SEQ(cmd,type,f,p,ni,i) \
+#define _VTE_SEQ(cmd,type,f,p,ni,i,flags) \
         test_seq_csi_known(f, VTE_SEQ_PARAMETER_CHAR_##p, VTE_SEQ_INTERMEDIATE_CHAR_##i, VTE_CMD_##cmd);
 #include "parser-csi.hh"
 #undef _VTE_SEQ
@@ -951,7 +961,7 @@ test_seq_dcs_known(void)
 {
         parser.reset();
 
-#define _VTE_SEQ(cmd,type,f,p,ni,i) \
+#define _VTE_SEQ(cmd,type,f,p,ni,i,flags) \
         test_seq_dcs_known(f, VTE_SEQ_PARAMETER_CHAR_##p, VTE_SEQ_INTERMEDIATE_CHAR_##i, VTE_CMD_##cmd);
 #include "parser-dcs.hh"
 #undef _VTE_SEQ
@@ -1248,19 +1258,19 @@ feed_parser_st(vte_seq_builder& b,
 
         switch (st) {
         case u32SequenceBuilder::ST::NONE:
-                g_assert_cmpuint(seq.terminator(), ==, 0);
+                g_assert_cmpuint(seq.st(), ==, 0);
                 break;
         case u32SequenceBuilder::ST::DEFAULT:
-                g_assert_cmpuint(seq.terminator(), ==, c1 ? 0x9c /* ST */ : 0x5c /* BACKSLASH */);
+                g_assert_cmpuint(seq.st(), ==, c1 ? 0x9c /* ST */ : 0x5c /* BACKSLASH */);
                 break;
         case u32SequenceBuilder::ST::C0:
-                g_assert_cmpuint(seq.terminator(), ==, 0x5c /* BACKSLASH */);
+                g_assert_cmpuint(seq.st(), ==, 0x5c /* BACKSLASH */);
                 break;
         case u32SequenceBuilder::ST::C1:
-                g_assert_cmpuint(seq.terminator(), ==, 0x9c /* ST */);
+                g_assert_cmpuint(seq.st(), ==, 0x9c /* ST */);
                 break;
         case u32SequenceBuilder::ST::BEL:
-                g_assert_cmpuint(seq.terminator(), ==, 0x7 /* BEL */);
+                g_assert_cmpuint(seq.st(), ==, 0x7 /* BEL */);
                 break;
         }
 
