@@ -1,1 +1,5 @@
+lib-Fix-switching-encodings.patch
+build-Fix-build-on-non-linux-systems.patch
+fonts-More-metrics-sanity-checks.patch
+emulation-Fix-xterm-window-size-request-response.patch
 Allow-background-color-and-color-on-VteTerminal-widgets-t.patch
