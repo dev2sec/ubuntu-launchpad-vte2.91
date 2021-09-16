@@ -1,3 +1,19 @@
+vte2.91 (0.64.2-3) unstable; urgency=medium
+
+  * Team upload
+  * d/patches: Update to 0.64.2-5-g2ea994e22
+    - d/p/lib-Fix-switching-encodings.patch:
+      Fix ability to switch between encodings in gnome-terminal
+    - d/p/build-Fix-build-on-non-linux-systems.patch:
+      Fix build on non-Linux kernels
+    - d/p/fonts-More-metrics-sanity-checks.patch:
+      Avoid descenders getting cut off (Closes: #994417)
+    - d/p/emulation-Fix-xterm-window-size-request-response.patch:
+      Don't swap width and height when responding to an xterm window
+      size request
+
+ -- Simon McVittie <smcv@debian.org>  Thu, 16 Sep 2021 10:31:33 +0100
+
 vte2.91 (0.64.2-2) unstable; urgency=medium
 
   * Release to unstable
