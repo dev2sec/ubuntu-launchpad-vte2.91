@@ -1,0 +1,6 @@
+  * New upstream release
+  * Dropped patches from 0.64.2-3 (applied upstream)
+  * debian/libvte-2.91-0.symbols: New symbols added
+  * d/p/Allow-background-color-and-color-on-VteTerminal-widgets-t.patch:
+    - Refreshed
+  * Bump Standards-Version to 4.6.0
