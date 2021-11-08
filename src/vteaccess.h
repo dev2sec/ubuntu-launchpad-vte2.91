@@ -15,9 +15,7 @@
  * along with this library.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef vte_vteaccess_h_included
-#define vte_vteaccess_h_included
-
+#pragma once
 
 #include <glib.h>
 #include <gtk/gtk.h>
@@ -50,6 +48,13 @@ struct _VteTerminalAccessibleClass {
 
 GType _vte_terminal_accessible_get_type(void);
 
-G_END_DECLS
+void _vte_terminal_accessible_text_modified(VteTerminalAccessible* accessible);
 
-#endif
+void _vte_terminal_accessible_text_inserted(VteTerminalAccessible* accessible);
+
+void _vte_terminal_accessible_text_deleted (VteTerminalAccessible* accessible);
+
+void _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
+                                            long delta);
+
+G_END_DECLS

@@ -63,6 +63,14 @@
 #include <variant>
 #include <vector>
 
+#ifdef WITH_A11Y
+#if VTE_GTK == 3
+#include "vteaccess.h"
+#else
+#undef WITH_A11Y
+#endif
+#endif
+
 #ifdef WITH_ICU
 #include "icu-converter.hh"
 #endif
@@ -85,9 +93,14 @@ namespace platform {
  * Holds a platform cursor. This is either a named cursor (string),
  * a reference to a GdkCursor*, or a cursor type.
  */
+#if VTE_GTK == 3
 using Cursor = std::variant<std::string,
                             vte::glib::RefPtr<GdkCursor>,
                             GdkCursorType>;
+#elif VTE_GTK == 4
+using Cursor = std::variant<std::string,
+                            vte::glib::RefPtr<GdkCursor>>;
+#endif
 
 } // namespace platform
 } // namespace vte
@@ -192,6 +205,15 @@ private:
                eLINE,
         };
 
+        enum class Alignment : uint8_t {
+                START  = 0u,
+                CENTRE = 1u,
+                /* BASELINE = 2u, */
+                END    = 3u,
+                FILL   = 0x4u,
+                START_FILL = START | FILL,
+        };
+
 protected:
 
         /* NOTE: This needs to be kept in sync with the public VteCursorBlinkMode enum */
@@ -242,9 +264,17 @@ public:
 
         void unset_widget() noexcept;
 
+#ifdef WITH_A11Y
+        /* Accessible */
+        vte::glib::RefPtr<VteTerminalAccessible> m_accessible{};
+#endif
+
         /* Metric and sizing data: dimensions of the window */
         vte::grid::row_t m_row_count{VTE_ROWS};
         vte::grid::column_t m_column_count{VTE_COLUMNS};
+
+        inline constexpr auto row_count() const noexcept -> long { return m_row_count; }
+        inline constexpr auto column_count() const noexcept -> long { return m_column_count; }
 
         vte::terminal::Tabstops m_tabstops{};
 
@@ -401,6 +431,21 @@ public:
         bool m_scroll_on_keystroke{true};
         vte::grid::row_t m_scrollback_lines{0};
 
+        inline auto scroll_limit_lower() const noexcept
+        {
+                return _vte_ring_delta (m_screen->row_data);
+        }
+
+        inline constexpr auto scroll_limit_upper() const noexcept
+        {
+                return m_screen->insert_delta + m_row_count;
+        }
+
+        inline constexpr auto scroll_position() const noexcept
+        {
+                return m_screen->scroll_delta;
+        }
+
         /* Restricted scrolling */
         struct vte_scrolling_region m_scrolling_region;     /* the region we scroll in */
         gboolean m_scrolling_restricted;
@@ -416,9 +461,10 @@ public:
                                               "cursor-blink-timer"};
         CursorBlinkMode m_cursor_blink_mode{CursorBlinkMode::eSYSTEM};
         bool m_cursor_blink_state{false};
-        bool m_cursor_blinks{false};           /* whether the cursor is actually blinking */
-        gint m_cursor_blink_cycle;          /* gtk-cursor-blink-time / 2 */
-        int m_cursor_blink_timeout{500};        /* gtk-cursor-blink-timeout */
+        bool m_cursor_blinks{false};        /* whether the cursor is actually blinking */
+        bool m_cursor_blinks_system{true};  /* gtk-cursor-blink */
+        gint m_cursor_blink_cycle{1000};    /* gtk-cursor-blink-time / 2 */
+        int m_cursor_blink_timeout{500};    /* gtk-cursor-blink-timeout */
         gint64 m_cursor_blink_time;         /* how long the cursor has been blinking yet */
         bool m_has_focus{false};            /* is the widget focused */
 
@@ -611,13 +657,9 @@ public:
         vte::Freeable<PangoAttrList> m_im_preedit_attrs{};
         int m_im_preedit_cursor;
 
-        #ifdef WITH_A11Y
-        gboolean m_accessible_emit;
-        #endif
-
         /* Adjustment updates pending. */
-        gboolean m_adjustment_changed_pending;
-        gboolean m_adjustment_value_changed_pending;
+        bool m_adjustment_changed_pending;
+        bool m_adjustment_value_changed_pending;
         gboolean m_cursor_moved_pending;
         gboolean m_contents_changed_pending;
 
@@ -665,11 +707,12 @@ public:
         double m_undercurl_thickness{VTE_LINE_WIDTH};
 
         /* Style stuff */
-        GtkBorder m_padding{1, 1, 1, 1};
-        auto padding() const noexcept { return &m_padding; }
-
-        vte::glib::RefPtr<GtkAdjustment> m_vadjustment{};
-        auto vadjustment() noexcept { return m_vadjustment.get(); }
+#if VTE_GTK == 3
+        GtkBorder m_style_padding{1, 1, 1, 1};
+#elif VTE_GTK == 4
+        GtkBorder m_style_padding{0, 0, 0, 0};
+#endif
+        GtkBorder m_padding{m_style_padding};
 
         /* Hyperlinks */
         bool m_allow_hyperlink{false};
@@ -771,6 +814,9 @@ public:
 
         /* The allocation of the widget */
         cairo_rectangle_int_t m_allocated_rect;
+
+        constexpr auto const* allocated_rect() const noexcept { return &m_allocated_rect; }
+
         /* The usable view area. This is the allocation, minus the padding, but
          * including additional right/bottom area if the allocation is not grid aligned.
          */
@@ -821,8 +867,6 @@ public:
                                                                   vte::platform::ClipboardFormat format);
         void widget_clipboard_data_clear(vte::platform::Clipboard const& clipboard);
 
-        void widget_set_vadjustment(vte::glib::RefPtr<GtkAdjustment>&& adjustment);
-
         void widget_realize();
         void widget_unrealize();
         void widget_unmap();
@@ -837,17 +881,39 @@ public:
         void widget_mouse_enter(vte::platform::MouseEvent const& event);
         void widget_mouse_leave(vte::platform::MouseEvent const& event);
         bool widget_mouse_scroll(vte::platform::ScrollEvent const& event);
+#if VTE_GTK == 4
+        bool widget_key_modifiers(unsigned modifiers);
+#endif /* VTE_GTK == 4 */
+#if VTE_GTK == 3
         void widget_draw(cairo_t *cr);
-        void widget_get_preferred_width(int *minimum_width,
-                                        int *natural_width);
-        void widget_get_preferred_height(int *minimum_height,
-                                         int *natural_height);
-        void widget_size_allocate(GtkAllocation *allocation);
+#endif /* VTE_GTK == 3 */
+        void widget_measure_width(int *minimum_width,
+                                  int *natural_width);
+        void widget_measure_height(int *minimum_height,
+                                   int *natural_height);
+
+#if VTE_GTK == 3
+        void widget_size_allocate(int x,
+                                  int y,
+                                  int width,
+                                  int height,
+                                  int baseline,
+                                  Alignment xalign,
+                                  Alignment yalign);
+#elif VTE_GTK == 4
+        void widget_size_allocate(int width,
+                                  int height,
+                                  int baseline,
+                                  Alignment xalign,
+                                  Alignment yalign);
+#endif /* VTE_GTK */
 
         void set_blink_settings(bool blink,
                                 int blink_time,
                                 int blink_timeout) noexcept;
 
+        void draw(cairo_t *cr,
+                  cairo_region_t const* region);
         void paint_cursor();
         void paint_im_preedit_string();
         void draw_cells(vte::view::DrawingContext::TextRequest* items,
@@ -1024,8 +1090,6 @@ public:
                              long old_rows,
                              bool do_rewrap);
 
-        void vadjustment_value_changed();
-
         unsigned translate_ctrlkey(vte::platform::KeyEvent const& event) const noexcept;
 
         void apply_mouse_cursor();
@@ -1033,6 +1097,7 @@ public:
 
         void beep();
 
+        void set_scroll_value(double value);
         void emit_adjustment_changed();
         void emit_commit(std::string_view const& str);
         void emit_eof();
@@ -1053,13 +1118,52 @@ public:
         void queue_child_exited();
         void queue_eof();
 
-        void emit_text_deleted();
-        void emit_text_inserted();
-        void emit_text_modified();
-        void emit_text_scrolled(long delta);
+#ifdef WITH_A11Y
+
+        void set_accessible(VteTerminalAccessible* accessible) noexcept
+        {
+                /* Note: The accessible only keeps a weak ref on the widget,
+                 * while GtkWidget holds a ref to the accessible already;
+                 * so this does not lead to a ref cycle.
+                 */
+                m_accessible = vte::glib::make_ref(accessible);
+        }
+
+        void emit_text_deleted() noexcept
+        {
+                if (m_accessible)
+                        _vte_terminal_accessible_text_deleted(m_accessible.get());
+        }
+
+        void emit_text_inserted()
+        {
+                if (m_accessible)
+                        _vte_terminal_accessible_text_inserted(m_accessible.get());
+        }
+
+        void emit_text_modified()
+
+        {
+                if (m_accessible)
+                        _vte_terminal_accessible_text_modified(m_accessible.get());
+        }
+
+        void emit_text_scrolled(long delta)
+        {
+                if (m_accessible)
+                        _vte_terminal_accessible_text_scrolled(m_accessible.get(), delta);
+        }
+
+#else
+
+        inline constexpr void emit_text_deleted() const noexcept { }
+        inline constexpr void emit_text_inserted() const noexcept { }
+        inline constexpr void emit_text_modified() const noexcept { }
+        inline constexpr void emit_text_scrolled(long delta) const noexcept { }
+
+#endif /* WITH_A11Y */
+
         void emit_pending_signals();
-        void emit_char_size_changed(int width,
-                                    int height);
         void emit_increase_font_size();
         void emit_decrease_font_size();
         void emit_bell();
@@ -1083,10 +1187,32 @@ public:
         bool rowcol_from_event(vte::platform::MouseEvent const& event,
                                long *column,
                                long *row);
+#if VTE_GTK == 4
+        bool rowcol_at(double x,
+                       double y,
+                       long* column,
+                       long* row);
+#endif
 
         char *hyperlink_check(vte::platform::MouseEvent const& event);
+        char *hyperlink_check_at(double x,
+                                 double y);
+        char *hyperlink_check(vte::grid::column_t column,
+                              vte::grid::row_t row);
 
         bool regex_match_check_extra(vte::platform::MouseEvent const& event,
+                                     vte::base::Regex const** regexes,
+                                     size_t n_regexes,
+                                     uint32_t match_flags,
+                                     char** matches);
+        bool regex_match_check_extra_at(double x,
+                                        double y,
+                                        vte::base::Regex const** regexes,
+                                        size_t n_regexes,
+                                        uint32_t match_flags,
+                                        char** matches);
+        bool regex_match_check_extra(vte::grid::column_t column,
+                                     vte::grid::row_t row,
                                      vte::base::Regex const** regexes,
                                      size_t n_regexes,
                                      uint32_t match_flags,
@@ -1097,12 +1223,17 @@ public:
                                 int *tag);
         char *regex_match_check(vte::platform::MouseEvent const& event,
                                 int *tag);
+        char *regex_match_check_at(double x,
+                                   double y,
+                                   int *tag);
         void regex_match_remove(int tag) noexcept;
         void regex_match_remove_all() noexcept;
         void regex_match_set_cursor(int tag,
                                     GdkCursor *gdk_cursor);
+        #if VTE_GTK == 3
         void regex_match_set_cursor(int tag,
                                     GdkCursorType cursor_type);
+        #endif
         void regex_match_set_cursor(int tag,
                                     char const* cursor_name);
         bool match_rowcol_to_offset(vte::grid::column_t column,
@@ -1310,7 +1441,6 @@ public:
                                    vte::grid::row_t end_row,
                                    vte::grid::column_t end_col);
 
-        void subscribe_accessible_events();
         void select_text(vte::grid::column_t start_col,
                          vte::grid::row_t start_row,
                          vte::grid::column_t end_col,

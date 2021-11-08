@@ -79,6 +79,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_get_row_count@Base 0
  vte_terminal_get_scroll_on_keystroke@Base 0.51.90
  vte_terminal_get_scroll_on_output@Base 0.51.90
+ vte_terminal_get_scroll_unit_is_pixels@Base 0.66.1
  vte_terminal_get_scrollback_lines@Base 0.51.90
  vte_terminal_get_text@Base 0
  vte_terminal_get_text_blink_mode@Base 0.51.90
@@ -146,6 +147,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_rewrap_on_resize@Base 0
  vte_terminal_set_scroll_on_keystroke@Base 0
  vte_terminal_set_scroll_on_output@Base 0
+ vte_terminal_set_scroll_unit_is_pixels@Base 0.66.1
  vte_terminal_set_scrollback_lines@Base 0
  vte_terminal_set_size@Base 0
  vte_terminal_set_text_blink_mode@Base 0.51.90

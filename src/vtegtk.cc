@@ -63,8 +63,12 @@
 #include "vteregexinternal.hh"
 
 #ifdef WITH_A11Y
+#if VTE_GTK == 3
 #include "vteaccess.h"
-#endif
+#else
+#undef WITH_A11Y
+#endif /* VTE_GTK == 3 */
+#endif /* WITH_A11Y */
 
 #ifdef WITH_ICU
 #include "icu-glue.hh"
@@ -75,9 +79,25 @@
 
 #define VTE_TERMINAL_CSS_NAME "vte-terminal"
 
+template<typename T>
+constexpr bool check_enum_value(T value) noexcept;
+
 struct _VteTerminalClassPrivate {
         GtkStyleProvider *style_provider;
 };
+
+#if VTE_GTK == 4
+
+static void
+style_provider_parsing_error_cb(GtkCssProvider* provider,
+                                void* section,
+                                GError* error)
+{
+        g_assert_no_error(error);
+}
+
+#endif
+
 
 class VteTerminalPrivate {
 public:
@@ -215,7 +235,6 @@ vte_terminal_set_hscroll_policy(VteTerminal *terminal,
 try
 {
         WIDGET(terminal)->set_hscroll_policy(policy);
-        gtk_widget_queue_resize_no_redraw (GTK_WIDGET (terminal));
 }
 catch (...)
 {
@@ -228,7 +247,6 @@ vte_terminal_set_vscroll_policy(VteTerminal *terminal,
 try
 {
         WIDGET(terminal)->set_vscroll_policy(policy);
-        gtk_widget_queue_resize_no_redraw (GTK_WIDGET (terminal));
 }
 catch (...)
 {
@@ -257,6 +275,8 @@ catch (...)
 {
         vte::log_exception();
 }
+
+#if VTE_GTK == 3
 
 static void
 vte_terminal_style_updated (GtkWidget *widget) noexcept
@@ -296,7 +316,7 @@ try
 		}
 	}
 
-        return WIDGET(terminal)->key_press(event);
+        return WIDGET(terminal)->event_key_press(event);
 }
 catch (...)
 {
@@ -310,7 +330,7 @@ vte_terminal_key_release(GtkWidget *widget,
 try
 {
 	VteTerminal *terminal = VTE_TERMINAL(widget);
-        return WIDGET(terminal)->key_release(event);
+        return WIDGET(terminal)->event_key_release(event);
 }
 catch (...)
 {
@@ -324,7 +344,7 @@ vte_terminal_motion_notify(GtkWidget *widget,
 try
 {
         VteTerminal *terminal = VTE_TERMINAL(widget);
-        return WIDGET(terminal)->motion_notify(event);
+        return WIDGET(terminal)->event_motion_notify(event);
 }
 catch (...)
 {
@@ -338,7 +358,7 @@ vte_terminal_button_press(GtkWidget *widget,
 try
 {
 	VteTerminal *terminal = VTE_TERMINAL(widget);
-        return WIDGET(terminal)->button_press(event);
+        return WIDGET(terminal)->event_button_press(event);
 }
 catch (...)
 {
@@ -352,7 +372,7 @@ vte_terminal_button_release(GtkWidget *widget,
 try
 {
 	VteTerminal *terminal = VTE_TERMINAL(widget);
-        return WIDGET(terminal)->button_release(event);
+        return WIDGET(terminal)->event_button_release(event);
 }
 catch (...)
 {
@@ -366,7 +386,7 @@ vte_terminal_scroll(GtkWidget *widget,
 try
 {
         auto terminal = VTE_TERMINAL(widget);
-        return WIDGET(terminal)->scroll(event);
+        return WIDGET(terminal)->event_scroll(event);
 }
 catch (...)
 {
@@ -380,7 +400,7 @@ vte_terminal_focus_in(GtkWidget *widget,
 try
 {
 	VteTerminal *terminal = VTE_TERMINAL(widget);
-        WIDGET(terminal)->focus_in(event);
+        WIDGET(terminal)->event_focus_in(event);
         return FALSE;
 }
 catch (...)
@@ -395,7 +415,7 @@ vte_terminal_focus_out(GtkWidget *widget,
 try
 {
 	VteTerminal *terminal = VTE_TERMINAL(widget);
-        WIDGET(terminal)->focus_out(event);
+        WIDGET(terminal)->event_focus_out(event);
         return FALSE;
 }
 catch (...)
@@ -416,7 +436,7 @@ try
 		ret = GTK_WIDGET_CLASS (vte_terminal_parent_class)->enter_notify_event (widget, event);
 	}
 
-        WIDGET(terminal)->enter(event);
+        WIDGET(terminal)->event_enter(event);
 
         return ret;
 }
@@ -438,7 +458,7 @@ try
 		ret = GTK_WIDGET_CLASS (vte_terminal_parent_class)->leave_notify_event (widget, event);
 	}
 
-        WIDGET(terminal)->leave(event);
+        WIDGET(terminal)->event_leave(event);
 
         return ret;
 }
@@ -476,33 +496,7 @@ catch (...)
         vte::log_exception();
 }
 
-static void
-vte_terminal_size_allocate(GtkWidget *widget,
-                           GtkAllocation *allocation) noexcept
-try
-{
-	VteTerminal *terminal = VTE_TERMINAL(widget);
-        WIDGET(terminal)->size_allocate(allocation);
-}
-catch (...)
-{
-        vte::log_exception();
-}
-
-static gboolean
-vte_terminal_draw(GtkWidget *widget,
-                  cairo_t *cr) noexcept
-try
-{
-        VteTerminal *terminal = VTE_TERMINAL (widget);
-        WIDGET(terminal)->draw(cr);
-        return FALSE;
-}
-catch (...)
-{
-        vte::log_exception();
-        return false;
-}
+#endif /* VTE_GTK == 3 */
 
 static void
 vte_terminal_realize(GtkWidget *widget) noexcept
@@ -567,22 +561,261 @@ vte_terminal_unmap(GtkWidget *widget) noexcept
 }
 
 static void
-vte_terminal_screen_changed (GtkWidget *widget,
-                             GdkScreen *previous_screen) noexcept
+vte_terminal_state_flags_changed(GtkWidget* widget,
+                                 GtkStateFlags old_flags) noexcept
 try
 {
-        VteTerminal *terminal = VTE_TERMINAL (widget);
+        GTK_WIDGET_CLASS(vte_terminal_parent_class)->state_flags_changed(widget, old_flags);
 
-        if (GTK_WIDGET_CLASS (vte_terminal_parent_class)->screen_changed) {
-                GTK_WIDGET_CLASS (vte_terminal_parent_class)->screen_changed (widget, previous_screen);
-        }
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->state_flags_changed(old_flags);
+}
+catch (...)
+{
+        vte::log_exception();
+}
 
+static void
+vte_terminal_direction_changed(GtkWidget* widget,
+                               GtkTextDirection old_direction) noexcept
+try
+{
+        auto const parent_class = GTK_WIDGET_CLASS(vte_terminal_parent_class);
+        if (parent_class->direction_changed)
+                parent_class->direction_changed(widget, old_direction);
+
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->direction_changed(old_direction);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+static GtkSizeRequestMode
+vte_terminal_get_request_mode(GtkWidget* widget) noexcept
+{
+        return GTK_SIZE_REQUEST_CONSTANT_SIZE;
+}
+
+static gboolean
+vte_terminal_query_tooltip(GtkWidget* widget,
+                           int x,
+                           int y,
+                           gboolean keyboard,
+                           GtkTooltip* tooltip) noexcept
+try
+{
+        auto const parent_class = GTK_WIDGET_CLASS(vte_terminal_parent_class);
+        if (parent_class->query_tooltip(widget, x, y, keyboard, tooltip))
+                return true;
+
+        auto terminal = VTE_TERMINAL(widget);
+        return WIDGET(terminal)->query_tooltip(x, y, keyboard, tooltip);
+}
+catch (...)
+{
+        vte::log_exception();
+        return false;
+}
+
+
+#if VTE_GTK == 3
+
+static void
+vte_terminal_size_allocate(GtkWidget* widget,
+                           GtkAllocation* allocation) noexcept
+try
+{
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->size_allocate(allocation);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+static gboolean
+vte_terminal_draw(GtkWidget* widget,
+                  cairo_t* cr) noexcept
+try
+{
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->draw(cr);
+        return FALSE;
+}
+catch (...)
+{
+        vte::log_exception();
+        return false;
+}
+
+static void
+vte_terminal_screen_changed(GtkWidget* widget,
+                            GdkScreen* previous_screen) noexcept
+try
+{
+        auto const parent_class = GTK_WIDGET_CLASS(vte_terminal_parent_class);
+        if (parent_class->screen_changed)
+                parent_class->screen_changed(widget, previous_screen);
+
+	auto terminal = VTE_TERMINAL(widget);
         WIDGET(terminal)->screen_changed(previous_screen);
 }
 catch (...)
 {
         vte::log_exception();
 }
+
+#endif /* VTE_GTK == 3 */
+
+#if VTE_GTK == 4
+
+static void
+vte_terminal_size_allocate(GtkWidget *widget,
+                           int width,
+                           int height,
+                           int baseline) noexcept
+try
+{
+        GTK_WIDGET_CLASS(vte_terminal_parent_class)->size_allocate(widget, width, height, baseline);
+
+	auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->size_allocate(width, height, baseline);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+static void
+vte_terminal_root(GtkWidget *widget) noexcept
+try
+{
+        GTK_WIDGET_CLASS(vte_terminal_parent_class)->root(widget);
+
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->root();
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+static void
+vte_terminal_unroot(GtkWidget *widget) noexcept
+{
+        _vte_debug_print(VTE_DEBUG_LIFECYCLE, "vte_terminal_unroot()\n");
+
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->unroot();
+
+        GTK_WIDGET_CLASS(vte_terminal_parent_class)->unroot(widget);
+}
+
+static void
+vte_terminal_measure(GtkWidget* widget,
+                     GtkOrientation orientation,
+                     int for_size,
+                     int* minimum,
+                     int* natural,
+                     int* minimum_baseline,
+                     int* natural_baseline) noexcept
+try
+{
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->measure(orientation, for_size,
+                                  minimum, natural,
+                                  minimum_baseline, natural_baseline);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+static void
+vte_terminal_compute_expand(GtkWidget* widget,
+                            gboolean* hexpand,
+                            gboolean* vexpand) noexcept
+try
+{
+        auto terminal = VTE_TERMINAL(widget);
+        auto [h, v] = WIDGET(terminal)->compute_expand();
+        *hexpand = h;
+        *vexpand = v;
+}
+catch (...)
+{
+        vte::log_exception();
+        *hexpand = *vexpand = false;
+}
+
+static void
+vte_terminal_css_changed(GtkWidget* widget,
+                         GtkCssStyleChange* change) noexcept
+try
+{
+        GTK_WIDGET_CLASS(vte_terminal_parent_class)->css_changed(widget, change);
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->css_changed(change);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+static void
+vte_terminal_system_setting_changed(GtkWidget* widget,
+                                    GtkSystemSetting setting) noexcept
+try
+{
+        GTK_WIDGET_CLASS(vte_terminal_parent_class)->system_setting_changed(widget, setting);
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->system_setting_changed(setting);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+static void
+vte_terminal_snapshot(GtkWidget* widget,
+                      GtkSnapshot* snapshot_object) noexcept
+try
+{
+        GTK_WIDGET_CLASS(vte_terminal_parent_class)->snapshot(widget, snapshot_object);
+        auto terminal = VTE_TERMINAL(widget);
+        WIDGET(terminal)->snapshot(snapshot_object);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+static gboolean
+vte_terminal_contains(GtkWidget* widget,
+                      double x,
+                      double y) noexcept
+try
+{
+        auto terminal = VTE_TERMINAL(widget);
+        if (WIDGET(terminal)->contains(x, y))
+                return true;
+
+        auto const parent_class = GTK_WIDGET_CLASS(vte_terminal_parent_class);
+        if (parent_class->contains &&
+            parent_class->contains(widget, x, y))
+                return true;
+
+        return false;
+}
+catch (...)
+{
+        vte::log_exception();
+        return false;
+}
+
+#endif /* VTE_GTK == 4 */
 
 static void
 vte_terminal_constructed (GObject *object) noexcept
@@ -613,7 +846,9 @@ try
                                         VTE_TERMINAL_GET_CLASS (terminal)->priv->style_provider,
                                         GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 
+#if VTE_GTK == 3
         gtk_widget_set_has_window(&terminal->widget, FALSE);
+#endif
 
 	place = vte_terminal_get_instance_private(terminal);
         new (place) VteTerminalPrivate{terminal};
@@ -767,6 +1002,9 @@ try
                 case PROP_SCROLL_ON_OUTPUT:
                         g_value_set_boolean (value, vte_terminal_get_scroll_on_output(terminal));
                         break;
+                case PROP_SCROLL_UNIT_IS_PIXELS:
+                        g_value_set_boolean (value, vte_terminal_get_scroll_unit_is_pixels(terminal));
+                        break;
                 case PROP_TEXT_BLINK_MODE:
                         g_value_set_enum (value, vte_terminal_get_text_blink_mode (terminal));
                         break;
@@ -777,7 +1015,7 @@ try
                         g_value_set_string (value, vte_terminal_get_word_char_exceptions (terminal));
                         break;
 
-		default:
+                default:
 			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
 			return;
                 }
@@ -885,6 +1123,9 @@ try
                 case PROP_SCROLL_ON_OUTPUT:
                         vte_terminal_set_scroll_on_output (terminal, g_value_get_boolean (value));
                         break;
+                case PROP_SCROLL_UNIT_IS_PIXELS:
+                        vte_terminal_set_scroll_unit_is_pixels(terminal, g_value_get_boolean(value));
+                        break;
                 case PROP_TEXT_BLINK_MODE:
                         vte_terminal_set_text_blink_mode (terminal, (VteTextBlinkMode)g_value_get_enum (value));
                         break;
@@ -914,10 +1155,6 @@ catch (...)
 static void
 vte_terminal_class_init(VteTerminalClass *klass)
 {
-	GObjectClass *gobject_class;
-	GtkWidgetClass *widget_class;
-	GtkBindingSet  *binding_set;
-
 #ifdef VTE_DEBUG
 	{
                 _vte_debug_init();
@@ -941,13 +1178,15 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	}
 #endif
 
+#if VTE_GTK == 3
 	_VTE_DEBUG_IF (VTE_DEBUG_UPDATES) gdk_window_set_debug_updates(TRUE);
+#endif
 
 	bindtextdomain(GETTEXT_PACKAGE, LOCALEDIR);
 	bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
 
-	gobject_class = G_OBJECT_CLASS(klass);
-	widget_class = GTK_WIDGET_CLASS(klass);
+	auto gobject_class = G_OBJECT_CLASS(klass);
+	auto widget_class = GTK_WIDGET_CLASS(klass);
 
 	/* Override some of the default handlers. */
         gobject_class->constructed = vte_terminal_constructed;
@@ -955,12 +1194,21 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	gobject_class->finalize = vte_terminal_finalize;
         gobject_class->get_property = vte_terminal_get_property;
         gobject_class->set_property = vte_terminal_set_property;
+
 	widget_class->realize = vte_terminal_realize;
 	widget_class->unrealize = vte_terminal_unrealize;
         widget_class->map = vte_terminal_map;
         widget_class->unmap = vte_terminal_unmap;
-	widget_class->scroll_event = vte_terminal_scroll;
+
+	widget_class->size_allocate = vte_terminal_size_allocate;
+        widget_class->state_flags_changed = vte_terminal_state_flags_changed;
+        widget_class->direction_changed = vte_terminal_direction_changed;
+        widget_class->get_request_mode = vte_terminal_get_request_mode;
+        widget_class->query_tooltip = vte_terminal_query_tooltip;
+
+#if VTE_GTK == 3
         widget_class->draw = vte_terminal_draw;
+	widget_class->scroll_event = vte_terminal_scroll;
 	widget_class->key_press_event = vte_terminal_key_press;
 	widget_class->key_release_event = vte_terminal_key_release;
 	widget_class->button_press_event = vte_terminal_button_press;
@@ -973,8 +1221,19 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	widget_class->style_updated = vte_terminal_style_updated;
 	widget_class->get_preferred_width = vte_terminal_get_preferred_width;
 	widget_class->get_preferred_height = vte_terminal_get_preferred_height;
-	widget_class->size_allocate = vte_terminal_size_allocate;
         widget_class->screen_changed = vte_terminal_screen_changed;
+#endif
+
+#if VTE_GTK == 4
+        widget_class->root = vte_terminal_root;
+        widget_class->unroot = vte_terminal_unroot;
+        widget_class->measure = vte_terminal_measure;
+        widget_class->compute_expand = vte_terminal_compute_expand;
+        widget_class->css_changed = vte_terminal_css_changed;
+        widget_class->system_setting_changed = vte_terminal_system_setting_changed;
+        widget_class->snapshot = vte_terminal_snapshot;
+        widget_class->contains = vte_terminal_contains;
+#endif
 
         gtk_widget_class_set_css_name(widget_class, VTE_TERMINAL_CSS_NAME);
 
@@ -1003,10 +1262,12 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	klass->increase_font_size = NULL;
 	klass->decrease_font_size = NULL;
 
+#if VTE_GTK == 3
 	klass->text_modified = NULL;
 	klass->text_inserted = NULL;
 	klass->text_deleted = NULL;
 	klass->text_scrolled = NULL;
+#endif /* VTE_GTK == 3 */
 
 	klass->copy_clipboard = vte_terminal_real_copy_clipboard;
 	klass->paste_clipboard = vte_terminal_real_paste_clipboard;
@@ -1068,7 +1329,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal::window-title-changed:
          * @vteterminal: the object which received the signal
          *
-         * Emitted when the terminal's %window_title field is modified.
+         * Emitted when the #VteTerminal:window-title property is modified.
          */
         signals[SIGNAL_WINDOW_TITLE_CHANGED] =
                 g_signal_new(I_("window-title-changed"),
@@ -1525,90 +1786,73 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                    G_OBJECT_CLASS_TYPE(klass),
                                    g_cclosure_marshal_VOID__VOIDv);
 
+#if VTE_GTK == 3
+        /* These signals are deprecated and never emitted,
+         * but need to be kept for ABI compatibility on gtk3.
+         */
+
         /**
          * VteTerminal::text-modified:
-         * @vteterminal: the object which received the signal
+         * @vteterminal:
          *
-         * An internal signal used for communication between the terminal and
-         * its accessibility peer. May not be emitted under certain
-         * circumstances.
+         * Deprecated: 0.66: This signal is never emitted.
          */
-        signals[SIGNAL_TEXT_MODIFIED] =
-                g_signal_new(I_("text-modified"),
-                             G_OBJECT_CLASS_TYPE(klass),
-                             G_SIGNAL_RUN_LAST,
-                             G_STRUCT_OFFSET(VteTerminalClass, text_modified),
-                             NULL,
-                             NULL,
-                             g_cclosure_marshal_VOID__VOID,
-                             G_TYPE_NONE, 0);
-        g_signal_set_va_marshaller(signals[SIGNAL_TEXT_MODIFIED],
-                                   G_OBJECT_CLASS_TYPE(klass),
-                                   g_cclosure_marshal_VOID__VOIDv);
+        g_signal_new(I_("text-modified"),
+                     G_OBJECT_CLASS_TYPE(klass),
+                     GSignalFlags(G_SIGNAL_RUN_LAST | G_SIGNAL_DEPRECATED),
+                     G_STRUCT_OFFSET(VteTerminalClass, text_modified),
+                     NULL,
+                     NULL,
+                     g_cclosure_marshal_VOID__VOID,
+                     G_TYPE_NONE, 0);
 
         /**
          * VteTerminal::text-inserted:
-         * @vteterminal: the object which received the signal
+         * @vteterminal:
          *
-         * An internal signal used for communication between the terminal and
-         * its accessibility peer. May not be emitted under certain
-         * circumstances.
+         * Deprecated: 0.66: This signal is never emitted.
          */
-        signals[SIGNAL_TEXT_INSERTED] =
-                g_signal_new(I_("text-inserted"),
-                             G_OBJECT_CLASS_TYPE(klass),
-                             G_SIGNAL_RUN_LAST,
-                             G_STRUCT_OFFSET(VteTerminalClass, text_inserted),
-                             NULL,
-                             NULL,
-                             g_cclosure_marshal_VOID__VOID,
-                             G_TYPE_NONE, 0);
-        g_signal_set_va_marshaller(signals[SIGNAL_TEXT_INSERTED],
-                                   G_OBJECT_CLASS_TYPE(klass),
-                                   g_cclosure_marshal_VOID__VOIDv);
+        g_signal_new(I_("text-inserted"),
+                     G_OBJECT_CLASS_TYPE(klass),
+                     GSignalFlags(G_SIGNAL_RUN_LAST | G_SIGNAL_DEPRECATED),
+                     G_STRUCT_OFFSET(VteTerminalClass, text_inserted),
+                     NULL,
+                     NULL,
+                     g_cclosure_marshal_VOID__VOID,
+                     G_TYPE_NONE, 0);
 
         /**
          * VteTerminal::text-deleted:
-         * @vteterminal: the object which received the signal
+         * @vteterminal:
          *
-         * An internal signal used for communication between the terminal and
-         * its accessibility peer. May not be emitted under certain
-         * circumstances.
+         * Deprecated: 0.66: This signal is never emitted.
          */
-        signals[SIGNAL_TEXT_DELETED] =
-                g_signal_new(I_("text-deleted"),
-                             G_OBJECT_CLASS_TYPE(klass),
-                             G_SIGNAL_RUN_LAST,
-                             G_STRUCT_OFFSET(VteTerminalClass, text_deleted),
-                             NULL,
-                             NULL,
-                             g_cclosure_marshal_VOID__VOID,
-                             G_TYPE_NONE, 0);
-        g_signal_set_va_marshaller(signals[SIGNAL_TEXT_DELETED],
-                                   G_OBJECT_CLASS_TYPE(klass),
-                                   g_cclosure_marshal_VOID__VOIDv);
+        g_signal_new(I_("text-deleted"),
+                     G_OBJECT_CLASS_TYPE(klass),
+                     GSignalFlags(G_SIGNAL_RUN_LAST | G_SIGNAL_DEPRECATED),
+                     G_STRUCT_OFFSET(VteTerminalClass, text_deleted),
+                     NULL,
+                     NULL,
+                     g_cclosure_marshal_VOID__VOID,
+                     G_TYPE_NONE, 0);
 
         /**
          * VteTerminal::text-scrolled:
-         * @vteterminal: the object which received the signal
-         * @delta: the number of lines scrolled
+         * @vteterminal:
+         * @delta:
          *
-         * An internal signal used for communication between the terminal and
-         * its accessibility peer. May not be emitted under certain
-         * circumstances.
+         * Deprecated: 0.66: This signal is never emitted.
          */
-        signals[SIGNAL_TEXT_SCROLLED] =
-                g_signal_new(I_("text-scrolled"),
-                             G_OBJECT_CLASS_TYPE(klass),
-                             G_SIGNAL_RUN_LAST,
-                             G_STRUCT_OFFSET(VteTerminalClass, text_scrolled),
-                             NULL,
-                             NULL,
-                             g_cclosure_marshal_VOID__INT,
-                             G_TYPE_NONE, 1, G_TYPE_INT);
-        g_signal_set_va_marshaller(signals[SIGNAL_TEXT_SCROLLED],
-                                   G_OBJECT_CLASS_TYPE(klass),
-                                   g_cclosure_marshal_VOID__INTv);
+        g_signal_new(I_("text-scrolled"),
+                     G_OBJECT_CLASS_TYPE(klass),
+                     GSignalFlags(G_SIGNAL_RUN_LAST | G_SIGNAL_DEPRECATED),
+                     G_STRUCT_OFFSET(VteTerminalClass, text_scrolled),
+                     NULL,
+                     NULL,
+                     g_cclosure_marshal_VOID__INT,
+                     G_TYPE_NONE, 1, G_TYPE_INT);
+
+#endif /* VTE_GTK == 3 */
 
         /**
          * VteTerminal::copy-clipboard:
@@ -1778,7 +2022,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * VteTerminal:cursor-blink-mode:
          *
          * Sets whether or not the cursor will blink. Using %VTE_CURSOR_BLINK_SYSTEM
-         * will use the #GtkSettings::gtk-cursor-blink setting.
+         * will use the #GtkSettings:gtk-cursor-blink setting.
          */
         pspecs[PROP_CURSOR_BLINK_MODE] =
                 g_param_spec_enum ("cursor-blink-mode", NULL, NULL,
@@ -1999,6 +2243,20 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                       GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
         /**
+         * VteTerminal:scroll-unit-is-pixels:
+         *
+         * Controls whether the terminal's GtkAdjustment values unit is lines
+         * or pixels. This can be enabled when the terminal is the child of a
+         * GtkScrolledWindow to fix some bugs with its kinetic scrolling.
+         *
+         * Since: 0.66
+         */
+        pspecs[PROP_SCROLL_UNIT_IS_PIXELS] =
+                g_param_spec_boolean ("scroll-unit-is-pixels", nullptr, nullptr,
+                                      false,
+                                      GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
          * VteTerminal:text-blink-mode:
          *
          * Controls whether or not the terminal will allow blinking text.
@@ -2071,23 +2329,33 @@ vte_terminal_class_init(VteTerminalClass *klass)
 
         g_object_class_install_properties(gobject_class, LAST_PROP, pspecs);
 
+#if VTE_GTK == 3
 	/* Disable GtkWidget's keybindings except for Shift-F10 and MenuKey
          * which pop up the context menu.
          */
-	binding_set = gtk_binding_set_by_class(vte_terminal_parent_class);
+	auto const binding_set = gtk_binding_set_by_class(vte_terminal_parent_class);
 	gtk_binding_entry_skip(binding_set, GDK_KEY_F1, GDK_CONTROL_MASK);
 	gtk_binding_entry_skip(binding_set, GDK_KEY_F1, GDK_SHIFT_MASK);
 	gtk_binding_entry_skip(binding_set, GDK_KEY_KP_F1, GDK_CONTROL_MASK);
 	gtk_binding_entry_skip(binding_set, GDK_KEY_KP_F1, GDK_SHIFT_MASK);
+#endif /* VTE_GTK == 3 */
 
         process_timer = g_timer_new();
 
         klass->priv = G_TYPE_CLASS_GET_PRIVATE (klass, VTE_TYPE_TERMINAL, VteTerminalClassPrivate);
 
         klass->priv->style_provider = GTK_STYLE_PROVIDER (gtk_css_provider_new ());
+#if VTE_GTK == 3
+        auto err = vte::glib::Error{};
+#elif VTE_GTK == 4
+        g_signal_connect(klass->priv->style_provider, "parsing-error",
+                         G_CALLBACK(style_provider_parsing_error_cb), nullptr);
+#endif
         gtk_css_provider_load_from_data (GTK_CSS_PROVIDER (klass->priv->style_provider),
                                          "VteTerminal, " VTE_TERMINAL_CSS_NAME " {\n"
+#if VTE_GTK == 3
                                          "padding: 1px 1px 1px 1px;\n"
+#endif
 #if GTK_CHECK_VERSION (3, 24, 22)
                                          "background-color: @text_view_bg;\n"
 #else
@@ -2095,11 +2363,20 @@ vte_terminal_class_init(VteTerminalClass *klass)
 #endif
                                          "color: @theme_text_color;\n"
                                          "}\n",
-                                         -1, NULL);
+                                         -1
+#if VTE_GTK == 3
+                                         , NULL
+#endif
+                                         );
+#if VTE_GTK == 3
+        err.assert_no_error();
+#endif
 
+#if VTE_GTK == 3
 #ifdef WITH_A11Y
         /* a11y */
         gtk_widget_class_set_accessible_type(widget_class, VTE_TYPE_TERMINAL_ACCESSIBLE);
+#endif
 #endif
 }
 
@@ -2249,7 +2526,7 @@ vte_get_user_shell (void) noexcept
 }
 
 /**
- * vte_set_test_flags: (skip):
+ * vte_set_test_flags: (skip)
  * @flags: flags
  *
  * Sets test flags. This function is only useful for implementing
@@ -2469,6 +2746,8 @@ catch (...)
         vte::log_exception();
 }
 
+#if VTE_GTK == 3
+
 /**
  * vte_terminal_match_add_gregex:
  * @terminal: a #VteTerminal
@@ -2479,7 +2758,7 @@ catch (...)
  *
  * Returns: -1
  *
- * Deprecated: 0.46: Use vte_terminal_match_add_regex() or vte_terminal_match_add_regex_full() instead.
+ * Deprecated: 0.46: Use vte_terminal_match_add_regex() instead.
  */
 int
 vte_terminal_match_add_gregex(VteTerminal *terminal,
@@ -2488,6 +2767,8 @@ vte_terminal_match_add_gregex(VteTerminal *terminal,
 {
         return -1;
 }
+
+#endif /* VTE_GTK == 3 */
 
 /**
  * vte_terminal_match_add_regex:
@@ -2499,7 +2780,8 @@ vte_terminal_match_add_gregex(VteTerminal *terminal,
  * user moves the mouse cursor over a section of displayed text which matches
  * this expression, the text will be highlighted.
  *
- * Note that @regex should have been created using the %PCRE2_MULTILINE flag.
+ * Note that @regex should have been created using the <literal>PCRE2_MULTILINE</literal>
+ * flag.
  *
  * Returns: an integer associated with this expression
  *
@@ -2564,6 +2846,8 @@ catch (...)
         vte::log_exception();
         return nullptr;
 }
+
+#if VTE_GTK == 3
 
 /**
  * vte_terminal_match_check_event:
@@ -2697,7 +2981,8 @@ catch (...)
  * %NULL is stored there.  Each non-%NULL element of @matches should be freed with
  * g_free().
  *
- * Note that the regexes in @regexes should have been created using the %PCRE2_MULTILINE flag.
+ * Note that the regexes in @regexes should have been created using the
+ * <literal>PCRE2_MULTILINE</literal> flag.
  *
  * Returns: %TRUE iff any of the regexes produced a match
  *
@@ -2760,6 +3045,8 @@ vte_terminal_event_check_gregex_simple(VteTerminal *terminal,
         return FALSE;
 }
 
+#endif /* VTE_GTK == 3 */
+
 /**
  * vte_terminal_match_set_cursor:
  * @terminal: a #VteTerminal
@@ -2788,6 +3075,8 @@ catch (...)
         vte::log_exception();
 }
 
+#if VTE_GTK == 3
+
 /**
  * vte_terminal_match_set_cursor_type:
  * @terminal: a #VteTerminal
@@ -2814,6 +3103,7 @@ catch (...)
 {
         vte::log_exception();
 }
+#endif /* VTE_GTK == 3 */
 
 /**
  * vte_terminal_match_set_cursor_name:
@@ -2933,7 +3223,8 @@ catch (...)
  *
  * Sets the regex to search for. Unsets the search regex when passed %NULL.
  *
- * Note that @regex should have been created using the %PCRE2_MULTILINE flag.
+ * Note that @regex should have been created using the
+ * <literal>PCRE2_MULTILINE</literal> flag.
  *
  * Since: 0.46
  */
@@ -2976,6 +3267,8 @@ catch (...)
         return nullptr;
 }
 
+#if VTE_GTK == 3
+
 /**
  * vte_terminal_search_set_gregex:
  * @terminal: a #VteTerminal
@@ -3008,6 +3301,8 @@ vte_terminal_search_get_gregex (VteTerminal *terminal) noexcept
 
         return nullptr;
 }
+
+#endif /* VTE_GTK == 3 */
 
 /**
  * vte_terminal_search_set_wrap_around:
@@ -3412,7 +3707,7 @@ spawn_async_cb(GObject *source,
  * @timeout: a timeout value in ms, -1 for the default timeout, or G_MAXINT to wait indefinitely
  * @cancellable: (allow-none): a #GCancellable, or %NULL
  * @callback: (nullable) (scope async): a #VteTerminalSpawnAsyncCallback, or %NULL
- * @user_data: (closure callback): user data for @callback, or %NULL
+ * @user_data: (nullable) (closure callback): user data for @callback, or %NULL
  *
  * A convenience function that wraps creating the #VtePty and spawning
  * the child process on it. See vte_pty_new_sync(), vte_pty_spawn_with_fds_async(),
@@ -3527,7 +3822,7 @@ catch (...)
  * @timeout: a timeout value in ms, -1 for the default timeout, or G_MAXINT to wait indefinitely
  * @cancellable: (allow-none): a #GCancellable, or %NULL
  * @callback: (nullable) (scope async): a #VteTerminalSpawnAsyncCallback, or %NULL
- * @user_data: (closure callback): user data for @callback, or %NULL
+ * @user_data: (nullable) (closure callback): user data for @callback, or %NULL
  *
  * A convenience function that wraps creating the #VtePty and spawning
  * the child process on it. Like vte_terminal_spawn_with_fds_async(),
@@ -3680,7 +3975,7 @@ warn_if_callback(VteSelectionFunc func) noexcept
  * @terminal: a #VteTerminal
  * @is_selected: (scope call) (allow-none): a #VteSelectionFunc callback
  * @user_data: (closure): user data to be passed to the callback
- * @attributes: (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes
+ * @attributes: (nullable) (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes
  *
  * Extracts a view of the visible part of the terminal.  If @is_selected is not
  * %NULL, characters will only be read if @is_selected returns %TRUE after being
@@ -3691,7 +3986,7 @@ warn_if_callback(VteSelectionFunc func) noexcept
  * This method is unaware of BiDi. The columns returned in @attributes are
  * logical columns.
  *
- * Returns: (transfer full): a newly allocated text string, or %NULL.
+ * Returns: (transfer full) (nullable): a newly allocated text string, or %NULL.
  */
 char *
 vte_terminal_get_text(VteTerminal *terminal,
@@ -3752,7 +4047,7 @@ vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
  * @end_col: last column to search for data
  * @is_selected: (scope call) (allow-none): a #VteSelectionFunc callback
  * @user_data: (closure): user data to be passed to the callback
- * @attributes: (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes
+ * @attributes: (nullable) (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes
  *
  * Extracts a view of the visible part of the terminal.  If @is_selected is not
  * %NULL, characters will only be read if @is_selected returns %TRUE after being
@@ -3765,7 +4060,7 @@ vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
  * This method is unaware of BiDi. The columns passed in @start_col and @end_row,
  * and returned in @attributes are logical columns.
  *
- * Returns: (transfer full): a newly allocated text string, or %NULL.
+ * Returns: (transfer full) (nullable): a newly allocated text string, or %NULL.
  */
 char *
 vte_terminal_get_text_range(VteTerminal *terminal,
@@ -5011,6 +5306,8 @@ catch (...)
         vte::log_exception();
 }
 
+#if VTE_GTK == 3
+
 /* Just some arbitrary minimum values */
 #define MIN_COLUMNS (16)
 #define MIN_ROWS    (2)
@@ -5100,6 +5397,8 @@ vte_terminal_set_geometry_hints_for_window(VteTerminal *terminal,
                                                        GDK_HINT_MIN_SIZE |
                                                        GDK_HINT_BASE_SIZE));
 }
+
+#endif /* VTE_GTK == 3 */
 
 /**
  * vte_terminal_get_has_selection:
@@ -5544,6 +5843,54 @@ catch (...)
 }
 
 /**
+ * vte_terminal_set_scroll_unit_is_pixels:
+ * @terminal: a #VteTerminal
+ * @enable: whether to use pixels as scroll unit
+ *
+ * Controls whether the terminal's scroll unit is lines or pixels.
+ *
+ * This function is rarely useful, except when the terminal is added to a
+ * #GtkScrolledWindow.
+ *
+ * Since: 0.66
+ */
+void
+vte_terminal_set_scroll_unit_is_pixels(VteTerminal *terminal,
+                                       gboolean enable) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (WIDGET(terminal)->set_scroll_unit_is_pixels(enable != false))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_SCROLL_UNIT_IS_PIXELS]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_scroll_unit_is_pixels:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: %TRUE if the scroll unit is pixels; or %FALSE if the unit is lines
+ *
+ * Since: 0.66
+ */
+gboolean
+vte_terminal_get_scroll_unit_is_pixels(VteTerminal *terminal) noexcept
+try
+{
+    g_return_val_if_fail(VTE_IS_TERMINAL(terminal), false);
+    return WIDGET(terminal)->scroll_unit_is_pixels();
+}
+catch (...)
+{
+        vte::log_exception();
+        return false;
+}
+
+/**
  * vte_terminal_get_window_title:
  * @terminal: a #VteTerminal
  *
@@ -5663,10 +6010,12 @@ catch (...)
         return vte::glib::set_error_from_exception(error);
 }
 
+#if VTE_GTK == 3
+
 /**
  * vte_terminal_set_clear_background:
  * @terminal: a #VteTerminal
- * @setting:
+ * @setting: whether to clear the background
  *
  * Sets whether to paint the background with the background colour.
  * The default is %TRUE.
@@ -5693,7 +6042,7 @@ catch (...)
 /**
  * vte_terminal_get_color_background_for_draw:
  * @terminal: a #VteTerminal
- * @color: (out): a location to store a #GdbRGBA color
+ * @color: (out): a location to store a #GdkRGBA color
  *
  * Returns the background colour, as used by @terminal when
  * drawing the background, which may be different from
@@ -5728,6 +6077,8 @@ catch (...)
         vte::log_exception();
         *color = {0., 0., 0., 1.};
 }
+
+#endif /* VTE_GTK == 3 */
 
 /**
  * vte_terminal_set_enable_sixel:
@@ -5785,6 +6136,8 @@ exception_append_to_string(std::exception const& e,
 
         try {
                 std::rethrow_if_nested(e);
+        } catch (std::bad_alloc const& en) {
+                g_error("Allocation failure: %s\n", what.c_str());
         } catch (std::exception const& en) {
                 exception_append_to_string(en, what, level + 1);
         } catch (...) {
@@ -5793,6 +6146,7 @@ exception_append_to_string(std::exception const& e,
 }
 
 #ifdef VTE_DEBUG
+
 void log_exception(char const* func,
                    char const* filename,
                    int const line) noexcept
@@ -5820,6 +6174,39 @@ catch (...)
                          "Caught exception while logging an exception in %s [%s:%d]\n",
                          func, filename, line);
 }
+
+#else
+
+static void
+log_exception(std::exception const& e)
+{
+        try {
+                std::rethrow_if_nested(e);
+        } catch (std::bad_alloc const& en) {
+                g_error("Allocation failure: %s\n", e.what());
+        } catch (std::exception const& en) {
+                log_exception(en);
+        } catch (...) {
+        }
+}
+
+void
+log_exception() noexcept
+try
+{
+        try {
+                throw; // rethrow current exception
+        } catch (std::bad_alloc const& e) {
+                g_error("Allocation failure: %s\n", e.what());
+        } catch (std::exception const& e) {
+                log_exception(e);
+        } catch (...) {
+        }
+}
+catch (...)
+{
+}
+
 #endif /* VTE_DEBUG */
 
 namespace glib {
