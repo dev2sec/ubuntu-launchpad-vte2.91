@@ -545,8 +545,7 @@ Terminal::set_mode_private(int mode,
                 }
 
                 /* Reset scrollbars and repaint everything. */
-                gtk_adjustment_set_value(m_vadjustment.get(),
-                                         m_screen->scroll_delta);
+                queue_adjustment_value_changed(m_screen->scroll_delta);
                 set_scrollback_lines(m_scrollback_lines);
                 queue_contents_changed();
                 invalidate_all();
@@ -3422,12 +3421,6 @@ Terminal::DECREQTPARM(vte::parser::Sequence const& seq)
          *   args[0]: 0
          *
          * References: VT100
-         *
-         * Alternatively:
-         *
-         * WYCDIR - set current character color and attributes
-         *
-         * References: WY370
          */
 
         switch (seq.collect1(0)) {
@@ -3452,6 +3445,25 @@ Terminal::DECREQTPARM(vte::parser::Sequence const& seq)
         default:
                 break;
         }
+}
+
+void
+Terminal::DECREQTPARM_OR_WYCDIR(vte::parser::Sequence const& seq)
+{
+        /*
+         * There's a conflict between DECREQTPERM and WYCDIR.
+         * A DECTPARM request (_not_ response!) only has at most one
+         * parameter, while WYCDIR takes three. Although both
+         * commands admit default values to all parameters, using
+         * the number of parameters to disambiguate should be good
+         * enough here.
+         */
+        if (seq.size_final() <= 1)
+                DECREQTPARM(seq);
+#ifdef PARSER_INCLUDE_NOP
+        else
+                WYCDIR(seq);
+#endif
 }
 
 void
@@ -6110,6 +6122,10 @@ Terminal::IRR(vte::parser::Sequence const& seq)
         /*
          * IRR - identify-revised-registration
          *
+         * Note that the IRR comes _before_ the GnDm/GnDMm/CnD, see e.g.
+         * IR#124 whose C1 designation sequence is ESC 2/6 4/0 ESC 2/2 4/2,
+         * i.e. IRR '@', C1D 'B'.
+         *
          * References: ECMA-35 § 14.5
          *
          * Probably not worth implementing.
@@ -6526,6 +6542,7 @@ Terminal::OSC(vte::parser::Sequence const& seq)
         case VTE_OSC_XTERM_SET_COLOR_TEK_FG:
         case VTE_OSC_XTERM_SET_COLOR_TEK_BG:
         case VTE_OSC_XTERM_SET_COLOR_TEK_CURSOR:
+        case VTE_OSC_XTERM_SET_CURSOR_NAME:
         case VTE_OSC_XTERM_LOGFILE:
         case VTE_OSC_XTERM_SET_FONT:
         case VTE_OSC_XTERM_SET_XSELECTION:
@@ -8337,6 +8354,29 @@ Terminal::WYCAA(vte::parser::Sequence const& seq)
 }
 
 void
+Terminal::WYCDIR(vte::parser::Sequence const& seq)
+{
+        /*
+         * WYCDIR - set current character color and attributes
+         * Sets the foreground and background colours used for SGR attributes.
+         *
+         * Arguments:
+         *   args[0]: foreground colour (0…64)
+         *   args[1]: background colour (0…64)
+         *   args[2]: SGR attribute (0…15)
+         *
+         * Defaults:
+         *   args[0]: default foreground colour
+         *   args[1]: default background colour
+         *   args[2]: default attribute (0)
+         *
+         * Probably not worth implementing.
+         *
+         * References: WY370
+         */
+}
+
+void
 Terminal::WYDHL_BH(vte::parser::Sequence const& seq)
 {
         /*
@@ -8921,12 +8961,17 @@ Terminal::XTERM_WM(vte::parser::Sequence const& seq)
                 /* FIMXE: this should really report the monitor's workarea,
                  * or even just a fixed value.
                  */
+#if VTE_GTK == 3
                 auto gdkscreen = gtk_widget_get_screen(m_widget);
                 int height = gdk_screen_get_height(gdkscreen);
                 int width = gdk_screen_get_width(gdkscreen);
                 _vte_debug_print(VTE_DEBUG_EMULATION,
                                  "Reporting screen size as %dx%d cells.\n",
                                  height / int(m_cell_height), width / int(m_cell_width));
+#elif VTE_GTK == 4
+                auto height = int(m_row_count * m_cell_height);
+                auto width = int(m_column_count * m_cell_width);
+#endif
 
                 reply(seq, VTE_REPLY_XTERM_WM,
                       {9, height / int(m_cell_height), width / int(m_cell_width)});

@@ -35,6 +35,8 @@ vte_terminal_set_scroll_on_output
 vte_terminal_get_scroll_on_output
 vte_terminal_set_scroll_on_keystroke
 vte_terminal_get_scroll_on_keystroke
+vte_terminal_set_scroll_unit_is_pixels
+vte_terminal_get_scroll_unit_is_pixels
 vte_terminal_set_cell_height_scale
 vte_terminal_get_cell_height_scale
 vte_terminal_set_cell_width_scale
@@ -71,12 +73,16 @@ vte_terminal_reset
 vte_terminal_get_text
 vte_terminal_get_text_range
 vte_terminal_get_cursor_position
+#if VTE_GTK == 3
 vte_terminal_hyperlink_check_event
+#endif
 vte_terminal_match_add_regex
 vte_terminal_match_remove
 vte_terminal_match_remove_all
 vte_terminal_match_check
+#if VTE_GTK == 3
 vte_terminal_match_check_event
+#endif
 vte_terminal_match_set_cursor_name
 vte_terminal_set_cjk_ambiguous_width
 vte_terminal_get_cjk_ambiguous_width
@@ -84,8 +90,8 @@ vte_terminal_set_word_char_exceptions
 vte_terminal_get_word_char_exceptions
 vte_terminal_set_input_enabled
 vte_terminal_get_input_enabled
-vte_terminal_get_sixel_enabled
-vte_terminal_set_sixel_enabled
+vte_terminal_get_enable_sixel
+vte_terminal_set_enable_sixel
 vte_terminal_write_contents_sync
 vte_terminal_search_find_next
 vte_terminal_search_find_previous
@@ -93,8 +99,10 @@ vte_terminal_search_get_regex
 vte_terminal_search_get_wrap_around
 vte_terminal_search_set_regex
 vte_terminal_search_set_wrap_around
+#if VTE_GTK == 3
 vte_terminal_event_check_regex_array
 vte_terminal_event_check_regex_simple
+#endif /* VTE_GTK */
 
 <SUBSECTION>
 VteFeatureFlags
@@ -113,11 +121,15 @@ vte_terminal_set_pty
 vte_terminal_pty_new_sync
 vte_terminal_watch_child
 
+#if VTE_GTK == 3
 <SUBSECTION>
 vte_terminal_set_clear_background
 vte_terminal_get_color_background_for_draw
+#endif /* VTE_GTK == 3 */
 
 <SUBSECTION Standard>
+VTE_TYPE_ALIGN
+vte_align_get_type
 VTE_TYPE_CURSOR_BLINK_MODE
 vte_cursor_blink_mode_get_type
 VTE_TYPE_CURSOR_SHAPE
@@ -150,14 +162,18 @@ vte_terminal_get_current_file_uri
 <SUBSECTION Deprecated>
 vte_terminal_copy_clipboard
 vte_terminal_match_set_cursor
+#if VTE_GTK == 3
 vte_terminal_match_set_cursor_type
 vte_terminal_match_add_gregex
 vte_terminal_search_get_gregex
 vte_terminal_search_set_gregex
 vte_terminal_event_check_gregex_simple
+#endif /* VTE_GTK == 3 */
 vte_terminal_spawn_sync
+#if VTE_GTK == 3
 vte_terminal_get_geometry_hints
 vte_terminal_set_geometry_hints_for_window
+#endif /* VTE_GTK == 3 */
 vte_terminal_get_icon_title
 vte_terminal_set_encoding
 vte_terminal_get_encoding
@@ -169,6 +185,9 @@ vte_terminal_feed_child_binary
 <SUBSECTION Private>
 VteCharAttributes
 VteTerminalClassPrivate
+vte_set_test_flags
+VTE_TEST_FLAGS_ALL
+VTE_TEST_FLAGS_NONE
 </SECTION>
 
 <SECTION>
@@ -181,12 +200,16 @@ vte_regex_new_for_match
 vte_regex_new_for_search
 vte_regex_jit
 vte_regex_substitute
+VteRegexError
 
 <SUBSECTION Standard>
 VTE_TYPE_REGEX
 vte_regex_get_type
+VTE_TYPE_REGEX_ERROR
+vte_regex_error_get_type
 VTE_REGEX_ERROR
 vte_regex_error_quark
+VTE_REGEX_FLAGS_DEFAULT
 </SECTION>
 
 <SECTION>
@@ -201,7 +224,6 @@ vte_pty_child_setup
 vte_pty_get_fd
 vte_pty_set_size
 vte_pty_get_size
-vte_pty_set_term
 vte_pty_set_utf8
 
 <SUBSECTION>

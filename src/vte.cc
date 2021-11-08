@@ -1,6 +1,6 @@
 /*
  * Copyright (C) 2001-2004,2009,2010 Red Hat, Inc.
- * Copyright © 2008, 2009, 2010 Christian Persch
+ * Copyright © 2008, 2009, 2010, 2020 Christian Persch
  *
  * This library is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published
@@ -49,6 +49,7 @@
 #include "ringview.hh"
 #include "caps.hh"
 #include "widget.hh"
+#include "cairo-glue.hh"
 
 #ifdef HAVE_WCHAR_H
 #include <wchar.h>
@@ -72,8 +73,12 @@
 #include "gobject-glue.hh"
 
 #ifdef WITH_A11Y
+#if VTE_GTK == 3
 #include "vteaccess.h"
-#endif
+#else
+#undef WITH_A11Y
+#endif /* VTE_GTK == 3 */
+#endif /* WITH_A11Y */
 
 #include <new> /* placement new */
 
@@ -95,6 +100,12 @@ static inline double round(double x) {
 
 #define VTE_DRAW_OPAQUE (1.0)
 
+#if VTE_GTK == 3
+#define VTE_STYLE_CLASS_READ_ONLY GTK_STYLE_CLASS_READ_ONLY
+#elif VTE_GTK == 4
+#define VTE_STYLE_CLASS_READ_ONLY "read-only"
+#endif
+
 namespace vte {
 namespace terminal {
 
@@ -106,7 +117,10 @@ static void remove_update_timeout(vte::terminal::Terminal* that);
 
 static gboolean process_timeout (gpointer data) noexcept;
 static gboolean update_timeout (gpointer data) noexcept;
-static cairo_region_t *vte_cairo_get_clip_region (cairo_t *cr);
+
+#if VTE_GTK == 3
+static vte::Freeable<cairo_region_t> vte_cairo_get_clip_region(cairo_t* cr);
+#endif
 
 /* these static variables are guarded by the GDK mutex */
 static guint process_timeout_tag = 0;
@@ -254,6 +268,10 @@ vte_g_array_fill(GArray *array, gconstpointer item, guint final_size)
 void
 Terminal::unset_widget() noexcept
 {
+#ifdef WITH_A11Y
+        set_accessible(nullptr);
+#endif
+
         m_real_widget = nullptr;
         m_terminal = nullptr;
         m_widget = nullptr;
@@ -438,7 +456,11 @@ Terminal::invalidate_rows(vte::grid::row_t row_start,
                 rect.x += allocation.x + m_padding.left;
                 rect.y += allocation.y + m_padding.top;
                 cairo_region_t *region = cairo_region_create_rectangle(&rect);
+#if VTE_GTK == 3
 		gtk_widget_queue_draw_region(m_widget, region);
+#elif VTE_GTK == 4
+                gtk_widget_queue_draw(m_widget); // FIXMEgtk4
+#endif
                 cairo_region_destroy(region);
 	}
 
@@ -976,18 +998,6 @@ Terminal::child_exited_eos_wait_callback()
         return false; // don't run again
 }
 
-/* Emit a "char-size-changed" signal. */
-void
-Terminal::emit_char_size_changed(int width,
-                                           int height)
-{
-	_vte_debug_print(VTE_DEBUG_SIGNALS,
-			"Emitting `char-size-changed'.\n");
-        /* FIXME on next API break, change the signature */
-	g_signal_emit(m_terminal, signals[SIGNAL_CHAR_SIZE_CHANGED], 0,
-			      (guint)width, (guint)height);
-}
-
 /* Emit an "increase-font-size" signal. */
 void
 Terminal::emit_increase_font_size()
@@ -1004,63 +1014,6 @@ Terminal::emit_decrease_font_size()
 	_vte_debug_print(VTE_DEBUG_SIGNALS,
 			"Emitting `decrease-font-size'.\n");
 	g_signal_emit(m_terminal, signals[SIGNAL_DECREASE_FONT_SIZE], 0);
-}
-
-/* Emit a "text-inserted" signal. */
-void
-Terminal::emit_text_inserted()
-{
-#ifdef WITH_A11Y
-	if (!m_accessible_emit) {
-		return;
-	}
-	_vte_debug_print(VTE_DEBUG_SIGNALS,
-			"Emitting `text-inserted'.\n");
-	g_signal_emit(m_terminal, signals[SIGNAL_TEXT_INSERTED], 0);
-#endif
-}
-
-/* Emit a "text-deleted" signal. */
-void
-Terminal::emit_text_deleted()
-{
-#ifdef WITH_A11Y
-	if (!m_accessible_emit) {
-		return;
-	}
-	_vte_debug_print(VTE_DEBUG_SIGNALS,
-			"Emitting `text-deleted'.\n");
-	g_signal_emit(m_terminal, signals[SIGNAL_TEXT_DELETED], 0);
-#endif
-}
-
-/* Emit a "text-modified" signal. */
-void
-Terminal::emit_text_modified()
-{
-#ifdef WITH_A11Y
-	if (!m_accessible_emit) {
-		return;
-	}
-	_vte_debug_print(VTE_DEBUG_SIGNALS,
-                         "Emitting `text-modified'.\n");
-	g_signal_emit(m_terminal, signals[SIGNAL_TEXT_MODIFIED], 0);
-#endif
-}
-
-/* Emit a "text-scrolled" signal. */
-void
-Terminal::emit_text_scrolled(long delta)
-{
-#ifdef WITH_A11Y
-	if (!m_accessible_emit) {
-		return;
-	}
-	_vte_debug_print(VTE_DEBUG_SIGNALS,
-			"Emitting `text-scrolled'(%ld).\n", delta);
-        // FIXMEchpe fix signal signature?
-	g_signal_emit(m_terminal, signals[SIGNAL_TEXT_SCROLLED], 0, (int)delta);
-#endif
 }
 
 void
@@ -1528,6 +1481,9 @@ Terminal::regex_match_check(vte::grid::column_t column,
                             vte::grid::row_t row,
                             int* tag)
 {
+        /* Need to ensure the ringview is updated. */
+        ringview_update();
+
 	long delta = m_screen->scroll_delta;
 	_vte_debug_print(VTE_DEBUG_EVENTS | VTE_DEBUG_REGEX,
 			"Checking for match at (%ld,%ld).\n",
@@ -1568,7 +1524,11 @@ Terminal::regex_match_check(vte::grid::column_t column,
 vte::view::coords
 Terminal::view_coords_from_event(vte::platform::MouseEvent const& event) const
 {
+#if VTE_GTK == 3
         return vte::view::coords(event.x() - m_padding.left, event.y() - m_padding.top);
+#elif VTE_GTK == 4
+        return vte::view::coords(event.x(), event.y());
+#endif
 }
 
 bool
@@ -1816,10 +1776,50 @@ Terminal::rowcol_from_event(vte::platform::MouseEvent const& event,
         return true;
 }
 
-char *
+#if VTE_GTK == 4
+
+bool
+Terminal::rowcol_at(double x,
+                    double y,
+                    long* column,
+                    long* row)
+{
+        auto rowcol = grid_coords_from_view_coords(vte::view::coords(x, y));
+        if (!grid_coords_visible(rowcol))
+                return false;
+
+        *column = rowcol.column();
+        *row = rowcol.row();
+        return true;
+}
+
+char*
+Terminal::hyperlink_check_at(double x,
+                             double y)
+{
+        long col, row;
+        if (!rowcol_at(x, y, &col, &row))
+                return nullptr;
+
+        return hyperlink_check(col, row);
+}
+
+#endif /* VTE_GTK == 4 */
+
+char*
 Terminal::hyperlink_check(vte::platform::MouseEvent const& event)
 {
         long col, row;
+        if (!rowcol_from_event(event, &col, &row))
+                return nullptr;
+
+        return hyperlink_check(col, row);
+}
+
+char*
+Terminal::hyperlink_check(vte::grid::column_t col,
+                          vte::grid::row_t row)
+{
         const char *hyperlink;
         const char *separator;
 
@@ -1828,9 +1828,6 @@ Terminal::hyperlink_check(vte::platform::MouseEvent const& event)
 
         /* Need to ensure the ringview is updated. */
         ringview_update();
-
-        if (!rowcol_from_event(event, &col, &row))
-                return NULL;
 
         _vte_ring_get_hyperlink_at_position(m_screen->row_data, row, col, false, &hyperlink);
 
@@ -1848,14 +1845,11 @@ Terminal::hyperlink_check(vte::platform::MouseEvent const& event)
         return g_strdup(hyperlink);
 }
 
-char *
+char*
 Terminal::regex_match_check(vte::platform::MouseEvent const& event,
                             int *tag)
 {
         long col, row;
-
-        /* Need to ensure the ringview is updated. */
-        ringview_update();
 
         if (!rowcol_from_event(event, &col, &row))
                 return FALSE;
@@ -1872,9 +1866,23 @@ Terminal::regex_match_check_extra(vte::platform::MouseEvent const& event,
                                   uint32_t match_flags,
                                   char** matches)
 {
+        long col, row;
+        if (!rowcol_from_event(event, &col, &row))
+                return false;
+
+        return regex_match_check_extra(col, row, regexes, n_regexes, match_flags, matches);
+}
+
+bool
+Terminal::regex_match_check_extra(vte::grid::column_t col,
+                                  vte::grid::row_t row,
+                                  vte::base::Regex const** regexes,
+                                  size_t n_regexes,
+                                  uint32_t match_flags,
+                                  char** matches)
+{
 	gsize offset, sattr, eattr;
         bool any_matches = false;
-        long col, row;
         guint i;
 
         assert(regexes != nullptr || n_regexes == 0);
@@ -1882,9 +1890,6 @@ Terminal::regex_match_check_extra(vte::platform::MouseEvent const& event,
 
         /* Need to ensure the ringview is updated. */
         ringview_update();
-
-        if (!rowcol_from_event(event, &col, &row))
-                return false;
 
 	if (m_match_contents == nullptr) {
 		match_contents_refresh();
@@ -1924,92 +1929,19 @@ Terminal::regex_match_check_extra(vte::platform::MouseEvent const& event,
 void
 Terminal::emit_adjustment_changed()
 {
-	if (m_adjustment_changed_pending) {
-		bool changed = false;
-		gdouble current, v;
+        if (!widget())
+                return;
 
-                auto vadjustment = m_vadjustment.get();
+        if (m_adjustment_changed_pending) {
+                widget()->notify_scroll_bounds_changed(m_adjustment_value_changed_pending);
 
-                auto const freezer = vte::glib::FreezeObjectNotify{vadjustment};
+                m_adjustment_changed_pending = m_adjustment_value_changed_pending = false;
+        }
+        else if (m_adjustment_value_changed_pending) {
+                widget()->notify_scroll_value_changed();
 
-		v = _vte_ring_delta (m_screen->row_data);
-                current = gtk_adjustment_get_lower(vadjustment);
-		if (!_vte_double_equal(current, v)) {
-			_vte_debug_print(VTE_DEBUG_ADJ,
-					"Changing lower bound from %.0f to %f\n",
-					 current, v);
-                        gtk_adjustment_set_lower(vadjustment, v);
-			changed = true;
-		}
-
-		v = m_screen->insert_delta + m_row_count;
-                current = gtk_adjustment_get_upper(vadjustment);
-		if (!_vte_double_equal(current, v)) {
-			_vte_debug_print(VTE_DEBUG_ADJ,
-					"Changing upper bound from %.0f to %f\n",
-					 current, v);
-                        gtk_adjustment_set_upper(vadjustment, v);
-			changed = true;
-		}
-
-		/* The step increment should always be one. */
-                v = gtk_adjustment_get_step_increment(vadjustment);
-		if (!_vte_double_equal(v, 1)) {
-			_vte_debug_print(VTE_DEBUG_ADJ,
-					"Changing step increment from %.0lf to 1\n", v);
-                        gtk_adjustment_set_step_increment(vadjustment, 1);
-			changed = true;
-		}
-
-		/* Set the number of rows the user sees to the number of rows the
-		 * user sees. */
-                v = gtk_adjustment_get_page_size(vadjustment);
-		if (!_vte_double_equal(v, m_row_count)) {
-			_vte_debug_print(VTE_DEBUG_ADJ,
-					"Changing page size from %.0f to %ld\n",
-					 v, m_row_count);
-                        gtk_adjustment_set_page_size(vadjustment,
-						     m_row_count);
-			changed = true;
-		}
-
-		/* Clicking in the empty area should scroll one screen, so set the
-		 * page size to the number of visible rows. */
-                v = gtk_adjustment_get_page_increment(vadjustment);
-		if (!_vte_double_equal(v, m_row_count)) {
-			_vte_debug_print(VTE_DEBUG_ADJ,
-					"Changing page increment from "
-					"%.0f to %ld\n",
-					v, m_row_count);
-                        gtk_adjustment_set_page_increment(vadjustment,
-							  m_row_count);
-			changed = true;
-		}
-
-		if (changed)
-			_vte_debug_print(VTE_DEBUG_SIGNALS,
-					"Emitting adjustment_changed.\n");
-		m_adjustment_changed_pending = FALSE;
-	}
-	if (m_adjustment_value_changed_pending) {
-		double v, delta;
-		_vte_debug_print(VTE_DEBUG_SIGNALS,
-				"Emitting adjustment_value_changed.\n");
-		m_adjustment_value_changed_pending = FALSE;
-
-                auto vadjustment = m_vadjustment.get();
-                v = gtk_adjustment_get_value(vadjustment);
-		if (!_vte_double_equal(v, m_screen->scroll_delta)) {
-			/* this little dance is so that the scroll_delta is
-			 * updated immediately, but we still handled scrolling
-			 * via the adjustment - e.g. user interaction with the
-			 * scrollbar
-			 */
-			delta = m_screen->scroll_delta;
-			m_screen->scroll_delta = v;
-                        gtk_adjustment_set_value(vadjustment, delta);
-		}
-	}
+                m_adjustment_value_changed_pending = false;
+        }
 }
 
 /* Queue an adjustment-changed signal to be delivered when convenient. */
@@ -2024,34 +1956,47 @@ Terminal::queue_adjustment_changed()
 void
 Terminal::queue_adjustment_value_changed(double v)
 {
-	if (!_vte_double_equal(v, m_screen->scroll_delta)) {
-                _vte_debug_print(VTE_DEBUG_ADJ,
-                                 "Adjustment value changed to %f\n",
-                                 v);
-		m_screen->scroll_delta = v;
-		m_adjustment_value_changed_pending = true;
-		add_update_timeout(this);
-	}
+        /* FIXME: do this check in pixel space? */
+	if (_vte_double_equal(v, m_screen->scroll_delta))
+                return;
+
+        _vte_debug_print(VTE_DEBUG_ADJ,
+                         "Scroll value changed to %f\n", v);
+
+	/* Save the difference. */
+	auto const dy = v - m_screen->scroll_delta;
+
+        m_screen->scroll_delta = v;
+        m_adjustment_value_changed_pending = true;
+        add_update_timeout(this);
+
+        if (!widget_realized()) [[unlikely]]
+                return;
+
+        _vte_debug_print(VTE_DEBUG_ADJ,
+                         "Scrolling by %f\n", dy);
+
+        invalidate_all();
+        match_contents_clear();
+        emit_text_scrolled(dy);
+        queue_contents_changed();
 }
 
 void
 Terminal::queue_adjustment_value_changed_clamped(double v)
 {
-        auto vadjustment = m_vadjustment.get();
-        auto const lower = gtk_adjustment_get_lower(vadjustment);
-        auto const upper = gtk_adjustment_get_upper(vadjustment);
+        auto const lower = _vte_ring_delta (m_screen->row_data);
+        auto const upper_minus_row_count = m_screen->insert_delta;
 
-	v = CLAMP(v, lower, MAX (lower, upper - m_row_count));
-
+        v = std::clamp(v,
+                       double(lower),
+                       double(std::max(lower, upper_minus_row_count)));
 	queue_adjustment_value_changed(v);
 }
 
 void
 Terminal::adjust_adjustments()
 {
-	g_assert(m_screen != nullptr);
-	g_assert(m_screen->row_data != nullptr);
-
 	queue_adjustment_changed();
 
 	/* The lower value should be the first row in the buffer. */
@@ -2073,9 +2018,6 @@ Terminal::adjust_adjustments()
 void
 Terminal::adjust_adjustments_full()
 {
-	g_assert(m_screen != NULL);
-	g_assert(m_screen->row_data != NULL);
-
 	adjust_adjustments();
 	queue_adjustment_changed();
 }
@@ -4422,7 +4364,7 @@ Terminal::im_update_cursor()
 
         cairo_rectangle_int_t rect;
         rect.x = m_screen->cursor.col * m_cell_width + m_padding.left +
-                 get_preedit_width(false) * m_cell_width;
+                 get_preedit_width(true) * m_cell_width;
         rect.width = m_cell_width; // FIXMEchpe: if columns > 1 ?
         rect.y = row_to_pixel(m_screen->cursor.row) + m_padding.top;
         rect.height = m_cell_height;
@@ -4434,16 +4376,15 @@ Terminal::set_border_padding(GtkBorder const* padding)
 {
         if (memcmp(padding, &m_padding, sizeof(*padding)) != 0) {
                 _vte_debug_print(VTE_DEBUG_MISC | VTE_DEBUG_WIDGET_SIZE,
-                                 "Setting padding to (%d,%d,%d,%d)\n",
+                                 "Setting style padding to (%d,%d,%d,%d)\n",
                                  padding->left, padding->right,
                                  padding->top, padding->bottom);
 
-                m_padding = *padding;
-                update_view_extents();
+                m_style_padding = *padding;
                 gtk_widget_queue_resize(m_widget);
         } else {
                 _vte_debug_print(VTE_DEBUG_MISC | VTE_DEBUG_WIDGET_SIZE,
-                                 "Keeping padding the same at (%d,%d,%d,%d)\n",
+                                 "Keeping style padding the same at (%d,%d,%d,%d)\n",
                                  padding->left, padding->right,
                                  padding->top, padding->bottom);
 
@@ -4512,10 +4453,11 @@ Terminal::beep()
 bool
 Terminal::widget_key_press(vte::platform::KeyEvent const& event)
 {
+        auto handled = false;
 	char *normal = NULL;
 	gsize normal_length = 0;
 	struct termios tio;
-	gboolean scrolled = FALSE, steal = FALSE, modifier = FALSE, handled,
+	gboolean scrolled = FALSE, steal = FALSE, modifier = FALSE,
 		 suppress_alt_esc = FALSE, add_modifiers = FALSE;
 	guint keyval = 0;
 	gunichar keychar = 0;
@@ -4542,12 +4484,6 @@ Terminal::widget_key_press(vte::platform::KeyEvent const& event)
 		if (!modifier) {
                         set_pointer_autohidden(true);
 		}
-
-		_vte_debug_print(VTE_DEBUG_EVENTS,
-				"Keypress, modifiers=0x%x, "
-				"keyval=0x%x\n",
-                                 m_modifiers,
-                                 keyval);
 
 		/* We steal many keypad keys here. */
 		if (!m_im_preedit_active) {
@@ -4638,6 +4574,7 @@ Terminal::widget_key_press(vte::platform::KeyEvent const& event)
 
 	/* Let the input method at this one first. */
 	if (!steal && m_input_enabled) {
+                // FIXMEchpe FIXMEgtk4: update IM position? im_set_cursor_location()
                 if (m_real_widget->im_filter_keypress(event)) {
 			_vte_debug_print(VTE_DEBUG_EVENTS,
 					"Keypress taken by IM.\n");
@@ -4969,6 +4906,16 @@ Terminal::widget_key_press(vte::platform::KeyEvent const& event)
 		}
 		return true;
 	}
+
+#if VTE_GTK == 4
+        if (!handled &&
+            event.matches(GDK_KEY_Menu, 0)) {
+                _vte_debug_print(VTE_DEBUG_EVENTS, "Showing context menu\n");
+                // FIXMEgtk4 do context menu
+                handled = true;
+        }
+#endif
+
 	return false;
 }
 
@@ -4983,6 +4930,17 @@ Terminal::widget_key_release(vte::platform::KeyEvent const& event)
 
         return false;
 }
+
+#if VTE_GTK == 4
+
+bool
+Terminal::widget_key_modifiers(unsigned modifiers)
+{
+        m_modifiers = modifiers;
+        return true;
+}
+
+#endif /* VTE_GTK == 4 */
 
 static const guint8 word_char_by_category[] = {
         [G_UNICODE_CONTROL]             = 2,
@@ -5889,6 +5847,8 @@ Terminal::invalidate_match_span()
 void
 Terminal::match_hilite_update()
 {
+	_vte_debug_print(VTE_DEBUG_EVENTS, "Match hilite update\n");
+
         /* Need to ensure the ringview is updated. */
         ringview_update();
 
@@ -5901,10 +5861,6 @@ Terminal::match_hilite_update()
         /* BiDi: convert to logical column. */
         vte::base::BidiRow const* bidirow = m_ringview.get_bidirow(confine_grid_row(row));
         col = bidirow->vis2log(col);
-
-	_vte_debug_print(VTE_DEBUG_EVENTS,
-                         "Match hilite update (%ld, %ld) -> %ld, %ld\n",
-                         pos.x, pos.y, col, row);
 
         /* Whether there's any chance we'd highlight something */
         bool do_check_hilite = view_coords_visible(pos) &&
@@ -6634,21 +6590,19 @@ Terminal::mouse_autoscroll_timer_callback()
 
 	/* Provide an immediate effect for mouse wigglers. */
 	if (m_mouse_last_position.y < 0) {
-		if (m_vadjustment) {
-			/* Try to scroll up by one line. */
-			adj = m_screen->scroll_delta - 1;
-			queue_adjustment_value_changed_clamped(adj);
-			extend = true;
-		}
+                /* Try to scroll up by one line. */
+                adj = m_screen->scroll_delta - 1;
+                queue_adjustment_value_changed_clamped(adj);
+                extend = true;
+
 		_vte_debug_print(VTE_DEBUG_EVENTS, "Autoscrolling down.\n");
 	}
 	if (m_mouse_last_position.y >= m_view_usable_extents.height()) {
-		if (m_vadjustment) {
-			/* Try to scroll up by one line. */
-			adj = m_screen->scroll_delta + 1;
-			queue_adjustment_value_changed_clamped(adj);
-			extend = true;
-		}
+                /* Try to scroll up by one line. */
+                adj = m_screen->scroll_delta + 1;
+                queue_adjustment_value_changed_clamped(adj);
+                extend = true;
+
 		_vte_debug_print(VTE_DEBUG_EVENTS, "Autoscrolling up.\n");
 	}
 	if (extend) {
@@ -6697,8 +6651,7 @@ Terminal::widget_mouse_motion(vte::platform::MouseEvent const& event)
         auto rowcol = grid_coords_from_view_coords(pos);
 
 	_vte_debug_print(VTE_DEBUG_EVENTS,
-                         "Motion notify %s %s\n",
-                         pos.to_string(), rowcol.to_string());
+                         "Motion grid %s\n", rowcol.to_string());
 
         m_modifiers = event.modifiers();
 
@@ -6753,17 +6706,22 @@ Terminal::widget_mouse_press(vte::platform::MouseEvent const& event)
         /* Need to ensure the ringview is updated. */
         ringview_update();
 
+        /* Reset IM (like GtkTextView does) here */
+        if (event.press_count() == 1)
+                widget()->im_reset();
+
         auto pos = view_coords_from_event(event);
         auto rowcol = grid_coords_from_view_coords(pos);
+
+        _vte_debug_print(VTE_DEBUG_EVENTS,
+                         "Click gesture pressed button=%d at grid %s\n",
+                         event.button_value(),
+                         rowcol.to_string());
 
         m_modifiers = event.modifiers();
 
         switch (event.press_count()) {
         case 1: /* single click */
-		_vte_debug_print(VTE_DEBUG_EVENTS,
-                                 "Button %d single-click at %s\n",
-                                 event.button_value(),
-                                 rowcol.to_string());
 		/* Handle this event ourselves. */
                 switch (event.button()) {
                 case vte::platform::MouseEvent::Button::eLEFT:
@@ -6772,6 +6730,8 @@ Terminal::widget_mouse_press(vte::platform::MouseEvent const& event)
 			/* Grab focus. */
 			if (!m_has_focus)
                                 widget()->grab_focus();
+
+                        // FIXMEchpe FIXMEgtk do im_reset() here
 
 			/* If we're in event mode, and the user held down the
 			 * shift key, we start selecting. */
@@ -6833,10 +6793,6 @@ Terminal::widget_mouse_press(vte::platform::MouseEvent const& event)
 		}
 		break;
         case 2: /* double click */
-		_vte_debug_print(VTE_DEBUG_EVENTS,
-                                 "Button %d double-click at %s\n",
-                                 event.button_value(),
-                                 rowcol.to_string());
                 switch (event.button()) {
                 case vte::platform::MouseEvent::Button::eLEFT:
                         if (m_will_select_after_threshold) {
@@ -6857,10 +6813,6 @@ Terminal::widget_mouse_press(vte::platform::MouseEvent const& event)
 		}
 		break;
         case 3: /* triple click */
-		_vte_debug_print(VTE_DEBUG_EVENTS,
-                                 "Button %d triple-click at %s\n",
-                                 event.button_value(),
-                                 rowcol.to_string());
                 switch (event.button()) {
                 case vte::platform::MouseEvent::Button::eLEFT:
                         if ((m_mouse_handled_buttons & 1) != 0) {
@@ -6877,6 +6829,16 @@ Terminal::widget_mouse_press(vte::platform::MouseEvent const& event)
 	default:
 		break;
 	}
+
+#if VTE_GTK == 4
+        if (!handled &&
+            ((event.button() == vte::platform::MouseEvent::Button::eRIGHT) ||
+             !(event.modifiers() & (GDK_BUTTON1_MASK | GDK_BUTTON2_MASK)))) {
+                _vte_debug_print(VTE_DEBUG_EVENTS, "Showing context menu\n");
+                // FIXMEgtk4 context menu
+                handled = true;
+        }
+#endif /* VTE_GTK == 4 */
 
 	/* Save the pointer state for later use. */
         if (event.button_value() >= 1 && event.button_value() <= 3)
@@ -6902,15 +6864,16 @@ Terminal::widget_mouse_release(vte::platform::MouseEvent const& event)
         auto pos = view_coords_from_event(event);
         auto rowcol = grid_coords_from_view_coords(pos);
 
+        _vte_debug_print(VTE_DEBUG_EVENTS,
+                         "Click gesture released button=%d at grid %s\n",
+                         event.button_value(), rowcol.to_string());
+
 	stop_autoscroll();
 
         m_modifiers = event.modifiers();
 
         switch (event.type()) {
         case vte::platform::EventBase::Type::eMOUSE_RELEASE:
-		_vte_debug_print(VTE_DEBUG_EVENTS,
-                                 "Button %d released at %s\n",
-                                 event.button_value(), rowcol.to_string());
                 switch (event.button()) {
                 case vte::platform::MouseEvent::Button::eLEFT:
                         if ((m_mouse_handled_buttons & 1) != 0)
@@ -6949,8 +6912,6 @@ Terminal::widget_mouse_release(vte::platform::MouseEvent const& event)
 void
 Terminal::widget_focus_in()
 {
-	_vte_debug_print(VTE_DEBUG_EVENTS, "Focus in.\n");
-
         m_has_focus = true;
         widget()->grab_focus();
 
@@ -6978,8 +6939,6 @@ Terminal::widget_focus_in()
 void
 Terminal::widget_focus_out()
 {
-	_vte_debug_print(VTE_DEBUG_EVENTS, "Focus out.\n");
-
 	/* We only have an IM context when we're realized, and there's not much
 	 * point to painting ourselves if we don't have a window. */
 	if (widget_realized()) {
@@ -7012,8 +6971,9 @@ Terminal::widget_mouse_enter(vte::platform::MouseEvent const& event)
         auto pos = view_coords_from_event(event);
 
         // FIXMEchpe read event modifiers here
+        // FIXMEgtk4 or maybe not since there is no event to read them from on gtk4
 
-	_vte_debug_print(VTE_DEBUG_EVENTS, "Enter at %s\n", pos.to_string());
+	_vte_debug_print(VTE_DEBUG_EVENTS, "Motion enter at grid %s\n", pos.to_string());
 
         m_mouse_cursor_over_widget = TRUE;
         m_mouse_last_position = pos;
@@ -7027,14 +6987,23 @@ Terminal::widget_mouse_enter(vte::platform::MouseEvent const& event)
 void
 Terminal::widget_mouse_leave(vte::platform::MouseEvent const& event)
 {
+#if VTE_GTK == 3
         auto pos = view_coords_from_event(event);
 
         // FIXMEchpe read event modifiers here
+        // FIXMEgtk4 or maybe not since there is no event to read them from on gtk4
 
-	_vte_debug_print(VTE_DEBUG_EVENTS, "Leave at %s\n", pos.to_string());
+	_vte_debug_print(VTE_DEBUG_EVENTS, "Motion leave at grid %s\n", pos.to_string());
 
         m_mouse_cursor_over_widget = FALSE;
         m_mouse_last_position = pos;
+#elif VTE_GTK == 4
+        // FIXMEgtk4 !!!
+        m_mouse_cursor_over_widget = false;
+        // keep m_mouse_last_position since the event here has no position
+#endif
+
+        // FIXMEchpe: also set m_mouse_scroll_delta to 0 here?
 
         hyperlink_hilite_update();
         match_hilite_update();
@@ -7122,7 +7091,11 @@ Terminal::apply_font_metrics(int cell_width_unscaled,
 	/* Queue a resize if anything's changed. */
 	if (resize) {
 		if (widget_realized()) {
+#if VTE_GTK == 3
 			gtk_widget_queue_resize_no_redraw(m_widget);
+#elif VTE_GTK == 4
+                        gtk_widget_queue_resize(m_widget); // FIXMEgtk4?
+#endif
 		}
 	}
 	/* Emit a signal that the font changed. */
@@ -7134,7 +7107,9 @@ Terminal::apply_font_metrics(int cell_width_unscaled,
                                         m_cell_height_unscaled,
                                         m_cell_width_unscaled);
                 }
-		emit_char_size_changed(m_cell_width, m_cell_height);
+
+                if (widget())
+                        widget()->notify_char_size_changed(m_cell_width, m_cell_height);
 	}
 	/* Repaint. */
 	invalidate_all();
@@ -7235,6 +7210,7 @@ Terminal::set_font_desc(vte::Freeable<PangoFontDescription> font_desc)
 bool
 Terminal::update_font_desc()
 {
+#if VTE_GTK == 3
         auto desc = vte::Freeable<PangoFontDescription>{};
 
         auto context = gtk_widget_get_style_context(m_widget);
@@ -7244,6 +7220,16 @@ Terminal::update_font_desc()
                               &vte::get_freeable(desc),
                               nullptr);
         gtk_style_context_restore(context);
+#elif VTE_GTK == 4
+        // FIXMEgtk4
+        // This is how gtktextview does it, but the APIs are private... thanks, gtk4!
+        // desc = vte::take_freeable
+        //          (gtk_css_style_get_pango_font(gtk_style_context_lookup_style(context));
+
+        auto context = gtk_widget_get_pango_context(m_widget);
+        auto context_desc = pango_context_get_font_description(context);
+        auto desc = vte::take_freeable(pango_font_description_copy(context_desc));
+#endif /* VTE_GTK */
 
 	pango_font_description_set_family_static(desc.get(), "monospace");
 
@@ -7562,75 +7548,47 @@ Terminal::set_size(long columns,
                                                    _vte_ring_next (m_screen->row_data) - 1));
 
 		adjust_adjustments_full();
+#if VTE_GTK == 3
 		gtk_widget_queue_resize_no_redraw(m_widget);
+#elif VTE_GTK == 4
+                gtk_widget_queue_resize(m_widget); // FIXMEgtk4?
+#endif
 		/* Our visible text changed. */
 		emit_text_modified();
 	}
 }
 
-/* Redraw the widget. */
-static void
-vte_terminal_vadjustment_value_changed_cb(vte::terminal::Terminal* that) noexcept
-try
-{
-        that->vadjustment_value_changed();
-}
-catch (...)
-{
-        vte::log_exception();
-}
-
 void
-Terminal::vadjustment_value_changed()
+Terminal::set_scroll_value(double value)
 {
-	/* Read the new adjustment value and save the difference. */
-        auto const adj = gtk_adjustment_get_value(m_vadjustment.get());
-	double dy = adj - m_screen->scroll_delta;
-	m_screen->scroll_delta = adj;
+        auto const lower = _vte_ring_delta(m_screen->row_data);
+        auto const upper_minus_row_count = m_screen->insert_delta;
 
-	/* Sanity checks. */
+        value = std::clamp(value,
+                           double(lower),
+                           double(std::max(lower, upper_minus_row_count)));
+
+        /* Save the difference. */
+        auto const dy = value - m_screen->scroll_delta;
+
+        m_screen->scroll_delta = value;
+
+        /* Sanity checks. */
         if (G_UNLIKELY(!widget_realized()))
                 return;
 
         /* FIXME: do this check in pixel space */
-	if (!_vte_double_equal(dy, 0)) {
-		_vte_debug_print(VTE_DEBUG_ADJ,
-			    "Scrolling by %f\n", dy);
+        if (!_vte_double_equal(dy, 0)) {
+                _vte_debug_print(VTE_DEBUG_ADJ,
+                                 "Scrolling by %f\n", dy);
 
                 invalidate_all();
                 match_contents_clear();
-		emit_text_scrolled(dy);
-		queue_contents_changed();
-	} else {
-		_vte_debug_print(VTE_DEBUG_ADJ, "Not scrolling\n");
-	}
-}
-
-void
-Terminal::widget_set_vadjustment(vte::glib::RefPtr<GtkAdjustment>&& adjustment)
-{
-        if (adjustment && adjustment == m_vadjustment)
-                return;
-        if (!adjustment && m_vadjustment)
-                return;
-
-        if (m_vadjustment) {
-		/* Disconnect our signal handlers from this object. */
-                g_signal_handlers_disconnect_by_func(m_vadjustment.get(),
-						     (void*)vte_terminal_vadjustment_value_changed_cb,
-						     this);
-	}
-
-        if (adjustment)
-                m_vadjustment = std::move(adjustment);
-        else
-                m_vadjustment = vte::glib::make_ref_sink(GTK_ADJUSTMENT(gtk_adjustment_new(0, 0, 0, 0, 0, 0)));
-
-	/* We care about the offset, not the top or bottom. */
-        g_signal_connect_swapped(m_vadjustment.get(),
-				 "value-changed",
-				 G_CALLBACK(vte_terminal_vadjustment_value_changed_cb),
-				 this);
+                emit_text_scrolled(dy);
+                queue_contents_changed();
+        } else {
+                _vte_debug_print(VTE_DEBUG_ADJ, "Not scrolling\n");
+        }
 }
 
 Terminal::Terminal(vte::platform::Widget* w,
@@ -7642,8 +7600,6 @@ Terminal::Terminal(vte::platform::Widget* w,
         m_alternate_screen(VTE_ROWS, false),
         m_screen(&m_normal_screen)
 {
-	widget_set_vadjustment({});
-
         /* Inits allocation to 1x1 @ -1,-1 */
         cairo_rectangle_int_t allocation;
         gtk_widget_get_allocation(m_widget, &allocation);
@@ -7721,22 +7677,18 @@ Terminal::Terminal(vte::platform::Widget* w,
 }
 
 void
-Terminal::widget_get_preferred_width(int *minimum_width,
-                                               int *natural_width)
+Terminal::widget_measure_width(int *minimum_width,
+                               int *natural_width)
 {
-	_vte_debug_print(VTE_DEBUG_LIFECYCLE, "vte_terminal_get_preferred_width()\n");
-
 	ensure_font();
 
         refresh_size();
 
-	*minimum_width = m_cell_width * 2;  /* have room for a CJK or emoji */
+	*minimum_width = m_cell_width * VTE_MIN_GRID_WIDTH;
         *natural_width = m_cell_width * m_column_count;
 
-	*minimum_width += m_padding.left +
-                          m_padding.right;
-	*natural_width += m_padding.left +
-                          m_padding.right;
+        *minimum_width += m_style_padding.left + m_style_padding.right;
+        *natural_width += m_style_padding.left + m_style_padding.right;
 
 	_vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
 			"[Terminal %p] minimum_width=%d, natural_width=%d for %ldx%ld cells (padding %d,%d;%d,%d).\n",
@@ -7744,26 +7696,23 @@ Terminal::widget_get_preferred_width(int *minimum_width,
 			*minimum_width, *natural_width,
 			m_column_count,
                          m_row_count,
-                         m_padding.left, m_padding.right, m_padding.top, m_padding.bottom);
+                         m_style_padding.left, m_style_padding.right,
+                         m_style_padding.top, m_style_padding.bottom);
 }
 
 void
-Terminal::widget_get_preferred_height(int *minimum_height,
-                                                int *natural_height)
+Terminal::widget_measure_height(int *minimum_height,
+                                int *natural_height)
 {
-	_vte_debug_print(VTE_DEBUG_LIFECYCLE, "vte_terminal_get_preferred_height()\n");
-
 	ensure_font();
 
         refresh_size();
 
-	*minimum_height = m_cell_height * 1;
+	*minimum_height = m_cell_height * VTE_MIN_GRID_HEIGHT;
         *natural_height = m_cell_height * m_row_count;
 
-	*minimum_height += m_padding.top +
-			   m_padding.bottom;
-	*natural_height += m_padding.top +
-			   m_padding.bottom;
+        *minimum_height += m_style_padding.top + m_style_padding.bottom;
+        *natural_height += m_style_padding.top + m_style_padding.bottom;
 
 	_vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
 			"[Terminal %p] minimum_height=%d, natural_height=%d for %ldx%ld cells (padding %d,%d;%d,%d).\n",
@@ -7771,60 +7720,101 @@ Terminal::widget_get_preferred_height(int *minimum_height,
 			*minimum_height, *natural_height,
 			m_column_count,
                          m_row_count,
-                         m_padding.left, m_padding.right, m_padding.top, m_padding.bottom);
+                         m_style_padding.left, m_style_padding.right,
+                         m_style_padding.top, m_style_padding.bottom);
 }
 
 void
-Terminal::widget_size_allocate(GtkAllocation *allocation)
+#if VTE_GTK == 3
+Terminal::widget_size_allocate(int allocation_x,
+                               int allocation_y,
+                               int allocation_width,
+                               int allocation_height,
+                               int allocation_baseline,
+                               Alignment xalign,
+                               Alignment yalign)
+#elif VTE_GTK == 4
+Terminal::widget_size_allocate(int allocation_width,
+                               int allocation_height,
+                               int allocation_baseline,
+                               Alignment xalign,
+                               Alignment yalign)
+#endif /* VTE_GTK */
 {
-	glong width, height;
-	gboolean repaint, update_scrollback;
+        auto width = allocation_width - (m_style_padding.left + m_style_padding.right);
+        auto height = allocation_height - (m_style_padding.top + m_style_padding.bottom);
 
-	_vte_debug_print(VTE_DEBUG_LIFECYCLE,
-			"vte_terminal_size_allocate()\n");
+        auto grid_width = int(width / m_cell_width);
+        auto grid_height = int(height / m_cell_height);
 
-	width = (allocation->width - (m_padding.left + m_padding.right)) /
-		m_cell_width;
-	height = (allocation->height - (m_padding.top + m_padding.bottom)) /
-		 m_cell_height;
-	width = MAX(width, 1);
-	height = MAX(height, 1);
+        width -= grid_width * m_cell_width;
+        height -= grid_height * m_cell_height;
+        /* assert(width >= 0); assert(height >= 0); */
 
-	_vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
-			"[Terminal %p] Sizing window to %dx%d (%ldx%ld, padding %d,%d;%d,%d).\n",
-                        m_terminal,
-			allocation->width, allocation->height,
-                         width, height,
+        /* Distribute extra space according to alignment */
+        auto lpad = 0, rpad = 0;
+        switch (xalign) {
+        default:
+        case Alignment::START_FILL:
+        case Alignment::START:  lpad = 0; rpad = width; break;
+        case Alignment::CENTRE: lpad = width / 2; rpad = width - lpad; break;
+        case Alignment::END:    lpad = width; rpad = 0; break;
+        }
+
+        auto tpad = 0, bpad = 0;
+        switch (yalign) {
+        default:
+        case Alignment::START:       tpad = 0; bpad = height; break;
+        case Alignment::CENTRE:      tpad = height / 2; bpad = height - tpad; break;
+        case Alignment::END:         tpad = height; bpad = 0; break;
+        case Alignment::START_FILL:  tpad = bpad = 0; break;
+        }
+
+        m_padding.left   = m_style_padding.left   + lpad;
+        m_padding.right  = m_style_padding.right  + rpad;
+        m_padding.top    = m_style_padding.top    + tpad;
+        m_padding.bottom = m_style_padding.bottom + bpad;
+
+        /* The minimum size returned from  ::widget_measure_width/height()
+         * is VTE_MIN_GRID_WIDTH/HEIGHT, but let's be extra safe.
+         */
+        grid_width = std::max(grid_width, VTE_MIN_GRID_WIDTH);
+        grid_height = std::max(grid_height, VTE_MIN_GRID_HEIGHT);
+
+        _vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
+                         "[Terminal %p] Sizing window to %dx%d (%dx%d, effective padding %d,%d;%d,%d).\n",
+                         m_terminal,
+                         allocation_width, allocation_height,
+                         grid_width, grid_height,
                          m_padding.left, m_padding.right, m_padding.top, m_padding.bottom);
 
-        auto current_allocation = get_allocated_rect();
+        auto const current_allocation = get_allocated_rect();
+        auto const repaint = current_allocation.width != allocation_width ||
+                current_allocation.height != allocation_height;
+        /* FIXME: remove this */
+        auto const update_scrollback = current_allocation.height != allocation_height;
 
-	repaint = current_allocation.width != allocation->width
-			|| current_allocation.height != allocation->height;
-	update_scrollback = current_allocation.height != allocation->height;
+#if VTE_GTK == 3
+        set_allocated_rect({allocation_x, allocation_y, allocation_width, allocation_height});
+#elif VTE_GTK == 4
+        set_allocated_rect({0, 0, allocation_width, allocation_height});
+#endif
 
-	/* Set our allocation to match the structure. */
-	gtk_widget_set_allocation(m_widget, allocation);
-        set_allocated_rect(*allocation);
-
-	if (width != m_column_count
-			|| height != m_row_count
-			|| update_scrollback)
-	{
-		/* Set the size of the pseudo-terminal. */
-		set_size(width, height);
+        if (grid_width != m_column_count ||
+            grid_height != m_row_count ||
+            update_scrollback) {
+                /* Set the size of the pseudo-terminal. */
+                set_size(grid_width, grid_height);
 
 		/* Notify viewers that the contents have changed. */
 		queue_contents_changed();
 	}
 
-	if (widget_realized()) {
-		/* Force a repaint if we were resized. */
-		if (repaint) {
-			reset_update_rects();
-			invalidate_all();
-		}
-	}
+        /* Force a repaint if we were resized. */
+        if (widget_realized() && repaint) {
+                reset_update_rects();
+                invalidate_all();
+        }
 }
 
 void
@@ -7891,8 +7881,9 @@ Terminal::set_blink_settings(bool blink,
                              int blink_time,
                              int blink_timeout) noexcept
 {
-        m_cursor_blink_cycle = blink_time / 2;
-        m_cursor_blink_timeout = blink_timeout;
+        m_cursor_blinks = m_cursor_blinks_system = blink;
+        m_cursor_blink_cycle = std::max(blink_time / 2, VTE_MIN_CURSOR_BLINK_CYCLE);
+        m_cursor_blink_timeout = std::max(blink_timeout, VTE_MIN_CURSOR_BLINK_TIMEOUT);
 
         update_cursor_blinks();
 
@@ -7932,7 +7923,7 @@ Terminal::~Terminal()
 	stop_autoscroll();
 
 	/* Cancel pending adjustment change notifications. */
-	m_adjustment_changed_pending = FALSE;
+	m_adjustment_changed_pending = false;
 
         /* Stop listening for child-exited signals. */
         if (m_reaper) {
@@ -7945,14 +7936,6 @@ Terminal::~Terminal()
 	/* Discard any pending data. */
 	_vte_byte_array_free(m_outgoing);
         m_outgoing = nullptr;
-
-	/* Free public-facing data. */
-        if (m_vadjustment) {
-		/* Disconnect our signal handlers from this object. */
-                g_signal_handlers_disconnect_by_func(m_vadjustment.get(),
-						     (void*)vte_terminal_vadjustment_value_changed_cb,
-						     this);
-	}
 
         /* Update rects */
         g_array_free(m_update_rects, TRUE /* free segment */);
@@ -9125,6 +9108,7 @@ Terminal::paint_im_preedit_string()
                                         height,
                                         get_color(VTE_DEFAULT_BG), m_background_alpha);
                 }
+
 		draw_cells_with_attributes(
 							items, len,
 							m_im_preedit_attrs.get(),
@@ -9151,28 +9135,45 @@ Terminal::paint_im_preedit_string()
 	}
 }
 
+#if VTE_GTK == 3
+
 void
-Terminal::widget_draw(cairo_t *cr)
+Terminal::widget_draw(cairo_t* cr)
 {
-        cairo_rectangle_int_t clip_rect;
-        cairo_region_t *region;
+#ifdef VTE_DEBUG
+        _VTE_DEBUG_IF(VTE_DEBUG_LIFECYCLE | VTE_DEBUG_WORK | VTE_DEBUG_UPDATES) do {
+                auto clip_rect = cairo_rectangle_int_t{};
+                if (!gdk_cairo_get_clip_rectangle (cr, &clip_rect))
+                        break;
+
+                _vte_debug_print(VTE_DEBUG_LIFECYCLE, "vte_terminal_draw()\n");
+                _vte_debug_print (VTE_DEBUG_WORK, "+");
+                _vte_debug_print (VTE_DEBUG_UPDATES, "Draw (%d,%d)x(%d,%d)\n",
+                                  clip_rect.x, clip_rect.y,
+                                  clip_rect.width, clip_rect.height);
+        } while (0);
+#endif /* VTE_DEBUG */
+
+        auto region = vte_cairo_get_clip_region(cr);
+        if (!region)
+                return;
+
+        /* Transform to view coordinates */
+        cairo_region_translate(region.get(), -m_padding.left, -m_padding.top);
+
+        draw(cr, region.get());
+}
+
+#endif /* VTE_GTK == 3 */
+
+void
+Terminal::draw(cairo_t* cr,
+               cairo_region_t const* region)
+{
         int allocated_width, allocated_height;
         int extra_area_for_cursor;
         bool text_blink_enabled_now;
         gint64 now = 0;
-
-        if (!gdk_cairo_get_clip_rectangle (cr, &clip_rect))
-                return;
-
-        _vte_debug_print(VTE_DEBUG_LIFECYCLE, "vte_terminal_draw()\n");
-        _vte_debug_print (VTE_DEBUG_WORK, "+");
-        _vte_debug_print (VTE_DEBUG_UPDATES, "Draw (%d,%d)x(%d,%d)\n",
-                          clip_rect.x, clip_rect.y,
-                          clip_rect.width, clip_rect.height);
-
-        region = vte_cairo_get_clip_region (cr);
-        if (region == NULL)
-                return;
 
         allocated_width = get_allocated_width();
         allocated_height = get_allocated_height();
@@ -9193,9 +9194,6 @@ Terminal::widget_draw(cairo_t *cr)
         cairo_clip(cr);
 
         cairo_translate(cr, m_padding.left, m_padding.top);
-
-        /* Transform to view coordinates */
-        cairo_region_translate(region, -m_padding.left, -m_padding.top);
 
         /* Whether blinking text should be visible now */
         m_text_blink_state = true;
@@ -9238,8 +9236,6 @@ Terminal::widget_draw(cairo_t *cr)
 	/* Done with various structures. */
 	m_draw.set_cairo(nullptr);
 
-        cairo_region_destroy (region);
-
         /* If painting encountered any cell with blink attribute, we might need to set up a timer.
          * Blinking is implemented using a one-shot (not repeating) timer that keeps getting reinstalled
          * here as long as blinking cells are encountered during (re)painting. This way there's no need
@@ -9253,46 +9249,42 @@ Terminal::widget_draw(cairo_t *cr)
         m_invalidated_all = FALSE;
 }
 
+#if VTE_GTK == 3
+
 /* Handle an expose event by painting the exposed area. */
-static cairo_region_t *
-vte_cairo_get_clip_region (cairo_t *cr)
+static vte::Freeable<cairo_region_t>
+vte_cairo_get_clip_region(cairo_t *cr)
 {
-        cairo_rectangle_list_t *list;
-        cairo_region_t *region;
-        int i;
-
-        list = cairo_copy_clip_rectangle_list (cr);
+        auto list = vte::take_freeable(cairo_copy_clip_rectangle_list(cr));
         if (list->status == CAIRO_STATUS_CLIP_NOT_REPRESENTABLE) {
-                cairo_rectangle_int_t clip_rect;
 
-                cairo_rectangle_list_destroy (list);
+                auto clip_rect = cairo_rectangle_int_t{};
+                if (!gdk_cairo_get_clip_rectangle(cr, &clip_rect))
+                        return nullptr;
 
-                if (!gdk_cairo_get_clip_rectangle (cr, &clip_rect))
-                        return NULL;
-                return cairo_region_create_rectangle (&clip_rect);
+                return vte::take_freeable(cairo_region_create_rectangle(&clip_rect));
         }
 
+        auto region = vte::take_freeable(cairo_region_create());
+        for (auto i = list->num_rectangles - 1; i >= 0; --i) {
+                auto rect = &list->rectangles[i];
 
-        region = cairo_region_create ();
-        for (i = list->num_rectangles - 1; i >= 0; --i) {
-                cairo_rectangle_t *rect = &list->rectangles[i];
                 cairo_rectangle_int_t clip_rect;
-
                 clip_rect.x = floor (rect->x);
                 clip_rect.y = floor (rect->y);
                 clip_rect.width = ceil (rect->x + rect->width) - clip_rect.x;
                 clip_rect.height = ceil (rect->y + rect->height) - clip_rect.y;
 
-                if (cairo_region_union_rectangle (region, &clip_rect) != CAIRO_STATUS_SUCCESS) {
-                        cairo_region_destroy (region);
-                        region = NULL;
+                if (cairo_region_union_rectangle(region.get(), &clip_rect) != CAIRO_STATUS_SUCCESS) {
+                        region.reset();
                         break;
                 }
         }
 
-        cairo_rectangle_list_destroy (list);
         return region;
 }
+
+#endif /* VTE_GTK == 3 */
 
 bool
 Terminal::widget_mouse_scroll(vte::platform::ScrollEvent const& event)
@@ -9331,7 +9323,7 @@ Terminal::widget_mouse_scroll(vte::platform::ScrollEvent const& event)
 		return true;
 	}
 
-        v = MAX (1., ceil (gtk_adjustment_get_page_increment (m_vadjustment.get()) / 10.));
+        v = MAX (1., ceil (m_row_count /* page increment */ / 10.));
 	_vte_debug_print(VTE_DEBUG_EVENTS,
 			"Scroll speed is %d lines per non-smooth scroll unit\n",
 			(int) v);
@@ -9525,15 +9517,11 @@ Terminal::set_rewrap_on_resize(bool rewrap)
 void
 Terminal::update_cursor_blinks()
 {
-        bool blink = false;
+        auto blink = false;
 
         switch (decscusr_cursor_blink()) {
         case CursorBlinkMode::eSYSTEM:
-                gboolean v;
-                g_object_get(gtk_widget_get_settings(m_widget),
-                                                     "gtk-cursor-blink",
-                                                     &v, nullptr);
-                blink = v != FALSE;
+                blink = m_cursor_blinks_system;
                 break;
         case CursorBlinkMode::eON:
                 blink = true;
@@ -9956,16 +9944,6 @@ Terminal::terminate_child() noexcept
         return true;
 }
 
-/* We need this bit of glue to ensure that accessible objects will always
- * get signals. */
-void
-Terminal::subscribe_accessible_events()
-{
-#ifdef WITH_A11Y
-	m_accessible_emit = true;
-#endif
-}
-
 void
 Terminal::select_text(vte::grid::column_t start_col,
                                 vte::grid::row_t start_row,
@@ -10354,6 +10332,7 @@ Terminal::invalidate_dirty_rects_and_process_updates()
 	if (G_UNLIKELY (!m_update_rects->len))
 		return false;
 
+#if VTE_GTK == 3
         auto region = cairo_region_create();
         auto n_rects = m_update_rects->len;
         for (guint i = 0; i < n_rects; i++) {
@@ -10371,6 +10350,9 @@ Terminal::invalidate_dirty_rects_and_process_updates()
 	/* and perform the merge with the window visible area */
         gtk_widget_queue_draw_region(m_widget, region);
 	cairo_region_destroy (region);
+#elif VTE_GTK == 4
+        gtk_widget_queue_draw(m_widget); // FIXMEgtk4
+#endif
 
 	return true;
 }
@@ -10552,7 +10534,6 @@ Terminal::search_rows(pcre2_match_context_8 *match_context,
 	long start_col, end_col;
 	VteCharAttributes *ca;
 	GArray *attrs;
-	gdouble value, page_size;
 
 	auto row_text = get_text(start_row, 0,
                                  end_row, 0,
@@ -10621,9 +10602,9 @@ Terminal::search_rows(pcre2_match_context_8 *match_context,
 	g_string_free (row_text, TRUE);
 
 	select_text(start_col, start_row, end_col, end_row);
-	/* Quite possibly the math here should not access adjustment directly... */
-        value = gtk_adjustment_get_value(m_vadjustment.get());
-        page_size = gtk_adjustment_get_page_size(m_vadjustment.get());
+	/* Quite possibly the math here should not access the scroll values directly... */
+        auto const value = m_screen->scroll_delta;
+        auto const page_size = m_row_count;
 	if (backward) {
 		if (end_row < value || end_row > value + page_size - 1)
 			queue_adjustment_value_changed_clamped(end_row - page_size + 1);
@@ -10775,7 +10756,7 @@ Terminal::set_input_enabled (bool enabled)
                 if (m_has_focus)
                         widget()->im_focus_in();
 
-                gtk_style_context_remove_class (context, GTK_STYLE_CLASS_READ_ONLY);
+                gtk_style_context_remove_class (context, VTE_STYLE_CLASS_READ_ONLY);
         } else {
                 im_reset();
                 if (m_has_focus)
@@ -10784,7 +10765,7 @@ Terminal::set_input_enabled (bool enabled)
                 disconnect_pty_write();
                 _vte_byte_array_clear(m_outgoing);
 
-                gtk_style_context_add_class (context, GTK_STYLE_CLASS_READ_ONLY);
+                gtk_style_context_add_class (context, VTE_STYLE_CLASS_READ_ONLY);
         }
 
         return true;

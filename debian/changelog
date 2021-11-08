@@ -1,3 +1,14 @@
+vte2.91 (0.66.1-1) unstable; urgency=medium
+
+  * New upstream release
+  * Dropped patches from 0.64.2-3 (applied upstream)
+  * debian/libvte-2.91-0.symbols: New symbols added
+  * d/p/Allow-background-color-and-color-on-VteTerminal-widgets-t.patch:
+    - Refreshed
+  * Bump Standards-Version to 4.6.0
+
+ -- Gunnar Hjalmarsson <gunnarhj@debian.org>  Mon, 08 Nov 2021 06:29:40 +0100
+
 vte2.91 (0.64.2-3) unstable; urgency=medium
 
   * Team upload

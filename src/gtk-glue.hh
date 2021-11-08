@@ -25,6 +25,12 @@ namespace vte::gtk {
 
 namespace vte {
 
+#if VTE_GTK == 3
 VTE_DECLARE_FREEABLE(GtkTargetList, gtk_target_list_unref);
+#endif /* VTE_GTK == 3 */
+
+#if VTE_GTK == 4
+VTE_DECLARE_FREEABLE(GdkContentFormats, gdk_content_formats_unref);
+#endif /* VTE_GTK == 4 */
 
 } // namespace vte
