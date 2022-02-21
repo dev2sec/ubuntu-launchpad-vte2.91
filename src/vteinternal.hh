@@ -209,8 +209,6 @@ private:
                 CENTRE = 1u,
                 /* BASELINE = 2u, */
                 END    = 3u,
-                FILL   = 0x4u,
-                START_FILL = START | FILL,
         };
 
 protected:
@@ -859,8 +857,7 @@ public:
         void widget_copy(vte::platform::ClipboardType selection,
                          vte::platform::ClipboardFormat format);
 
-        void widget_clipboard_text_received(vte::platform::Clipboard const& clipboard,
-                                            std::string_view const& text);
+        void widget_paste(std::string_view const& text);
 
         std::optional<std::string_view> widget_clipboard_data_get(vte::platform::Clipboard const& clipboard,
                                                                   vte::platform::ClipboardFormat format);
@@ -898,13 +895,17 @@ public:
                                   int height,
                                   int baseline,
                                   Alignment xalign,
-                                  Alignment yalign);
+                                  Alignment yalign,
+                                  bool xfill,
+                                  bool yfill);
 #elif VTE_GTK == 4
         void widget_size_allocate(int width,
                                   int height,
                                   int baseline,
                                   Alignment xalign,
-                                  Alignment yalign);
+                                  Alignment yalign,
+                                  bool xfill,
+                                  bool yfill);
 #endif /* VTE_GTK */
 
         void set_blink_settings(bool blink,

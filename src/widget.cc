@@ -558,7 +558,7 @@ void
 Widget::clipboard_request_received_cb(Clipboard const& clipboard,
                                       std::string_view const& text)
 {
-        terminal()->widget_clipboard_text_received(clipboard, text);
+        terminal()->widget_paste(text);
 }
 
 void
@@ -1516,7 +1516,7 @@ Widget::measure(GtkOrientation orientation,
                 terminal()->widget_measure_width(minimum, natural);
                 break;
         case GTK_ORIENTATION_VERTICAL:
-                *minimum_baseline = *natural_baseline = 0;
+                *minimum_baseline = *natural_baseline = -1;
                 terminal()->widget_measure_height(minimum, natural);
                 break;
         }
@@ -1857,8 +1857,9 @@ Widget::size_allocate(GtkAllocation* allocation)
         m_terminal->widget_size_allocate(allocation->x, allocation->y,
                                          allocation->width, allocation->height,
                                          -1,
-                                         vte::terminal::Terminal::Alignment::START,
-                                         vte::terminal::Terminal::Alignment::START_FILL);
+                                         vte::terminal::Terminal::Alignment(m_xalign),
+                                         vte::terminal::Terminal::Alignment(m_yalign),
+                                         m_xfill, m_yfill);
 
         gtk_widget_set_allocation(gtk(), allocation);
 
@@ -1882,7 +1883,8 @@ Widget::size_allocate(int width,
 
         terminal()->widget_size_allocate(width, height, baseline,
                                          vte::terminal::Terminal::Alignment(m_xalign),
-                                         vte::terminal::Terminal::Alignment(m_yalign));
+                                         vte::terminal::Terminal::Alignment(m_yalign),
+                                         m_xfill, m_yfill);
 
         gtk_widget_allocate(gtk(), width, height, baseline, nullptr);
 }

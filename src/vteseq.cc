@@ -69,6 +69,11 @@ enum {
         VTE_SGR_COLOR_SPEC_LEGACY = 5
 };
 
+inline constexpr int firmware_version() noexcept
+{
+        return (VTE_MAJOR_VERSION * 100 + VTE_MINOR_VERSION) * 100 + VTE_MICRO_VERSION;
+}
+
 void
 vte::parser::Sequence::print() const noexcept
 {
@@ -2405,8 +2410,7 @@ Terminal::DA2(vte::parser::Sequence const& seq)
         if (seq.collect1(0, 0) != 0)
                 return;
 
-        int const version = (VTE_MAJOR_VERSION * 100 + VTE_MINOR_VERSION) * 100 + VTE_MICRO_VERSION;
-        reply(seq, VTE_REPLY_DECDA2R, {65, version, 1});
+        reply(seq, VTE_REPLY_DECDA2R, {65, firmware_version(), 1});
 }
 
 void
@@ -3297,14 +3301,20 @@ Terminal::DECPS(vte::parser::Sequence const& seq)
          * Plays a note. Arguments:
          *   @args[0]: the volume. 0 = off, 1…3 = low, 4…7 = high
          *   @args[1]: the duration, in multiples of 1s/32
-         *   @args[2]: the note; from 1 = C5, 2 = C♯5 … to 25 = C7
+         *   @args[2..]: the note(s); from 1 = C5, 2 = C♯5 … to 25 = C7
          *
          * Defaults:
          *   @args[0]: no default
          *   @args[1]: no default
-         *   @args[2]: no default
+         *   @args[2..]: no default
          *
          * Note that a VT525 is specified to store only 16 notes at a time.
+         *
+         * Note that while the VT520/525 programming manual documents the
+         * DECPS sequence on page 5-89 with only one note, in the Setup
+         * section on page 2-60 it shows the sequence taking multiple notes
+         * (likely up to the maximum number or parameters the VT525
+         * supports in CSI sequences, which is at least 16 as per DEC STD 070).
          *
          * References: VT525
          *
@@ -8836,6 +8846,30 @@ Terminal::XTERM_STCAP(vte::parser::Sequence const& seq)
          *
          * Probably not worth implementing.
          */
+}
+
+void
+Terminal::XTERM_VERSION(vte::parser::Sequence const& seq)
+{
+        /*
+         * XTERM_VERSION - xterm request version report
+         *
+         * Returns the xterm name and version as XTERM_DSR.
+         *
+         * Arguments:
+         *   args[0]: select function
+         *     0: report xterm name and version
+         *
+         * Defaults:
+         *   args[0]: no defaults
+         *
+         * References: XTERM
+         */
+
+        if (seq.collect1(0) != 0)
+                return;
+
+        reply(seq, VTE_REPLY_XTERM_DSR, {}, "VTE(%d)", firmware_version());
 }
 
 void

@@ -74,6 +74,8 @@ public:
         gboolean no_shaping{false};
         gboolean no_shell{false};
         gboolean no_systemd_scope{false};
+        gboolean no_xfill{false};
+        gboolean no_yfill{false};
         gboolean object_notifications{false};
         gboolean require_systemd_scope{false};
         gboolean reverse{false};
@@ -565,7 +567,7 @@ public:
                         { "extra-margin", 0, 0, G_OPTION_ARG_INT, &extra_margin,
                           "Add extra margin around the terminal widget", "MARGIN" },
                         { "fd", 0, 0, G_OPTION_ARG_CALLBACK, (void*)parse_fd,
-                          "Pass file descriptor N (as M) to the child process", "N[=M]" },
+                          "Pass file descriptor N (as M) to the child process", "N[:M]|N[=]M]" },
                         { "feed-stdin", 'B', 0, G_OPTION_ARG_NONE, &feed_stdin,
                           "Feed input to the terminal", nullptr },
                         { "font", 'f', 0, G_OPTION_ARG_STRING, &font_string,
@@ -661,7 +663,6 @@ public:
 #endif
                         { "use-theme-colors", 0, 0, G_OPTION_ARG_NONE, &use_theme_colors,
                           "Use foreground and background colors from the gtk+ theme", nullptr },
-
 #if VTE_GTK == 3
                         { "no-argb-visual", 0, 0, G_OPTION_ARG_NONE, &no_argb_visual,
                           "Don't use an ARGB visual", nullptr },
@@ -2034,6 +2035,9 @@ vteapp_window_show_context_menu(VteappWindow* window,
                 g_menu_append(menu, "_Fullscreen", "win.fullscreen");
 
         auto popup = gtk_menu_new_from_model(G_MENU_MODEL(menu));
+        gtk_style_context_add_class(gtk_widget_get_style_context (popup),
+                                    GTK_STYLE_CLASS_CONTEXT_MENU);
+
         gtk_menu_attach_to_widget(GTK_MENU(popup), GTK_WIDGET(window->terminal), nullptr);
         gtk_menu_popup(GTK_MENU(popup), nullptr, nullptr, nullptr, nullptr, button, timestamp);
         if (button == 0)

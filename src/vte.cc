@@ -67,6 +67,7 @@
 #include <pango/pango.h>
 #include "keymap.h"
 #include "marshal.h"
+#include "pastify.hh"
 #include "vtepty.h"
 #include "vtegtk.hh"
 #include "cxx-utils.hh"
@@ -5404,66 +5405,11 @@ Terminal::cell_is_selected_vis(vte::grid::column_t vcol,
 }
 
 void
-Terminal::widget_clipboard_text_received(vte::platform::Clipboard const& clipboard,
-                                         std::string_view const& data)
+Terminal::widget_paste(std::string_view const& data)
 {
-	gchar *paste, *p;
-        gsize run;
-        unsigned char c;
-
-        auto const len = data.size();
-        auto text = data.data();
-
-        /* Convert newlines to carriage returns, which more software
-         * is able to cope with (cough, pico, cough).
-         * Filter out control chars except HT, CR (even stricter than xterm).
-         * Also filter out C1 controls: U+0080 (0xC2 0x80) - U+009F (0xC2 0x9F). */
-        p = paste = (gchar *) g_malloc(len + 1);
-        while (p != nullptr && text[0] != '\0') {
-                run = strcspn(text, "\x01\x02\x03\x04\x05\x06\x07"
-                              "\x08\x0A\x0B\x0C\x0E\x0F"
-                              "\x10\x11\x12\x13\x14\x15\x16\x17"
-                              "\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F"
-                              "\x7F\xC2");
-                memcpy(p, text, run);
-                p += run;
-                text += run;
-                switch (text[0]) {
-                case '\x00':
-                        break;
-                case '\x0A':
-                        *p = '\x0D';
-                        p++;
-                        text++;
-                        break;
-                case '\xC2':
-                        c = text[1];
-                        if (c >= 0x80 && c <= 0x9F) {
-                                /* Skip both bytes of a C1 */
-                                text += 2;
-                        } else {
-                                /* Move along, nothing to see here */
-                                *p = '\xC2';
-                                p++;
-                                text++;
-                        }
-                        break;
-                default:
-                        /* Swallow this byte */
-                        text++;
-                        break;
-                }
-        }
-
-        bool const bracketed_paste = m_modes_private.XTERM_READLINE_BRACKETED_PASTE();
-        // FIXMEchpe can we not hardcode C0 controls here?
-        if (bracketed_paste)
-                feed_child("\e[200~"sv);
-        // FIXMEchpe add a way to avoid the extra string copy done here
-        feed_child(paste, p - paste);
-        if (bracketed_paste)
-                feed_child("\e[201~"sv);
-        g_free(paste);
+        feed_child(vte::terminal::pastify_string(data,
+                                                 m_modes_private.XTERM_READLINE_BRACKETED_PASTE(),
+                                                 false /* C1 */));
 }
 
 bool
@@ -7260,12 +7206,12 @@ Terminal::update_font_desc()
         pango_font_description_unset_fields(desc.get(),
                                             PangoFontMask(PANGO_FONT_MASK_GRAVITY |
                                                           PANGO_FONT_MASK_STYLE));
+
+        auto const max_weight = 1000 - VTE_FONT_WEIGHT_BOLDENING;
         if ((pango_font_description_get_set_fields(desc.get()) & PANGO_FONT_MASK_WEIGHT) &&
-            (pango_font_description_get_weight(desc.get()) > PANGO_WEIGHT_MEDIUM) &&
+            (pango_font_description_get_weight(desc.get()) > max_weight) &&
             !m_bold_is_bright) {
-                pango_font_description_set_weight(desc.get(),
-                                                  std::min(pango_font_description_get_weight(desc.get()),
-                                                           PANGO_WEIGHT_MEDIUM));
+                    pango_font_description_set_weight(desc.get(), PangoWeight(max_weight));
         }
 
         bool const same_desc = m_unscaled_font_desc &&
@@ -7728,13 +7674,17 @@ Terminal::widget_size_allocate(int allocation_x,
                                int allocation_height,
                                int allocation_baseline,
                                Alignment xalign,
-                               Alignment yalign)
+                               Alignment yalign,
+                               bool xfill,
+                               bool yfill)
 #elif VTE_GTK == 4
 Terminal::widget_size_allocate(int allocation_width,
                                int allocation_height,
                                int allocation_baseline,
                                Alignment xalign,
-                               Alignment yalign)
+                               Alignment yalign,
+                               bool xfill,
+                               bool yfill)
 #endif /* VTE_GTK */
 {
         auto width = allocation_width - (m_style_padding.left + m_style_padding.right);
@@ -7748,22 +7698,26 @@ Terminal::widget_size_allocate(int allocation_width,
         /* assert(width >= 0); assert(height >= 0); */
 
         /* Distribute extra space according to alignment */
+        /* xfill doesn't have any effect */
         auto lpad = 0, rpad = 0;
         switch (xalign) {
         default:
-        case Alignment::START_FILL:
         case Alignment::START:  lpad = 0; rpad = width; break;
         case Alignment::CENTRE: lpad = width / 2; rpad = width - lpad; break;
         case Alignment::END:    lpad = width; rpad = 0; break;
         }
 
+        /* yfill is only applied to START */
         auto tpad = 0, bpad = 0;
         switch (yalign) {
         default:
-        case Alignment::START:       tpad = 0; bpad = height; break;
+        case Alignment::START:
+                tpad = 0;
+                bpad = yfill ? 0 : height;
+                break;
+
         case Alignment::CENTRE:      tpad = height / 2; bpad = height - tpad; break;
         case Alignment::END:         tpad = height; bpad = 0; break;
-        case Alignment::START_FILL:  tpad = bpad = 0; break;
         }
 
         m_padding.left   = m_style_padding.left   + lpad;
