@@ -1,5 +1,6 @@
 libvte-2.91.so.0 libvte-2.91-0 #MINVER#
 * Build-Depends-Package: libvte-2.91-dev
+ vte_align_get_type@Base 0.67.90
  vte_cursor_blink_mode_get_type@Base 0
  vte_cursor_shape_get_type@Base 0
  vte_erase_binding_get_type@Base 0
@@ -101,6 +102,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_new@Base 0
  vte_terminal_paste_clipboard@Base 0
  vte_terminal_paste_primary@Base 0
+ vte_terminal_paste_text@Base 0.67.90
  vte_terminal_pty_new_sync@Base 0
  vte_terminal_reset@Base 0
  vte_terminal_search_find_next@Base 0

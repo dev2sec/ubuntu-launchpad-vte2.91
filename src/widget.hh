@@ -380,6 +380,7 @@ public:
         void clipboard_set_text(ClipboardType type,
                                 std::string_view const& str) noexcept;
 
+        void paste_text(std::string_view const& text) { m_terminal->widget_paste(text); }
         void paste(vte::platform::ClipboardType type) { clipboard_request_text(type); }
         void copy(vte::platform::ClipboardType type,
                   vte::platform::ClipboardFormat format) noexcept { m_terminal->widget_copy(type, format); }
@@ -471,6 +472,51 @@ public:
 #endif /* VTE_GTK */
 
         bool should_emit_signal(int id) noexcept;
+
+        constexpr auto xalign() const noexcept { return m_xalign; }
+        constexpr auto yalign() const noexcept { return m_yalign; }
+        constexpr auto xfill() const noexcept { return m_xfill; }
+        constexpr auto yfill() const noexcept { return m_yfill; }
+
+        bool set_xalign(VteAlign align) noexcept
+        {
+                if (align == m_xalign)
+                        return false;
+
+                m_xalign = VteAlign(align);
+                gtk_widget_queue_allocate(gtk());
+                return true;
+        }
+
+        bool set_yalign(VteAlign align) noexcept
+        {
+                if (align == m_yalign)
+                        return false;
+
+                m_yalign = align;
+                gtk_widget_queue_allocate(gtk());
+                return true;
+        }
+
+        bool set_xfill(bool fill) noexcept
+        {
+                if (fill == m_xfill)
+                        return false;
+
+                m_xfill = fill;
+                gtk_widget_queue_allocate(gtk());
+                return true;
+        }
+
+        bool set_yfill(bool fill) noexcept
+        {
+                if (fill == m_yfill)
+                        return false;
+
+                m_yfill = fill;
+                gtk_widget_queue_allocate(gtk());
+                return true;
+        }
 
 protected:
 
@@ -581,6 +627,11 @@ private:
         unsigned m_vscroll_policy:1{GTK_SCROLL_NATURAL};
         unsigned m_scroll_unit_is_pixels:1{false};
         unsigned m_changing_scroll_position:1{false};
+
+        VteAlign m_xalign{VTE_ALIGN_START};
+        VteAlign m_yalign{VTE_ALIGN_START};
+        bool m_xfill{true};
+        bool m_yfill{true};
 };
 
 } // namespace platform

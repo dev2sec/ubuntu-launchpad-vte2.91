@@ -43,7 +43,6 @@ G_BEGIN_DECLS
 typedef struct _VteTerminal             VteTerminal;
 typedef struct _VteTerminalClass        VteTerminalClass;
 typedef struct _VteTerminalClassPrivate VteTerminalClassPrivate;
-typedef struct _VteCharAttributes       VteCharAttributes;
 
 /**
  * VteTerminal:
@@ -109,19 +108,23 @@ struct _VteTerminalClass {
 
 	void (*bell)(VteTerminal* terminal);
 
+#if _VTE_GTK == 3
+        /* Compatibility padding due to fedora patches intruding on our ABI */
+        /*< private >*/
+        gpointer _extra_padding[3];
+#endif /* _VTE_GTK == 3 */
+
+        /* Add new vfuncs here, and subtract from the padding below. */
+
         /* Padding for future expansion. */
-        gpointer padding[16];
+#if _VTE_GTK == 3
+        gpointer _padding[13];
+#elif _VTE_GTK == 4
+        gpointer _padding[16];
+#endif /* _VTE_GTK */
 
 // FIXMEgtk4 use class private data instead
         VteTerminalClassPrivate *priv;
-};
-
-/* The structure we return as the supplemental attributes for strings. */
-struct _VteCharAttributes {
-        /*< private >*/
-        long row, column;  /* logical column */
-	PangoColor fore, back;
-	guint underline:1, strikethrough:1, columns:4;
 };
 
 typedef gboolean (*VteSelectionFunc)(VteTerminal *terminal,
@@ -203,6 +206,9 @@ void vte_terminal_copy_clipboard_format(VteTerminal *terminal,
                                         VteFormat format) _VTE_CXX_NOEXCEPT _VTE_GNUC_NONNULL(1);
 _VTE_PUBLIC
 void vte_terminal_paste_clipboard(VteTerminal *terminal) _VTE_CXX_NOEXCEPT _VTE_GNUC_NONNULL(1);
+_VTE_PUBLIC
+void vte_terminal_paste_text(VteTerminal *terminal,
+                             char const* text) _VTE_CXX_NOEXCEPT _VTE_GNUC_NONNULL(1);
 _VTE_PUBLIC
 void vte_terminal_copy_primary(VteTerminal *terminal) _VTE_CXX_NOEXCEPT _VTE_GNUC_NONNULL(1);
 _VTE_PUBLIC
