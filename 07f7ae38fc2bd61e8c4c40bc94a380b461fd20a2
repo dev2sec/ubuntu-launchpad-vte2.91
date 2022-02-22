@@ -1,0 +1,6 @@
+  [ Arnaud Ferraris ]
+  * New upstream release
+  * d/libvte-2.91-0.symbols: Add new symbols
+  [ Jeremy Bicha ]
+  * debian/copyright: Drop LGPL-2+/GPL-2+. The upstream maintainer
+    has used the option to explicitly relicense to LGPL-3+/GPL-3+.
