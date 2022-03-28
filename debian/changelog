@@ -1,3 +1,9 @@
+vte2.91 (0.68.0-1) unstable; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Mon, 28 Mar 2022 08:37:19 -0400
+
 vte2.91 (0.67.90-2) unstable; urgency=medium
 
   [ Arnaud Ferraris ]
