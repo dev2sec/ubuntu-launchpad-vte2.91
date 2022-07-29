@@ -1,0 +1,133 @@
+From: Christian Persch <chpe@src.gnome.org>
+Date: Sun, 24 Jul 2022 15:20:18 +0200
+Subject: widget: gtk: Make new API naming self-consistent
+
+(cherry picked from commit 409cc91b95c21f83b1978796495ee8dfcfd42dfd)
+---
+ src/vte/vteterminal.h |  8 ++++----
+ src/vtegtk.cc         | 18 +++++++++---------
+ 2 files changed, 13 insertions(+), 13 deletions(-)
+
+diff --git a/src/vte/vteterminal.h b/src/vte/vteterminal.h
+index d2d9a73..688f3aa 100644
+--- a/src/vte/vteterminal.h
++++ b/src/vte/vteterminal.h
+@@ -428,7 +428,7 @@ char *vte_terminal_hyperlink_check_event(VteTerminal *terminal,
+ #elif _VTE_GTK == 4
+ 
+ _VTE_PUBLIC
+-char* vte_terminal_hyperlink_check_at(VteTerminal* terminal,
++char* vte_terminal_check_hyperlink_at(VteTerminal* terminal,
+                                       double x,
+                                       double y) _VTE_CXX_NOEXCEPT _VTE_GNUC_NONNULL(1) G_GNUC_MALLOC;
+ 
+@@ -479,13 +479,13 @@ gboolean vte_terminal_event_check_regex_simple(VteTerminal *terminal,
+ #elif _VTE_GTK == 4
+ 
+ _VTE_PUBLIC
+-char* vte_terminal_match_check_at(VteTerminal* terminal,
++char* vte_terminal_check_match_at(VteTerminal* terminal,
+                                   double x,
+                                   double y,
+                                   int* tag) _VTE_CXX_NOEXCEPT _VTE_GNUC_NONNULL(1) G_GNUC_MALLOC;
+ 
+ _VTE_PUBLIC
+-char** vte_terminal_regex_array_check_at(VteTerminal* terminal,
++char** vte_terminal_check_regex_array_at(VteTerminal* terminal,
+                                          double x,
+                                          double y,
+                                          VteRegex** regexes,
+@@ -494,7 +494,7 @@ char** vte_terminal_regex_array_check_at(VteTerminal* terminal,
+                                          gsize* n_matches) _VTE_CXX_NOEXCEPT _VTE_GNUC_NONNULL(1) G_GNUC_MALLOC;
+ 
+ _VTE_PUBLIC
+-gboolean vte_terminal_regex_simple_check_at(VteTerminal* terminal,
++gboolean vte_terminal_check_regex_simple_at(VteTerminal* terminal,
+                                             double x,
+                                             double y,
+                                             VteRegex** regexes,
+diff --git a/src/vtegtk.cc b/src/vtegtk.cc
+index 132278a..a05f2da 100644
+--- a/src/vtegtk.cc
++++ b/src/vtegtk.cc
+@@ -3156,7 +3156,7 @@ catch (...)
+ #elif VTE_GTK == 4
+ 
+ /**
+- * vte_terminal_match_check_at:
++ * vte_terminal_check_match_at:
+  * @terminal: a #VteTerminal
+  * @x:
+  * @y:
+@@ -3177,7 +3177,7 @@ catch (...)
+  * Since: 0.70
+  */
+ char*
+-vte_terminal_match_check_at(VteTerminal* terminal,
++vte_terminal_check_match_at(VteTerminal* terminal,
+                             double x,
+                             double y,
+                             int* tag) noexcept
+@@ -3193,7 +3193,7 @@ catch (...)
+ }
+ 
+ /**
+- * vte_terminal_hyperlink_check_at:
++ * vte_terminal_check_hyperlink_at:
+  * @terminal: a #VteTerminal
+  * @x:
+  * @y:
+@@ -3211,7 +3211,7 @@ catch (...)
+  * Since: 0.70
+  */
+ char*
+-vte_terminal_hyperlink_check_at(VteTerminal* terminal,
++vte_terminal_check_hyperlink_at(VteTerminal* terminal,
+                                 double x,
+                                 double y) noexcept
+ try
+@@ -3226,7 +3226,7 @@ catch (...)
+ }
+ 
+ /**
+- * vte_terminal_regex_array_check_at: (rename-to vte_terminal_check_regex_simple_at)
++ * vte_terminal_check_regex_array_at: (rename-to vte_terminal_check_regex_simple_at)
+  * @terminal: a #VteTerminal
+  * @x:
+  * @y:
+@@ -3248,7 +3248,7 @@ catch (...)
+  * Since: 0.70
+  */
+ char**
+-vte_terminal_regex_array_check_at(VteTerminal* terminal,
++vte_terminal_check_regex_array_at(VteTerminal* terminal,
+                                   double x,
+                                   double y,
+                                   VteRegex** regexes,
+@@ -3264,7 +3264,7 @@ try
+                 return nullptr;
+ 
+         auto matches = vte::glib::take_free_ptr(g_new0(char*, n_regexes));
+-        if (!vte_terminal_regex_simple_check_at(terminal,
++        if (!vte_terminal_check_regex_simple_at(terminal,
+                                                 x, y,
+                                                 regexes,
+                                                 n_regexes,
+@@ -3281,7 +3281,7 @@ catch (...)
+ }
+ 
+ /**
+- * vte_terminal_regex_simple_check_at: (skip)
++ * vte_terminal_check_regex_simple_at: (skip)
+  * @terminal: a #VteTerminal
+  * @x:
+  * @y:
+@@ -3303,7 +3303,7 @@ catch (...)
+  * Since: 0.70
+  */
+ gboolean
+-vte_terminal_regex_simple_check_at(VteTerminal* terminal,
++vte_terminal_check_regex_simple_at(VteTerminal* terminal,
+                                    double x,
+                                    double y,
+                                    VteRegex** regexes,

@@ -25,9 +25,8 @@
 #include <sys/ioctl.h>
 #include <errno.h>
 #include <fcntl.h>
-#ifdef HAVE_SYS_TERMIOS_H
-#include <sys/termios.h>
-#endif
+#include <termios.h>
+
 #ifdef HAVE_STROPTS_H
 #include <stropts.h>
 #endif
@@ -50,6 +49,10 @@
 #include "caps.hh"
 #include "widget.hh"
 #include "cairo-glue.hh"
+
+#if VTE_GTK == 4
+#include "graphene-glue.hh"
+#endif
 
 #ifdef HAVE_WCHAR_H
 #include <wchar.h>
@@ -388,7 +391,7 @@ Terminal::cursor_is_onscreen() const noexcept
 {
         /* Note: the cursor can only be offscreen below the visible area, not above. */
         auto cursor_top = row_to_pixel (m_screen->cursor.row) - VTE_LINE_WIDTH;
-        auto display_bottom = m_view_usable_extents.height() + MIN(m_padding.bottom, VTE_LINE_WIDTH);
+        auto display_bottom = m_view_usable_extents.height() + MIN(m_border.bottom, VTE_LINE_WIDTH);
         return cursor_top < display_bottom;
 }
 
@@ -403,6 +406,7 @@ void
 Terminal::invalidate_rows(vte::grid::row_t row_start,
                           vte::grid::row_t row_end /* inclusive */)
 {
+#if VTE_GTK == 3
 	if (G_UNLIKELY (!widget_realized()))
                 return;
 
@@ -454,8 +458,8 @@ Terminal::invalidate_rows(vte::grid::row_t row_start,
 		add_update_timeout(this);
 	} else {
                 auto allocation = get_allocated_rect();
-                rect.x += allocation.x + m_padding.left;
-                rect.y += allocation.y + m_padding.top;
+                rect.x += allocation.x + m_border.left;
+                rect.y += allocation.y + m_border.top;
                 cairo_region_t *region = cairo_region_create_rectangle(&rect);
 #if VTE_GTK == 3
 		gtk_widget_queue_draw_region(m_widget, region);
@@ -466,6 +470,9 @@ Terminal::invalidate_rows(vte::grid::row_t row_start,
 	}
 
 	_vte_debug_print (VTE_DEBUG_WORK, "!");
+#elif VTE_GTK == 4
+        invalidate_all();
+#endif
 }
 
 /* Invalidate the requested rows, extending the region in both directions up to
@@ -591,19 +598,22 @@ Terminal::invalidate_all()
 	_vte_debug_print (VTE_DEBUG_WORK, "*");
 	_vte_debug_print (VTE_DEBUG_UPDATES, "Invalidating all.\n");
 
-	/* replace invalid regions with one covering the whole terminal */
 	reset_update_rects();
 	m_invalidated_all = TRUE;
 
         if (m_active_terminals_link != nullptr) {
+#if VTE_GTK == 3
+                /* replace invalid regions with one covering the whole terminal */
                 auto allocation = get_allocated_rect();
                 cairo_rectangle_int_t rect;
-                rect.x = -m_padding.left;
-                rect.y = -m_padding.top;
+                rect.x = -m_border.left;
+                rect.y = -m_border.top;
                 rect.width = allocation.width;
                 rect.height = allocation.height;
 
                 g_array_append_val(m_update_rects, rect);
+#endif /* VTE_GTK == 3 */
+
 		/* Wait a bit before doing any invalidation, just in
 		 * case updates are coming in really soon. */
 		add_update_timeout(this);
@@ -1525,11 +1535,7 @@ Terminal::regex_match_check(vte::grid::column_t column,
 vte::view::coords
 Terminal::view_coords_from_event(vte::platform::MouseEvent const& event) const
 {
-#if VTE_GTK == 3
-        return vte::view::coords(event.x() - m_padding.left, event.y() - m_padding.top);
-#elif VTE_GTK == 4
-        return vte::view::coords(event.x(), event.y());
-#endif
+        return vte::view::coords(event.x() - m_border.left, event.y() - m_border.top);
 }
 
 bool
@@ -3075,6 +3081,43 @@ not_inserted:
         m_line_wrapped = line_wrapped;
 }
 
+#ifdef WITH_SIXEL
+
+void
+Terminal::insert_image(ProcessingContext& context,
+                       vte::Freeable<cairo_surface_t> image_surface) /* throws */
+{
+        if (!image_surface)
+                return;
+
+        auto const image_width_px = cairo_image_surface_get_width(image_surface.get());
+        auto const image_height_px = cairo_image_surface_get_height(image_surface.get());
+
+        /* Calculate geometry */
+
+        auto const left = m_screen->cursor.col;
+        auto const top = m_screen->cursor.row;
+        auto const width = (image_width_px + m_cell_width_unscaled - 1) / m_cell_width_unscaled;
+        auto const height = (image_height_px + m_cell_height_unscaled - 1) / m_cell_height_unscaled;
+
+        m_screen->row_data->append_image(std::move(image_surface),
+                                         image_width_px,
+                                         image_height_px,
+                                         left,
+                                         top,
+                                         m_cell_width_unscaled,
+                                         m_cell_height_unscaled);
+
+        /* Erase characters under the image. Since this inserts content, we need
+         * to update the processing context's bbox.
+         */
+        context.pre_GRAPHIC(*this);
+        erase_image_rect(height, width);
+        context.post_GRAPHIC(*this);
+}
+
+#endif /* WITH_SIXEL */
+
 guint8
 Terminal::get_bidi_flags() const noexcept
 {
@@ -3438,6 +3481,12 @@ Terminal::process_incoming()
                         break;
 #endif
 
+#ifdef WITH_SIXEL
+                case DataSyntax::DECSIXEL:
+                        process_incoming_decsixel(context, *chunk);
+                        break;
+#endif
+
                 default:
                         g_assert_not_reached();
                         break;
@@ -3641,10 +3690,7 @@ Terminal::process_incoming_utf8(ProcessingContext& context,
                 }
         }
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wunused-label"
 switched_data_syntax:
-#pragma GCC diagnostic pop
 
         // Update start for data consumed
         chunk.set_begin_reading(ip);
@@ -3769,10 +3815,7 @@ Terminal::process_incoming_pcterm(ProcessingContext& context,
                 return;
         }
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wunused-label"
  switched_data_syntax:
-#pragma GCC diagnostic pop
 
         // Update start for data consumed
         chunk.set_begin_reading(ip);
@@ -3785,6 +3828,44 @@ Terminal::process_incoming_pcterm(ProcessingContext& context,
 }
 
 #endif /* WITH_ICU */
+
+#ifdef WITH_SIXEL
+
+void
+Terminal::process_incoming_decsixel(ProcessingContext& context,
+                                    vte::base::Chunk& chunk)
+{
+        auto const [status, ip] = m_sixel_context->parse(chunk.begin_reading(),
+                                                         chunk.end_reading(),
+                                                         chunk.eos());
+
+        // Update start for data consumed
+        chunk.set_begin_reading(ip);
+
+        switch (status) {
+        case vte::sixel::Parser::ParseStatus::CONTINUE:
+                break;
+
+        case vte::sixel::Parser::ParseStatus::COMPLETE:
+                /* Like the main parser, the sequence only takes effect
+                 * if introducer and terminator match (both C0 or both C1).
+                 */
+                if (m_sixel_context->is_matching_controls()) {
+                        try {
+                                insert_image(context, m_sixel_context->image_cairo());
+                        } catch (...) {
+                        }
+                }
+
+                [[fallthrough]];
+        case vte::sixel::Parser::ParseStatus::ABORT:
+                m_sixel_context->reset();
+                pop_data_syntax();
+                break;
+        }
+}
+
+#endif /* WITH_SIXEL */
 
 bool
 Terminal::pty_io_read(int const fd,
@@ -4360,32 +4441,20 @@ Terminal::im_update_cursor()
                 return;
 
         cairo_rectangle_int_t rect;
-        rect.x = m_screen->cursor.col * m_cell_width + m_padding.left +
+        rect.x = m_screen->cursor.col * m_cell_width + m_border.left +
                  get_preedit_width(true) * m_cell_width;
         rect.width = m_cell_width; // FIXMEchpe: if columns > 1 ?
-        rect.y = row_to_pixel(m_screen->cursor.row) + m_padding.top;
+        rect.y = row_to_pixel(m_screen->cursor.row) + m_border.top;
         rect.height = m_cell_height;
         m_real_widget->im_set_cursor_location(&rect);
 }
 
-void
-Terminal::set_border_padding(GtkBorder const* padding)
+bool
+Terminal::set_style_border(GtkBorder const& border) noexcept
 {
-        if (memcmp(padding, &m_padding, sizeof(*padding)) != 0) {
-                _vte_debug_print(VTE_DEBUG_MISC | VTE_DEBUG_WIDGET_SIZE,
-                                 "Setting style padding to (%d,%d,%d,%d)\n",
-                                 padding->left, padding->right,
-                                 padding->top, padding->bottom);
-
-                m_style_padding = *padding;
-                gtk_widget_queue_resize(m_widget);
-        } else {
-                _vte_debug_print(VTE_DEBUG_MISC | VTE_DEBUG_WIDGET_SIZE,
-                                 "Keeping style padding the same at (%d,%d,%d,%d)\n",
-                                 padding->left, padding->right,
-                                 padding->top, padding->bottom);
-
-        }
+        auto const changing = memcmp(&border, &m_style_border, sizeof(border)) != 0;
+        m_style_border = border;
+        return changing;
 }
 
 void
@@ -5656,8 +5725,8 @@ Terminal::hyperlink_invalidate_and_get_bbox(vte::base::Ring::hyperlink_idx_t idx
         g_assert (top != LONG_MAX && bottom != -1 && left != LONG_MAX && right != -1);
 
         auto allocation = get_allocated_rect();
-        bbox->x = allocation.x + m_padding.left + left * m_cell_width;
-        bbox->y = allocation.y + m_padding.top + row_to_pixel(top);
+        bbox->x = allocation.x + m_border.left + left * m_cell_width;
+        bbox->y = allocation.y + m_border.top + row_to_pixel(top);
         bbox->width = (right - left + 1) * m_cell_width;
         bbox->height = (bottom - top + 1) * m_cell_height;
         _vte_debug_print (VTE_DEBUG_HYPERLINK,
@@ -7550,10 +7619,12 @@ Terminal::Terminal(vte::platform::Widget* w,
 	/* NOTE! We allocated zeroed memory, just fill in non-zero stuff. */
 
         // FIXMEegmont make this store row indices only, maybe convert to a bitmap
+#if VTE_GTK == 3
         m_update_rects = g_array_sized_new(FALSE /* zero terminated */,
                                            FALSE /* clear */,
                                            sizeof(cairo_rectangle_int_t),
                                            32 /* preallocated size */);
+#endif
 
 	/* Set up dummy metrics, value != 0 to avoid division by 0 */
         // FIXMEchpe this is wrong. These values must not be used before
@@ -7562,7 +7633,6 @@ Terminal::Terminal(vte::platform::Widget* w,
 	m_cell_height = 1;
 	m_char_ascent = 1;
 	m_char_descent = 1;
-	m_char_padding = {0, 0, 0, 0};
 	m_line_thickness = 1;
 	m_underline_position = 1;
         m_double_underline_position = 1;
@@ -7577,6 +7647,12 @@ Terminal::Terminal(vte::platform::Widget* w,
 	set_colors_default();
 	for (auto i = 0; i < VTE_PALETTE_SIZE; i++)
 		m_palette[i].sources[VTE_COLOR_SOURCE_ESCAPE].is_set = FALSE;
+
+        /* Dispatch unripe DCS (for now, just DECSIXEL) sequences,
+         * so we can switch data syntax and parse the contents with
+         * the SIXEL subparser.
+         */
+        m_parser.set_dispatch_unripe(true);
 
 	/* Set up I/O encodings. */
 	m_outgoing = _vte_byte_array_new();
@@ -7620,7 +7696,7 @@ Terminal::Terminal(vte::platform::Widget* w,
 
 void
 Terminal::widget_measure_width(int *minimum_width,
-                               int *natural_width)
+                               int *natural_width) noexcept
 {
 	ensure_font();
 
@@ -7629,8 +7705,10 @@ Terminal::widget_measure_width(int *minimum_width,
 	*minimum_width = m_cell_width * VTE_MIN_GRID_WIDTH;
         *natural_width = m_cell_width * m_column_count;
 
-        *minimum_width += m_style_padding.left + m_style_padding.right;
-        *natural_width += m_style_padding.left + m_style_padding.right;
+#if VTE_GTK == 3
+        *minimum_width += m_style_border.left + m_style_border.right;
+        *natural_width += m_style_border.left + m_style_border.right;
+#endif
 
 	_vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
 			"[Terminal %p] minimum_width=%d, natural_width=%d for %ldx%ld cells (padding %d,%d;%d,%d).\n",
@@ -7638,13 +7716,13 @@ Terminal::widget_measure_width(int *minimum_width,
 			*minimum_width, *natural_width,
 			m_column_count,
                          m_row_count,
-                         m_style_padding.left, m_style_padding.right,
-                         m_style_padding.top, m_style_padding.bottom);
+                         m_style_border.left, m_style_border.right,
+                         m_style_border.top, m_style_border.bottom);
 }
 
 void
 Terminal::widget_measure_height(int *minimum_height,
-                                int *natural_height)
+                                int *natural_height) noexcept
 {
 	ensure_font();
 
@@ -7653,8 +7731,10 @@ Terminal::widget_measure_height(int *minimum_height,
 	*minimum_height = m_cell_height * VTE_MIN_GRID_HEIGHT;
         *natural_height = m_cell_height * m_row_count;
 
-        *minimum_height += m_style_padding.top + m_style_padding.bottom;
-        *natural_height += m_style_padding.top + m_style_padding.bottom;
+#if VTE_GTK == 3
+        *minimum_height += m_style_border.top + m_style_border.bottom;
+        *natural_height += m_style_border.top + m_style_border.bottom;
+#endif
 
 	_vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
 			"[Terminal %p] minimum_height=%d, natural_height=%d for %ldx%ld cells (padding %d,%d;%d,%d).\n",
@@ -7662,33 +7742,34 @@ Terminal::widget_measure_height(int *minimum_height,
 			*minimum_height, *natural_height,
 			m_column_count,
                          m_row_count,
-                         m_style_padding.left, m_style_padding.right,
-                         m_style_padding.top, m_style_padding.bottom);
+                         m_style_border.left, m_style_border.right,
+                         m_style_border.top, m_style_border.bottom);
 }
 
 void
+Terminal::widget_size_allocate(
 #if VTE_GTK == 3
-Terminal::widget_size_allocate(int allocation_x,
+                               int allocation_x,
                                int allocation_y,
+#endif /* VTE_GTK == 3 */
                                int allocation_width,
                                int allocation_height,
                                int allocation_baseline,
                                Alignment xalign,
                                Alignment yalign,
                                bool xfill,
-                               bool yfill)
-#elif VTE_GTK == 4
-Terminal::widget_size_allocate(int allocation_width,
-                               int allocation_height,
-                               int allocation_baseline,
-                               Alignment xalign,
-                               Alignment yalign,
-                               bool xfill,
-                               bool yfill)
-#endif /* VTE_GTK */
+                               bool yfill) noexcept
 {
-        auto width = allocation_width - (m_style_padding.left + m_style_padding.right);
-        auto height = allocation_height - (m_style_padding.top + m_style_padding.bottom);
+        /* On gtk3, the style border is part of the widget's allocation;
+         * on gtk4, is is not.
+         */
+#if VTE_GTK == 3
+        auto width = allocation_width - (m_style_border.left + m_style_border.right);
+        auto height = allocation_height - (m_style_border.top + m_style_border.bottom);
+#elif VTE_GTK == 4
+        auto width = allocation_width;
+        auto height = allocation_height;
+#endif
 
         auto grid_width = int(width / m_cell_width);
         auto grid_height = int(height / m_cell_height);
@@ -7720,10 +7801,16 @@ Terminal::widget_size_allocate(int allocation_width,
         case Alignment::END:         tpad = height; bpad = 0; break;
         }
 
-        m_padding.left   = m_style_padding.left   + lpad;
-        m_padding.right  = m_style_padding.right  + rpad;
-        m_padding.top    = m_style_padding.top    + tpad;
-        m_padding.bottom = m_style_padding.bottom + bpad;
+#if VTE_GTK == 3
+        m_border = m_style_border;
+#elif VTE_GTK == 4
+        m_border = {};
+#endif
+
+        m_border.left   += lpad;
+        m_border.right  += rpad;
+        m_border.top    += tpad;
+        m_border.bottom += bpad;
 
         /* The minimum size returned from  ::widget_measure_width/height()
          * is VTE_MIN_GRID_WIDTH/HEIGHT, but let's be extra safe.
@@ -7732,11 +7819,11 @@ Terminal::widget_size_allocate(int allocation_width,
         grid_height = std::max(grid_height, VTE_MIN_GRID_HEIGHT);
 
         _vte_debug_print(VTE_DEBUG_WIDGET_SIZE,
-                         "[Terminal %p] Sizing window to %dx%d (%dx%d, effective padding %d,%d;%d,%d).\n",
+                         "[Terminal %p] Sizing window to %dx%d (%dx%d, effective border %d,%d;%d,%d).\n",
                          m_terminal,
                          allocation_width, allocation_height,
                          grid_width, grid_height,
-                         m_padding.left, m_padding.right, m_padding.top, m_padding.bottom);
+                         m_border.left, m_border.right, m_border.top, m_border.bottom);
 
         auto const current_allocation = get_allocated_rect();
         auto const repaint = current_allocation.width != allocation_width ||
@@ -7887,8 +7974,10 @@ Terminal::~Terminal()
 	_vte_byte_array_free(m_outgoing);
         m_outgoing = nullptr;
 
+#if VTE_GTK == 3
         /* Update rects */
         g_array_free(m_update_rects, TRUE /* free segment */);
+#endif
 }
 
 void
@@ -8094,7 +8183,11 @@ Terminal::draw_cells(vte::view::DrawingContext::TextRequest* items,
         else
                 rgb_from_index<4, 5, 4>(deco, dc);
 
+#ifndef WITH_SIXEL
         if (clear && (draw_default_bg || back != VTE_DEFAULT_BG)) {
+#else
+        {
+#endif
                 /* Paint the background. */
                 i = 0;
                 while (i < n) {
@@ -8113,11 +8206,25 @@ Terminal::draw_cells(vte::view::DrawingContext::TextRequest* items,
                                 }
                         }
 
-                        m_draw.fill_rectangle(
-                                              xl,
-                                              y,
-                                              xr - xl, row_height,
-                                              &bg, VTE_DRAW_OPAQUE);
+#ifdef WITH_SIXEL
+                        if (back == VTE_DEFAULT_BG) {
+                                /* Clear cells in order to properly overdraw images */
+                                m_draw.clear(xl,
+                                             y,
+                                             xr - xl, row_height,
+                                             get_color(VTE_DEFAULT_BG), m_background_alpha);
+                        }
+
+                        if (clear && (draw_default_bg || back != VTE_DEFAULT_BG)) {
+#else
+                        {
+#endif
+                                m_draw.fill_rectangle(
+                                                      xl,
+                                                      y,
+                                                      xr - xl, row_height,
+                                                      &bg, VTE_DRAW_OPAQUE);
+                        }
                 }
         }
 
@@ -8569,10 +8676,14 @@ Terminal::draw_rows(VteScreen *screen_,
          * chopped off by another cell's background, not even across changes of the
          * background or any other attribute.
          * Process each row independently. */
+#if VTE_GTK == 3
         int const rect_width = get_allocated_width();
+#elif VTE_GTK == 4
+        int const rect_width = get_allocated_width() + m_style_border.left + m_style_border.right;
+#endif
 
         /* The rect contains the area of the row, and is moved row-wise in the loop. */
-        auto rect = cairo_rectangle_int_t{-m_padding.left, start_y, rect_width, row_height};
+        auto rect = cairo_rectangle_int_t{-m_border.left, start_y, rect_width, row_height};
         for (row = start_row, y = start_y;
              row < end_row;
              row++, y += row_height, rect.y = y /* same as rect.y += row_height */) {
@@ -8593,15 +8704,15 @@ Terminal::draw_rows(VteScreen *screen_,
                                 bg.green = (bg.green + 0xC000) / 2;
                                 bg.blue  = (bg.blue  + 0xC000) / 2;
                                 m_draw.fill_rectangle(
-                                                          -m_padding.left,
+                                                          -m_border.left,
                                                           y,
-                                                          m_padding.left,
+                                                          m_border.left,
                                                           row_height,
                                                           &bg, VTE_DRAW_OPAQUE);
                                 m_draw.fill_rectangle(
                                                           column_count * column_width,
                                                           y,
-                                                          rect_width - m_padding.left - column_count * column_width,
+                                                          rect_width - m_border.left - column_count * column_width,
                                                           row_height,
                                                           &bg, VTE_DRAW_OPAQUE);
                         }
@@ -8691,7 +8802,7 @@ Terminal::draw_rows(VteScreen *screen_,
          * The rect contains the area of the row (enlarged a bit at the top and bottom
          * to allow the text to overdraw a bit), and is moved row-wise in the loop.
          */
-        rect = cairo_rectangle_int_t{-m_padding.left,
+        rect = cairo_rectangle_int_t{-m_border.left,
                                      start_y - cell_overflow_top(),
                                      rect_width,
                                      row_height + cell_overflow_top() + cell_overflow_bottom()};
@@ -8727,12 +8838,14 @@ Terminal::draw_rows(VteScreen *screen_,
                         nhilite = (nhyperlink && cell->attr.hyperlink_idx == m_hyperlink_hover_idx) ||
                                   (!nhyperlink && regex_match_has_current() && m_match_span.contains(row, lcol));
                         if (cell->c == 0 ||
+#ifndef WITH_SIXEL
                             ((cell->c == ' ' || cell->c == '\t') &&  // FIXME '\t' is newly added now, double check
                              cell->attr.has_none(VTE_ATTR_UNDERLINE_MASK |
                                                  VTE_ATTR_STRIKETHROUGH_MASK |
                                                  VTE_ATTR_OVERLINE_MASK) &&
                              !nhyperlink &&
                              !nhilite) ||
+#endif
                             cell->attr.fragment() ||
                             cell->attr.invisible()) {
                                 /* Skip empty or fragment cell, but erase on ' ' and '\t', since
@@ -9088,7 +9201,7 @@ Terminal::paint_im_preedit_string()
 #if VTE_GTK == 3
 
 void
-Terminal::widget_draw(cairo_t* cr)
+Terminal::widget_draw(cairo_t* cr) noexcept
 {
 #ifdef VTE_DEBUG
         _VTE_DEBUG_IF(VTE_DEBUG_LIFECYCLE | VTE_DEBUG_WORK | VTE_DEBUG_UPDATES) do {
@@ -9104,46 +9217,141 @@ Terminal::widget_draw(cairo_t* cr)
         } while (0);
 #endif /* VTE_DEBUG */
 
+        /* Transform to view coordinates */
+        cairo_translate(cr, m_border.left, m_border.top);
+
         auto region = vte_cairo_get_clip_region(cr);
         if (!region)
                 return;
 
-        /* Transform to view coordinates */
-        cairo_region_translate(region.get(), -m_padding.left, -m_padding.top);
+        /* Both cr and region should be in view coordinates now.
+         * No need to further translation.
+         */
 
-        draw(cr, region.get());
+        //        cairo_region_translate(region.get(), -m_border.left, -m_border.top);
+
+        return draw(cr, region.get());
 }
 
 #endif /* VTE_GTK == 3 */
 
+#if VTE_GTK == 4
+
+void
+Terminal::widget_snapshot(GtkSnapshot* snapshot_object) noexcept
+{
+        _vte_debug_print(VTE_DEBUG_DRAW, "Widget snapshot\n");
+
+        auto const rect = allocated_rect();
+
+        /* We need to draw the border too, so make the rect wider than the widget's
+         * allocated area.
+         */
+        auto grect = vte::graphene::make_rect(-m_style_border.left,
+                                              -m_style_border.top,
+                                              rect->width + m_style_border.left + m_style_border.right,
+                                              rect->height + m_style_border.top + m_style_border.bottom);
+        auto cr = vte::take_freeable(gtk_snapshot_append_cairo(snapshot_object, &grect));
+
+        cairo_translate(cr.get(),
+                        m_border.left,
+                        m_border.top);
+
+        auto const clip_rect = cairo_rectangle_int_t{
+                -m_style_border.left - m_border.left,
+                -m_style_border.top - m_border.top,
+                rect->width + m_style_border.left + m_style_border.right,
+                rect->height + m_style_border.top + m_style_border.bottom};
+
+        auto const region = vte::take_freeable(cairo_region_create_rectangle(&clip_rect));
+
+        /* Both cr and region should be in view coordinates, relative to
+         * (rect.x, rect.y) here. No need to further translation.
+         */
+
+        return draw(cr.get(), region.get());
+}
+
+#endif /* VTE_GTK == 4 */
+
 void
 Terminal::draw(cairo_t* cr,
-               cairo_region_t const* region)
+               cairo_region_t const* region) noexcept
 {
         int allocated_width, allocated_height;
         int extra_area_for_cursor;
         bool text_blink_enabled_now;
+#ifdef WITH_SIXEL
+        VteRing *ring = m_screen->row_data;
+#endif
         gint64 now = 0;
 
         allocated_width = get_allocated_width();
         allocated_height = get_allocated_height();
 
+        /* Note: @cr's origin is at the top left of the view area; the left/top border
+         * is entirely to the left/top of this point.
+         */
+
 	/* Designate the start of the drawing operation and clear the area. */
 	m_draw.set_cairo(cr);
 
         if (G_LIKELY(m_clear_background)) {
-                m_draw.clear(0, 0,
-                                 allocated_width, allocated_height,
-                                 get_color(VTE_DEFAULT_BG), m_background_alpha);
+                m_draw.clear(
+#if VTE_GTK == 3
+                             -m_border.left,
+                             -m_border.top,
+                             allocated_width,
+                             allocated_height,
+#elif VTE_GTK == 4
+                             -m_border.left - m_style_border.left,
+                             -m_border.top - m_style_border.top,
+                             allocated_width + m_style_border.left + m_style_border.right,
+                             allocated_height + m_style_border.top + m_style_border.bottom,
+#endif
+                             get_color(VTE_DEFAULT_BG), m_background_alpha);
         }
 
         /* Clip vertically, for the sake of smooth scrolling. We want the top and bottom paddings to be unused.
          * Don't clip horizontally so that antialiasing can legally overflow to the right padding. */
         cairo_save(cr);
-        cairo_rectangle(cr, 0, m_padding.top, allocated_width, allocated_height - m_padding.top - m_padding.bottom);
+        cairo_rectangle(cr,
+                        -m_border.left,
+                        0,
+#if VTE_GTK == 3
+                        allocated_width,
+#elif VTE_GTK == 4
+                        allocated_width + m_style_border.left + m_style_border.right,
+#endif
+                        allocated_height - m_border.top - m_border.bottom);
         cairo_clip(cr);
 
-        cairo_translate(cr, m_padding.left, m_padding.top);
+#ifdef WITH_SIXEL
+	/* Draw images */
+	if (m_images_enabled) {
+		vte::grid::row_t top_row = first_displayed_row();
+		vte::grid::row_t bottom_row = last_displayed_row();
+                auto const& image_map = ring->image_map();
+                auto const image_map_end = image_map.end();
+                for (auto it = image_map.begin(); it != image_map_end; ++it) {
+                        auto const& image = it->second;
+
+                        if (image->get_bottom() < top_row ||
+                            image->get_top() > bottom_row)
+				continue;
+
+			auto const x = image->get_left () * m_cell_width;
+			auto const y = (image->get_top () - m_screen->scroll_delta) * m_cell_height;
+
+                        /* Clear cell extent; image may be slightly smaller */
+                        m_draw.clear(x, y, image->get_width() * m_cell_width,
+                                     image->get_height() * m_cell_height,
+                                     get_color(VTE_DEFAULT_BG), m_background_alpha);
+
+			image->paint(cr, x, y, m_cell_width, m_cell_height);
+		}
+	}
+#endif /* WITH_SIXEL */
 
         /* Whether blinking text should be visible now */
         m_text_blink_state = true;
@@ -9174,10 +9382,18 @@ Terminal::draw(cairo_t* cr,
         /* TODOegmont: It's really ugly to do it here. */
         cairo_save(cr);
         extra_area_for_cursor = (decscusr_cursor_shape() == CursorShape::eBLOCK && !m_has_focus) ? VTE_LINE_WIDTH : 0;
-        cairo_rectangle(cr, 0, m_padding.top - extra_area_for_cursor, allocated_width, allocated_height - m_padding.top - m_padding.bottom + 2 * extra_area_for_cursor);
-        cairo_clip(cr);
 
-        cairo_translate(cr, m_padding.left, m_padding.top);
+        cairo_rectangle(cr,
+                        -m_border.left,
+                        -extra_area_for_cursor,
+#if VTE_GTK == 3
+                        allocated_width,
+#elif VTE_GTK == 4
+                        allocated_width + m_style_border.left + m_style_border.right,
+#endif
+                        allocated_height - m_border.top - m_border.bottom + 2 * extra_area_for_cursor);
+
+        cairo_clip(cr);
 
 	paint_cursor();
 
@@ -9701,11 +9917,26 @@ Terminal::reset_data_syntax()
                 return;
 
         switch (current_data_syntax()) {
+#ifdef WITH_SIXEL
+        case DataSyntax::DECSIXEL:
+                m_sixel_context->reset();
+                break;
+#endif
+
         default:
                 break;
         }
 
         pop_data_syntax();
+}
+
+void
+Terminal::reset_graphics_color_registers()
+{
+#ifdef WITH_SIXEL
+        if (m_sixel_context)
+                m_sixel_context->reset_colors();
+#endif
 }
 
 /*
@@ -9812,6 +10043,11 @@ Terminal::reset(bool clear_tabstops,
 	/* Clear modifiers. */
 	m_modifiers = 0;
 
+#ifdef WITH_SIXEL
+        if (m_sixel_context)
+                m_sixel_context->reset_colors();
+#endif
+
         /* Reset the saved cursor. */
         save_cursor(&m_normal_screen);
         save_cursor(&m_alternate_screen);
@@ -9822,6 +10058,12 @@ Terminal::reset(bool clear_tabstops,
 
         /* Reset XTerm window controls */
         m_xterm_wm_iconified = false;
+
+        /* When not using private colour registers, we should
+         * clear (assign to black) all SIXEL colour registers.
+         * (DEC PPLV2 § 5.8)
+         */
+        reset_graphics_color_registers();
 }
 
 void
@@ -9957,15 +10199,22 @@ add_update_timeout(vte::terminal::Terminal* that)
 void
 Terminal::reset_update_rects()
 {
+#if VTE_GTK == 3
         g_array_set_size(m_update_rects, 0);
-	m_invalidated_all = FALSE;
+#endif
+	m_invalidated_all = false;
 }
 
 static bool
 remove_from_active_list(vte::terminal::Terminal* that)
 {
 	if (that->m_active_terminals_link == nullptr ||
-            that->m_update_rects->len != 0)
+#if VTE_GTK == 3
+            that->m_update_rects->len != 0
+#elif VTE_GTK == 4
+            that->m_invalidated_all
+#endif
+            )
                 return false;
 
         _vte_debug_print(VTE_DEBUG_TIMEOUT, "Removing terminal from active list\n");
@@ -10276,13 +10525,13 @@ catch (...)
 bool
 Terminal::invalidate_dirty_rects_and_process_updates()
 {
+#if VTE_GTK == 3
         if (G_UNLIKELY(!widget_realized()))
                 return false;
 
 	if (G_UNLIKELY (!m_update_rects->len))
 		return false;
 
-#if VTE_GTK == 3
         auto region = cairo_region_create();
         auto n_rects = m_update_rects->len;
         for (guint i = 0; i < n_rects; i++) {
@@ -10294,14 +10543,16 @@ Terminal::invalidate_dirty_rects_and_process_updates()
 
         auto allocation = get_allocated_rect();
         cairo_region_translate(region,
-                               allocation.x + m_padding.left,
-                               allocation.y + m_padding.top);
+                               allocation.x + m_border.left,
+                               allocation.y + m_border.top);
 
 	/* and perform the merge with the window visible area */
         gtk_widget_queue_draw_region(m_widget, region);
 	cairo_region_destroy (region);
+
 #elif VTE_GTK == 4
-        gtk_widget_queue_draw(m_widget); // FIXMEgtk4
+        invalidate_all();
+        gtk_widget_queue_draw(m_widget);
 #endif
 
 	return true;

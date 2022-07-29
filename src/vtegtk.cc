@@ -1015,6 +1015,22 @@ try
                         g_value_set_string (value, vte_terminal_get_word_char_exceptions (terminal));
                         break;
 
+                case PROP_XALIGN:
+                        g_value_set_enum(value, vte_terminal_get_xalign(terminal));
+                        break;
+
+                case PROP_YALIGN:
+                        g_value_set_enum(value, vte_terminal_get_yalign(terminal));
+                        break;
+
+                case PROP_XFILL:
+                        g_value_set_boolean(value, vte_terminal_get_xfill(terminal));
+                        break;
+
+                case PROP_YFILL:
+                        g_value_set_boolean(value, vte_terminal_get_yfill(terminal));
+                        break;
+
                 default:
 			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
 			return;
@@ -1131,6 +1147,22 @@ try
                         break;
                 case PROP_WORD_CHAR_EXCEPTIONS:
                         vte_terminal_set_word_char_exceptions (terminal, g_value_get_string (value));
+                        break;
+
+                case PROP_XALIGN:
+                        vte_terminal_set_xalign(terminal, VteAlign(g_value_get_enum(value)));
+                        break;
+
+                case PROP_YALIGN:
+                        vte_terminal_set_yalign(terminal, VteAlign(g_value_get_enum(value)));
+                        break;
+
+                case PROP_XFILL:
+                        vte_terminal_set_xfill(terminal, g_value_get_boolean(value));
+                        break;
+
+                case PROP_YFILL:
+                        vte_terminal_set_yfill(terminal, g_value_get_boolean(value));
                         break;
 
                         /* Not writable */
@@ -2086,7 +2118,11 @@ vte_terminal_class_init(VteTerminalClass *klass)
          */
         pspecs[PROP_ENABLE_SIXEL] =
                 g_param_spec_boolean ("enable-sixel", nullptr, nullptr,
+#ifdef WITH_SIXEL
+                                      VTE_SIXEL_ENABLED_DEFAULT,
+#else
                                       false,
+#endif
                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
 
@@ -2327,6 +2363,56 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                      NULL,
                                      (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
+        /**
+         * VteTerminal:xalign:
+         *
+         * The horizontal alignment of @terminal within its allocation.
+         *
+         * Since: 0.70
+         */
+        pspecs[PROP_XALIGN] =
+                g_param_spec_enum("xalign", nullptr, nullptr,
+                                  VTE_TYPE_ALIGN,
+                                  VTE_ALIGN_START,
+                                  GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
+         * VteTerminal:yalign:
+         *
+         * The vertical alignment of @terminal within its allocation
+         *
+         * Since: 0.70
+         */
+        pspecs[PROP_YALIGN] =
+                g_param_spec_enum("yalign", nullptr, nullptr,
+                                  VTE_TYPE_ALIGN,
+                                  VTE_ALIGN_START,
+                                  GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
+         * VteTerminal:xfill:
+         *
+         * The horizontal fillment of @terminal within its allocation.
+         *
+         * Since: 0.70
+         */
+        pspecs[PROP_XFILL] =
+                g_param_spec_boolean("xfill", nullptr, nullptr,
+                                     TRUE,
+                                     GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
+         * VteTerminal:yfill:
+         *
+         * The vertical fillment of @terminal within its allocation
+         *
+         * Since: 0.70
+         */
+        pspecs[PROP_YFILL] =
+                g_param_spec_boolean("yfill", nullptr, nullptr,
+                                     TRUE,
+                                     GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
         g_object_class_install_properties(gobject_class, LAST_PROP, pspecs);
 
 #if VTE_GTK == 3
@@ -2353,10 +2439,8 @@ vte_terminal_class_init(VteTerminalClass *klass)
 #endif
         gtk_css_provider_load_from_data (GTK_CSS_PROVIDER (klass->priv->style_provider),
                                          "VteTerminal, " VTE_TERMINAL_CSS_NAME " {\n"
-#if VTE_GTK == 3
                                          "padding: 1px 1px 1px 1px;\n"
-#endif
-#if GTK_CHECK_VERSION (3, 24, 22)
+#if (VTE_GTK == 4) || ((VTE_GTK == 3) && GTK_CHECK_VERSION (3, 24, 22))
                                          "background-color: @text_view_bg;\n"
 #else
                                          "background-color: @theme_base_color;\n"
@@ -2412,6 +2496,12 @@ vte_get_features (void) noexcept
 #else
                 "-ICU"
 #endif
+                " "
+#ifdef WITH_SIXEL
+                "+SIXEL"
+#else
+                "-SIXEL"
+#endif
 #ifdef __linux__
                 " "
 #ifdef WITH_SYSTEMD
@@ -2441,6 +2531,9 @@ vte_get_feature_flags(void) noexcept
 #endif
 #ifdef WITH_ICU
                                VTE_FEATURE_FLAG_ICU |
+#endif
+#ifdef WITH_SIXEL
+                               VTE_FEATURE_FLAG_SIXEL |
 #endif
 #ifdef __linux__
 #ifdef WITH_SYSTEMD
@@ -5484,6 +5577,38 @@ catch (...)
 }
 
 /**
+ * vte_terminal_get_text_selected:
+ * @terminal: a #VteTerminal
+ *
+ * Gets the currently selected text.
+ *
+ * Returns: (transfer full) (nullable): a newly allocated string containing the selected text, or %NULL if there is no selection
+ *
+ * Since: 0.70
+ */
+char*
+vte_terminal_get_text_selected(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+
+        auto const selection = IMPL(terminal)->m_selection_resolved;
+        return vte_terminal_get_text_range(terminal,
+                                           selection.start_row(),
+                                           selection.start_column(),
+                                           selection.last_row(),
+                                           selection.end_column(),
+                                           nullptr,
+                                           nullptr,
+                                           nullptr);
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
  * vte_terminal_get_icon_title:
  * @terminal: a #VteTerminal
  *
@@ -6154,7 +6279,12 @@ vte_terminal_set_enable_sixel(VteTerminal *terminal,
                               gboolean enabled) noexcept
 try
 {
+#ifdef WITH_SIXEL
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (WIDGET(terminal)->set_sixel_enabled(enabled != FALSE))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_ENABLE_SIXEL]);
+#endif
 }
 catch (...)
 {
@@ -6165,7 +6295,7 @@ catch (...)
  * vte_terminal_get_enable_sixel:
  * @terminal: a #VteTerminal
  *
- * Returns: %FALSE
+ * Returns: %TRUE if SIXEL image support is enabled, %FALSE otherwise
  *
  * Since: 0.62
  */
@@ -6173,7 +6303,13 @@ gboolean
 vte_terminal_get_enable_sixel(VteTerminal *terminal) noexcept
 try
 {
+#ifdef WITH_SIXEL
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
+
+        return WIDGET(terminal)->sixel_enabled();
+#else
         return false;
+#endif
 }
 catch (...)
 {
@@ -6194,147 +6330,194 @@ constexpr bool check_enum_value<VteAlign>(VteAlign value) noexcept
         }
 }
 
-namespace vte {
-
-using namespace std::literals;
-
-static void
-exception_append_to_string(std::exception const& e,
-                           std::string& what,
-                           int level = 0)
-{
-        if (level > 0)
-                what += ": "sv;
-        what += e.what();
-
-        try {
-                std::rethrow_if_nested(e);
-        } catch (std::bad_alloc const& en) {
-                g_error("Allocation failure: %s\n", what.c_str());
-        } catch (std::exception const& en) {
-                exception_append_to_string(en, what, level + 1);
-        } catch (...) {
-                what += ": Unknown nested exception"sv;
-        }
-}
-
-#ifdef VTE_DEBUG
-
-void log_exception(char const* func,
-                   char const* filename,
-                   int const line) noexcept
-try
-{
-        auto what = std::string{};
-
-        try {
-                throw; // rethrow current exception
-        } catch (std::bad_alloc const& e) {
-                g_error("Allocation failure: %s\n", e.what());
-        } catch (std::exception const& e) {
-                exception_append_to_string(e, what);
-        } catch (...) {
-                what = "Unknown exception"sv;
-        }
-
-        _vte_debug_print(VTE_DEBUG_EXCEPTIONS,
-                         "Caught exception in %s [%s:%d]: %s\n",
-                         func, filename, line, what.c_str());
-}
-catch (...)
-{
-        _vte_debug_print(VTE_DEBUG_EXCEPTIONS,
-                         "Caught exception while logging an exception in %s [%s:%d]\n",
-                         func, filename, line);
-}
-
-#else
-
-static void
-log_exception(std::exception const& e)
-{
-        try {
-                std::rethrow_if_nested(e);
-        } catch (std::bad_alloc const& en) {
-                g_error("Allocation failure: %s\n", e.what());
-        } catch (std::exception const& en) {
-                log_exception(en);
-        } catch (...) {
-        }
-}
-
+/**
+ * vte_terminal_set_xalign:
+ * @terminal: a #VteTerminal
+ * @align: alignment value from #VteAlign
+ *
+ * Sets the horizontal alignment of @terminal within its allocation.
+ *
+ * Note: %VTE_ALIGN_START_FILL is not supported, and will be treated
+ *   like %VTE_ALIGN_START.
+ *
+ * Since: 0.70
+ */
 void
-log_exception() noexcept
+vte_terminal_set_xalign(VteTerminal* terminal,
+                        VteAlign align) noexcept
 try
 {
-        try {
-                throw; // rethrow current exception
-        } catch (std::bad_alloc const& e) {
-                g_error("Allocation failure: %s\n", e.what());
-        } catch (std::exception const& e) {
-                log_exception(e);
-        } catch (...) {
-        }
-}
-catch (...)
-{
-}
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+        g_return_if_fail(check_enum_value(align));
 
-#endif /* VTE_DEBUG */
-
-namespace glib {
-
-bool set_error_from_exception(GError** error
-#ifdef VTE_DEBUG
-                              , char const* func
-                              , char const* filename
-                              , int const line
-#endif
-                              ) noexcept
-try
-{
-        auto what = std::string{};
-
-        try {
-                throw; // rethrow current exception
-        } catch (std::bad_alloc const& e) {
-                g_error("Allocation failure: %s\n", e.what());
-        } catch (std::exception const& e) {
-                exception_append_to_string(e, what);
-        } catch (...) {
-                what = "Unknown exception"sv;
-        }
-
-#ifdef VTE_DEBUG
-        auto msg = vte::glib::take_string(g_strdup_printf("Caught exception in %s [%s:%d]: %s",
-                                                          func, filename, line,
-                                                          what.c_str()));
-#else
-        auto msg = vte::glib::take_string(g_strdup_printf("Caught exception: %s",
-                                                          what.c_str()));
-#endif
-        auto msg_str = vte::glib::take_string(g_utf8_make_valid(msg.get(), -1));
-        g_set_error_literal(error,
-                            G_IO_ERROR,
-                            G_IO_ERROR_FAILED,
-                            msg_str.get());
-        _vte_debug_print(VTE_DEBUG_EXCEPTIONS, "%s", msg_str.get());
-
-        return false;
+        if (WIDGET(terminal)->set_xalign(align))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_XALIGN]);
 }
 catch (...)
 {
         vte::log_exception();
-#ifdef VTE_DEBUG
-        g_set_error(error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                    "Caught exception while logging an exception in %s [%s:%d]\n",
-                    func, filename, line);
-#else
-        g_set_error_literal(error, G_IO_ERROR, G_IO_ERROR_FAILED,
-                            "Caught exception while logging an exception");
-#endif
-        return false;
 }
 
-} // namespace glib
-} // namespace vte
+/**
+ * vte_terminal_get_xalign:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: the horizontal alignment of @terminal within its allocation
+ *
+ * Since: 0.70
+ */
+VteAlign
+vte_terminal_get_xalign(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), VTE_ALIGN_START);
+
+        return WIDGET(terminal)->xalign();
+}
+catch (...)
+{
+        vte::log_exception();
+        return VTE_ALIGN_START;
+}
+
+/**
+ * vte_terminal_set_yalign:
+ * @terminal: a #VteTerminal
+ * @align: alignment value from #VteAlign
+ *
+ * Sets the vertical alignment of @terminal within its allocation.
+ *
+ * Since: 0.70
+ */
+void
+vte_terminal_set_yalign(VteTerminal* terminal,
+                        VteAlign align) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+        g_return_if_fail(check_enum_value(align));
+
+        if (WIDGET(terminal)->set_yalign(align))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_YALIGN]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_yalign:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: the vertical alignment of @terminal within its allocation
+ *
+ * Since: 0.70
+ */
+VteAlign
+vte_terminal_get_yalign(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), VTE_ALIGN_START);
+
+        return WIDGET(terminal)->yalign();
+}
+catch (...)
+{
+        vte::log_exception();
+        return VTE_ALIGN_START;
+}
+
+/**
+ * vte_terminal_set_xfill:
+ * @terminal: a #VteTerminal
+ * @fill: fillment value from #VteFill
+ *
+ * Sets the horizontal fillment of @terminal within its allocation.
+ *
+ * Note: %VTE_FILL_START_FILL is not supported, and will be treated
+ *   like %VTE_FILL_START.
+ *
+ * Since: 0.70
+ */
+void
+vte_terminal_set_xfill(VteTerminal* terminal,
+                        gboolean fill) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (WIDGET(terminal)->set_xfill(fill != false))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_XFILL]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_xfill:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: the horizontal fillment of @terminal within its allocation
+ *
+ * Since: 0.70
+ */
+gboolean
+vte_terminal_get_xfill(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), true);
+
+        return WIDGET(terminal)->xfill();
+}
+catch (...)
+{
+        vte::log_exception();
+        return true;
+}
+
+/**
+ * vte_terminal_set_yfill:
+ * @terminal: a #VteTerminal
+ * @fill: fillment value from #VteFill
+ *
+ * Sets the vertical fillment of @terminal within its allocation.
+ *
+ * Since: 0.70
+ */
+void
+vte_terminal_set_yfill(VteTerminal* terminal,
+                        gboolean fill) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (WIDGET(terminal)->set_yfill(fill != false))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_YFILL]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_yfill:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: the vertical fillment of @terminal within its allocation
+ *
+ * Since: 0.70
+ */
+gboolean
+vte_terminal_get_yfill(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), true);
+
+        return WIDGET(terminal)->yfill();
+}
+catch (...)
+{
+        vte::log_exception();
+        return true;
+}

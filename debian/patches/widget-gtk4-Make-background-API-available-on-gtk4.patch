@@ -1,0 +1,55 @@
+From: Christian Persch <chpe@src.gnome.org>
+Date: Fri, 22 Jul 2022 21:39:12 +0200
+Subject: widget: gtk4: Make background API available on gtk4
+
+https://gitlab.gnome.org/GNOME/vte/-/issues/12#note_1506942
+(cherry picked from commit 011b7acc60b71ea4762544ee72d106c3bccfa131)
+---
+ src/vte/vteterminal.h | 4 ----
+ src/vtegtk.cc         | 4 ----
+ 2 files changed, 8 deletions(-)
+
+diff --git a/src/vte/vteterminal.h b/src/vte/vteterminal.h
+index 43d4f92..c71658d 100644
+--- a/src/vte/vteterminal.h
++++ b/src/vte/vteterminal.h
+@@ -526,8 +526,6 @@ gboolean vte_terminal_get_input_enabled (VteTerminal *terminal) _VTE_CXX_NOEXCEP
+ 
+ /* rarely useful functions */
+ 
+-#if _VTE_GTK == 3
+-
+ _VTE_PUBLIC
+ void vte_terminal_set_clear_background(VteTerminal* terminal,
+                                        gboolean setting) _VTE_CXX_NOEXCEPT _VTE_GNUC_NONNULL(1);
+@@ -535,8 +533,6 @@ _VTE_PUBLIC
+ void vte_terminal_get_color_background_for_draw(VteTerminal* terminal,
+                                                 GdkRGBA* color) _VTE_CXX_NOEXCEPT _VTE_GNUC_NONNULL(1, 2);
+ 
+-#endif /* _VTE_GTK == 3 */
+-
+ /* Writing contents out */
+ _VTE_PUBLIC
+ gboolean vte_terminal_write_contents_sync (VteTerminal *terminal,
+diff --git a/src/vtegtk.cc b/src/vtegtk.cc
+index 2976f71..2dc8fd4 100644
+--- a/src/vtegtk.cc
++++ b/src/vtegtk.cc
+@@ -6217,8 +6217,6 @@ catch (...)
+         return vte::glib::set_error_from_exception(error);
+ }
+ 
+-#if VTE_GTK == 3
+-
+ /**
+  * vte_terminal_set_clear_background:
+  * @terminal: a #VteTerminal
+@@ -6285,8 +6283,6 @@ catch (...)
+         *color = {0., 0., 0., 1.};
+ }
+ 
+-#endif /* VTE_GTK == 3 */
+-
+ /**
+  * vte_terminal_set_enable_sixel:
+  * @terminal: a #VteTerminal

@@ -14,7 +14,8 @@ include /usr/share/dpkg/default.mk
 CONFFLAGS_deb = \
 	-Ddocs=true \
 	-Dgir=true \
-	-Dgnutls=true
+	-Dgnutls=true \
+	-Dgtk4=true
 
 CONFFLAGS_udeb = \
 	-Ddocs=false \
@@ -42,6 +43,7 @@ override_dh_auto_install:
 	dh_auto_install --builddirectory=build-deb \
 		--destdir=debian/tmp/deb
 	rm debian/tmp/deb/usr/bin/vte-2.91
+	rm debian/tmp/deb/usr/bin/vte-2.91-gtk4
 ifneq ($(filter %-udeb,$(binaries)),)
 	dh_auto_install --builddirectory=build-udeb \
 		--destdir=debian/tmp/udeb

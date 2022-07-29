@@ -278,7 +278,7 @@ public:
                            GtkTooltip* tooltip) noexcept;
 
         void connect_settings();
-        void padding_changed();
+        bool padding_changed() noexcept;
         void settings_changed();
 
 #if VTE_GTK == 3
@@ -315,11 +315,11 @@ public:
                      int* minimum,
                      int* natural,
                      int* minimum_baseline,
-                     int* natural_baseline);
+                     int* natural_baseline) noexcept;
         std::pair<bool, bool> compute_expand();
         void css_changed(GtkCssStyleChange* change);
         void system_setting_changed(GtkSystemSetting setting);
-        void snapshot(GtkSnapshot* snapshot_object);
+        void snapshot(GtkSnapshot* snapshot) noexcept { terminal()->widget_snapshot(snapshot); }
         bool contains(double x,
                       double y);
         void display_changed() noexcept;
@@ -473,6 +473,9 @@ public:
 
         bool should_emit_signal(int id) noexcept;
 
+        bool set_sixel_enabled(bool enabled) noexcept { return m_terminal->set_sixel_enabled(enabled); }
+        bool sixel_enabled() const noexcept { return m_terminal->sixel_enabled(); }
+
         constexpr auto xalign() const noexcept { return m_xalign; }
         constexpr auto yalign() const noexcept { return m_yalign; }
         constexpr auto xfill() const noexcept { return m_xfill; }
@@ -573,7 +576,7 @@ private:
 #if VTE_GTK == 3
         unsigned read_modifiers_from_gdk(GdkEvent* event) const noexcept;
         MouseEvent mouse_event_from_gdk(GdkEvent* event) const /* throws */;
-        ScrollEvent scroll_event_from_gdk(GdkEvent* event) const /* throws */;
+        std::optional<ScrollEvent> scroll_event_from_gdk(GdkEvent* event) const;
 #elif VTE_GTK == 4
         MouseEvent mouse_event_from_gesture_click(EventBase::Type type,
                                                   GtkGestureClick* gesture,
