@@ -1,13 +1,410 @@
-commit 0f438924f9f8a858b1b82434c876e31c2de180d4 (HEAD -> vte-0-68, tag: 0.68.0)
+commit d4754ba9e4394d4e02af72e548060aadbe431f5b (HEAD, tag: 0.69.90)
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sun Mar 27 19:52:19 2022 +0200
+Date:   Wed Jul 13 21:10:01 2022 +0200
 
-    build: Version 0.68.0
+    build: Version 0.69.90
+    
+    Release required for gnome 43α.
 
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 22c815f3556450b37596bad48f03aef48d397f45
+commit 3ed53bfaa7344ce5b7727a60a2d33315b15201e5
+Author: Jamie Murphy <hello@jamiethalacker.dev>
+Date:   Sun Jul 3 21:48:03 2022 +0200
+
+    widget: Add API to get selected text
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2563
+
+ src/vte/vteterminal.h |  3 +++
+ src/vtegtk.cc         | 32 ++++++++++++++++++++++++++++++++
+ 2 files changed, 35 insertions(+)
+
+commit 0372107ad01e84912ac6c4806f4b6b1c47d8634b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Jun 25 20:37:29 2022 +0200
+
+    build: Make sure __BSD_VISIBLE is defined on freebsd
+    
+    By not defining any of the other feature macros, it *should* enable all
+    of them.
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2564
+
+ meson.build | 8 +++-----
+ 1 file changed, 3 insertions(+), 5 deletions(-)
+
+commit 9daa0f24da191a52e1344148ac3c0c5dcf20a6b6
+Author: Zurab Kargareteli <zuraxt@gmail.com>
+Date:   Sat Jun 25 07:22:11 2022 +0000
+
+    Update Georgian translation
+
+ po/ka.po | 141 +++++++++++++++++++--------------------------------------------
+ 1 file changed, 41 insertions(+), 100 deletions(-)
+
+commit c033d7583ec6d565e5a4be902cca1e1c882e07a7
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Jun 24 22:11:13 2022 +0200
+
+    build: Define __BSD_VISIBLE on freebsd
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2564#note_1485997
+
+ meson.build | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+commit bd65f62bb4eb9329b51b4665ab2abefbc4f5ff81
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Jun 24 22:11:13 2022 +0200
+
+    all: Include <termios.h> directly
+    
+    <sys/termios.h> is just a deprecated way to include <termios.h> anyway.
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2564
+
+ meson.build    | 1 -
+ src/dumpkeys.c | 7 +------
+ src/mev.c      | 5 -----
+ src/pty.cc     | 5 -----
+ src/vte.cc     | 5 ++---
+ 5 files changed, 3 insertions(+), 20 deletions(-)
+
+commit 554690e7b3dcbbbf405f7600799da48e920c9024
+Author: Zander Brown <zbrown@gnome.org>
+Date:   Thu Jun 23 21:30:57 2022 +0200
+
+    glib: glue: Include string
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2564
+
+ src/glib-glue.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 8de26d1ea368d762a30d682da29df28935244cb2
+Author: Zander Brown <zbrown@gnome.org>
+Date:   Wed Jun 22 20:04:47 2022 +0200
+
+    glib: glue: Include string_view
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2564
+
+ src/glib-glue.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit 67755af670ed1e560d34a441ea30eb4446ca3671
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Jun 22 00:20:56 2022 +0200
+
+    build: Define list of libc feature test macros only once
+
+ meson.build | 26 ++++++++++++++++----------
+ 1 file changed, 16 insertions(+), 10 deletions(-)
+
+commit 0c949a6b9a8874cdafa56f64bd8650d7b9349133
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Jun 21 23:56:22 2022 +0200
+
+    lib: Fix reserved size calculation
+
+ src/pastify.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 1cce95426d442f5af0d7ed684debf9389323591f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Jun 21 23:52:35 2022 +0200
+
+    build: Bump meson req version to 0.51
+    
+    ... since we already uses feature from that version.
+
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 8b75bf6220ea53d738911090a97125a5671f3de9
+Author: Zander Brown <zbrown@gnome.org>
+Date:   Tue Jun 21 23:52:35 2022 +0200
+
+    build: Use an explict python interpreter
+    
+    Add the python interpreter explicitly to the custom_target's command,
+    so that it runs them with that python instead of the environment's.
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/350
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2564
+
+ src/meson.build | 2 ++
+ 1 file changed, 2 insertions(+)
+
+commit 7fb4e9a75d9a521079a55c976ad4d115cd7b03e4
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Jun 21 23:18:55 2022 +0200
+
+    build: Check for python version
+
+ meson.build | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+commit 8f53192432560e61b6c0de3692de44c245c40e55
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Jun 21 22:55:21 2022 +0200
+
+    build: Also set _XOPEN_SOURCE
+    
+    This is necessary on e.g. freebsd to use grantpt().
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2564
+
+ meson.build | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+commit b51feeca889d4b597e95b21bc77dc078892af11d
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon May 9 20:17:48 2022 +0200
+
+    widget: gtk4: Simplify invalidation tracking
+    
+    We can't invalidate regions of the widget on gtk4 and so always
+    invalidate everything anyway, so remove the update rect tracking.
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2562
+
+ src/vte.cc         | 30 +++++++++++++++++++++++++-----
+ src/vteinternal.hh |  2 ++
+ 2 files changed, 27 insertions(+), 5 deletions(-)
+
+commit 4628822dbc45be6444fb11719bc955a630f5fbb1
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue May 3 21:57:58 2022 +0200
+
+    docs: Port to gi-docgen
+    
+    This greatly simplifies building the documentation for both vte/gtk3 and
+    vte/gtk4.
+
+ doc/reference/vte-gtk3.toml.in | 54 ++++++++++++++++++++++++++++++++++++++
+ doc/reference/vte-gtk4.toml.in | 59 ++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 113 insertions(+)
+
+commit 0f7a2ff5b87a40b28f3c340a40ed9ff7ecad459b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue May 3 21:57:58 2022 +0200
+
+    docs: Port to gi-docgen
+    
+    This greatly simplifies building the documentation for both vte/gtk3 and
+    vte/gtk4.
+
+ Makefile.meson                     |   4 +-
+ doc/reference/Makefile.docs        | 520 -------------------------------------
+ doc/reference/gtk3/meson.build     |  55 ----
+ doc/reference/gtk4/meson.build     |  55 ----
+ doc/reference/licence.md           |  27 ++
+ doc/reference/meson.build          |  87 ++++++-
+ doc/reference/vte-docs.xml         | 182 -------------
+ doc/reference/vte-overrides.txt.in |   0
+ doc/reference/vte-sections.txt.in  | 281 --------------------
+ doc/reference/vte.types.in         |  17 --
+ meson.build                        |   4 -
+ 11 files changed, 106 insertions(+), 1126 deletions(-)
+
+commit 5147453115f46d2dc91b797cd12f2ede220ea100
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue May 3 21:03:54 2022 +0200
+
+    widget: Ignore synthetic scroll events
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2561
+
+ src/widget.cc | 27 ++++++++++++++++++---------
+ src/widget.hh |  2 +-
+ 2 files changed, 19 insertions(+), 10 deletions(-)
+
+commit 1398ac862fb10b3cb7cdfc8267be2df5d5f39eb5
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Apr 20 20:26:06 2022 +0200
+
+    fonts: gtk4: Create a new pango context
+    
+    Don't use the widget's pango context, since it may contain weird font
+    description and attributes.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2558
+
+ src/fonts-pangocairo.cc | 4 +---
+ 1 file changed, 1 insertion(+), 3 deletions(-)
+
+commit 820bb7ba14f996d0f93172ccd37accb48be36054
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Apr 20 20:26:06 2022 +0200
+
+    fonts: Pass nullptr for language
+    
+    No need to re-set the context's language to its current value.
+
+ src/fonts-pangocairo.cc | 9 ++++-----
+ 1 file changed, 4 insertions(+), 5 deletions(-)
+
+commit 01647f9aa8891cf2ef0b524edb19d8c18730dd98
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Apr 20 20:26:06 2022 +0200
+
+    fonts: Only set language if different to the current language
+
+ src/fonts-pangocairo.cc | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+commit 17024047b06f72ad6cd431b200bd710d11ffd268
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 18 19:39:01 2022 +0200
+
+    widget: Fix padding borders
+    
+    On gtk3, the padding needs to be added to the widget's size request, and
+    is inside its allocation, while on gtk4, the padding is outside the
+    widget's allocation.  The inner padding (use to [xy]align and [xy]fill
+    properties) is always inside the allocation.
+    
+    Also fixes event coordinate translation on gtk4 to take the inner border
+    into account.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2554
+
+ src/vte.cc         | 239 +++++++++++++++++++++++++++++++++++------------------
+ src/vteaccess.cc   |   4 +-
+ src/vtegtk.cc      |   4 +-
+ src/vteinternal.hh |  35 +++++---
+ src/widget.cc      |  54 +++++-------
+ src/widget.hh      |   6 +-
+ 6 files changed, 207 insertions(+), 135 deletions(-)
+
+commit 8c4b920cba056d1100a15eae5f4aa02c92452dcb
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 18 19:39:01 2022 +0200
+
+    build: Try to fix pwrite detection on non-glibc systems
+    
+    Define _POSIX_C_SOURCE for POSIX 2008.
+
+ meson.build | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+commit e53cd45100848bfe782dbc5c4bf47ca94c46ec16
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Apr 12 22:02:49 2022 +0200
+
+    app: Don't override widget's CSS names
+    
+    Setting a different CSS name makes the VteTerminal builtin CSS not
+    apply.
+    
+    Related to #2554.
+
+ src/app/app.cc | 5 -----
+ 1 file changed, 5 deletions(-)
+
+commit bbd3f97b7d40988f4a9ed1e4e8723537b3836dd0
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 11 22:47:48 2022 +0200
+
+    widget: Queue a resize on CSS changes
+    
+    Suggested by Christian Hergert in #2554.
+
+ src/widget.cc | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+commit af8f53aae88aa09890d4baed7ed718f81e6489d7
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Apr 11 22:47:48 2022 +0200
+
+    widget: Remove errneous gtk_widget_allocate call
+    
+    This breaks widget positioning, and isn't necessary in any case. Noticed
+    by Christian Hergert in #2554.
+
+ src/widget.cc | 2 --
+ 1 file changed, 2 deletions(-)
+
+commit 254416436fe346ffc23fb4bb79460f7fdb60171e
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Apr 8 21:50:18 2022 +0200
+
+    bindings: vala: Add vapi for vte/gtk4
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2546
+
+ bindings/meson.build      |  2 +-
+ bindings/vala/meson.build | 85 +++++++++++++----------------------------------
+ 2 files changed, 24 insertions(+), 63 deletions(-)
+
+commit 9a3769b22da64a040f8ab306f25cecc3e25e2305
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Apr 8 21:50:18 2022 +0200
+
+    bindings: vala: Remove the test app
+    
+    It only existed anymore to test that comping a vala programme with the
+    vte vapi works, but it's been broken by vala changes a couple of times,
+    and also is too much work to port to gtk4.  So just remove it.
+
+ bindings/vala/app.gresource.xml |   23 -
+ bindings/vala/app.ui            |  152 ------
+ bindings/vala/app.vala          | 1099 ---------------------------------------
+ bindings/vala/config.vapi       |    5 -
+ bindings/vala/search-popover.ui |  249 ---------
+ 5 files changed, 1528 deletions(-)
+
+commit 16e65aa7bea7b5781248be6fa904e3ee1077efdc
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Apr 8 21:38:50 2022 +0200
+
+    bindings: gir: Change vte/gtk4 gir nsversion
+    
+    The previous scheme of prepending a '4' proved to be problemativ, see
+    issue 2550.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2550
+
+ bindings/gir/meson.build | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 6a80bec4bf7a1e52057c03d2c73cce1bf248c6d7
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Thu Mar 3 23:25:51 2022 +0100
+
+    build: Fix debug build
+    
+    Add missing sources for the test.
+
+ src/meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit b433a647fde406d059e5fbf48ba47b847c136917
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 1 23:08:53 2022 +0100
+
+    build: Fix debug build
+    
+    Add missing sources for the test app.
+
+ src/app/meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 7a0a7f3c5dd1b9c798bfa0f1f0a13661167f54a3
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Mar 1 21:12:12 2022 +0100
+
+    lib: Move glib glue code to glib-glue.cc
+
+ src/glib-glue.cc | 180 +++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ src/meson.build  |   1 +
+ src/vtegtk.cc    | 145 --------------------------------------------
+ 3 files changed, 181 insertions(+), 145 deletions(-)
+
+commit 5770e39b5a908952237bc8288e5342eb08c1d5bb
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Feb 28 17:37:43 2022 +0100
 
@@ -17,108 +414,38 @@ Date:   Mon Feb 28 17:37:43 2022 +0100
     Fixes the build on non-linux.
     
     Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2544
-    (cherry picked from commit 5770e39b5a908952237bc8288e5342eb08c1d5bb)
 
  src/spawn.cc | 2 ++
  1 file changed, 2 insertions(+)
 
-commit e723a6fa96bc50effbd046a2c2419cc51b3cc8c1
+commit f4b915aea367d407f8ac527e1aed9425b8cea9e2
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Feb 12 21:10:08 2022 +0100
+Date:   Sat Feb 12 19:19:40 2022 +0100
 
-    Revert "emulation: Support XTVERSION sequence"
-    
-    This reverts commit 0718a9a7f9300b2526eddb0fc74e25eef34795ba.
-    
-    Issue #235 shows commiting this was premature and there's more discussion needed.
-
- src/parser-reply.hh |  1 -
- src/parser-seq.py   |  2 --
- src/vteseq.cc       | 32 ++------------------------------
- 3 files changed, 2 insertions(+), 33 deletions(-)
-
-commit 7cb2e8c03cffa39603c041e6bdd6e5efe11e6c66
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Feb 12 19:19:07 2022 +0100
-
-    build: Post release version bump
+    build: Post branch version bump
 
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 08f6c596d1a05e20541b8268d19aede55ac99f4d (tag: 0.67.90)
+commit b70729f508d11abf9a7c2ccb5f1cd675e465f954
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Fri Feb 11 19:01:03 2022 +0100
+Date:   Fri Feb 11 19:03:16 2022 +0100
 
-    build: Version 0.67.90
+    widget: Fix some API version tags
+    
+    The alignment API was deferred to 0.70, so correct the Since: tags.
 
- meson.build | 2 +-
+ src/vtegtk.cc | 24 ++++++++++++------------
+ 1 file changed, 12 insertions(+), 12 deletions(-)
+
+commit e03e6ebaf08f9059308088f472a09b96d359a38f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Feb 11 19:03:16 2022 +0100
+
+    sixel: Remove stray semicolon
+
+ src/sixel-test.cc | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit be0ca2a79414d3db2a991631148db63937c1a93e
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Fri Feb 11 19:01:03 2022 +0100
-
-    widget: Defer alignment API to next cycle
-    
-    This API is untested and can possibly be improved, so don't freeze it now.
-
- doc/reference/vte-sections.txt.in |   8 --
- src/app/app.cc                    |  43 ------
- src/vte/vteterminal.h             |  28 ----
- src/vtegtk.cc                     | 274 --------------------------------------
- src/vtegtk.hh                     |   4 -
- 5 files changed, 357 deletions(-)
-
-commit 6d80d3bca78397b2073f61e7954f3ceb45a8cb37
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Fri Feb 11 19:01:03 2022 +0100
-
-    all: Remove SIXEL support from stable branch
-    
-    The SIXEL support is not in a releasable state with
-    important and fundamental problems still unsolved.
-    
-    (cherry picked from commit d578bd30b18a0d040305f356a3327fbd011e5451)
-    (cherry picked from commit ba1e05c9ad34d0e48a823ad5a67b96baa166de24)
-
- meson.build          |    2 -
- meson_options.txt    |    7 -
- src/app/app.cc       |    6 -
- src/debug.cc         |    1 -
- src/debug.h          |    1 -
- src/fwd.hh           |    8 -
- src/image.cc         |   68 ---
- src/image.hh         |  102 ----
- src/meson.build      |   56 --
- src/parser-cat.cc    |  327 -----------
- src/parser-seq.py    |    2 +-
- src/pty.cc           |    4 -
- src/ring.cc          |  225 +------
- src/ring.hh          |   45 --
- src/sixel-context.cc |  516 ----------------
- src/sixel-context.hh |  663 ---------------------
- src/sixel-fuzzer.cc  |  763 ------------------------
- src/sixel-parser.hh  |  669 ---------------------
- src/sixel-test.cc    | 1597 --------------------------------------------------
- src/vte.cc           |  179 +-----
- src/vtedefines.hh    |    6 -
- src/vtegtk.cc        |   26 +-
- src/vteinternal.hh   |   38 --
- src/vteseq.cc        |  223 +------
- src/widget.hh        |    3 -
- 25 files changed, 19 insertions(+), 5518 deletions(-)
-
-commit 62da45c67465fe94fd962788729020738292b15f
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Fri Feb 11 19:01:03 2022 +0100
-
-    build: Assert on non-supported option on stable branch
-    
-    (cherry picked from commit 1e38c581b8cc45be46e0bb1f2fec2df50712bb3b)
-
- meson.build | 2 ++
- 1 file changed, 2 insertions(+)
 
 commit 5fa45b4b177989d35fad927e9f8f9d57d4dbba2a
 Author: Christian Persch <chpe@src.gnome.org>

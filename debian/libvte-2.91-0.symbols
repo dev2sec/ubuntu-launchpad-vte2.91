@@ -86,9 +86,14 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_get_text_blink_mode@Base 0.51.90
  vte_terminal_get_text_include_trailing_spaces@Base 0
  vte_terminal_get_text_range@Base 0
+ vte_terminal_get_text_selected@Base 0.69.90
  vte_terminal_get_type@Base 0
  vte_terminal_get_window_title@Base 0
  vte_terminal_get_word_char_exceptions@Base 0.40.2
+ vte_terminal_get_xalign@Base 0.69.90
+ vte_terminal_get_xfill@Base 0.69.90
+ vte_terminal_get_yalign@Base 0.69.90
+ vte_terminal_get_yfill@Base 0.69.90
  vte_terminal_hyperlink_check_event@Base 0.49.92
  vte_terminal_match_add_gregex@Base 0
  vte_terminal_match_add_regex@Base 0.45.90
@@ -154,6 +159,10 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_size@Base 0
  vte_terminal_set_text_blink_mode@Base 0.51.90
  vte_terminal_set_word_char_exceptions@Base 0.40.2
+ vte_terminal_set_xalign@Base 0.69.90
+ vte_terminal_set_xfill@Base 0.69.90
+ vte_terminal_set_yalign@Base 0.69.90
+ vte_terminal_set_yfill@Base 0.69.90
  vte_terminal_spawn_async@Base 0.47.90
  vte_terminal_spawn_sync@Base 0
  vte_terminal_spawn_with_fds_async@Base 0.61.91

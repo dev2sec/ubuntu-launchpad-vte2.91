@@ -278,7 +278,7 @@ public:
                            GtkTooltip* tooltip) noexcept;
 
         void connect_settings();
-        void padding_changed();
+        bool padding_changed() noexcept;
         void settings_changed();
 
 #if VTE_GTK == 3
@@ -315,11 +315,11 @@ public:
                      int* minimum,
                      int* natural,
                      int* minimum_baseline,
-                     int* natural_baseline);
+                     int* natural_baseline) noexcept;
         std::pair<bool, bool> compute_expand();
         void css_changed(GtkCssStyleChange* change);
         void system_setting_changed(GtkSystemSetting setting);
-        void snapshot(GtkSnapshot* snapshot_object);
+        void snapshot(GtkSnapshot* snapshot) noexcept { terminal()->widget_snapshot(snapshot); }
         bool contains(double x,
                       double y);
         void display_changed() noexcept;
@@ -469,9 +469,39 @@ public:
                 return terminal()->hyperlink_check(mouse_event_from_gdk(event));
         }
 
+#elif VTE_GTK == 4
+
+        char* regex_match_check_at(double x,
+                                   double y,
+                                   int* tag)
+        {
+                return terminal()->regex_match_check(x, y, tag);
+        }
+
+        bool regex_match_check_extra_at(double x,
+                                        double y,
+                                        vte::base::Regex const** regexes,
+                                        size_t n_regexes,
+                                        uint32_t match_flags,
+                                        char** matches)
+        {
+                return terminal()->regex_match_check_extra_at(x, y,
+                                                              regexes, n_regexes,
+                                                              match_flags, matches);
+        }
+
+        char* hyperlink_check_at(double x,
+                                 double y)
+        {
+                return terminal()->hyperlink_check_at(x, y);
+        }
+
 #endif /* VTE_GTK */
 
         bool should_emit_signal(int id) noexcept;
+
+        bool set_sixel_enabled(bool enabled) noexcept { return m_terminal->set_sixel_enabled(enabled); }
+        bool sixel_enabled() const noexcept { return m_terminal->sixel_enabled(); }
 
         constexpr auto xalign() const noexcept { return m_xalign; }
         constexpr auto yalign() const noexcept { return m_yalign; }
@@ -573,7 +603,7 @@ private:
 #if VTE_GTK == 3
         unsigned read_modifiers_from_gdk(GdkEvent* event) const noexcept;
         MouseEvent mouse_event_from_gdk(GdkEvent* event) const /* throws */;
-        ScrollEvent scroll_event_from_gdk(GdkEvent* event) const /* throws */;
+        std::optional<ScrollEvent> scroll_event_from_gdk(GdkEvent* event) const;
 #elif VTE_GTK == 4
         MouseEvent mouse_event_from_gesture_click(EventBase::Type type,
                                                   GtkGestureClick* gesture,

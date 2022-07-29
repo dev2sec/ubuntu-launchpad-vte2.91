@@ -29,6 +29,7 @@ debug_sources = files(
 )
 
 glib_glue_sources = files(
+  'glib-glue.cc',
   'glib-glue.hh',
 )
 
@@ -60,6 +61,7 @@ modes_sources = files(
 modes_sources += custom_target(
   'modes',
   command: [
+    python,
     files('modes.py'),
     '--destdir', '@OUTDIR@',
   ],
@@ -92,6 +94,7 @@ parser_sources = files(
 parser_sources += custom_target(
   'parser-seq',
   command: [
+    python,
     files('parser-seq.py'),
     '--destdir', '@OUTDIR@',
   ],
@@ -130,6 +133,20 @@ refptr_sources = files(
 regex_sources = files(
   'regex.cc',
   'regex.hh'
+)
+
+sixel_parser_sources = files(
+  'sixel-parser.hh',
+)
+
+sixel_context_sources = files(
+  'sixel-context.cc',
+  'sixel-context.hh',
+)
+
+sixel_sources = sixel_parser_sources + sixel_context_sources + files(
+  'image.cc',
+  'image.hh',
 )
 
 std_glue_sources = files(
@@ -213,6 +230,10 @@ libvte_common_sources = config_sources + debug_sources + glib_glue_sources + gtk
 
 if get_option('icu')
   libvte_common_sources += icu_sources
+endif
+
+if get_option('sixel')
+  libvte_common_sources += sixel_sources
 endif
 
 if systemd_dep.found()
@@ -383,6 +404,10 @@ parser_cat_sources = config_sources + glib_glue_sources + libc_glue_sources + pa
   'parser-cat.cc',
   'vtedefines.hh',
 )
+
+if get_option('sixel')
+  parser_cat_sources += sixel_parser_sources
+endif
 
 parser_cat = executable(
   'parser-cat',
@@ -564,6 +589,34 @@ test_refptr = executable(
   install: false,
 )
 
+if get_option('sixel')
+  fuzz_sixel_sources = config_sources + files(
+    'sixel-fuzzer.cc',
+  )
+
+  fuzz_sixel = executable(
+    'fuzz-sixel',
+    sources: fuzz_sixel_sources,
+    dependencies: [glib_dep,],
+    include_directories: top_inc,
+    install: false,
+  )
+
+  test_sixel_sources = config_sources + debug_sources + glib_glue_sources + sixel_parser_sources + sixel_context_sources + files(
+    'cairo-glue.hh',
+    'sixel-test.cc',
+    'vtedefines.hh',
+  )
+
+  test_sixel = executable(
+    'test-sixel',
+    sources: test_sixel_sources,
+    dependencies: [glib_dep,],
+    include_directories: top_inc,
+    install: false,
+  )
+endif
+
 test_stream_sources = config_sources + files(
   'vtestream-base.h',
   'vtestream-file.h',
@@ -642,6 +695,12 @@ test_units = [
 if get_option('gtk3')
   test_units += [
     ['vtetypes', test_vtetypes],
+  ]
+endif
+
+if get_option('sixel')
+  test_units += [
+    ['sixel', test_sixel],
   ]
 endif
 

@@ -32,10 +32,6 @@
 #include "debug.h"
 #include "gobject-glue.hh"
 
-#if VTE_GTK == 4
-#include "graphene-glue.hh"
-#endif
-
 #if VTE_GTK == 3
 #define VTE_STYLE_CLASS_MONOSPACE GTK_STYLE_CLASS_MONOSPACE
 #elif VTE_GTK == 4
@@ -702,9 +698,15 @@ Widget::constructed() noexcept
 void
 Widget::css_changed(GtkCssStyleChange* change)
 {
-        /* This function is mostly useless, since there's no public API for GtkCssStyleChange */
+        /* This function is inefficient, since there's no public API
+         * for GtkCssStyleChange to see what exactly changed, and if
+         * we do need to queue the resize for it or not.
+         */
 
-        padding_changed();
+        auto need_resize = padding_changed();
+
+        if (need_resize)
+                gtk_widget_queue_resize(gtk());
 }
 
 #endif /* VTE_GTK == 4 */
@@ -840,15 +842,18 @@ Widget::event_leave(GdkEventCrossing *event)
 
         m_terminal->widget_mouse_leave(mouse_event);
 }
+
 bool
 Widget::event_scroll(GdkEventScroll *event)
 {
-        auto scroll_event = scroll_event_from_gdk(reinterpret_cast<GdkEvent*>(event));
+        if (auto const scroll_event = scroll_event_from_gdk(reinterpret_cast<GdkEvent*>(event))) {
+                _vte_debug_print(VTE_DEBUG_EVENTS, "Scroll delta_x=%.3f delta_y=%.3f\n",
+                                 scroll_event->dx(), scroll_event->dy());
 
-	_vte_debug_print(VTE_DEBUG_EVENTS, "Scroll delta_x=%.3f delta_y=%.3f\n",
-                         scroll_event.dx(), scroll_event.dy());
+                return m_terminal->widget_mouse_scroll(*scroll_event);
+        }
 
-        return m_terminal->widget_mouse_scroll(scroll_event);
+        return false;
 }
 
 bool
@@ -1436,9 +1441,15 @@ Widget::notify_scroll_value_changed()
 
 #if VTE_GTK == 3
 
-ScrollEvent
-Widget::scroll_event_from_gdk(GdkEvent* event) const /* throws */
+std::optional<ScrollEvent>
+Widget::scroll_event_from_gdk(GdkEvent* event) const
 {
+        /* Ignore emulated scroll events, see
+         * https://gitlab.gnome.org/GNOME/vte/-/issues/2561
+         */
+        if (gdk_event_get_pointer_emulated(event))
+                return std::nullopt;
+
         auto dx = double{}, dy = double{};
         if (!gdk_event_get_scroll_deltas(event, &dx, &dy)) {
                 auto dir = GdkScrollDirection{};
@@ -1450,13 +1461,13 @@ Widget::scroll_event_from_gdk(GdkEvent* event) const /* throws */
                 case GDK_SCROLL_DOWN:   dx =  0.; dy =  1.; break;
                 case GDK_SCROLL_LEFT:   dx = -1.; dy =  0.; break;
                 case GDK_SCROLL_RIGHT:  dx =  1.; dy =  0.; break;
-                case GDK_SCROLL_SMOOTH: break;
+                case GDK_SCROLL_SMOOTH:
                 default: __builtin_unreachable();
                 }
         }
 
-        return {read_modifiers_from_gdk(event),
-                dx, dy};
+
+        return ScrollEvent{read_modifiers_from_gdk(event), dx, dy};
 }
 
 #endif /* VTE_GTK == 3 */
@@ -1505,7 +1516,7 @@ Widget::measure(GtkOrientation orientation,
                 int* minimum,
                 int* natural,
                 int* minimum_baseline,
-                int* natural_baseline)
+                int* natural_baseline) noexcept
 {
         _vte_debug_print(VTE_DEBUG_WIDGET_SIZE, "Widget measure for_size=%d orientation=%s\n",
                          for_size,
@@ -1524,19 +1535,22 @@ Widget::measure(GtkOrientation orientation,
 
 #endif /* VTE_GTK == 4 */
 
-void
-Widget::padding_changed()
+bool
+Widget::padding_changed() noexcept
 {
-#if VTE_GTK == 3
         auto padding = GtkBorder{};
-        auto context = gtk_widget_get_style_context(gtk());
+        auto const context = gtk_widget_get_style_context(gtk());
         gtk_style_context_get_padding(context,
 #if VTE_GTK == 3
                                       gtk_style_context_get_state(context),
 #endif
                                       &padding);
-        terminal()->set_border_padding(&padding);
-#endif /* VTE_GTK FIXMEgtk4 how to handle margin/padding? */
+
+        /* FIXMEchpe: do we need to add the border from
+         * gtk_style_context_get_border() to the padding?
+         */
+
+        return terminal()->set_style_border(padding);
 }
 
 bool
@@ -1885,8 +1899,6 @@ Widget::size_allocate(int width,
                                          vte::terminal::Terminal::Alignment(m_xalign),
                                          vte::terminal::Terminal::Alignment(m_yalign),
                                          m_xfill, m_yfill);
-
-        gtk_widget_allocate(gtk(), width, height, baseline, nullptr);
 }
 
 #endif /* VTE_GTK */
@@ -1906,22 +1918,6 @@ Widget::state_flags_changed(GtkStateFlags old_flags)
         _vte_debug_print(VTE_DEBUG_STYLE, "Widget state flags changed\n");
 }
 
-#if VTE_GTK == 4
-
-void
-Widget::snapshot(GtkSnapshot* snapshot_object)
-{
-        _vte_debug_print(VTE_DEBUG_DRAW, "Widget snapshot\n");
-
-        auto rect = terminal()->allocated_rect();
-        auto region = vte::take_freeable(cairo_region_create_rectangle(rect));
-        auto grect = vte::graphene::make_rect(rect);
-        auto cr = vte::take_freeable(gtk_snapshot_append_cairo(snapshot_object, &grect));
-        terminal()->draw(cr.get(), region.get());
-}
-
-#endif /* VTE_GTK == 4 */
-
 #if VTE_GTK == 3
 
 void
@@ -1929,13 +1925,17 @@ Widget::style_updated() noexcept
 {
         _vte_debug_print(VTE_DEBUG_STYLE, "Widget style changed\n");
 
-        padding_changed();
+        auto need_resize = padding_changed();
 
         auto aspect = float{};
         gtk_widget_style_get(gtk(), "cursor-aspect-ratio", &aspect, nullptr);
         m_terminal->set_cursor_aspect(aspect);
 
         m_terminal->widget_style_updated();
+
+        if (need_resize)
+                gtk_widget_queue_resize(m_widget);
+
 }
 
 #endif /* VTE_GTK == 3 */

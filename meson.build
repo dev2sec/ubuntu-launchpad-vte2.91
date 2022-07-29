@@ -17,14 +17,14 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.68.0',
+  version: '0.69.90',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
     'warning_level=0',
     'b_ndebug=false',
   ],
-  meson_version: '>= 0.50.0',
+  meson_version: '>= 0.51.0',
 )
 
 # Compiler requirements
@@ -33,6 +33,7 @@ c_req_std                 = 'gnu11'
 cxx_req_std               = 'gnu++20'
 gxx_req_version           = '10.0'
 clangxx_req_version       = '11.0'
+py_req_version            = '3.7'
 
 # Version requirements
 
@@ -110,6 +111,7 @@ enable_debug = get_option('debugg') or get_option('debug') or get_option('buildt
 
 gnome = import('gnome')
 pkg = import('pkgconfig')
+py = import('python')
 
 # Compilers
 
@@ -159,6 +161,15 @@ if cxx.get_id() == 'clang'
   assert(cxx.version().version_compare('>=' + clangxx_req_version), 'needs clang++ >= ' + clangxx_req_version + ' for ' + cxx_req_std + ' support')
 endif
 
+# Python interpreter
+
+py_req_modules = [
+  'dataclasses',
+]
+
+python = py.find_installation(modules: py_req_modules)
+assert(python.language_version().version_compare('>=' + py_req_version), 'needs python3 >= ' + py_req_version)
+
 # Include directories
 
 top_inc = include_directories('.')
@@ -174,6 +185,7 @@ config_h.set('WITH_A11Y', get_option('a11y'))
 config_h.set('WITH_FRIBIDI', get_option('fribidi'))
 config_h.set('WITH_GNUTLS', get_option('gnutls'))
 config_h.set('WITH_ICU', get_option('icu'))
+config_h.set('WITH_SIXEL', get_option('sixel'))
 
 ver = glib_min_req_version.split('.')
 config_h.set('GLIB_VERSION_MIN_REQUIRED', '(G_ENCODE_VERSION(' + ver[0] + ',' + ver[1] + '))')
@@ -191,8 +203,6 @@ if get_option('gtk3')
 endif
 
 if get_option('gtk4')
-  assert(false, 'gtk4 is not supported on this branch; use git master')
-
   gtk4_version_cppflags = []
 
   ver = gtk4_min_req_version.split('.')
@@ -202,9 +212,26 @@ if get_option('gtk4')
   gtk4_version_cppflags += '-DGDK_VERSION_MAX_ALLOWED=(G_ENCODE_VERSION(' + ver[0] + ',' + ver[1] + '))'
 endif
 
+# Enable libc features
 
-# FIXME AC_USE_SYSTEM_EXTENSIONS also supported non-gnu systems
-config_h.set10('_GNU_SOURCE', true)
+libc_feature_defines = [
+  ['_GNU_SOURCE', '1'],
+  ['_POSIX_C_SOURCE', '200809L'],
+  ['_XOPEN_SOURCE', '700'],
+  ['_XOPEN_SOURCE_EXTENDED', '1'],
+]
+
+if host_machine.system() == 'freebsd'
+  # Defining _POSIX_C_SOURCE above makes freebsd not expose some functionality
+  # that's hidden behind __BSD_VISIBLE.  Not defininy any of the above however
+  # makes it expose verything.
+
+  libc_feature_defines = []
+endif
+
+foreach f: libc_feature_defines
+  config_h.set(f[0], f[1])
+endforeach
 
 # Check headers
 
@@ -216,7 +243,6 @@ check_headers = [
   'sys/select.h',
   'sys/stream.h',
   'sys/syslimits.h',
-  'sys/termios.h',
   'sys/types.h',
   'sys/wait.h',
   'termios.h',
@@ -383,12 +409,14 @@ foreach func: check_functions
     }
   '''.format(__prot, __name)
 
+  __args = []
+  foreach f: libc_feature_defines
+    __args += '-D@0@=@1@'.format(f[0], f[1])
+  endforeach
+
   __have = cxx.compiles(
     __code,
-    args: [
-      '-D_GNU_SOURCE',
-      '-D_XOPEN_SOURCE',
-    ],
+    args: __args,
     dependencies: __deps,
     name: __name,
   )
@@ -633,10 +661,6 @@ subdir('bindings')
 subdir('po')
 
 if get_option('docs')
-  assert(meson.version().version_compare('>= 0.55.0'),
-    'meson >= 0.55 is required to build docs'
-  )
-
   subdir('doc/reference')
 endif
 
@@ -693,6 +717,7 @@ output += '  GTK+ 4.0:     ' + get_option('gtk4').to_string() + '\n'
 output += '  ICU:          ' + get_option('icu').to_string() + '\n'
 output += '  GIR:          ' + get_option('gir').to_string() + '\n'
 output += '  systemd:      ' + systemd_dep.found().to_string() + '\n'
+output += '  SIXEL:        ' + get_option('sixel').to_string() + '\n'
 output += '  Glade:        ' + get_option('glade').to_string() + '\n'
 output += '  Vala:         ' + get_option('vapi').to_string() + '\n'
 output += '\n'
