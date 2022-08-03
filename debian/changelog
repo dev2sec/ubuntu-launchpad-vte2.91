@@ -1,3 +1,9 @@
+vte2.91 (0.69.90-2) unstable; urgency=medium
+
+  * Rebuild after NEW acceptance
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 03 Aug 2022 14:01:58 -0400
+
 vte2.91 (0.69.90-1) unstable; urgency=medium
 
   * New upstream release
