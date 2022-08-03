@@ -1,0 +1,7 @@
+  * New upstream release
+  * Build gtk4 library (Closes: #1013950)
+  * Update symbols files
+  * debian/control.in: Build-Depend on gi-docgen instead of gtk-doc-tools
+  * Refresh patch
+  * Add patch to fix toml install location
+  * Cherry-pick gtk4 related fixes since last release
