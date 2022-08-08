@@ -318,6 +318,11 @@ public:
                      int* natural_baseline) noexcept;
         std::pair<bool, bool> compute_expand();
         void css_changed(GtkCssStyleChange* change);
+        void root_realize();
+        void root_unrealize();
+        void root_surface_state_notify();
+        void root_surface_focused_changed();
+        auto root_focused() const noexcept { return (m_root_surface_state & GDK_TOPLEVEL_STATE_FOCUSED) != 0; }
         void system_setting_changed(GtkSystemSetting setting);
         void snapshot(GtkSnapshot* snapshot) noexcept { terminal()->widget_snapshot(snapshot); }
         bool contains(double x,
@@ -500,9 +505,6 @@ public:
 
         bool should_emit_signal(int id) noexcept;
 
-        bool set_sixel_enabled(bool enabled) noexcept { return m_terminal->set_sixel_enabled(enabled); }
-        bool sixel_enabled() const noexcept { return m_terminal->sixel_enabled(); }
-
         constexpr auto xalign() const noexcept { return m_xalign; }
         constexpr auto yalign() const noexcept { return m_yalign; }
         constexpr auto xfill() const noexcept { return m_xfill; }
@@ -662,6 +664,13 @@ private:
         VteAlign m_yalign{VTE_ALIGN_START};
         bool m_xfill{true};
         bool m_yfill{true};
+
+#if VTE_GTK == 4
+        GdkToplevelState m_root_surface_state{GdkToplevelState(0)};
+        long m_root_realize_id{0};
+        long m_root_unrealize_id{0};
+        long m_root_surface_state_notify_id{0};
+#endif /* VTE_GTK == 4 */
 };
 
 } // namespace platform
