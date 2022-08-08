@@ -1,0 +1,4 @@
+  * New upstream release (Closes: #1016640)
+  * Drop cherry-picked patches
+  * Refresh remaining patch
+  * debian/*symbols: Drop symbols from the previous alpha release
