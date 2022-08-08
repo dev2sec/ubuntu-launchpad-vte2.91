@@ -1,3 +1,12 @@
+vte2.91 (0.69.92-1) unstable; urgency=medium
+
+  * New upstream release (Closes: #1016640)
+  * Drop cherry-picked patches
+  * Refresh remaining patch
+  * debian/*symbols: Drop symbols from the previous alpha release
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Mon, 08 Aug 2022 09:33:05 -0400
+
 vte2.91 (0.69.90-2) unstable; urgency=medium
 
   * Rebuild after NEW acceptance

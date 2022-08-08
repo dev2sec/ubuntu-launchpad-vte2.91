@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.69.90',
+  version: '0.69.92',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -37,9 +37,9 @@ py_req_version            = '3.7'
 
 # Version requirements
 
-gtk3_req_version          = '3.20.0'
-gtk3_min_req_version      = '3.18'
-gtk3_max_allowed_version  = '3.20'
+gtk3_req_version          = '3.24.0'
+gtk3_min_req_version      = '3.24'
+gtk3_max_allowed_version  = '3.24'
 
 gtk4_req_version          = '4.0.1'
 gtk4_min_req_version      = '4.0'
@@ -185,7 +185,6 @@ config_h.set('WITH_A11Y', get_option('a11y'))
 config_h.set('WITH_FRIBIDI', get_option('fribidi'))
 config_h.set('WITH_GNUTLS', get_option('gnutls'))
 config_h.set('WITH_ICU', get_option('icu'))
-config_h.set('WITH_SIXEL', get_option('sixel'))
 
 ver = glib_min_req_version.split('.')
 config_h.set('GLIB_VERSION_MIN_REQUIRED', '(G_ENCODE_VERSION(' + ver[0] + ',' + ver[1] + '))')
@@ -221,12 +220,19 @@ libc_feature_defines = [
   ['_XOPEN_SOURCE_EXTENDED', '1'],
 ]
 
-if host_machine.system() == 'freebsd'
+system = host_machine.system()
+
+if system == 'freebsd'
   # Defining _POSIX_C_SOURCE above makes freebsd not expose some functionality
   # that's hidden behind __BSD_VISIBLE.  Not defininy any of the above however
   # makes it expose verything.
 
   libc_feature_defines = []
+
+elif system == 'netbsd'
+  libc_feature_defines += [
+    '_NETBSD_SOURCE',
+  ]
 endif
 
 foreach f: libc_feature_defines
@@ -717,15 +723,10 @@ output += '  GTK+ 4.0:     ' + get_option('gtk4').to_string() + '\n'
 output += '  ICU:          ' + get_option('icu').to_string() + '\n'
 output += '  GIR:          ' + get_option('gir').to_string() + '\n'
 output += '  systemd:      ' + systemd_dep.found().to_string() + '\n'
-output += '  SIXEL:        ' + get_option('sixel').to_string() + '\n'
 output += '  Glade:        ' + get_option('glade').to_string() + '\n'
 output += '  Vala:         ' + get_option('vapi').to_string() + '\n'
 output += '\n'
 output += '  Prefix:       ' + get_option('prefix') + '\n'
 message(output)
-
-if get_option('gtk4')
-  warning('GTK+ 4.0 support is experimental; API and ABI are subject to change without notice\n')
-endif
 
 # Done

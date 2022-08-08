@@ -79,6 +79,15 @@
 
 #define VTE_TERMINAL_CSS_NAME "vte-terminal"
 
+/* Note that the exact priority used is an implementation detail subject to change
+ * and *not* an API guarantee.
+ * */
+#if VTE_GTK == 3
+#define VTE_TERMINAL_CSS_PRIORITY (GTK_STYLE_PROVIDER_PRIORITY_APPLICATION)
+#elif VTE_GTK == 4
+#define VTE_TERMINAL_CSS_PRIORITY (GTK_STYLE_PROVIDER_PRIORITY_APPLICATION - 2)
+#endif
+
 template<typename T>
 constexpr bool check_enum_value(T value) noexcept;
 
@@ -844,7 +853,7 @@ try
         context = gtk_widget_get_style_context(&terminal->widget);
         gtk_style_context_add_provider (context,
                                         VTE_TERMINAL_GET_CLASS (terminal)->priv->style_provider,
-                                        GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+                                        VTE_TERMINAL_CSS_PRIORITY);
 
 #if VTE_GTK == 3
         gtk_widget_set_has_window(&terminal->widget, FALSE);
@@ -1015,22 +1024,6 @@ try
                         g_value_set_string (value, vte_terminal_get_word_char_exceptions (terminal));
                         break;
 
-                case PROP_XALIGN:
-                        g_value_set_enum(value, vte_terminal_get_xalign(terminal));
-                        break;
-
-                case PROP_YALIGN:
-                        g_value_set_enum(value, vte_terminal_get_yalign(terminal));
-                        break;
-
-                case PROP_XFILL:
-                        g_value_set_boolean(value, vte_terminal_get_xfill(terminal));
-                        break;
-
-                case PROP_YFILL:
-                        g_value_set_boolean(value, vte_terminal_get_yfill(terminal));
-                        break;
-
                 default:
 			G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
 			return;
@@ -1147,22 +1140,6 @@ try
                         break;
                 case PROP_WORD_CHAR_EXCEPTIONS:
                         vte_terminal_set_word_char_exceptions (terminal, g_value_get_string (value));
-                        break;
-
-                case PROP_XALIGN:
-                        vte_terminal_set_xalign(terminal, VteAlign(g_value_get_enum(value)));
-                        break;
-
-                case PROP_YALIGN:
-                        vte_terminal_set_yalign(terminal, VteAlign(g_value_get_enum(value)));
-                        break;
-
-                case PROP_XFILL:
-                        vte_terminal_set_xfill(terminal, g_value_get_boolean(value));
-                        break;
-
-                case PROP_YFILL:
-                        vte_terminal_set_yfill(terminal, g_value_get_boolean(value));
                         break;
 
                         /* Not writable */
@@ -2118,11 +2095,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
          */
         pspecs[PROP_ENABLE_SIXEL] =
                 g_param_spec_boolean ("enable-sixel", nullptr, nullptr,
-#ifdef WITH_SIXEL
-                                      VTE_SIXEL_ENABLED_DEFAULT,
-#else
                                       false,
-#endif
                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
 
@@ -2363,56 +2336,6 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                      NULL,
                                      (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
-        /**
-         * VteTerminal:xalign:
-         *
-         * The horizontal alignment of @terminal within its allocation.
-         *
-         * Since: 0.70
-         */
-        pspecs[PROP_XALIGN] =
-                g_param_spec_enum("xalign", nullptr, nullptr,
-                                  VTE_TYPE_ALIGN,
-                                  VTE_ALIGN_START,
-                                  GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
-
-        /**
-         * VteTerminal:yalign:
-         *
-         * The vertical alignment of @terminal within its allocation
-         *
-         * Since: 0.70
-         */
-        pspecs[PROP_YALIGN] =
-                g_param_spec_enum("yalign", nullptr, nullptr,
-                                  VTE_TYPE_ALIGN,
-                                  VTE_ALIGN_START,
-                                  GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
-
-        /**
-         * VteTerminal:xfill:
-         *
-         * The horizontal fillment of @terminal within its allocation.
-         *
-         * Since: 0.70
-         */
-        pspecs[PROP_XFILL] =
-                g_param_spec_boolean("xfill", nullptr, nullptr,
-                                     TRUE,
-                                     GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
-
-        /**
-         * VteTerminal:yfill:
-         *
-         * The vertical fillment of @terminal within its allocation
-         *
-         * Since: 0.70
-         */
-        pspecs[PROP_YFILL] =
-                g_param_spec_boolean("yfill", nullptr, nullptr,
-                                     TRUE,
-                                     GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
-
         g_object_class_install_properties(gobject_class, LAST_PROP, pspecs);
 
 #if VTE_GTK == 3
@@ -2496,12 +2419,6 @@ vte_get_features (void) noexcept
 #else
                 "-ICU"
 #endif
-                " "
-#ifdef WITH_SIXEL
-                "+SIXEL"
-#else
-                "-SIXEL"
-#endif
 #ifdef __linux__
                 " "
 #ifdef WITH_SYSTEMD
@@ -2531,9 +2448,6 @@ vte_get_feature_flags(void) noexcept
 #endif
 #ifdef WITH_ICU
                                VTE_FEATURE_FLAG_ICU |
-#endif
-#ifdef WITH_SIXEL
-                               VTE_FEATURE_FLAG_SIXEL |
 #endif
 #ifdef __linux__
 #ifdef WITH_SYSTEMD
@@ -3136,6 +3050,189 @@ catch (...)
         vte::log_exception();
         return false;
 }
+
+#elif VTE_GTK == 4
+
+/**
+ * vte_terminal_check_match_at:
+ * @terminal: a #VteTerminal
+ * @x:
+ * @y:
+ * @tag: (out) (allow-none): a location to store the tag, or %NULL
+ *
+ * Checks if the text in and around the position (x, y) matches any of the
+ * regular expressions previously set using vte_terminal_match_add().  If a
+ * match exists, the text string is returned and if @tag is not %NULL, the number
+ * associated with the matched regular expression will be stored in @tag.
+ *
+ * If more than one regular expression has been set with
+ * vte_terminal_match_add(), then expressions are checked in the order in
+ * which they were added.
+ *
+ * Returns: (transfer full) (nullable): a newly allocated string which matches one of the previously
+ *   set regular expressions, or %NULL if there is no match
+ *
+ * Since: 0.70
+ */
+char*
+vte_terminal_check_match_at(VteTerminal* terminal,
+                            double x,
+                            double y,
+                            int* tag) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
+        return WIDGET(terminal)->regex_match_check_at(x, y, tag);
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
+ * vte_terminal_check_hyperlink_at:
+ * @terminal: a #VteTerminal
+ * @x:
+ * @y:
+ *
+ * Returns a nonempty string: the target of the explicit hyperlink (printed using the OSC 8
+ * escape sequence) at the position (x, y), or %NULL.
+ *
+ * Proper use of the escape sequence should result in URI-encoded URIs with a proper scheme
+ * like "http://", "https://", "file://", "mailto:" etc. This is, however, not enforced by VTE.
+ * The caller must tolerate the returned string potentially not being a valid URI.
+ *
+ * Returns: (transfer full) (nullable): a newly allocated string containing the target of the hyperlink,
+ *  or %NULL
+ *
+ * Since: 0.70
+ */
+char*
+vte_terminal_check_hyperlink_at(VteTerminal* terminal,
+                                double x,
+                                double y) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+        return WIDGET(terminal)->hyperlink_check_at(x, y);
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
+ * vte_terminal_check_regex_array_at: (rename-to vte_terminal_check_regex_simple_at)
+ * @terminal: a #VteTerminal
+ * @x:
+ * @y:
+ * @regexes: (array length=n_regexes): an array of #VteRegex
+ * @n_regexes: number of items in @regexes
+ * @match_flags: PCRE2 match flags, or 0
+ * @n_matches: (out) (optional): number of items in @matches, which is always equal to @n_regexes
+ *
+ * Like vte_terminal_check_regex_simple_at(), but returns an array of strings,
+ * containing the matching text (or %NULL if no match) corresponding to each of the
+ * regexes in @regexes.
+ *
+ * You must free each string and the array; but note that this is *not* a %NULL-terminated
+ * string array, and so you must *not* use g_strfreev() on it.
+ *
+ * Returns: (nullable) (transfer full) (array length=n_matches): a newly allocated array of strings,
+ *   or %NULL if none of the regexes matched
+ *
+ * Since: 0.70
+ */
+char**
+vte_terminal_check_regex_array_at(VteTerminal* terminal,
+                                  double x,
+                                  double y,
+                                  VteRegex** regexes,
+                                  gsize n_regexes,
+                                  guint32 match_flags,
+                                  gsize* n_matches) noexcept
+try
+{
+        if (n_matches)
+                *n_matches = n_regexes;
+
+        if (n_regexes == 0)
+                return nullptr;
+
+        auto matches = vte::glib::take_free_ptr(g_new0(char*, n_regexes));
+        if (!vte_terminal_check_regex_simple_at(terminal,
+                                                x, y,
+                                                regexes,
+                                                n_regexes,
+                                                match_flags,
+                                                matches.get()))
+            return nullptr;
+
+        return matches.release();
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
+ * vte_terminal_check_regex_simple_at: (skip)
+ * @terminal: a #VteTerminal
+ * @x:
+ * @y:
+ * @regexes: (array length=n_regexes): an array of #VteRegex
+ * @n_regexes: number of items in @regexes
+ * @match_flags: PCRE2 match flags, or 0
+ * @matches: (out caller-allocates) (array length=n_regexes) (transfer full): a location to store the matches
+ *
+ * Checks each regex in @regexes if the text in and around the position (x, y)
+ * matches the regular expressions.  If a match exists, the matched
+ * text is stored in @matches at the position of the regex in @regexes; otherwise
+ * %NULL is stored there.  Each non-%NULL element of @matches should be freed with
+ * g_free().
+ *
+ * Note that the regexes in @regexes should have been created using the %PCRE2_MULTILINE flag.
+ *
+ * Returns: %TRUE iff any of the regexes produced a match
+ *
+ * Since: 0.70
+ */
+gboolean
+vte_terminal_check_regex_simple_at(VteTerminal* terminal,
+                                   double x,
+                                   double y,
+                                   VteRegex** regexes,
+                                   gsize n_regexes,
+                                   guint32 match_flags,
+                                   char** matches) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
+        g_return_val_if_fail(regexes != NULL || n_regexes == 0, FALSE);
+        for (gsize i = 0; i < n_regexes; i++) {
+                g_return_val_if_fail(_vte_regex_has_purpose(regexes[i], vte::base::Regex::Purpose::eMatch), -1);
+                g_warn_if_fail(_vte_regex_has_multiline_compile_flag(regexes[i]));
+        }
+        g_return_val_if_fail(matches != NULL, FALSE);
+
+        return WIDGET(terminal)->regex_match_check_extra_at(x, y,
+                                                            regex_array_from_wrappers(regexes),
+                                                            n_regexes,
+                                                            match_flags,
+                                                            matches);
+}
+catch (...)
+{
+        vte::log_exception();
+        return false;
+}
+
+#endif /* VTE_GTK */
+
+#if VTE_GTK == 3
 
 /**
  * vte_terminal_event_check_gregex_simple:
@@ -4129,7 +4226,7 @@ warn_if_attributes(void* array,
  * logical columns.
  *
  * Note: since 0.68, passing a non-%NULL @array parameter is deprecated. Starting with
- * 0.70, passing a non-%NULL @array parameter will make this function itself return %NULL.
+ * 0.72, passing a non-%NULL @array parameter will make this function itself return %NULL.
  *
  * Returns: (transfer full) (nullable): a newly allocated text string, or %NULL.
  */
@@ -4172,7 +4269,7 @@ catch (...)
  * logical columns.
  *
  * Note: since 0.68, passing a non-%NULL @array parameter is deprecated. Starting with
- * 0.70, passing a non-%NULL @array parameter will make this function itself return %NULL.
+ * 0.72, passing a non-%NULL @array parameter will make this function itself return %NULL.
  *
  * Returns: (transfer full): a newly allocated text string, or %NULL.
  *
@@ -4210,7 +4307,7 @@ vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
  * and returned in @attributes are logical columns.
  *
  * Note: since 0.68, passing a non-%NULL @array parameter is deprecated. Starting with
- * 0.70, passing a non-%NULL @array parameter will make this function itself return %NULL.
+ * 0.72, passing a non-%NULL @array parameter will make this function itself return %NULL.
  *
  * Returns: (transfer full) (nullable): a newly allocated text string, or %NULL.
  */
@@ -4287,7 +4384,7 @@ try
         g_return_if_fail(columns >= 1);
         g_return_if_fail(rows >= 1);
 
-        IMPL(terminal)->set_size(columns, rows);
+        IMPL(terminal)->set_size(columns, rows, false);
 }
 catch (...)
 {
@@ -5579,18 +5676,24 @@ catch (...)
 /**
  * vte_terminal_get_text_selected:
  * @terminal: a #VteTerminal
+ * @format: the #VteFormat to use
  *
- * Gets the currently selected text.
+ * Gets the currently selected text in the format specified by @format.
+ * Note that currently, only %VTE_FORMAT_TEXT is supported.
  *
- * Returns: (transfer full) (nullable): a newly allocated string containing the selected text, or %NULL if there is no selection
+ * Returns: (transfer full) (nullable): a newly allocated string containing the selected text, or %NULL if there is no selection or the format is not supported
  *
  * Since: 0.70
  */
 char*
-vte_terminal_get_text_selected(VteTerminal* terminal) noexcept
+vte_terminal_get_text_selected(VteTerminal* terminal,
+                               VteFormat format) noexcept
 try
 {
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+
+        if (format != VTE_FORMAT_TEXT)
+                return nullptr;
 
         auto const selection = IMPL(terminal)->m_selection_resolved;
         return vte_terminal_get_text_range(terminal,
@@ -6195,8 +6298,6 @@ catch (...)
         return vte::glib::set_error_from_exception(error);
 }
 
-#if VTE_GTK == 3
-
 /**
  * vte_terminal_set_clear_background:
  * @terminal: a #VteTerminal
@@ -6263,8 +6364,6 @@ catch (...)
         *color = {0., 0., 0., 1.};
 }
 
-#endif /* VTE_GTK == 3 */
-
 /**
  * vte_terminal_set_enable_sixel:
  * @terminal: a #VteTerminal
@@ -6279,12 +6378,7 @@ vte_terminal_set_enable_sixel(VteTerminal *terminal,
                               gboolean enabled) noexcept
 try
 {
-#ifdef WITH_SIXEL
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
-
-        if (WIDGET(terminal)->set_sixel_enabled(enabled != FALSE))
-                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_ENABLE_SIXEL]);
-#endif
 }
 catch (...)
 {
@@ -6295,7 +6389,7 @@ catch (...)
  * vte_terminal_get_enable_sixel:
  * @terminal: a #VteTerminal
  *
- * Returns: %TRUE if SIXEL image support is enabled, %FALSE otherwise
+ * Returns: %FALSE
  *
  * Since: 0.62
  */
@@ -6303,13 +6397,7 @@ gboolean
 vte_terminal_get_enable_sixel(VteTerminal *terminal) noexcept
 try
 {
-#ifdef WITH_SIXEL
-        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
-
-        return WIDGET(terminal)->sixel_enabled();
-#else
         return false;
-#endif
 }
 catch (...)
 {
@@ -6328,196 +6416,4 @@ constexpr bool check_enum_value<VteAlign>(VteAlign value) noexcept
         default:
                 return false;
         }
-}
-
-/**
- * vte_terminal_set_xalign:
- * @terminal: a #VteTerminal
- * @align: alignment value from #VteAlign
- *
- * Sets the horizontal alignment of @terminal within its allocation.
- *
- * Note: %VTE_ALIGN_START_FILL is not supported, and will be treated
- *   like %VTE_ALIGN_START.
- *
- * Since: 0.70
- */
-void
-vte_terminal_set_xalign(VteTerminal* terminal,
-                        VteAlign align) noexcept
-try
-{
-        g_return_if_fail(VTE_IS_TERMINAL(terminal));
-        g_return_if_fail(check_enum_value(align));
-
-        if (WIDGET(terminal)->set_xalign(align))
-                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_XALIGN]);
-}
-catch (...)
-{
-        vte::log_exception();
-}
-
-/**
- * vte_terminal_get_xalign:
- * @terminal: a #VteTerminal
- *
- * Returns: the horizontal alignment of @terminal within its allocation
- *
- * Since: 0.70
- */
-VteAlign
-vte_terminal_get_xalign(VteTerminal* terminal) noexcept
-try
-{
-        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), VTE_ALIGN_START);
-
-        return WIDGET(terminal)->xalign();
-}
-catch (...)
-{
-        vte::log_exception();
-        return VTE_ALIGN_START;
-}
-
-/**
- * vte_terminal_set_yalign:
- * @terminal: a #VteTerminal
- * @align: alignment value from #VteAlign
- *
- * Sets the vertical alignment of @terminal within its allocation.
- *
- * Since: 0.70
- */
-void
-vte_terminal_set_yalign(VteTerminal* terminal,
-                        VteAlign align) noexcept
-try
-{
-        g_return_if_fail(VTE_IS_TERMINAL(terminal));
-        g_return_if_fail(check_enum_value(align));
-
-        if (WIDGET(terminal)->set_yalign(align))
-                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_YALIGN]);
-}
-catch (...)
-{
-        vte::log_exception();
-}
-
-/**
- * vte_terminal_get_yalign:
- * @terminal: a #VteTerminal
- *
- * Returns: the vertical alignment of @terminal within its allocation
- *
- * Since: 0.70
- */
-VteAlign
-vte_terminal_get_yalign(VteTerminal* terminal) noexcept
-try
-{
-        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), VTE_ALIGN_START);
-
-        return WIDGET(terminal)->yalign();
-}
-catch (...)
-{
-        vte::log_exception();
-        return VTE_ALIGN_START;
-}
-
-/**
- * vte_terminal_set_xfill:
- * @terminal: a #VteTerminal
- * @fill: fillment value from #VteFill
- *
- * Sets the horizontal fillment of @terminal within its allocation.
- *
- * Note: %VTE_FILL_START_FILL is not supported, and will be treated
- *   like %VTE_FILL_START.
- *
- * Since: 0.70
- */
-void
-vte_terminal_set_xfill(VteTerminal* terminal,
-                        gboolean fill) noexcept
-try
-{
-        g_return_if_fail(VTE_IS_TERMINAL(terminal));
-
-        if (WIDGET(terminal)->set_xfill(fill != false))
-                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_XFILL]);
-}
-catch (...)
-{
-        vte::log_exception();
-}
-
-/**
- * vte_terminal_get_xfill:
- * @terminal: a #VteTerminal
- *
- * Returns: the horizontal fillment of @terminal within its allocation
- *
- * Since: 0.70
- */
-gboolean
-vte_terminal_get_xfill(VteTerminal* terminal) noexcept
-try
-{
-        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), true);
-
-        return WIDGET(terminal)->xfill();
-}
-catch (...)
-{
-        vte::log_exception();
-        return true;
-}
-
-/**
- * vte_terminal_set_yfill:
- * @terminal: a #VteTerminal
- * @fill: fillment value from #VteFill
- *
- * Sets the vertical fillment of @terminal within its allocation.
- *
- * Since: 0.70
- */
-void
-vte_terminal_set_yfill(VteTerminal* terminal,
-                        gboolean fill) noexcept
-try
-{
-        g_return_if_fail(VTE_IS_TERMINAL(terminal));
-
-        if (WIDGET(terminal)->set_yfill(fill != false))
-                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_YFILL]);
-}
-catch (...)
-{
-        vte::log_exception();
-}
-
-/**
- * vte_terminal_get_yfill:
- * @terminal: a #VteTerminal
- *
- * Returns: the vertical fillment of @terminal within its allocation
- *
- * Since: 0.70
- */
-gboolean
-vte_terminal_get_yfill(VteTerminal* terminal) noexcept
-try
-{
-        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), true);
-
-        return WIDGET(terminal)->yfill();
-}
-catch (...)
-{
-        vte::log_exception();
-        return true;
 }

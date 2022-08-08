@@ -1,9 +1,1 @@
 Allow-background-color-and-color-on-VteTerminal-widgets-t.patch
-widget-Add-format-arg-to-new-API-to-get-selected-text.patch
-widget-gtk4-Make-background-API-available-on-gtk4.patch
-widget-gtk4-Add-API-to-check-event-context.patch
-widget-gtk-Make-new-API-naming-self-consistent.patch
-widget-gtk4-Lower-the-priority-of-the-style-provider.patch
-widget-gtk4-Don-t-invalidate-endlessly.patch
-widget-Don-t-queue_resize-during-allocation.patch
-docs-fix-install-location-for-toml-file.patch
