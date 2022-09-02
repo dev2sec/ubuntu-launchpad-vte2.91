@@ -1,1 +1,2 @@
 Allow-background-color-and-color-on-VteTerminal-widgets-t.patch
+widget-Fix-Widget-regex_match_check_at.patch
