@@ -628,9 +628,10 @@ Widget::clipboard_request_text(ClipboardType type) noexcept
 
 void
 Widget::clipboard_set_text(ClipboardType type,
-                           std::string_view const& str) noexcept
+                           char const* str,
+                           size_t size) noexcept
 {
-        clipboard_get(type).set_text(str);
+        clipboard_get(type).set_text(str, size);
 }
 
 #if VTE_GTK == 4
@@ -1717,7 +1718,11 @@ Widget::root_surface_state_notify()
 
         m_root_surface_state = new_state;
 
-        if (changed_mask & GDK_TOPLEVEL_STATE_FOCUSED) {
+        // If the widget is the focus widget in the toplevel, notify
+        // the widget that it now has gained/lost the global focus
+        if ((changed_mask & GDK_TOPLEVEL_STATE_FOCUSED) &&
+            gtk_root_get_focus(r) == gtk()) {
+
                 if (root_focused())
                         terminal()->widget_focus_in();
                 else
