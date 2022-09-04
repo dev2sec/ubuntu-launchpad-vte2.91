@@ -1,0 +1,3 @@
+  * New upstream release
+  * Drop "open link" patch: applied in new release
+  * Cherry-pick 2 patches to fix middle click paste for GNOME Console
