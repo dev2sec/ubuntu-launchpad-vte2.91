@@ -1,3 +1,11 @@
+vte2.91 (0.69.99-1) unstable; urgency=medium
+
+  * New upstream release
+  * Drop "open link" patch: applied in new release
+  * Cherry-pick 2 patches to fix middle click paste for GNOME Console
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Sun, 04 Sep 2022 07:24:40 -0400
+
 vte2.91 (0.69.92-2) unstable; urgency=high
 
   * Cherry-pick patch to fix opening links in GNOME Console

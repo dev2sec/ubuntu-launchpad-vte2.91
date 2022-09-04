@@ -1,0 +1,56 @@
+From: Christian Persch <chpe@src.gnome.org>
+Date: Thu, 1 Sep 2022 18:34:03 +0200
+Subject: widget: Clipboard fixes for gtk4
+
+Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2557
+(cherry picked from commit 7bc143b3e540aa1a6a07dbad45d6caf8c0755a7e)
+---
+ src/clipboard-gtk.cc | 13 +++++++++----
+ 1 file changed, 9 insertions(+), 4 deletions(-)
+
+diff --git a/src/clipboard-gtk.cc b/src/clipboard-gtk.cc
+index 1759748..4588b14 100644
+--- a/src/clipboard-gtk.cc
++++ b/src/clipboard-gtk.cc
+@@ -384,6 +384,13 @@ public:
+                 return false;
+         }
+ 
++        void
++        offer() noexcept
++        {
++                gdk_clipboard_set_content(m_offer->clipboard().platform(), m_native);
++        }
++
++
+ private:
+         VteContentProvider* m_native{nullptr}; /* unowned */
+ 
+@@ -459,7 +466,7 @@ using VteContentProviderClass = GdkContentProviderClass;
+ 
+ static GType vte_content_provider_get_type(void);
+ 
+-G_DEFINE_TYPE_WITH_CODE(VteContentProvider, vte_content_provider, G_TYPE_OBJECT,
++G_DEFINE_TYPE_WITH_CODE(VteContentProvider, vte_content_provider, GDK_TYPE_CONTENT_PROVIDER,
+                         {
+                                 VteContentProvider_private_offset =
+                                         g_type_add_instance_private(g_define_type_id, sizeof(ContentProvider));
+@@ -674,7 +681,7 @@ Clipboard::Offer::run(std::unique_ptr<Offer> offer,
+         auto const impl = IMPL(provider.get());
+         impl->take_offer(std::move(offer));
+         impl->set_format(format);
+-        gdk_clipboard_set_content(offer->clipboard().platform(), provider.get());
++        impl->offer();
+ #endif /* VTE_GTK */
+ }
+ 
+@@ -778,9 +785,7 @@ Clipboard::offer_data(ClipboardFormat format,
+                       OfferGetCallback get_callback,
+                       OfferClearCallback clear_callback) /* throws */
+ {
+-#if VTE_GTK == 3
+         Offer::run(std::make_unique<Offer>(*this, get_callback, clear_callback), format);
+-#endif
+ }
+ 
+ void
