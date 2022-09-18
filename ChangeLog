@@ -1,4 +1,13 @@
-commit 768acd1c0a8bd11b9b9fc2be78d8a3159ecef32b (HEAD -> vte-0-70, tag: 0.69.99)
+commit ae4a5d7df9e32ab40ceca5e06240561e819db148 (HEAD -> vte-0-70, tag: 0.70.0)
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Sep 3 18:50:51 2022 +0200
+
+    build: Post release version bump
+
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 768acd1c0a8bd11b9b9fc2be78d8a3159ecef32b (tag: 0.69.99)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sat Sep 3 18:50:05 2022 +0200
 
