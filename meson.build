@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.70.0',
+  version: '0.70.1',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -229,9 +229,15 @@ if system == 'freebsd'
 
   libc_feature_defines = []
 
+elif system == 'darwin'
+  # See issue #2592
+  libc_feature_defines += [
+    ['_DARWIN_C_SOURCE', '1'],
+  ]
+
 elif system == 'netbsd'
   libc_feature_defines += [
-    '_NETBSD_SOURCE',
+    ['_NETBSD_SOURCE', '1'],
   ]
 endif
 

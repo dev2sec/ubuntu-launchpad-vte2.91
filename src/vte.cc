@@ -4932,15 +4932,6 @@ Terminal::widget_key_press(vte::platform::KeyEvent const& event)
 		return true;
 	}
 
-#if VTE_GTK == 4
-        if (!handled &&
-            event.matches(GDK_KEY_Menu, 0)) {
-                _vte_debug_print(VTE_DEBUG_EVENTS, "Showing context menu\n");
-                // FIXMEgtk4 do context menu
-                handled = true;
-        }
-#endif
-
 	return false;
 }
 
@@ -6799,16 +6790,6 @@ Terminal::widget_mouse_press(vte::platform::MouseEvent const& event)
 	default:
 		break;
 	}
-
-#if VTE_GTK == 4
-        if (!handled &&
-            ((event.button() == vte::platform::MouseEvent::Button::eRIGHT) ||
-             !(event.modifiers() & (GDK_BUTTON1_MASK | GDK_BUTTON2_MASK)))) {
-                _vte_debug_print(VTE_DEBUG_EVENTS, "Showing context menu\n");
-                // FIXMEgtk4 context menu
-                handled = true;
-        }
-#endif /* VTE_GTK == 4 */
 
 	/* Save the pointer state for later use. */
         if (event.button_value() >= 1 && event.button_value() <= 3)
