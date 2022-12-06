@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.70.1',
+  version: '0.70.2',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -238,6 +238,11 @@ elif system == 'darwin'
 elif system == 'netbsd'
   libc_feature_defines += [
     ['_NETBSD_SOURCE', '1'],
+  ]
+
+elif system == 'openbsd'
+  libc_feature_defines += [
+    ['_BSD_SOURCE', '1'],
   ]
 endif
 
@@ -734,5 +739,11 @@ output += '  Vala:         ' + get_option('vapi').to_string() + '\n'
 output += '\n'
 output += '  Prefix:       ' + get_option('prefix') + '\n'
 message(output)
+
+# Check stable/unstable status
+
+if (vte_minor_version % 2) != 0
+  warning('This is an unstable development release!\n')
+endif
 
 # Done
