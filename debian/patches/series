@@ -1,3 +1,4 @@
 Allow-background-color-and-color-on-VteTerminal-widgets-t.patch
 widget-Implement-clipboard-for-gtk4.patch
 widget-Clipboard-fixes-for-gtk4.patch
+widget-Use-correct-end-row-for-getting-the-selected-text.patch
