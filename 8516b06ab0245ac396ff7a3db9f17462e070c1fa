@@ -1,0 +1,2 @@
+  * Cherry-pick fix for GNOME Console 43 copying last line (Closes: #1017015)
+    (LP: #2002926)
