@@ -1,3 +1,10 @@
+vte2.91 (0.70.2-2) unstable; urgency=high
+
+  * Cherry-pick fix for GNOME Console 43 copying last line (Closes: #1017015)
+    (LP: #2002926)
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Sun, 15 Jan 2023 19:27:32 -0500
+
 vte2.91 (0.70.2-1) unstable; urgency=medium
 
   * New upstream release
