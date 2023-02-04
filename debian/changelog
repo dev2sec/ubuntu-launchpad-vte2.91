@@ -1,3 +1,9 @@
+vte2.91 (0.70.2-2build1) lunar; urgency=medium
+
+  * Rebuild against latest icu
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Sat, 04 Feb 2023 14:58:06 -0500
+
 vte2.91 (0.70.2-2) unstable; urgency=high
 
   * Cherry-pick fix for GNOME Console 43 copying last line (Closes: #1017015)
