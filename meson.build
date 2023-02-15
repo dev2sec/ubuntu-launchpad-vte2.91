@@ -17,14 +17,14 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.70.2',
+  version: '0.71.92',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
     'warning_level=0',
     'b_ndebug=false',
   ],
-  meson_version: '>= 0.51.0',
+  meson_version: '>= 0.60.0',
 )
 
 # Compiler requirements
@@ -683,13 +683,9 @@ endif
 
 # Dist
 
-# Meson bug https://github.com/mesonbuild/meson/issues/8440 breaks using vte
-# as subproject; see vte#345.
-if meson.version().version_compare('>= 0.58.0') or not meson.is_subproject()
-  meson.add_dist_script(
-    find_program('meson_changelog.sh'),
-  )
-endif
+meson.add_dist_script(
+  find_program('meson_changelog.sh'),
+)
 
 # Simple compat Makefile
 
@@ -743,7 +739,15 @@ message(output)
 # Check stable/unstable status
 
 if (vte_minor_version % 2) != 0
-  warning('This is an unstable development release!\n')
+  if (vte_micro_version >= 99)
+    warning('This is a release candidate release!\n')
+  elif (vte_micro_version > 90)
+    warning('This is a beta release!\n')
+  else
+    warning('This is an unstable development release!\n')
+  endif
+else
+  message('This is a stable release.')
 endif
 
 # Done

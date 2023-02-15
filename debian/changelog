@@ -1,3 +1,18 @@
+vte2.91 (0.71.92-1) experimental; urgency=medium
+
+  * New upstream release
+  * debian/libvte-2.91-0.symbols: Add new symbols
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 15 Feb 2023 10:10:44 -0500
+
+vte2.91 (0.70.3-1) unstable; urgency=medium
+
+  * New upstream release
+  * Drop "last line" patch: applied in new release
+  * Update standards version to 4.6.2, no changes needed
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Wed, 15 Feb 2023 09:51:14 -0500
+
 vte2.91 (0.70.2-2) unstable; urgency=high
 
   * Cherry-pick fix for GNOME Console 43 copying last line (Closes: #1017015)
