@@ -1,4 +1,25 @@
-commit 84e3d29a132721f78dfe96a728db11730d7a3e21 (HEAD -> vte-0-70, tag: 0.70.5)
+commit 2654a3f26fc92870bfd65c028d0020432dd6e56e (HEAD -> vte-0-70, tag: 0.70.6)
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Thu Jun 1 21:30:48 2023 +0200
+
+    emulation: Fix infinite loop on non-number OSC 104 param
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2631
+    (cherry picked from commit dce7b5f044b0f9e184f186315c846489a20edf0d)
+
+ src/vteseq.cc | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+commit b0f11e5bb60187fb3b1a51fdddbe7fe7f1a9507a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Thu Apr 20 22:38:36 2023 +0200
+
+    build: Post release version bump
+
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 84e3d29a132721f78dfe96a728db11730d7a3e21 (tag: 0.70.5)
 Author: Eric Johnson <yut23@gvljohnsons.com>
 Date:   Wed Apr 5 19:17:06 2023 +0200
 
