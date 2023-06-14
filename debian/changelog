@@ -1,3 +1,13 @@
+vte2.91 (0.72.2-1) experimental; urgency=medium
+
+  * New upstream release
+    - Includes fix for an infinite loop processing OSC 104.
+      A malicious program accessed via ssh, telnet or similar protocols could
+      use this as a denial of service.
+      (Closes: #1037919, LP: #2022019; vte#2631 upstream)
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Wed, 14 Jun 2023 16:54:36 -0400
+
 vte2.91 (0.72.1-1) experimental; urgency=medium
 
   * New upstream release
