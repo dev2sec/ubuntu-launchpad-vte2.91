@@ -1,3 +1,11 @@
+vte2.91 (0.70.6-1~deb12u1) bookworm; urgency=medium
+
+  * Team upload
+  * Rebuild for bookworm (Closes: #1037919, LP: #2022019)
+  * d/gbp.conf, d/control.in: Use debian/bookworm packaging branch
+
+ -- Simon McVittie <smcv@debian.org>  Wed, 14 Jun 2023 12:17:06 +0100
+
 vte2.91 (0.70.6-1) unstable; urgency=medium
 
   * Team upload
