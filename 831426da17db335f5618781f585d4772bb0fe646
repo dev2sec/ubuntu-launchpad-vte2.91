@@ -1,0 +1,5 @@
+  * New upstream release
+    - Includes fix for an infinite loop processing OSC 104.
+      A malicious program accessed via ssh, telnet or similar protocols could
+      use this as a denial of service.
+      (Closes: #1037919, LP: #2022019; vte#2631 upstream)
