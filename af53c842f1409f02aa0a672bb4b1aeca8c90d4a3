@@ -1,0 +1,7 @@
+  * Team upload
+  * New upstream release
+    - Functionally equivalent to 0.70.5-2, but the fix for #1037919
+      is incorporated upstream instead of as a patch
+  * Add Debian and Ubuntu bug numbers to 0.70.5-2 changelog entry
+  * Fix a typo in revised 0.70.5-1 changelog entry
+  * d/gbp.conf, d/control.in: Use debian/trixie branch for packaging
