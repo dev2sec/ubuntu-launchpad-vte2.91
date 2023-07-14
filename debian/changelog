@@ -1,3 +1,13 @@
+vte2.91 (0.72.2-2) experimental; urgency=medium
+
+  [ Simon McVittie ]
+  * d/p/widget-Invalidate-ringview-when-the-invalidating.patch:
+    Add patch from upstream git to invalidate ring view more often when
+    necessary, fixing various assertion failures during event handling
+    (Closes: #1040049)
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Fri, 14 Jul 2023 08:13:21 -0400
+
 vte2.91 (0.72.2-1) experimental; urgency=medium
 
   * New upstream release
