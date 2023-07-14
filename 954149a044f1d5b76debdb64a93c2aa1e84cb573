@@ -1,0 +1,5 @@
+  [ Simon McVittie ]
+  * d/p/widget-Invalidate-ringview-when-the-invalidating.patch:
+    Add patch from upstream git to invalidate ring view more often when
+    necessary, fixing various assertion failures during event handling
+    (Closes: #1040049)
