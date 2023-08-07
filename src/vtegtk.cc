@@ -1,6 +1,6 @@
 /*
  * Copyright (C) 2001-2004,2009,2010 Red Hat, Inc.
- * Copyright © 2008, 2009, 2010, 2015 Christian Persch
+ * Copyright © 2008, 2009, 2010, 2015, 2022, 2023 Christian Persch
  *
  * This library is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published
@@ -37,7 +37,7 @@
 
 #include <pwd.h>
 
-#ifdef HAVE_LOCALE_H
+#if __has_include(<locale.h>)
 #include <locale.h>
 #endif
 
@@ -62,15 +62,15 @@
 #include "vteptyinternal.hh"
 #include "vteregexinternal.hh"
 
-#ifdef WITH_A11Y
+#include <cairo-gobject.h>
+
+#if WITH_A11Y
 #if VTE_GTK == 3
 #include "vteaccess.h"
-#else
-#undef WITH_A11Y
 #endif /* VTE_GTK == 3 */
 #endif /* WITH_A11Y */
 
-#ifdef WITH_ICU
+#if WITH_ICU
 #include "icu-glue.hh"
 #endif
 
@@ -156,7 +156,7 @@ private:
         std::shared_ptr<vte::platform::Widget> m_widget;
 };
 
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
 G_DEFINE_TYPE_WITH_CODE(VteTerminal, vte_terminal, GTK_TYPE_WIDGET,
                         {
                                 VteTerminal_private_offset =
@@ -997,6 +997,9 @@ try
                 case PROP_FONT_DESC:
                         g_value_set_boxed (value, vte_terminal_get_font (terminal));
                         break;
+                case PROP_FONT_OPTIONS:
+                        g_value_set_boxed(value, vte_terminal_get_font_options(terminal));
+                        break;
                 case PROP_FONT_SCALE:
                         g_value_set_double (value, vte_terminal_get_font_scale (terminal));
                         break;
@@ -1124,6 +1127,10 @@ try
                 case PROP_FONT_DESC:
                         vte_terminal_set_font (terminal, (PangoFontDescription *)g_value_get_boxed (value));
                         break;
+                case PROP_FONT_OPTIONS:
+                        vte_terminal_set_font_options(terminal,
+                                                      reinterpret_cast<cairo_font_options_t const*>(g_value_get_boxed(value)));
+                        break;
                 case PROP_FONT_SCALE:
                         vte_terminal_set_font_scale (terminal, g_value_get_double (value));
                         break;
@@ -1180,7 +1187,7 @@ catch (...)
 static void
 vte_terminal_class_init(VteTerminalClass *klass)
 {
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
 	{
                 _vte_debug_init();
 		_vte_debug_print(VTE_DEBUG_LIFECYCLE,
@@ -2116,6 +2123,25 @@ vte_terminal_class_init(VteTerminalClass *klass)
 
 
         /**
+         * VteTerminal:font-options:
+         *
+         * The terminal's font options, or %NULL to use the default font options.
+         *
+         * Note that on GTK4, the terminal by default uses font options
+         * with %CAIRO_HINT_METRICS_ON set; to override that, use this
+         * function to set a #cairo_font_options_t that has
+         * %CAIRO_HINT_METRICS_OFF set.
+         *
+         * Since: 0.74
+         */
+        pspecs[PROP_FONT_OPTIONS] =
+                g_param_spec_boxed("font-options", nullptr, nullptr,
+                                   CAIRO_GOBJECT_TYPE_FONT_OPTIONS,
+                                   GParamFlags(G_PARAM_READWRITE |
+                                               G_PARAM_STATIC_STRINGS |
+                                               G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
          * VteTerminal:font-scale:
          *
          * The terminal's font scale.
@@ -2408,7 +2434,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
 #endif
 
 #if VTE_GTK == 3
-#ifdef WITH_A11Y
+#if WITH_A11Y
         /* a11y */
         gtk_widget_class_set_accessible_type(widget_class, VTE_TYPE_TERMINAL_ACCESSIBLE);
 #endif
@@ -2430,26 +2456,26 @@ const char *
 vte_get_features (void) noexcept
 {
         return
-#ifdef WITH_FRIBIDI
+#if WITH_FRIBIDI
                 "+BIDI"
 #else
                 "-BIDI"
 #endif
                 " "
-#ifdef WITH_GNUTLS
+#if WITH_GNUTLS
                 "+GNUTLS"
 #else
                 "-GNUTLS"
 #endif
                 " "
-#ifdef WITH_ICU
+#if WITH_ICU
                 "+ICU"
 #else
                 "-ICU"
 #endif
 #ifdef __linux__
                 " "
-#ifdef WITH_SYSTEMD
+#if WITH_SYSTEMD
                 "+SYSTEMD"
 #else
                 "-SYSTEMD"
@@ -2471,14 +2497,14 @@ VteFeatureFlags
 vte_get_feature_flags(void) noexcept
 {
         return VteFeatureFlags(0ULL |
-#ifdef WITH_FRIBIDI
+#if WITH_FRIBIDI
                                VTE_FEATURE_FLAG_BIDI |
 #endif
-#ifdef WITH_ICU
+#if WITH_ICU
                                VTE_FEATURE_FLAG_ICU |
 #endif
 #ifdef __linux__
-#ifdef WITH_SYSTEMD
+#if WITH_SYSTEMD
                                VTE_FEATURE_FLAG_SYSTEMD |
 #endif
 #endif // __linux__
@@ -2572,7 +2598,7 @@ vte_get_user_shell (void) noexcept
 void
 vte_set_test_flags(guint64 flags) noexcept
 {
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
         g_test_flags = flags;
 #endif
 }
@@ -2597,7 +2623,7 @@ char **
 vte_get_encodings(gboolean include_aliases) noexcept
 try
 {
-#ifdef WITH_ICU
+#if WITH_ICU
         return vte::base::get_icu_charsets(include_aliases != FALSE);
 #else
         char *empty[] = { nullptr };
@@ -2634,7 +2660,7 @@ try
 {
         g_return_val_if_fail(encoding != nullptr, false);
 
-#ifdef WITH_ICU
+#if WITH_ICU
         return vte::base::get_icu_charset_supported(encoding);
 #else
         return false;
@@ -4206,7 +4232,7 @@ warn_if_callback(VteSelectionFunc func,
         if (!func)
                 return;
 
-#ifndef VTE_DEBUG
+#if !VTE_DEBUG
         static gboolean warned = FALSE;
         if (warned)
                 return;
@@ -4228,7 +4254,7 @@ warn_if_attributes(void* array,
         if (!array)
                 return;
 
-#ifndef VTE_DEBUG
+#if !VTE_DEBUG
         static gboolean warned = FALSE;
         if (warned)
                 return;
@@ -4240,21 +4266,18 @@ warn_if_attributes(void* array,
 /**
  * vte_terminal_get_text:
  * @terminal: a #VteTerminal
- * @is_selected: (scope call) (allow-none): a #VteSelectionFunc callback
- * @user_data: (closure): user data to be passed to the callback
- * @attributes: (nullable) (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes. Deprecated: 0.68: Always pass %NULL here.
+ * @is_selected: (scope call) (nullable) (closure user_data): a #VteSelectionFunc callback. Deprecated: 0.44: Always pass %NULL here.
+ * @user_data: user data to be passed to the callback
+ * @attributes: (nullable) (optional) (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes. Deprecated: 0.68: Always pass %NULL here.
  *
- * Extracts a view of the visible part of the terminal.  If @is_selected is not
- * %NULL, characters will only be read if @is_selected returns %TRUE after being
- * passed the column and row, respectively.  A #VteCharAttributes structure
- * is added to @attributes for each byte added to the returned string detailing
- * the character's position, colors, and other characteristics.
+ * Extracts a view of the visible part of the terminal.
  *
  * This method is unaware of BiDi. The columns returned in @attributes are
  * logical columns.
  *
  * Note: since 0.68, passing a non-%NULL @array parameter is deprecated. Starting with
  * 0.72, passing a non-%NULL @array parameter will make this function itself return %NULL.
+ * Since 0.72, passing a non-%NULL @is_selected parameter will make this function itself return %NULL.
  *
  * Returns: (transfer full) (nullable): a newly allocated text string, or %NULL.
  */
@@ -4283,21 +4306,18 @@ catch (...)
 /**
  * vte_terminal_get_text_include_trailing_spaces:
  * @terminal: a #VteTerminal
- * @is_selected: (scope call) (allow-none): a #VteSelectionFunc callback
- * @user_data: (closure): user data to be passed to the callback
- * @attributes: (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes. Deprecated: 0.68: Always pass %NULL here.
+ * @is_selected: (scope call) (nullable) (closure user_data): a #VteSelectionFunc callback. Deprecated: 0.44: Always pass %NULL here.
+ * @user_data: user data to be passed to the callback
+ * @attributes: (nullable) (optional) (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes. Deprecated: 0.68: Always pass %NULL here.
  *
- * Extracts a view of the visible part of the terminal.  If @is_selected is not
- * %NULL, characters will only be read if @is_selected returns %TRUE after being
- * passed the column and row, respectively.  A #VteCharAttributes structure
- * is added to @attributes for each byte added to the returned string detailing
- * the character's position, colors, and other characteristics.
+ * Extracts a view of the visible part of the terminal.
  *
  * This method is unaware of BiDi. The columns returned in @attributes are
  * logical columns.
  *
  * Note: since 0.68, passing a non-%NULL @array parameter is deprecated. Starting with
  * 0.72, passing a non-%NULL @array parameter will make this function itself return %NULL.
+ * Since 0.72, passing a non-%NULL @is_selected parameter will make this function itself return %NULL.
  *
  * Returns: (transfer full): a newly allocated text string, or %NULL.
  *
@@ -4319,15 +4339,11 @@ vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
  * @start_col: first column to search for data
  * @end_row: last row to search for data
  * @end_col: last column to search for data
- * @is_selected: (scope call) (allow-none): a #VteSelectionFunc callback
- * @user_data: (closure): user data to be passed to the callback
- * @attributes: (nullable) (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes. Deprecated: 0.68: Always pass %NULL here.
+ * @is_selected: (scope call) (nullable) (closure user_data): a #VteSelectionFunc callback. Deprecated: 0.44: Always pass %NULL here
+ * @user_data: user data to be passed to the callback
+ * @attributes: (nullable) (optional) (out caller-allocates) (transfer full) (array) (element-type Vte.CharAttributes): location for storing text attributes. Deprecated: 0.68: Always pass %NULL here.
  *
- * Extracts a view of the visible part of the terminal.  If @is_selected is not
- * %NULL, characters will only be read if @is_selected returns %TRUE after being
- * passed the column and row, respectively.  A #VteCharAttributes structure
- * is added to @attributes for each byte added to the returned string detailing
- * the character's position, colors, and other characteristics.  The
+ * Extracts a view of the visible part of the terminal. The
  * entire scrollback buffer is scanned, so it is possible to read the entire
  * contents of the buffer using this function.
  *
@@ -4336,6 +4352,8 @@ vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
  *
  * Since 0.68, passing a non-%NULL @array parameter is deprecated.
  * Since 0.72, passing a non-%NULL @array parameter will make this function
+ *   itself return %NULL.
+ * Since 0.72, passing a non-%NULL @is_selected function will make this function
  *   itself return %NULL.
  *
  * Returns: (transfer full) (nullable): a newly allocated text string, or %NULL.
@@ -5498,6 +5516,57 @@ try
 
         if (IMPL(terminal)->set_font_desc(vte::take_freeable(pango_font_description_copy(font_desc))))
                 g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_FONT_DESC]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_font_options:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: (nullable): the terminal's font options, or %NULL
+ *
+ * Since: 0.74
+ */
+cairo_font_options_t const*
+vte_terminal_get_font_options(VteTerminal *terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+
+        return IMPL(terminal)->get_font_options();
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
+ * vte_terminal_set_font_options:
+ * @terminal: a #VteTerminal
+ * @font_options: (nullable): the font options, or %NULL
+ *
+ * Sets the terminal's font options to @options.
+ *
+ * Note that on GTK4, the terminal by default uses font options
+ * with %CAIRO_HINT_METRICS_ON set; to override that, use this
+ * function to set a #cairo_font_options_t that has
+ * %CAIRO_HINT_METRICS_OFF set.
+ *
+ * Since: 0.74
+ */
+void
+vte_terminal_set_font_options(VteTerminal *terminal,
+                              cairo_font_options_t const* font_options) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (IMPL(terminal)->set_font_options(vte::take_freeable(font_options ? cairo_font_options_copy(font_options) : nullptr)))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_FONT_OPTIONS]);
 }
 catch (...)
 {

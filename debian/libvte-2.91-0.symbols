@@ -69,6 +69,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_get_enable_sixel@Base 0.61.91
  vte_terminal_get_encoding@Base 0
  vte_terminal_get_font@Base 0
+ vte_terminal_get_font_options@Base 0.73.93
  vte_terminal_get_font_scale@Base 0
  vte_terminal_get_geometry_hints@Base 0
  vte_terminal_get_has_selection@Base 0
@@ -144,6 +145,7 @@ libvte-2.91.so.0 libvte-2.91-0 #MINVER#
  vte_terminal_set_enable_sixel@Base 0.61.91
  vte_terminal_set_encoding@Base 0
  vte_terminal_set_font@Base 0
+ vte_terminal_set_font_options@Base 0.73.93
  vte_terminal_set_font_scale@Base 0
  vte_terminal_set_geometry_hints_for_window@Base 0
  vte_terminal_set_input_enabled@Base 0

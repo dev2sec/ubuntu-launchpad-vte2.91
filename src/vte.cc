@@ -27,10 +27,11 @@
 #include <fcntl.h>
 #include <termios.h>
 
-#ifdef HAVE_STROPTS_H
+#if __has_include(<stropts.h>)
 #include <stropts.h>
+#define HAVE_STROPTS_H
 #endif
-#ifdef HAVE_SYS_STREAM_H
+#if __has_include(<sys/stream.h>)
 #include <sys/stream.h>
 #endif
 
@@ -54,14 +55,15 @@
 #include "graphene-glue.hh"
 #endif
 
-#ifdef HAVE_WCHAR_H
+#if __has_include(<wchar.h>)
 #include <wchar.h>
 #endif
-#ifdef HAVE_SYS_SYSLIMITS_H
+#if __has_include(<sys/syslimits.h>)
 #include <sys/syslimits.h>
 #endif
-#ifdef HAVE_SYS_WAIT_H
+#if __has_include(<sys/wait.h>)
 #include <sys/wait.h>
+#define HAVE_SYS_WAIT_H
 #endif
 #include <glib.h>
 #include <glib-object.h>
@@ -76,11 +78,9 @@
 #include "cxx-utils.hh"
 #include "gobject-glue.hh"
 
-#ifdef WITH_A11Y
+#if WITH_A11Y
 #if VTE_GTK == 3
 #include "vteaccess.h"
-#else
-#undef WITH_A11Y
 #endif /* VTE_GTK == 3 */
 #endif /* WITH_A11Y */
 
@@ -88,7 +88,7 @@
 
 using namespace std::literals;
 
-#ifndef HAVE_ROUND
+#if !HAVE_ROUND
 static inline double round(double x) {
 	if(x - floor(x) < 0.5) {
 		return floor(x);
@@ -96,7 +96,7 @@ static inline double round(double x) {
 		return ceil(x);
 	}
 }
-#endif
+#endif /* !HAVE_ROUND */
 
 #define WORD_CHAR_EXCEPTIONS_DEFAULT "-#%&+,./=?@\\_~\302\267"sv
 
@@ -272,7 +272,7 @@ vte_g_array_fill(GArray *array, gconstpointer item, guint final_size)
 void
 Terminal::unset_widget() noexcept
 {
-#ifdef WITH_A11Y
+#if WITH_A11Y && VTE_GTK == 3
         set_accessible(nullptr);
 #endif
 
@@ -985,29 +985,11 @@ void
 Terminal::queue_child_exited()
 {
         _vte_debug_print(VTE_DEBUG_SIGNALS, "Queueing `child-exited'.\n");
-        m_child_exited_after_eos_pending = false;
 
         g_idle_add_full(G_PRIORITY_HIGH,
                         (GSourceFunc)emit_child_exited_idle_cb,
                         g_object_ref(m_terminal),
                         g_object_unref);
-}
-
-bool
-Terminal::child_exited_eos_wait_callback()
-{
-        /* If we get this callback, there has been some time elapsed
-         * after child-exited, but no EOS yet. This happens for example
-         * when the primary child started other processes in the background,
-         * which inherited the PTY, and thus keep it open, see
-         * https://gitlab.gnome.org/GNOME/vte/issues/204
-         *
-         * Force an EOS.
-         */
-        if (pty())
-                pty_io_read(pty()->fd(), G_IO_HUP);
-
-        return false; // don't run again
 }
 
 /* Emit an "increase-font-size" signal. */
@@ -2146,7 +2128,7 @@ Terminal::set_encoding(char const* charset,
         auto const to_utf8 = bool{charset == nullptr || g_ascii_strcasecmp(charset, "UTF-8") == 0};
         auto const primary_is_current = (current_data_syntax() == primary_data_syntax());
 
-#ifdef WITH_ICU
+#if WITH_ICU
         /* Note that if the current data syntax is not a primary one, the change
          * will only be applied when returning to the primrary data syntax.
          */
@@ -3281,17 +3263,23 @@ Terminal::child_watch_done(pid_t pid,
         /* If we still have a PTY, or data to process, defer emitting the signals
          * until we have EOF on the PTY, so that we can process all pending data.
          */
-        if (pty() || !m_incoming_queue.empty()) {
-                m_child_exit_status = status;
-                m_child_exited_after_eos_pending = true;
+        if (pty()) {
+                /* Read and process about 64k synchronously, up to EOF or EAGAIN
+                 * or other error, to make sure we consume the child's output.
+                 * See https://gitlab.gnome.org/GNOME/vte/-/issues/2627 */
+                pty_io_read(pty()->fd(), G_IO_IN, 65536);
+                if (!m_incoming_queue.empty()) {
+                        process_incoming();
+                }
 
-                m_child_exited_eos_wait_timer.schedule_seconds(2); // FIXME: better value?
-        } else {
-                m_child_exited_after_eos_pending = false;
-
-                if (widget())
-                        widget()->emit_child_exited(status);
+                /* Stop processing data. Optional. Keeping processing data from grandchildren and
+                 * other writers would also be a reasonable choice. It makes a difference if the
+                 * terminal is held open after the child exits. */
+                unset_pty();
         }
+
+        if (widget())
+                widget()->emit_child_exited(status);
 }
 
 static void
@@ -3509,7 +3497,7 @@ Terminal::process_incoming()
                         process_incoming_utf8(context, *chunk);
                         break;
 
-#ifdef WITH_ICU
+#if WITH_ICU
                 case DataSyntax::ECMA48_PCTERM:
                         process_incoming_pcterm(context, *chunk);
                         break;
@@ -3531,7 +3519,7 @@ Terminal::process_incoming()
                         m_incoming_queue.pop();
         }
 
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
         /* Some safety checks: ensure the visible parts of the buffer
          * are all in the buffer. */
         g_assert_cmpint(m_screen->insert_delta, >=, _vte_ring_delta(m_screen->row_data));
@@ -3632,18 +3620,18 @@ Terminal::process_incoming_utf8(ProcessingContext& context,
                 case vte::base::UTF8Decoder::ACCEPT: {
                         auto rv = m_parser.feed(m_utf8_decoder.codepoint());
                         if (G_UNLIKELY(rv < 0)) {
-#ifdef DEBUG
+#if VTE_DEBUG
                                 uint32_t c = m_utf8_decoder.codepoint();
                                 char c_buf[7];
                                 g_snprintf(c_buf, sizeof(c_buf), "%lc", c);
                                 char const* wp_str = g_unichar_isprint(c) ? c_buf : _vte_debug_sequence_to_string(c_buf, -1);
                                 _vte_debug_print(VTE_DEBUG_PARSER, "Parser error on U+%04X [%s]!\n",
                                                  c, wp_str);
-#endif
+#endif /* VTE_DEBUG */
                                 break;
                         }
 
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
                         if (rv != VTE_SEQ_NONE)
                                 g_assert((bool)seq);
 #endif
@@ -3727,7 +3715,7 @@ switched_data_syntax:
         chunk.set_begin_reading(ip);
 }
 
-#ifdef WITH_ICU
+#if WITH_ICU
 
 /* Note that this is mostly a copy of process_incoming_utf8() above; any non-charset-decoding
  * related changes made here need to be made there, too.
@@ -3752,7 +3740,7 @@ Terminal::process_incoming_pcterm(ProcessingContext& context,
                 case vte::base::ICUDecoder::Result::eSomething: {
                         auto rv = m_parser.feed(decoder.codepoint());
                         if (G_UNLIKELY(rv < 0)) {
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
                                 uint32_t c = decoder.codepoint();
                                 char c_buf[7];
                                 g_snprintf(c_buf, sizeof(c_buf), "%lc", c);
@@ -3763,7 +3751,7 @@ Terminal::process_incoming_pcterm(ProcessingContext& context,
                                 break;
                         }
 
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
                         if (rv != VTE_SEQ_NONE)
                                 g_assert((bool)seq);
 #endif
@@ -3865,7 +3853,8 @@ Terminal::process_incoming_pcterm(ProcessingContext& context,
 
 bool
 Terminal::pty_io_read(int const fd,
-                      GIOCondition const condition)
+                      GIOCondition const condition,
+                      int amount)
 {
 	_vte_debug_print (VTE_DEBUG_WORK, ".");
         _vte_debug_print(VTE_DEBUG_IO, "::pty_io_read condition %02x\n", condition);
@@ -3891,22 +3880,30 @@ Terminal::pty_io_read(int const fd,
 		int rem, len;
 		guint bytes, max_bytes;
 
-		/* Limit the amount read between updates, so as to
-		 * 1. maintain fairness between multiple terminals;
-		 * 2. prevent reading the entire output of a command in one
-		 *    pass, i.e. we always try to refresh the terminal ~40Hz.
-		 *    See time_process_incoming() where we estimate the
-		 *    maximum number of bytes we can read/process in between
-		 *    updates.
-		 */
-		max_bytes = m_active_terminals_link != nullptr ?
-		            g_list_length(g_active_terminals) - 1 : 0;
-		if (max_bytes) {
-			max_bytes = m_max_input_bytes / max_bytes;
-		} else {
-			max_bytes = m_max_input_bytes;
-		}
 		bytes = m_input_bytes;
+                if (G_LIKELY (amount < 0)) {
+                        /* Limit the amount read between updates, so as to
+                         * 1. maintain fairness between multiple terminals;
+                         * 2. prevent reading the entire output of a command in one
+                         *    pass, i.e. we always try to refresh the terminal ~40Hz.
+                         *    See time_process_incoming() where we estimate the
+                         *    maximum number of bytes we can read/process in between
+                         *    updates.
+                         */
+                        max_bytes = m_active_terminals_link != nullptr ?
+                                    g_list_length(g_active_terminals) - 1 : 0;
+                        if (max_bytes) {
+                                max_bytes = m_max_input_bytes / max_bytes;
+                        } else {
+                                max_bytes = m_max_input_bytes;
+                        }
+                } else {
+                        /* 'amount' explicitly specified. Try to read this much on top
+                         * of what we might already have read and not yet processed,
+                         * but stop at EAGAIN or EOS.
+                         * See https://gitlab.gnome.org/GNOME/vte/-/issues/2627 */
+                        max_bytes = bytes + amount;
+                }
 
                 /* If possible, try adding more data to the chunk at the back of the queue */
                 if (!m_incoming_queue.empty())
@@ -3933,7 +3930,10 @@ Terminal::pty_io_read(int const fd,
                                  */
                                 auto const save = bp[-1];
                                 errno = 0;
-                                auto ret = read(fd, bp - 1, rem + 1);
+                                ssize_t ret;
+                                do {
+                                        ret = read(fd, bp - 1, rem + 1);
+                                } while (ret == -1 && errno == EINTR);
                                 auto const pkt_header = bp[-1];
                                 bp[-1] = save;
 
@@ -3985,7 +3985,9 @@ Terminal::pty_io_read(int const fd,
 				databuf.buf = (caddr_t)bp;
 				databuf.maxlen = rem;
 
-				ret = getmsg(fd, &ctlbuf, &databuf, &flags);
+                                do {
+                                        ret = getmsg(fd, &ctlbuf, &databuf, &flags);
+                                } while (ret == -1 && errno == EINTR);
 				if (ret == -1) {
 					err = errno;
 					goto out;
@@ -4019,7 +4021,10 @@ Terminal::pty_io_read(int const fd,
 					len += databuf.len;
 				}
 #else /* neither TIOCPKT nor STREAMS pty */
-				int ret = read(fd, bp, rem);
+                                ssize_t ret;
+                                do {
+                                        ret = read(fd, bp, rem);
+                                } while (ret == -1 && errno == EINTR);
 				switch (ret) {
 					case -1:
 						err = errno;
@@ -4039,11 +4044,15 @@ out:
 			chunk->add_size(len);
 			bytes += len;
 		} while (bytes < max_bytes &&
-                         // This means that a read into a not-yet-¾-full
+                         // This means that either a read into a not-yet-¾-full
                          // chunk used up all the available capacity, so
                          // let's assume that we can read more and thus
                          // we'll get a new chunk in the loop above and
-                         // continue on. (See commit 49a0cdf11.)
+                         // continue on (see commit 49a0cdf11); or a short read
+                         // occurred in which case we also keep looping, it's
+                         // important in order to consume all the data after the
+                         // child quits, see
+                         // https://gitlab.gnome.org/GNOME/vte/-/issues/2627
                          // Note also that on EOS or error, this condition
                          // is false (since there was capacity, but it wasn't
                          // used up).
@@ -4099,9 +4108,6 @@ out:
 
                 chunk->set_sealed();
                 chunk->set_eos();
-
-                /* Cancel wait timer */
-                m_child_exited_eos_wait_timer.abort();
 
                 /* Need to process the EOS */
 		if (!is_processing()) {
@@ -4200,7 +4206,7 @@ Terminal::send_child(std::string_view const& data)
                         _vte_byte_array_append(m_outgoing, data.data(), data.size());
                 break;
 
-#ifdef WITH_ICU
+#if WITH_ICU
         case DataSyntax::ECMA48_PCTERM: {
                 auto converted = m_converter->convert(data);
 
@@ -5548,7 +5554,9 @@ Terminal::feed_mouse_event(vte::grid::coords const& rowcol /* confined */,
 
                 /* Send event direct to the child, this is binary not text data */
                 feed_child_binary({buf, len});
-	}
+        } else {
+                return false;
+        }
 
         return true;
 }
@@ -6205,7 +6213,7 @@ Terminal::get_selected_text(GArray *attributes)
                         attributes);
 }
 
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
 unsigned int
 Terminal::checksum_area(vte::grid::row_t start_row,
                                   vte::grid::column_t start_col,
@@ -6273,7 +6281,7 @@ Terminal::cellattr_to_html(VteCellAttr const* attr,
 		g_string_prepend(string, "<i>");
 		g_string_append(string, "</i>");
 	}
-        /* <u> should be inside <span style="color:..."> so that it inherits its color by default */
+        /* <u> should be inside <font> so that it inherits its color by default */
         if (attr->underline() != 0) {
                 static const char styles[][7] = {"", "single", "double", "wavy"};
                 char *tag, *colorattr;
@@ -6303,13 +6311,13 @@ Terminal::cellattr_to_html(VteCellAttr const* attr,
                 char *tag;
 
                 rgb_from_index<8, 8, 8>(fore, color);
-		tag = g_strdup_printf("<span style=\"color:#%02X%02X%02X\">",
+		tag = g_strdup_printf("<font color=\"#%02X%02X%02X\">",
                                       color.red >> 8,
                                       color.green >> 8,
                                       color.blue >> 8);
 		g_string_prepend(string, tag);
 		g_free(tag);
-		g_string_append(string, "</span>");
+		g_string_append(string, "</font>");
 	}
 	if (back != VTE_DEFAULT_BG || attr->reverse()) {
 		vte::color::rgb color;
@@ -6550,7 +6558,7 @@ Terminal::maybe_end_selection()
 	}
 
         if (m_will_select_after_threshold)
-                return true;
+                return !m_selection_resolved.empty();
 
         return false;
 }
@@ -6753,10 +6761,10 @@ Terminal::widget_mouse_press(vte::platform::MouseEvent const& event)
 				}
 			}
 			if (start_selecting) {
+                                handled = !m_selection_resolved.empty();
 				deselect_all();
                                 m_will_select_after_threshold = true;
                                 m_selection_block_mode = !!(m_modifiers & GDK_CONTROL_MASK);
-				handled = true;
 			}
 			if (extend_selecting) {
 				/* The whole selection code needs to be
@@ -6784,7 +6792,7 @@ Terminal::widget_mouse_press(vte::platform::MouseEvent const& event)
 			break;
 		}
                 if (event.button_value() >= 1 && event.button_value() <= 3) {
-                        if (handled)
+                        if (handled || start_selecting)
                                 m_mouse_handled_buttons |= (1 << (event.button_value() - 1));
                         else
                                 m_mouse_handled_buttons &= ~(1 << (event.button_value() - 1));
@@ -7130,6 +7138,7 @@ Terminal::ensure_font()
                                 m_draw.set_text_font(
                                                      m_widget,
                                                      m_unscaled_font_desc.get(),
+                                                     m_font_options.get(),
                                                      m_cell_width_scale,
                                                      m_cell_height_scale);
                                 m_draw.get_text_metrics(
@@ -7140,6 +7149,7 @@ Terminal::ensure_font()
 			m_draw.set_text_font(
                                                  m_widget,
                                                  m_fontdesc.get(),
+                                                 m_font_options.get(),
                                                  m_cell_width_scale,
                                                  m_cell_height_scale);
 			m_draw.get_text_metrics(
@@ -7291,6 +7301,22 @@ Terminal::set_font_scale(gdouble scale)
                 return false;
 
         m_font_scale = scale;
+        update_font();
+
+        return true;
+}
+
+bool
+Terminal::set_font_options(vte::Freeable<cairo_font_options_t> font_options)
+{
+        if ((m_font_options &&
+             font_options &&
+             cairo_font_options_equal(m_font_options.get(), font_options.get())) ||
+            (!m_font_options &&
+             !font_options))
+                return false;
+
+        m_font_options = std::move(font_options);
         update_font();
 
         return true;
@@ -7662,7 +7688,7 @@ Terminal::Terminal(vte::platform::Widget* w,
 
         update_view_extents();
 
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
         if (g_test_flags != 0) {
                 feed("\e[1m\e[31mWARNING:\e[39m Test mode enabled. This is insecure!\e[0m\n\e[G"sv, false);
         }
@@ -9168,7 +9194,7 @@ Terminal::paint_im_preedit_string()
 void
 Terminal::widget_draw(cairo_t* cr) noexcept
 {
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
         _VTE_DEBUG_IF(VTE_DEBUG_LIFECYCLE | VTE_DEBUG_WORK | VTE_DEBUG_UPDATES) do {
                 auto clip_rect = cairo_rectangle_int_t{};
                 if (!gdk_cairo_get_clip_rectangle (cr, &clip_rect))
@@ -9838,7 +9864,7 @@ Terminal::reset_decoder()
                 m_utf8_decoder.reset();
                 break;
 
-#ifdef WITH_ICU
+#if WITH_ICU
         case DataSyntax::ECMA48_PCTERM:
                 m_converter->decoder().reset();
                 break;
@@ -9990,8 +10016,6 @@ Terminal::unset_pty(bool notify_widget)
 
         disconnect_pty_read();
         disconnect_pty_write();
-
-        m_child_exited_eos_wait_timer.abort();
 
         /* Clear incoming and outgoing queues */
         m_input_bytes = 0;
@@ -10288,18 +10312,11 @@ Terminal::emit_pending_signals()
                 m_bell_pending = false;
         }
 
-        auto const eos = m_eos_pending;
         if (m_eos_pending) {
                 queue_eof();
                 m_eos_pending = false;
 
                 unset_pty();
-        }
-
-        if (m_child_exited_after_eos_pending && eos) {
-                /* The signal handler could destroy the terminal, so send the signal on idle */
-                queue_child_exited();
-                m_child_exited_after_eos_pending = false;
         }
 }
 

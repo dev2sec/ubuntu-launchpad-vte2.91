@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.72.2',
+  version: '0.73.93',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -45,6 +45,8 @@ gtk4_req_version          = '4.0.1'
 gtk4_min_req_version      = '4.0'
 gtk4_max_allowed_version  = '4.0'
 
+cairo_req_version         = '1.0'
+cairo_gobject_req_version = '1.0'
 fribidi_req_version       = '1.0.0'
 gio_req_version           = '2.52.0'
 glib_req_version          = '2.52.0'
@@ -180,11 +182,11 @@ config_h = configuration_data()
 
 config_h.set_quoted('GETTEXT_PACKAGE', vte_gettext_domain)
 config_h.set_quoted('VERSION', vte_version)
-config_h.set('VTE_DEBUG', enable_debug)
-config_h.set('WITH_A11Y', get_option('a11y'))
-config_h.set('WITH_FRIBIDI', get_option('fribidi'))
-config_h.set('WITH_GNUTLS', get_option('gnutls'))
-config_h.set('WITH_ICU', get_option('icu'))
+config_h.set10('VTE_DEBUG', enable_debug)
+config_h.set10('WITH_A11Y', get_option('a11y'))
+config_h.set10('WITH_FRIBIDI', get_option('fribidi'))
+config_h.set10('WITH_GNUTLS', get_option('gnutls'))
+config_h.set10('WITH_ICU', get_option('icu'))
 
 ver = glib_min_req_version.split('.')
 config_h.set('GLIB_VERSION_MIN_REQUIRED', '(G_ENCODE_VERSION(' + ver[0] + ',' + ver[1] + '))')
@@ -248,27 +250,6 @@ endif
 
 foreach f: libc_feature_defines
   config_h.set(f[0], f[1])
-endforeach
-
-# Check headers
-
-check_headers = [
-  'locale.h',
-  'pty.h',
-  'stropts.h',
-  'sys/resource.h',
-  'sys/select.h',
-  'sys/stream.h',
-  'sys/syslimits.h',
-  'sys/types.h',
-  'sys/wait.h',
-  'termios.h',
-  'util.h',
-  'wchar.h',
-]
-
-foreach header: check_headers
-  config_h.set('HAVE_' + header.underscorify().to_upper(), cxx.has_header(header))
 endforeach
 
 # Check for symbols
@@ -441,7 +422,7 @@ foreach func: check_functions
   if __reqd
     assert(__have, __name + ' not found')
   else
-    config_h.set('HAVE_' + __name.underscorify().to_upper(), __have)
+    config_h.set10('HAVE_' + __name.underscorify().to_upper(), __have)
   endif
 endforeach
 
@@ -616,13 +597,15 @@ endforeach
 
 # Dependencies
 
-gio_dep      = dependency('gio-2.0',    version: '>=' + gio_req_version)
-glib_dep     = dependency('glib-2.0',   version: '>=' + glib_req_version)
-gobject_dep  = dependency('gobject-2.0')
-pango_dep    = dependency('pango',      version: '>=' + pango_req_version)
-pcre2_dep    = dependency('libpcre2-8', version: '>=' + pcre2_req_version)
-pthreads_dep = dependency('threads')
-zlib_dep     = dependency('zlib')
+cairo_dep         = dependency('cairo', version: '>=' + cairo_req_version)
+cairo_gobject_dep = dependency('cairo-gobject', version: '>=' + cairo_gobject_req_version)
+gio_dep           = dependency('gio-2.0',    version: '>=' + gio_req_version)
+glib_dep          = dependency('glib-2.0',   version: '>=' + glib_req_version)
+gobject_dep       = dependency('gobject-2.0')
+pango_dep         = dependency('pango',      version: '>=' + pango_req_version)
+pcre2_dep         = dependency('libpcre2-8', version: '>=' + pcre2_req_version)
+pthreads_dep      = dependency('threads')
+zlib_dep          = dependency('zlib')
 
 if get_option('fribidi')
   fribidi_dep = dependency('fribidi', version: '>=' + fribidi_req_version)
@@ -660,7 +643,7 @@ else
   systemd_dep = dependency('', required: false)
 endif
 
-config_h.set('WITH_SYSTEMD', systemd_dep.found())
+config_h.set10('WITH_SYSTEMD', systemd_dep.found())
 
 # Write config.h
 

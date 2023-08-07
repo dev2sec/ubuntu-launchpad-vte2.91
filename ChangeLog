@@ -1,18 +1,15 @@
-commit 854e56263454077ab009aaff67f1afe0dbd52878
+commit f13f4d6cd83ba01315ac62755d70736705c40c99 (HEAD -> vte-0-74, tag: 0.73.93)
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Thu Jun 1 21:30:48 2023 +0200
+Date:   Sat Aug 5 19:29:34 2023 +0200
 
-    emulation: Fix infinite loop on non-number OSC 104 param
-    
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2631
-    (cherry picked from commit dce7b5f044b0f9e184f186315c846489a20edf0d)
+    build: Version 0.73.93
 
- src/vteseq.cc | 4 +++-
- 1 file changed, 3 insertions(+), 1 deletion(-)
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 24547fb36377b3bbc39a91d887eb5161e73532e3
+commit 37018892b8956e82c8517d17e1ee670447289080
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Tue Apr 25 23:06:40 2023 +0200
+Date:   Sat Aug 5 19:29:08 2023 +0200
 
     widget: Don't consume right clicks on gtk4
     
@@ -22,252 +19,14 @@ Date:   Tue Apr 25 23:06:40 2023 +0200
     
     https://gitlab.gnome.org/GNOME/vte/-/issues/2593
     (cherry picked from commit ff1b03e450fddae623401d8dc619a6c4f17df42d)
+    (cherry picked from commit 24547fb36377b3bbc39a91d887eb5161e73532e3)
 
  src/vte.cc | 10 ----------
  1 file changed, 10 deletions(-)
 
-commit fa5db4e32524030de2081b7d9f719a7ffafc7df5
+commit 279f4ea92501a08051b2e4f9cb0caf135ffd9cf3
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Apr 15 21:17:31 2023 +0200
-
-    build: Post release version bump
-
- meson.build | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit e86822b8b7013f96f3b3d2d86839395492cb1470
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Thu Apr 13 11:56:32 2023 +0200
-
-    widget: Fix compilation
-    
-    ... somehow the last commit was incompletely committer.
-    
-    Fixes: https://gitlab.gnome.org/GNOME/gnome-terminal/-/issues/7975
-    (cherry picked from commit a50cfaa7cb76d7486a45869b948cbcb8239d2fba)
-
- src/clipboard-gtk.cc | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit a276c1e0af092dac8bc944521d6ea95b83280bc8
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Tue Apr 11 20:54:44 2023 +0200
-
-    widget: Fix setting clipboard with html data
-    
-    Fixes: https://gitlab.gnome.org/GNOME/gnome-terminal/-/issues/7975
-    (cherry picked from commit 587873b5cd4cedff259d32e37a37f11562f6dc11)
-
- src/clipboard-gtk.cc | 13 ++++++++-----
- 1 file changed, 8 insertions(+), 5 deletions(-)
-
-commit 3960fee241f39af6aeeff008a07796854e9b51f7
-Author: Eric Johnson <yut23@gvljohnsons.com>
-Date:   Wed Apr 5 19:10:57 2023 +0200
-
-    emulation: Fix invalid mouse scroll event on window edge
-    
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2621
-    (cherry picked from commit 19acc51708d9e75ef2b314aa026467570e0bd8ee)
-
- src/vte.cc | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit f6a26324e9f799a96d69a5887c1a8f2761577166
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Wed Apr 5 19:10:57 2023 +0200
-
-    widget: Fix introspection warnings
-    
-    (cherry picked from commit 0cade2cf3713142e0fc606936066b840fc22287c)
-
- src/vtegtk.cc | 4 ++--
- 1 file changed, 2 insertions(+), 2 deletions(-)
-
-commit c4e8371fe65fdb3ea4c81c838d8373444e6d3400
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Wed Apr 5 19:10:57 2023 +0200
-
-    widget: Fix cursor blink timeout
-    
-    Fix s/ms confusion to make the cursor stop blinking correctly.
-    
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2622
-    (cherry picked from commit 4da9d055f68f5b5dad9946b289a1836bd7c0fe8d)
-
- src/vte.cc         | 30 ++++++++++++++++--------------
- src/vteinternal.hh | 12 ++++++------
- src/widget.cc      | 12 ++++++------
- 3 files changed, 28 insertions(+), 26 deletions(-)
-
-commit 307a7363cbee8a84ed569bc07593721f9f7d10ae
-Author: Alexander Shopov <ash@kambanaria.org>
-Date:   Fri Mar 31 10:11:16 2023 +0000
-
-    Update Bulgarian translation
-
- po/bg.po | 4 ++--
- 1 file changed, 2 insertions(+), 2 deletions(-)
-
-commit 74690487dee2d77a140662606519cb277579c05f
-Author: Alexander Shopov <ash@kambanaria.org>
-Date:   Fri Mar 31 10:08:45 2023 +0000
-
-    Update Bulgarian translation
-
- po/bg.po | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit 549de1ba5f4fc106692320ed675a9bb5aa17b3b1
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Mar 18 10:56:15 2023 +0100
-
-    build: Post release version bump
-
- meson.build | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit 164c0f1eb5165786e0addfe5317cf6de3061ddf9
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Mar 11 11:19:11 2023 +0100
-
-    fonts: Keep the PangoLayout unchanged
-    
-    The previous commit still wasn't completely fixing the problem, since
-    the FontInfo and the UnistrInfo are cached too, and m_layout will be
-    re-used when creating the next UnistrInfo, but the code in
-    pango_cairo_show_layout_line() requires the PangoLayout to still have
-    the same text as when it was created for the UnistrInfo.
-    
-    To fix this, adopt the PangoLayout into the PangoLayoutLine cached in
-    the UnistrInfo, and create a new layout for next use.
-    
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2606
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2620
-    (cherry picked from commit 3c8f66be867aca6656e4109ce880b6ea7431b895)
-    
-    Fixes: https://gitlab.gnome.org/Teams/Releng/freeze-breaks/-/issues/131
-
- src/fonts-pangocairo.cc | 19 ++++++++++++++++---
- 1 file changed, 16 insertions(+), 3 deletions(-)
-
-commit 0dc3dbae6cf71ee3f0efb1f31b8fd3eda7c150dd
-Author: Christian Hergert <chergert@redhat.com>
-Date:   Sat Mar 11 11:19:11 2023 +0100
-
-    fonts: keep layout text available for cairo
-    
-    When a cairo recording surface is used, it will memcpy() the text and
-    therefore expects the layout's text to be complete enough to contain each
-    glyph item's offset from base pointer.
-    
-    This keeps that text around long enough to satisfy that requirement. It
-    will be reset on the next operation/call to get_unistr_info().
-    
-    Fixes #2620
-    
-    (cherry picked from commit 22b3a562d5c95f5911560131c9f6f2df70881e34)
-    
-    Fixes: https://gitlab.gnome.org/Teams/Releng/freeze-breaks/-/issues/131
-
- src/fonts-pangocairo.cc | 11 +++--------
- 1 file changed, 3 insertions(+), 8 deletions(-)
-
-commit 293cd2f7d61ba869c64cf069db72b85ca4395937
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Mar 4 22:21:40 2023 +0100
-
-    build: Post release version bump
-
- meson.build | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit 9400d41660e6c27b672f9c77855d736581f499bf
-Author: Khem Raj <raj.khem@gmail.com>
-Date:   Thu Mar 2 22:57:00 2023 +0100
-
-    pty: Do not typecast to GSpawnFlags
-    
-    GSpawnFlags is enum with max value 1 << 15 which means it fits into
-    a short, however here we are oring VTE_SPAWN_* as well which have
-    higher values (by design).  This fixes a compile error on clang 16
-    with the -Wenum-constexpr-conversion flag.
-    
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2618
-    (cherry picked from commit 9b41cd1014299d01111b64b705f013e28398821a)
-
- src/vtepty.cc | 24 ++++++++++++------------
- 1 file changed, 12 insertions(+), 12 deletions(-)
-
-commit c32ed91ebf34a979b5590e485dc9985603a9a906
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Tue Feb 28 18:34:05 2023 +0100
-
-    fonts: Remove unnecessary context change call
-    
-    Calling pango_context_changed() is not necessary here; all changes
-    to the context done above this have already done that.
-    
-    (cherry picked from commit 0677e390b5ddb4b70fe75185cbfe8210ee096a7b)
-
- src/fonts-pangocairo.cc | 2 --
- 1 file changed, 2 deletions(-)
-
-commit a1e5a284c51dc7de202b4794ffece04983c8c7b2
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Tue Feb 28 18:34:33 2023 +0100
-
-    widget: Fix a deprecation warning
-    
-    (cherry picked from commit c8baa84d8cdfe9be774e8dbf62426348025df699)
-
- meson.build          | 2 +-
- src/clipboard-gtk.cc | 2 ++
- 2 files changed, 3 insertions(+), 1 deletion(-)
-
-commit 152e15aa9569b21d8364acfa1d29c5d1de8ab53b
-Author: Calvin Walton <calvin.walton@kepstin.ca>
-Date:   Tue Feb 28 18:34:33 2023 +0100
-
-    widget: gtk4: Hint and quantize font metrics
-    
-    With gtk4, the font metrics are unhinted by default. This causes
-    problems when measuring the font, since the width or height may
-    have fractional pixel values that get rounded up - resulting in
-    vte using integer cell sizes that are larger than would be
-    appropriate for the font - the usual side-effect is that horizontal
-    letter spacing looks too wide.
-    
-    To fix this, set the cairo font option to hint vertical metrics,
-    which will result in the glyph ascent and descent values both being
-    integers.
-    
-    Also make pango round glyph positions, so that the horizontal advance
-    of the glyphs will be integers appropirate for a renderer that doesn't
-    do sub-pixel glyph positioning.
-    
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2573
-    (cherry picked from commit e343088f9d02be69c2ff377566b942553e6e21fd)
-
- src/cairo-glue.hh       |  1 +
- src/fonts-pangocairo.cc | 40 ++++++++++++++++++++++++++++++++--------
- 2 files changed, 33 insertions(+), 8 deletions(-)
-
-commit 0e1b3809b862622ceffe8e5a45cc86fe20050b5f
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Fri Feb 24 18:54:12 2023 +0100
-
-    widget: Fix introspection API
-    
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2617
-    (cherry picked from commit e8dcb5e0187f10dce9bdc67af66cff31f8dc630b)
-
- src/vtegtk.cc | 1 +
- 1 file changed, 1 insertion(+)
-
-commit 5cabbd7b8d9fe2f78068916835f54c54c9b77f2a
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Wed Feb 15 19:33:44 2023 +0100
+Date:   Sat Aug 5 19:29:08 2023 +0200
 
     widget: Don't consume right clicks on gtk4
     
@@ -277,58 +36,14 @@ Date:   Wed Feb 15 19:33:44 2023 +0100
     
     https://gitlab.gnome.org/GNOME/vte/-/issues/2593
     (cherry picked from commit 5bf476f1d7283bc805ac8ae6abe94f81ffd7be05)
+    (cherry picked from commit 5cabbd7b8d9fe2f78068916835f54c54c9b77f2a)
 
  src/vte.cc | 9 ---------
  1 file changed, 9 deletions(-)
 
-commit 680dc9a3fb312aa995efe01aa6a569a259d0bc8e
+commit ab0636be865f97434cccc6227dc21ca4f02f1139
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Feb 11 19:06:25 2023 +0100
-
-    build: Post release version bump
-
- meson.build | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit 966ab35e51d09e187b1e4fce34126ca4bb1848f8
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Feb 11 19:05:48 2023 +0100
-
-    build: Version 0.71.92 for gnome 44β
-
- meson.build | 12 ++++++++++--
- 1 file changed, 10 insertions(+), 2 deletions(-)
-
-commit 94501b6fbb2db91410c5dd0bac3bca2039815fd2
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Feb 11 19:05:48 2023 +0100
-
-    widget: Ensure the ringview is updated before converting coordinates
-    
-    When checking event coordinates, make sure the ringview is updated
-    first, before converting the coordinates to grid coordinates.
-    
-    This should fix the top crash on retrace.fedora.org for all vte-based
-    terminals (gnome-terminal, gnome-console, etc.).
-    
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2577
-    (cherry picked from commit dcfc0ec44df3084987a6faa0fdc03e6de717c682)
-
- src/vte.cc | 70 +++++++++++++++++++++++++++++++++++++++++++++++---------------
- 1 file changed, 53 insertions(+), 17 deletions(-)
-
-commit ff2f5fa12a64ddef7c62588faa2814c170a40f41
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Fri Feb 3 22:05:43 2023 +0100
-
-    build: Version 0.71.90
-
- meson.build | 2 +-
- 1 file changed, 1 insertion(+), 1 deletion(-)
-
-commit 9c5e459d134209e84d3e7eff6fa4fcd98b26ca3c
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Fri Feb 3 22:05:43 2023 +0100
+Date:   Sat Aug 5 19:29:08 2023 +0200
 
     widget: Defer alignment API to next cycle
     
@@ -336,6 +51,7 @@ Date:   Fri Feb 3 22:05:43 2023 +0100
     
     (cherry picked from commit be0ca2a79414d3db2a991631148db63937c1a93e)
     (cherry picked from commit 66b69471ffda807cd6549dd9ae63e96fd8dd7a0a)
+    (cherry picked from commit 9c5e459d134209e84d3e7eff6fa4fcd98b26ca3c)
 
  src/app/app.cc        |  43 --------
  src/vte/vteterminal.h |  28 ------
@@ -343,9 +59,9 @@ Date:   Fri Feb 3 22:05:43 2023 +0100
  src/vtegtk.hh         |   4 -
  4 files changed, 349 deletions(-)
 
-commit 59d1403c455801dbbb64dadb55478bb0e5e96966
+commit e0720853f59ebf54e022b4cd164de2d9b8a21fc1
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Fri Feb 3 22:05:43 2023 +0100
+Date:   Sat Aug 5 19:29:08 2023 +0200
 
     all: Remove SIXEL support from stable branch
     
@@ -356,6 +72,7 @@ Date:   Fri Feb 3 22:05:43 2023 +0100
     (cherry picked from commit ba1e05c9ad34d0e48a823ad5a67b96baa166de24)
     (cherry picked from commit 6d80d3bca78397b2073f61e7954f3ceb45a8cb37)
     (cherry picked from commit d90b9d1139c3ce413670f34588506741673919bb)
+    (cherry picked from commit 59d1403c455801dbbb64dadb55478bb0e5e96966)
 
  meson.build          |    2 -
  meson_options.txt    |    7 -
@@ -380,9 +97,591 @@ Date:   Fri Feb 3 22:05:43 2023 +0100
  src/vtedefines.hh    |    6 -
  src/vtegtk.cc        |   26 +-
  src/vteinternal.hh   |   38 --
- src/vteseq.cc        |  223 +------
+ src/vteseq.cc        |  226 +------
  src/widget.hh        |    3 -
- 25 files changed, 19 insertions(+), 5518 deletions(-)
+ 25 files changed, 20 insertions(+), 5520 deletions(-)
+
+commit fa51c9bb7fe65b07178f5fd4dc5e7872e36aec53
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Aug 4 21:27:45 2023 +0200
+
+    build: Post release version bump
+
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit c116c30471a547df752a9516ee14630143ab7bb0 (tag: 0.73.92)
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Aug 4 21:10:39 2023 +0200
+
+    build: Version 0.73.92
+
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 9423831f79935828ce62365d4b6b93ff2758e15e
+Author: Zander Brown <zbrown@gnome.org>
+Date:   Fri Aug 4 21:10:39 2023 +0200
+
+    docs: Publish as gitlab pages
+    
+    Changes to developer.gnome.org means online documentation is no longer
+    automatically generated from tarballs, so instead create the docs from
+    CI when making a tag.
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2545
+
+ .gitlab-ci.yml       | 52 ++++++++++++++++++++++++++++++++++
+ .gitlab-ci/docs.html | 79 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 131 insertions(+)
+
+commit 829a2c6aa9f43dba2d58cb0046980d1f235e3587
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Aug 4 21:10:39 2023 +0200
+
+    Revert "widget: Modernise HTML output"
+    
+    This reverts commit edddaaea9d35011ed1c74a7caf75fe639ebddaa7.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2625
+
+ src/vte.cc | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+commit 1bcf4bca8e5ba72b49ef2b756ea33b32adf5c28c
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Fri Aug 4 21:10:39 2023 +0200
+
+    pty: Fix exit delay in presence of a grandchild process
+    
+    When we notice that the child has quit, keep processing incoming data only as
+    long as there's data immediately available, and only up to a certain amount
+    which is presumably larger than the kernel's tty buffer size.
+    
+    This should be a more robust solution than the timeout-based one it replaces,
+    in order to consume all the data produced by the immediate child and then to
+    emit the child-exited signal without further delay.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2627
+
+ src/vte.cc         | 117 ++++++++++++++++++++++++++---------------------------
+ src/vteinternal.hh |   8 +---
+ 2 files changed, 59 insertions(+), 66 deletions(-)
+
+commit 036d337cb84c3ff3e62c688f3f0a2a2056eb15ca
+Author: Samuel Thibault <samuel.thibault@ens-lyon.org>
+Date:   Fri Aug 4 21:10:39 2023 +0200
+
+    widget: a11y: Add missing text changes on scrolling with modifications
+    
+    When vte_terminal_accessible_text_scrolled gets called, the terminal
+    might have not only scrolled, but also changed.  We thus have to check
+    whether the remaining text really is exactly the same as expected.  If
+    not, revert to updating the whole terminal.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/issues/88
+
+ src/vteaccess.cc | 159 ++++++++++++++++++++++++++++++++++++++++++++-----------
+ 1 file changed, 129 insertions(+), 30 deletions(-)
+
+commit fb09294b614184dae787098afcca4520bbfe856f
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Aug 4 21:10:39 2023 +0200
+
+    build: Enable gtk4 by default
+
+ meson_options.txt | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 37455029c841826bac8fa52e99055c7af6d43633
+Author: Carlos Garnacho <carlosg@gnome.org>
+Date:   Tue Aug 1 21:23:43 2023 +0200
+
+    widget: Do not count event as handled in more situations
+    
+    In order to play fair with other widgets/gestures along the event
+    propagation chain, and other external gestures that might be set
+    on the VTE widget (like the implicit GtkIMContext one for OSK
+    integration), let the terminal be more selective at letting
+    input events go through:
+    
+    - Feeding mouse events to applications only consumes the event
+      if something was actually sent.
+    
+    - If a button press does not reset or extend the selection, it
+      will be let through. Further motion may start a selection and
+      result on a later claiming of input.
+    
+      There is however a small behavioral change here, since the
+      unconsumed button presses being let through will also be more
+      eagerly attempted to be fed to the running application.
+    
+    - Button releases that did not result in an extended selection
+      will also be let through. This still observes extending the selection
+      with shift+click instead of dragging
+      (https://bugzilla.gnome.org/show_bug.cgi?id=683729)
+    
+    Altogether, the terminal widget gets better at not claiming input
+    for itself until something actually happened in it, letting non-effective
+    clicks go through, and coincidentally letting the implicit GtkIMContext
+    gesture pick these up.
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2630
+
+ src/vte.cc | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+commit d17120696cbeb50b68f38b7af78ce1a28ed4c7cd
+Author: Carlos Garnacho <carlosg@gnome.org>
+Date:   Tue Aug 1 21:23:43 2023 +0200
+
+    widget: Do not possibly deny early click gesture
+    
+    Not claiming right away on button press doesn't mean that the
+    input from the gesture should be denied. There may be situations
+    where it only makes sense to claim later on, thus the gesture
+    should still remain in the initial undecided state.
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2630
+
+ src/widget.cc | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+
+commit 726c9247142e20dabfbe73be10ac1d004e2e702a
+Author: David H. Gutteridge <gutteridge@pkgsrc.org>
+Date:   Sat Jul 22 21:55:03 2023 +0200
+
+    pty: Make netbsd workaround conditional on kernel version
+    
+    Only use the workaround of manually applying the cloexec and
+    nonblocking flags when running on an old kernel not supporting
+    these flags directly in the posix_openpty() call.
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2575
+
+ src/pty.cc | 24 ++++++++++++++++++++----
+ 1 file changed, 20 insertions(+), 4 deletions(-)
+
+commit 706e1de57c8b3c11f47541beb201770f336c13aa
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Jul 14 22:17:21 2023 +0200
+
+    emulation: Treat unsupported SGR 4:n as no-underline
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2640
+
+ src/parser-glue.hh | 21 +++++++++++++++++++++
+ src/vteseq.cc      |  2 +-
+ 2 files changed, 22 insertions(+), 1 deletion(-)
+
+commit 461bc3e43c819fa0e3b62d0cf40ef533a69cc7f7
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Thu Jul 13 21:59:29 2023 +0200
+
+    widget: Invalidate ringview when the invalidating
+    
+    When the ringview is not invalidated when the ring has changed leads to
+    failed assertion aborts when handling events, e.g. vte#2636, vte#2637,
+    vte#2632, vte#2577.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2636
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2637
+
+ src/vte.cc | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+commit 092d8b8f1d15d3f841f1b93e052a677a73713690
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Mon Jun 19 20:59:01 2023 +0200
+
+    widget: Fix introspection annotations
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2633#note_1772933
+
+ src/vtegtk.cc | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+commit dbb5e15ae66b9c4d11d8fed1800224ac46cbd634
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Jun 18 15:14:59 2023 +0200
+
+    widget: More docs and introspection annotation fixes
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2633#note_1771584
+
+ src/vtegtk.cc | 36 ++++++++++++++----------------------
+ 1 file changed, 14 insertions(+), 22 deletions(-)
+
+commit 22ee87447a1191b4be26bc69a566dd0f068c93ff
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Jun 18 00:37:20 2023 +0200
+
+    widget: Make get_text_range docs more accurate
+    
+    Document that passing a non-nullptr selection function will make this
+    function return nullptr.
+
+ src/vtegtk.cc | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+commit dce7b5f044b0f9e184f186315c846489a20edf0d
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Thu Jun 1 21:30:48 2023 +0200
+
+    emulation: Fix infinite loop on non-number OSC 104 param
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2631
+
+ src/vteseq.cc | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+commit 7666d4763be31ceb673136ed09bb6fb7ccdfd48a
+Author: Egmont Koblinger <egmont@gmail.com>
+Date:   Sun Apr 23 21:50:38 2023 +0200
+
+    draw: Remove need to generate code
+    
+    Use user-defined string literals to move the box drawing data into the
+    source code, instead of having a separate text file that gets turned
+    into code from a generator.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2628
+
+ src/box-drawing.hh          | 863 ++++++++++++++++++++++++++++++++++++++++++++
+ src/box_drawing.txt         | 768 ---------------------------------------
+ src/box_drawing_generate.sh |  69 ----
+ src/meson.build             |  13 +-
+ src/minifont.cc             |   2 +-
+ 5 files changed, 865 insertions(+), 850 deletions(-)
+
+commit a50cfaa7cb76d7486a45869b948cbcb8239d2fba
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Thu Apr 13 11:56:32 2023 +0200
+
+    widget: Fix compilation
+    
+    ... somehow the last commit was incompletely committer.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/gnome-terminal/-/issues/7975
+
+ src/clipboard-gtk.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 587873b5cd4cedff259d32e37a37f11562f6dc11
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Apr 11 20:54:44 2023 +0200
+
+    widget: Fix setting clipboard with html data
+    
+    Fixes: https://gitlab.gnome.org/GNOME/gnome-terminal/-/issues/7975
+
+ src/clipboard-gtk.cc | 13 ++++++++-----
+ 1 file changed, 8 insertions(+), 5 deletions(-)
+
+commit 19acc51708d9e75ef2b314aa026467570e0bd8ee
+Author: Eric Johnson <yut23@gvljohnsons.com>
+Date:   Wed Apr 5 19:06:13 2023 +0200
+
+    emulation: Fix invalid mouse scroll event on window edge
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2621
+
+ src/vte.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 0cade2cf3713142e0fc606936066b840fc22287c
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Apr 5 19:06:13 2023 +0200
+
+    widget: Fix introspection warnings
+
+ src/vtegtk.cc | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 4da9d055f68f5b5dad9946b289a1836bd7c0fe8d
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Apr 5 19:06:13 2023 +0200
+
+    widget: Fix cursor blink timeout
+    
+    Fix s/ms confusion to make the cursor stop blinking correctly.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2622
+
+ src/vte.cc         | 30 ++++++++++++++++--------------
+ src/vteinternal.hh | 12 ++++++------
+ src/widget.cc      | 12 ++++++------
+ 3 files changed, 28 insertions(+), 26 deletions(-)
+
+commit 7fa3e6220de8aad9174e5976d73553a8073c6e4f
+Author: Alexander Shopov <ash@kambanaria.org>
+Date:   Fri Mar 31 10:11:16 2023 +0000
+
+    Update Bulgarian translation
+    
+    (cherry picked from commit 307a7363cbee8a84ed569bc07593721f9f7d10ae)
+
+ po/bg.po | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+commit 3c8f66be867aca6656e4109ce880b6ea7431b895
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Mar 10 21:52:41 2023 +0100
+
+    fonts: Keep the PangoLayout unchanged
+    
+    The previous commit still wasn't completely fixing the problem, since
+    the FontInfo and the UnistrInfo are cached too, and m_layout will be
+    re-used when creating the next UnistrInfo, but the code in
+    pango_cairo_show_layout_line() requires the PangoLayout to still have
+    the same text as when it was created for the UnistrInfo.
+    
+    To fix this, adopt the PangoLayout into the PangoLayoutLine cached in
+    the UnistrInfo, and create a new layout for next use.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2606
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2620
+
+ src/fonts-pangocairo.cc | 19 ++++++++++++++++---
+ 1 file changed, 16 insertions(+), 3 deletions(-)
+
+commit 22b3a562d5c95f5911560131c9f6f2df70881e34
+Author: Christian Hergert <chergert@redhat.com>
+Date:   Thu Mar 9 13:47:23 2023 -0800
+
+    fonts: keep layout text available for cairo
+    
+    When a cairo recording surface is used, it will memcpy() the text and
+    therefore expects the layout's text to be complete enough to contain each
+    glyph item's offset from base pointer.
+    
+    This keeps that text around long enough to satisfy that requirement. It
+    will be reset on the next operation/call to get_unistr_info().
+    
+    Fixes #2620
+
+ src/fonts-pangocairo.cc | 11 +++--------
+ 1 file changed, 3 insertions(+), 8 deletions(-)
+
+commit fb3220bee959d37f58daf702165f142ef9fab9f4
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Mar 8 20:36:48 2023 +0100
+
+    all: Use defined values for defines
+    
+    ... instead of defined/undefined names, so that -Wundef can catch
+    mistakes.
+
+ meson.build             | 16 +++++++-------
+ src/app/app.cc          |  4 ++--
+ src/bidi.cc             | 14 ++++++-------
+ src/bidi.hh             |  4 ++--
+ src/cxx-utils.hh        |  2 +-
+ src/debug.cc            |  8 +++----
+ src/debug.h             |  4 ++--
+ src/decoder-cat.cc      | 12 +++++------
+ src/fonts-pangocairo.cc |  8 +++----
+ src/fonts-pangocairo.hh |  2 +-
+ src/glib-glue.cc        |  8 +++----
+ src/glib-glue.hh        |  8 +++----
+ src/keymap.cc           |  2 +-
+ src/missing.cc          |  6 +++---
+ src/missing.hh          |  6 +++---
+ src/parser-cat.cc       | 38 ++++++++++++++++-----------------
+ src/pty.cc              |  2 +-
+ src/reflect.c           |  4 ++--
+ src/ring.cc             | 20 +++++++++---------
+ src/ring.hh             |  6 +++---
+ src/sixel-context.cc    |  4 ++--
+ src/spawn.cc            |  6 +++---
+ src/vte.cc              | 56 ++++++++++++++++++++++++-------------------------
+ src/vtegtk.cc           | 46 +++++++++++++++++++---------------------
+ src/vteinternal.hh      | 29 +++++++++++++------------
+ src/vteseq.cc           | 12 +++++------
+ src/vtestream-file.h    | 16 +++++++-------
+ src/vtetypes.cc         | 10 ++++-----
+ src/vtetypes.hh         |  2 +-
+ src/widget.cc           |  2 +-
+ 30 files changed, 177 insertions(+), 180 deletions(-)
+
+commit 75543c3b30dbf696b084e927dabbf52a41d32638
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Mar 8 20:36:47 2023 +0100
+
+    all: Use __has_include
+    
+    ... instead of checking for header presence from meson.build.
+
+ meson.build      | 21 ---------------------
+ src/dumpkeys.c   |  7 ++++---
+ src/mev.c        |  2 +-
+ src/missing.cc   |  3 ++-
+ src/pty.cc       |  9 +++++----
+ src/vte.cc       | 12 +++++++-----
+ src/vteaccess.cc |  2 +-
+ src/vtegtk.cc    |  2 +-
+ src/vteseq.cc    |  2 +-
+ 9 files changed, 22 insertions(+), 38 deletions(-)
+
+commit bd4f781d168859eb42943a23487422224124467c
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Mar 8 20:36:47 2023 +0100
+
+    fonts: Don't declare this inline
+
+ src/fonts-pangocairo.cc | 2 ++
+ src/fonts-pangocairo.hh | 3 ---
+ 2 files changed, 2 insertions(+), 3 deletions(-)
+
+commit 9b41cd1014299d01111b64b705f013e28398821a
+Author: Khem Raj <raj.khem@gmail.com>
+Date:   Thu Mar 2 22:57:00 2023 +0100
+
+    pty: Do not typecast to GSpawnFlags
+    
+    GSpawnFlags is enum with max value 1 << 15 which means it fits into
+    a short, however here we are oring VTE_SPAWN_* as well which have
+    higher values (by design).  This fixes a compile error on clang 16
+    with the -Wenum-constexpr-conversion flag.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2618
+
+ src/vtepty.cc | 24 ++++++++++++------------
+ 1 file changed, 12 insertions(+), 12 deletions(-)
+
+commit 0677e390b5ddb4b70fe75185cbfe8210ee096a7b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Feb 28 18:34:05 2023 +0100
+
+    fonts: Remove unnecessary context change call
+    
+    Calling pango_context_changed() is not necessary here; all changes
+    to the context done above this have already done that.
+
+ src/fonts-pangocairo.cc | 2 --
+ 1 file changed, 2 deletions(-)
+
+commit 241df48d93dbefc1559a6a4e7cea8e60735661d8
+Author: Calvin Walton <calvin.walton@kepstin.ca>
+Date:   Tue Feb 28 18:34:05 2023 +0100
+
+    widget: Add API to override font options
+    
+    https://gitlab.gnome.org/GNOME/vte/-/issues/2573
+
+ meson.build             | 18 ++++++-----
+ src/drawing-cairo.cc    |  9 +++---
+ src/drawing-cairo.hh    |  1 +
+ src/fonts-pangocairo.cc | 58 +++++++++++++++++++++++------------
+ src/fonts-pangocairo.hh |  8 +++--
+ src/meson.build         |  2 ++
+ src/vte.cc              | 18 +++++++++++
+ src/vte/vteterminal.h   |  7 +++++
+ src/vtegtk.cc           | 81 ++++++++++++++++++++++++++++++++++++++++++++++++-
+ src/vtegtk.hh           |  1 +
+ src/vteinternal.hh      |  3 ++
+ 11 files changed, 172 insertions(+), 34 deletions(-)
+
+commit c8baa84d8cdfe9be774e8dbf62426348025df699
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Tue Feb 28 18:34:05 2023 +0100
+
+    widget: Fix a deprecation warning
+
+ meson.build          | 2 +-
+ src/clipboard-gtk.cc | 2 ++
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+commit e343088f9d02be69c2ff377566b942553e6e21fd
+Author: Calvin Walton <calvin.walton@kepstin.ca>
+Date:   Tue Feb 28 18:34:05 2023 +0100
+
+    widget: gtk4: Hint and quantize font metrics
+    
+    With gtk4, the font metrics are unhinted by default. This causes
+    problems when measuring the font, since the width or height may
+    have fractional pixel values that get rounded up - resulting in
+    vte using integer cell sizes that are larger than would be
+    appropriate for the font - the usual side-effect is that horizontal
+    letter spacing looks too wide.
+    
+    To fix this, set the cairo font option to hint vertical metrics,
+    which will result in the glyph ascent and descent values both being
+    integers.
+    
+    Also make pango round glyph positions, so that the horizontal advance
+    of the glyphs will be integers appropirate for a renderer that doesn't
+    do sub-pixel glyph positioning.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2573
+
+ src/cairo-glue.hh       |  1 +
+ src/fonts-pangocairo.cc | 40 ++++++++++++++++++++++++++++++++--------
+ 2 files changed, 33 insertions(+), 8 deletions(-)
+
+commit e8dcb5e0187f10dce9bdc67af66cff31f8dc630b
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Feb 24 18:54:12 2023 +0100
+
+    widget: Fix introspection API
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2617
+
+ src/vtegtk.cc | 1 +
+ 1 file changed, 1 insertion(+)
+
+commit b92e9dc90841b6401707143122d05c9088720b5c
+Author: Sabri Ünal <libreajans@gmail.com>
+Date:   Wed Feb 22 11:51:27 2023 +0000
+
+    Update Turkish translation
+
+ po/tr.po | 18 +++++++++---------
+ 1 file changed, 9 insertions(+), 9 deletions(-)
+
+commit abb7afd06c64769ff8754d2d82edd660cee16c64
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Feb 11 19:10:09 2023 +0100
+
+    build: More detailed version info
+
+ meson.build | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+commit dcfc0ec44df3084987a6faa0fdc03e6de717c682
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Feb 11 19:00:05 2023 +0100
+
+    widget: Ensure the ringview is updated before converting coordinates
+    
+    When checking event coordinates, make sure the ringview is updated
+    first, before converting the coordinates to grid coordinates.
+    
+    This should fix the top crash on retrace.fedora.org for all vte-based
+    terminals (gnome-terminal, gnome-console, etc.).
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2577
+
+ src/vte.cc | 70 +++++++++++++++++++++++++++++++++++++++++++++++---------------
+ 1 file changed, 53 insertions(+), 17 deletions(-)
+
+commit 39ae174a159a5c50f250ad7547b056ea0a49859a
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Feb 3 21:52:20 2023 +0100
+
+    widget: Update some Since annotations
+
+ src/vtegtk.cc | 24 ++++++++++++------------
+ 1 file changed, 12 insertions(+), 12 deletions(-)
+
+commit aa7689792918a9d4054e367139d166b146a5bd22
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Fri Feb 3 21:45:46 2023 +0100
+
+    build: Post branch version bump
+
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
 
 commit 1d1896427fb28b0aa32f5dd401f2a86e97452cf1
 Author: Christian Persch <chpe@src.gnome.org>
@@ -940,7 +1239,7 @@ Date:   Wed Jul 13 21:14:31 2022 +0200
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit d4754ba9e4394d4e02af72e548060aadbe431f5b
+commit d4754ba9e4394d4e02af72e548060aadbe431f5b (tag: 0.69.90)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Wed Jul 13 21:10:01 2022 +0200
 
@@ -4837,7 +5136,7 @@ Date:   Sat Aug 8 21:56:17 2020 +0200
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 09e71510d1b7061df177d6e3b531aa5cc86b8d65
+commit 09e71510d1b7061df177d6e3b531aa5cc86b8d65 (tag: 0.61.90)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sat Aug 8 21:55:09 2020 +0200
 
@@ -6644,7 +6943,7 @@ Date:   Sat Feb 29 20:42:23 2020 +0100
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit f843b12cf3375876d5b04b4d37da3fb3e5a73e2c
+commit f843b12cf3375876d5b04b4d37da3fb3e5a73e2c (tag: 0.59.92)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sat Feb 29 20:36:25 2020 +0100
 
@@ -6753,7 +7052,7 @@ Date:   Sat Feb 15 20:44:13 2020 +0100
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit a444c23eca931cadad321eaf06bc9c437ed9cee3
+commit a444c23eca931cadad321eaf06bc9c437ed9cee3 (tag: 0.59.91)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sat Feb 15 20:39:42 2020 +0100
 
@@ -8089,7 +8388,7 @@ Date:   Fri Oct 11 21:14:31 2019 +0200
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit b524886338ff638f3f732ebe548580f51540d483
+commit b524886338ff638f3f732ebe548580f51540d483 (tag: 0.59.0)
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Fri Oct 11 13:47:56 2019 +0200
 
@@ -8543,7 +8842,7 @@ Date:   Mon Aug 5 20:07:18 2019 +0200
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit def2f0ee9dfbed821b859c9d59f2bb66ae76dd27
+commit def2f0ee9dfbed821b859c9d59f2bb66ae76dd27 (tag: 0.57.90)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Aug 5 20:06:03 2019 +0200
 
@@ -8620,7 +8919,7 @@ Date:   Sun Jun 30 22:20:38 2019 +0200
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit f186c89e1dffd4401bbee456135618f5237c6236
+commit f186c89e1dffd4401bbee456135618f5237c6236 (tag: 0.57.3)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sun Jun 30 22:15:02 2019 +0200
 
@@ -9243,7 +9542,7 @@ Date:   Tue Apr 23 22:13:43 2019 +0200
  meson.build | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 8afa5e46905492779027ed2c04e8a63e30cd74df
+commit 8afa5e46905492779027ed2c04e8a63e30cd74df (tag: 0.57.0)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sat Apr 20 19:41:46 2019 +0200
 
@@ -9521,7 +9820,7 @@ Date:   Mon Mar 4 16:40:14 2019 +0100
  configure.ac | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-commit 200fe5db6c3f542493374026f8b37d7a73ec86c3
+commit 200fe5db6c3f542493374026f8b37d7a73ec86c3 (tag: 0.55.92)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Mar 4 16:33:59 2019 +0100
 
@@ -9600,7 +9899,7 @@ Date:   Mon Feb 4 23:47:41 2019 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 6bbff58a518ead0850b4c1e3ef942f2827f92f11
+commit 6bbff58a518ead0850b4c1e3ef942f2827f92f11 (tag: 0.55.90)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Feb 4 23:40:48 2019 +0100
 
@@ -9858,7 +10157,7 @@ Date:   Mon Nov 12 22:11:00 2018 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 8b9cc7d79afe7d8d399840d1d269b04c71df28df
+commit 8b9cc7d79afe7d8d399840d1d269b04c71df28df (tag: 0.55.0)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sat Nov 10 11:08:12 2018 +0100
 
@@ -10600,7 +10899,7 @@ Date:   Sun Sep 2 11:43:27 2018 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 2b7729bab7ba1faa05be0c5b480c0a33f3e360aa
+commit 2b7729bab7ba1faa05be0c5b480c0a33f3e360aa (tag: 0.54.0)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sun Sep 2 11:37:04 2018 +0200
 
@@ -11642,7 +11941,7 @@ Date:   Mon May 21 20:54:52 2018 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 961927a8115c82f35deafe09c1d68689ff069905
+commit 961927a8115c82f35deafe09c1d68689ff069905 (tag: 0.53.0)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon May 21 20:37:54 2018 +0200
 
@@ -13176,7 +13475,7 @@ Date:   Mon Mar 12 21:44:43 2018 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit b4b2eb2ceeeb1625fd1f689dc2b4cceff68e4bd6
+commit b4b2eb2ceeeb1625fd1f689dc2b4cceff68e4bd6 (tag: 0.52.0)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Mar 5 21:58:12 2018 +0100
 
@@ -13185,7 +13484,7 @@ Date:   Mon Mar 5 21:58:12 2018 +0100
  configure.ac | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-commit a793a6eb93cab42bf24d691c778d6ecc545be5a0
+commit a793a6eb93cab42bf24d691c778d6ecc545be5a0 (tag: 0.51.92)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Mar 5 21:53:25 2018 +0100
 
@@ -13499,7 +13798,7 @@ Date:   Mon Feb 5 20:16:20 2018 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 614092c18c9272ee94e53957a9584ecd5118d053
+commit 614092c18c9272ee94e53957a9584ecd5118d053 (tag: 0.51.90)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Feb 5 20:12:29 2018 +0100
 
@@ -13717,7 +14016,7 @@ Date:   Mon Jan 8 22:31:15 2018 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit cd6f296fcad9a93d96233664e50360fd4274a869
+commit cd6f296fcad9a93d96233664e50360fd4274a869 (tag: 0.51.3)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Jan 8 22:28:26 2018 +0100
 
@@ -13841,7 +14140,7 @@ Date:   Mon Dec 11 22:16:15 2017 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 9be01fdf027c1f3e5ed665e6da024cf5ca424f0b
+commit 9be01fdf027c1f3e5ed665e6da024cf5ca424f0b (tag: 0.51.2)
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Mon Dec 11 22:02:44 2017 +0100
 
@@ -14152,7 +14451,7 @@ Date:   Mon Nov 13 23:01:48 2017 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 22b89cf804f219bd5ab009e6020c620835450e3f
+commit 22b89cf804f219bd5ab009e6020c620835450e3f (tag: 0.51.1)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Nov 13 22:59:04 2017 +0100
 
@@ -14661,7 +14960,7 @@ Date:   Mon Sep 11 21:10:04 2017 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 9032a81295fa48b088e6e5ceb366ab0676a5b6df
+commit 9032a81295fa48b088e6e5ceb366ab0676a5b6df (tag: 0.50.0)
 Author: Daniel Șerbănescu <daniel@serbanescu.dk>
 Date:   Wed Sep 6 17:16:43 2017 +0000
 
@@ -14690,7 +14989,7 @@ Date:   Mon Sep 4 20:14:59 2017 +0200
  configure.ac | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-commit f6a7ad5555839e76d643448124cf6a96d7c5ddd6
+commit f6a7ad5555839e76d643448124cf6a96d7c5ddd6 (tag: 0.49.92)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 4 20:11:16 2017 +0200
 
@@ -14954,7 +15253,7 @@ Date:   Tue Apr 25 12:53:14 2017 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit a79378a2ef0c748f3ba2c2750c659a73be8fcc37
+commit a79378a2ef0c748f3ba2c2750c659a73be8fcc37 (tag: 0.49.1)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Tue Apr 25 12:45:30 2017 +0200
 
@@ -15217,7 +15516,7 @@ Date:   Mon Mar 20 21:57:58 2017 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 5f536e5de58a3f7aa50aa60ce525139b6b50aa38
+commit 5f536e5de58a3f7aa50aa60ce525139b6b50aa38 (tag: 0.48.0)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Mar 20 21:56:32 2017 +0100
 
@@ -15391,7 +15690,7 @@ Date:   Mon Feb 13 21:04:25 2017 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit fc7fec49e19fa93b288674a937f04dd6709cb773
+commit fc7fec49e19fa93b288674a937f04dd6709cb773 (tag: 0.47.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Feb 13 21:03:53 2017 +0100
 
@@ -15860,7 +16159,7 @@ Date:   Mon Sep 12 21:06:17 2016 +0200
  configure.ac | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-commit 534fbf28fc6fc988959489ac1da635945dd63c6d
+commit 534fbf28fc6fc988959489ac1da635945dd63c6d (tag: 0.45.92)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 12 21:05:10 2016 +0200
 
@@ -16091,7 +16390,7 @@ Date:   Mon Aug 15 20:23:24 2016 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 18c271221d86f35940fee9ef6be88d637da781dd
+commit 18c271221d86f35940fee9ef6be88d637da781dd (tag: 0.45.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Aug 15 20:19:10 2016 +0200
 
@@ -16858,7 +17157,7 @@ Date:   Sat Feb 13 14:19:20 2016 +0100
  configure.ac | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-commit ea0fe4fcb65345775be4359ea2015b3454a07478
+commit ea0fe4fcb65345775be4359ea2015b3454a07478 (tag: 0.44.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sat Feb 13 14:18:21 2016 +0100
 
@@ -17586,7 +17885,7 @@ Date:   Mon Jan 18 19:48:43 2016 +0100
  src/vteseq.cc | 2 ++
  2 files changed, 3 insertions(+), 1 deletion(-)
 
-commit 2d2ee3017f03fe964996393a99fe64ccca6704b2
+commit 2d2ee3017f03fe964996393a99fe64ccca6704b2 (tag: 0.43.2)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Jan 18 19:34:56 2016 +0100
 
@@ -17608,7 +17907,7 @@ Date:   Sun Jan 17 21:37:25 2016 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 07846d9f430b6007554c4b74b4daa7ad94a98555
+commit 07846d9f430b6007554c4b74b4daa7ad94a98555 (tag: 0.43.1)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Jan 17 21:10:05 2016 +0100
 
@@ -21170,7 +21469,7 @@ Date:   Sat Oct 24 01:13:17 2015 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit aa7120c2e359bb5d6d0b0ec6c1e0eecf0583be03
+commit aa7120c2e359bb5d6d0b0ec6c1e0eecf0583be03 (tag: 0.43.0)
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Sat Oct 24 01:06:44 2015 +0200
 
@@ -21823,7 +22122,7 @@ Date:   Mon Sep 21 16:50:55 2015 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 91b6c8d5dde3d153e7b234e5f6dcd40fd57981df
+commit 91b6c8d5dde3d153e7b234e5f6dcd40fd57981df (tag: 0.42.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Sep 21 16:50:16 2015 +0200
 
@@ -21909,7 +22208,7 @@ Date:   Mon Aug 17 19:15:42 2015 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 837d13d432f7caa56ea36b840c12d8176b045022
+commit 837d13d432f7caa56ea36b840c12d8176b045022 (tag: 0.41.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Aug 17 19:15:12 2015 +0200
 
@@ -22466,7 +22765,7 @@ Date:   Mon Mar 23 19:42:37 2015 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit e1b9b19ac1fe11006830c6fe78ed47b708832ed0
+commit e1b9b19ac1fe11006830c6fe78ed47b708832ed0 (tag: 0.40.0)
 Author: Milo Casagrande <milo@ubuntu.com>
 Date:   Fri Mar 20 09:18:29 2015 +0000
 
@@ -22484,7 +22783,7 @@ Date:   Mon Mar 16 19:02:58 2015 +0100
  configure.ac | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-commit af340daa087a083fa7d943f1365ac1e4633b9dfd
+commit af340daa087a083fa7d943f1365ac1e4633b9dfd (tag: 0.39.92)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Mar 16 18:24:43 2015 +0100
 
@@ -22605,7 +22904,7 @@ Date:   Mon Feb 16 22:26:55 2015 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit b720a360829b713cf55c9db22b7d5c03bf6fa447
+commit b720a360829b713cf55c9db22b7d5c03bf6fa447 (tag: 0.39.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Feb 8 19:44:34 2015 +0100
 
@@ -22998,7 +23297,7 @@ Date:   Mon Dec 15 22:38:17 2014 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit d564cb5190331df31a27beae989cf24c98455ff1
+commit d564cb5190331df31a27beae989cf24c98455ff1 (tag: 0.39.1)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Sun Dec 14 16:50:15 2014 -0800
 
@@ -23202,7 +23501,7 @@ Date:   Mon Nov 24 22:28:56 2014 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 5a434e6c4457bdfe182a13213396e7a66a08f767
+commit 5a434e6c4457bdfe182a13213396e7a66a08f767 (tag: 0.39.0)
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Sat Nov 22 19:20:35 2014 +0100
 
@@ -23531,7 +23830,7 @@ Date:   Sun Sep 14 10:20:20 2014 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit bc0fe14b8a470a717eb2e44ef110153327abd272
+commit bc0fe14b8a470a717eb2e44ef110153327abd272 (tag: 0.38.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Sep 14 09:55:49 2014 +0200
 
@@ -23814,7 +24113,7 @@ Date:   Mon Aug 18 21:28:47 2014 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 9ff9d3a75deaf0e07c957db0981b41d246ff1eb8
+commit 9ff9d3a75deaf0e07c957db0981b41d246ff1eb8 (tag: 0.37.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Aug 18 21:16:42 2014 +0200
 
@@ -24128,7 +24427,7 @@ Date:   Mon Jun 23 19:26:30 2014 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 73745f9f4a1dd87edf69a807f90f8d99880b8d80
+commit 73745f9f4a1dd87edf69a807f90f8d99880b8d80 (tag: 0.37.2)
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Mon Jun 23 14:37:31 2014 +0200
 
@@ -24262,7 +24561,7 @@ Date:   Wed May 28 19:07:57 2014 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit b446923caf746a18e4fa9eb298eacf751e53256f
+commit b446923caf746a18e4fa9eb298eacf751e53256f (tag: 0.37.1)
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Wed May 28 12:28:08 2014 +0200
 
@@ -25195,7 +25494,7 @@ Date:   Sun Apr 27 16:47:29 2014 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit d6a6aca25aeb7db26507b9097e29ca8334c4f4b1
+commit d6a6aca25aeb7db26507b9097e29ca8334c4f4b1 (tag: 0.37.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Apr 27 16:37:58 2014 +0200
 
@@ -27401,7 +27700,7 @@ Date:   Mon Mar 24 15:00:50 2014 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 6a25ed8b232ece0145d7d6bcb305fc458ed0b417
+commit 6a25ed8b232ece0145d7d6bcb305fc458ed0b417 (tag: 0.36.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Mar 24 14:57:26 2014 +0100
 
@@ -27451,7 +27750,7 @@ Date:   Mon Mar 17 22:36:55 2014 +0100
  configure.ac | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)
 
-commit e6e97b2ca4f11851d55d4a26f7645d5f38f53b7b
+commit e6e97b2ca4f11851d55d4a26f7645d5f38f53b7b (tag: 0.35.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Mar 17 22:28:35 2014 +0100
 
@@ -27647,7 +27946,7 @@ Date:   Tue Feb 18 21:59:22 2014 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit ef5abe86eed6279be4928ac1650f022fd7f1ba89
+commit ef5abe86eed6279be4928ac1650f022fd7f1ba89 (tag: 0.35.2)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Tue Feb 18 21:52:30 2014 +0100
 
@@ -27804,7 +28103,7 @@ Date:   Mon Jan 13 20:28:26 2014 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit ded1bd783d50601b4ca524724b32f358c86ae289
+commit ded1bd783d50601b4ca524724b32f358c86ae289 (tag: 0.35.1)
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Mon Jan 13 20:07:25 2014 +0100
 
@@ -28175,7 +28474,7 @@ Date:   Mon Nov 18 21:59:02 2013 +0100
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 21ef2c5b3e9c50ef27149f4ccee08d9986db3c60
+commit 21ef2c5b3e9c50ef27149f4ccee08d9986db3c60 (tag: 0.35.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Nov 18 21:43:51 2013 +0100
 
@@ -28953,7 +29252,7 @@ Date:   Tue Sep 17 00:11:18 2013 +0200
  configure.ac | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 90fbbbf604790c9969e4703fbfe00ee3b8f4877d
+commit 90fbbbf604790c9969e4703fbfe00ee3b8f4877d (tag: 0.34.8)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Tue Sep 17 00:06:29 2013 +0200
 
@@ -29096,7 +29395,7 @@ Date:   Sun Jul 7 13:05:09 2013 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 1eecbd3cfc961f06a9e2f19d1ab48a0c119f104e
+commit 1eecbd3cfc961f06a9e2f19d1ab48a0c119f104e (tag: 0.34.7)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Jul 7 13:04:08 2013 +0200
 
@@ -29145,7 +29444,7 @@ Date:   Mon Jun 10 17:59:19 2013 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 364d5b5252b7dce4358ad25fc0249ccd843155d4
+commit 364d5b5252b7dce4358ad25fc0249ccd843155d4 (tag: 0.34.6)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sat Jun 8 13:47:00 2013 +0200
 
@@ -29218,7 +29517,7 @@ Date:   Mon May 13 20:10:14 2013 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 9979712a1b556e0ddd3bf57b3ec8379b57cf66c1
+commit 9979712a1b556e0ddd3bf57b3ec8379b57cf66c1 (tag: 0.34.5)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon May 13 20:01:05 2013 +0200
 
@@ -29319,7 +29618,7 @@ Date:   Mon Apr 15 18:13:28 2013 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit bd4f09b0262a247c3af2c3f6c3befc2b17b3f1aa
+commit bd4f09b0262a247c3af2c3f6c3befc2b17b3f1aa (tag: 0.34.4)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Apr 15 18:12:08 2013 +0200
 
@@ -29361,7 +29660,7 @@ Date:   Mon Mar 25 21:08:04 2013 +0100
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit b8ea15489cb31079d235b34235db44d7d4c1eb9c
+commit b8ea15489cb31079d235b34235db44d7d4c1eb9c (tag: 0.34.3)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Mar 25 21:07:32 2013 +0100
 
@@ -29511,7 +29810,7 @@ Date:   Mon Nov 12 23:20:49 2012 +0100
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 017c63b6cf25b5bc619e11a088b393ae5ec75dbe
+commit 017c63b6cf25b5bc619e11a088b393ae5ec75dbe (tag: 0.34.2)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Nov 12 23:18:26 2012 +0100
 
@@ -29540,7 +29839,7 @@ Date:   Tue Oct 16 01:26:10 2012 +0200
  configure.in | 2 +-
  2 files changed, 8 insertions(+), 1 deletion(-)
 
-commit 49cacf86a2930cadf1fef5913b40c697797cbdea
+commit 49cacf86a2930cadf1fef5913b40c697797cbdea (tag: 0.34.1)
 Author: Egmont Koblinger <egmont@gmail.com>
 Date:   Fri Oct 12 22:00:03 2012 +0200
 
@@ -29661,7 +29960,7 @@ Date:   Sun Sep 16 19:14:36 2012 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit c48b33792c07abe8f6c06326c32934b61760c2a3
+commit c48b33792c07abe8f6c06326c32934b61760c2a3 (tag: 0.34.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Sep 16 19:07:33 2012 +0200
 
@@ -29895,7 +30194,7 @@ Date:   Tue Aug 21 00:33:26 2012 +0200
  src/vteseq.c      |  5 -----
  3 files changed, 21 insertions(+), 43 deletions(-)
 
-commit 1ed30619fa3ceb1d537cc6e6384cd646acaa0a4d
+commit 1ed30619fa3ceb1d537cc6e6384cd646acaa0a4d (tag: 0.33.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Aug 19 19:33:43 2012 +0200
 
@@ -30005,7 +30304,7 @@ Date:   Thu May 31 14:18:52 2012 +0200
  po/es.po | 36 +++++++++++++++---------------------
  1 file changed, 15 insertions(+), 21 deletions(-)
 
-commit 062b64d42717ef33b65f987018d2cb6d40da4dd8
+commit 062b64d42717ef33b65f987018d2cb6d40da4dd8 (tag: 0.32.2)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Tue May 29 22:03:24 2012 +0200
 
@@ -30106,7 +30405,7 @@ Date:   Mon Apr 16 19:19:26 2012 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit f0bdb48cd20ac2a07425a35b5f10c545a025f6c2
+commit f0bdb48cd20ac2a07425a35b5f10c545a025f6c2 (tag: 0.32.1)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Apr 16 19:11:08 2012 +0200
 
@@ -30177,7 +30476,7 @@ Date:   Mon Mar 19 18:29:25 2012 +0100
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 9f091e1865220ac01c3c575291bec02a051882ea
+commit 9f091e1865220ac01c3c575291bec02a051882ea (tag: 0.32.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Mar 19 18:22:16 2012 +0100
 
@@ -30424,7 +30723,7 @@ Date:   Sat Nov 26 18:02:32 2011 +0100
  configure.in | 6 ++++--
  1 file changed, 4 insertions(+), 2 deletions(-)
 
-commit 45fd45ff5c4ea0d58c8cf32cfd03d7b556bb9dc8
+commit 45fd45ff5c4ea0d58c8cf32cfd03d7b556bb9dc8 (tag: 0.31.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Nov 21 14:47:38 2011 +0100
 
@@ -30580,7 +30879,7 @@ Date:   Mon Oct 17 13:14:58 2011 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 4927c3877e73cd7c11456d4b49081c9b99f7e72f
+commit 4927c3877e73cd7c11456d4b49081c9b99f7e72f (tag: 0.30.1)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Oct 16 19:51:01 2011 +0200
 
@@ -30643,7 +30942,7 @@ Date:   Mon Sep 26 14:32:34 2011 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 65c2024179edff36d1609b756fb909a3e1ccfd71
+commit 65c2024179edff36d1609b756fb909a3e1ccfd71 (tag: 0.30.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sat Sep 24 23:18:35 2011 +0200
 
@@ -30698,7 +30997,7 @@ Date:   Sun Sep 4 19:28:00 2011 +0300
  po/be.po | 48 +++++++++++++++++++++---------------------------
  1 file changed, 21 insertions(+), 27 deletions(-)
 
-commit 0571cba5546d722cdeceb0532f651f171f0e18a2
+commit 0571cba5546d722cdeceb0532f651f171f0e18a2 (tag: 0.29.1)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Aug 29 13:59:28 2011 +0200
 
@@ -30740,7 +31039,7 @@ Date:   Sun Aug 28 21:26:06 2011 -0400
  configure.in | 16 +++++++++-------
  1 file changed, 9 insertions(+), 7 deletions(-)
 
-commit 927246221eea55a18aadbe0150ce8e288af06dd3
+commit 927246221eea55a18aadbe0150ce8e288af06dd3 (tag: 0.29.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Aug 28 23:42:41 2011 +0200
 
@@ -30966,7 +31265,7 @@ Date:   Wed Jul 20 19:24:58 2011 +0200
  src/vte.c         | 117 +++++++++++++++++++++++++++++++++++++++---------------
  2 files changed, 87 insertions(+), 33 deletions(-)
 
-commit f8e59be9a8d27d0c172638bb63ee871ef5f952d1
+commit f8e59be9a8d27d0c172638bb63ee871ef5f952d1 (tag: 0.28.2)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Mon Jul 4 10:16:31 2011 -0400
 
@@ -31024,7 +31323,7 @@ Date:   Mon Jul 4 14:11:29 2011 +0300
  po/fi.po | 88 ++++++++++++++++++++++------------------------------------------
  1 file changed, 30 insertions(+), 58 deletions(-)
 
-commit 88d748a106e137baeef660c354bd54ed82efff86
+commit 88d748a106e137baeef660c354bd54ed82efff86 (tag: 0.28.1)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Tue Jun 14 23:38:20 2011 +0200
 
@@ -31137,7 +31436,7 @@ Date:   Mon Apr 4 14:08:56 2011 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 56def42f554720a8d91da1aee32c66cbeef406e2
+commit 56def42f554720a8d91da1aee32c66cbeef406e2 (tag: 0.28.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Apr 3 23:06:23 2011 +0200
 
@@ -31256,7 +31555,7 @@ Date:   Wed Feb 23 09:51:35 2011 +0100
  po/nb.po | 37 +++++++++++++++++++------------------
  1 file changed, 19 insertions(+), 18 deletions(-)
 
-commit aec26917e31291ecfb892761ddb7899ae4370ce0
+commit aec26917e31291ecfb892761ddb7899ae4370ce0 (tag: 0.27.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Feb 21 17:37:29 2011 +0100
 
@@ -31495,7 +31794,7 @@ Date:   Wed Feb 2 02:21:10 2011 -0500
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 80239d8e93b9db3dca976e4ed520c38d394dedb2
+commit 80239d8e93b9db3dca976e4ed520c38d394dedb2 (tag: 0.27.5)
 Author: Matthias Clasen <mclasen@redhat.com>
 Date:   Wed Feb 2 02:14:46 2011 -0500
 
@@ -31534,7 +31833,7 @@ Date:   Tue Jan 11 14:15:35 2011 -0500
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit dda7b5036acc1ca95c71eb0d5f3d4fb1590a4508
+commit dda7b5036acc1ca95c71eb0d5f3d4fb1590a4508 (tag: 0.27.4)
 Author: Matthias Clasen <mclasen@redhat.com>
 Date:   Tue Jan 11 13:40:51 2011 -0500
 
@@ -31618,7 +31917,7 @@ Date:   Thu Dec 23 14:13:38 2010 +0100
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 435b8ffe9166bba9dd9ac663db5a3ccfff8b4e26
+commit 435b8ffe9166bba9dd9ac663db5a3ccfff8b4e26 (tag: 0.27.3)
 Author: Vincent Untz <vuntz@gnome.org>
 Date:   Thu Dec 23 14:13:31 2010 +0100
 
@@ -31754,7 +32053,7 @@ Date:   Thu Nov 11 14:32:35 2010 +0100
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 9d9b0ab63422b0ece31a4fceddf17348ab9bed36
+commit 9d9b0ab63422b0ece31a4fceddf17348ab9bed36 (tag: 0.27.2)
 Author: Javier Jardón <jjardon@gnome.org>
 Date:   Tue Nov 9 03:46:39 2010 +0100
 
@@ -31829,7 +32128,7 @@ Date:   Mon Oct 18 16:07:35 2010 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 51a75752f3df876c4a96b6f9030ebc79afbf6c6a
+commit 51a75752f3df876c4a96b6f9030ebc79afbf6c6a (tag: 0.27.1)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Oct 18 16:03:17 2010 +0200
 
@@ -31943,7 +32242,7 @@ Date:   Mon Oct 4 14:16:04 2010 +0200
  configure.in | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit bc02908854e9b2c396427a24cb8fb36afe2cb818
+commit bc02908854e9b2c396427a24cb8fb36afe2cb818 (tag: 0.27.0)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Oct 4 14:11:12 2010 +0200
 
@@ -32306,7 +32605,7 @@ Date:   Tue Aug 31 01:55:44 2010 +0200
  po/hu.po | 99 +++++++++++++++++++++++-----------------------------------------
  1 file changed, 35 insertions(+), 64 deletions(-)
 
-commit 203d696ed3772da3b7eb52b12e1f53cc6fdbbebf
+commit 203d696ed3772da3b7eb52b12e1f53cc6fdbbebf (tag: 0.25.91)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Sun Aug 29 13:56:48 2010 +0200
 
@@ -32468,7 +32767,7 @@ Date:   Thu Aug 19 09:50:33 2010 -0400
  src/vtebg.c | 2 --
  1 file changed, 2 deletions(-)
 
-commit 0cfaef604b1cbda52cbacf992bbba279059cc96a
+commit 0cfaef604b1cbda52cbacf992bbba279059cc96a (tag: 0.25.90)
 Author: Christian Persch <chpe@gnome.org>
 Date:   Mon Aug 16 21:26:29 2010 +0200
 
@@ -33019,7 +33318,7 @@ Date:   Wed May 5 19:16:39 2010 -0400
  src/vteseq.c | 5 +----
  1 file changed, 1 insertion(+), 4 deletions(-)
 
-commit 7af990ed413f19de0b20815b4ceeec13c201790f
+commit 7af990ed413f19de0b20815b4ceeec13c201790f (tag: 0.25.1)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Mon May 3 11:31:46 2010 -0400
 
@@ -33142,7 +33441,7 @@ Date:   Thu Apr 29 16:38:36 2010 -0400
  src/vteseq.c | 28 ++++++++++++++++------------
  1 file changed, 16 insertions(+), 12 deletions(-)
 
-commit 5e7bb0b7cbbd130eada9730b029270d822a69ef5
+commit 5e7bb0b7cbbd130eada9730b029270d822a69ef5 (origin/search)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Tue Apr 27 16:28:12 2010 -0400
 
@@ -34204,7 +34503,7 @@ Date:   Thu Jan 14 18:42:06 2010 +0100
  src/vteversion.h.in                |   47 ++
  22 files changed, 524 insertions(+), 2121 deletions(-)
 
-commit e8594f159ef206bbd357db6bf28f659eccfefc9a
+commit e8594f159ef206bbd357db6bf28f659eccfefc9a (tag: 0.23.5)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Wed Jan 13 20:32:09 2010 -0500
 
@@ -34214,7 +34513,7 @@ Date:   Wed Jan 13 20:32:09 2010 -0500
  configure.in | 6 +++---
  2 files changed, 7 insertions(+), 3 deletions(-)
 
-commit 08ee96f50c5053721c31a1eefa05bd6e92a368a7
+commit 08ee96f50c5053721c31a1eefa05bd6e92a368a7 (tag: 0.23.4)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Wed Jan 13 20:21:38 2010 -0500
 
@@ -34308,7 +34607,7 @@ Date:   Wed Jan 13 16:43:16 2010 -0500
  src/ring.c | 12 +++---------
  1 file changed, 3 insertions(+), 9 deletions(-)
 
-commit 3ea88f06dbe753cf1884000354f6555be92af1e8
+commit 3ea88f06dbe753cf1884000354f6555be92af1e8 (tag: 0.23.3)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Wed Jan 13 12:19:59 2010 -0500
 
@@ -34820,7 +35119,7 @@ Date:   Thu Oct 29 18:59:52 2009 +0100
  src/ring.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 16db4039b0ea75454c6d51c1a685f3c9d16ffb11
+commit 16db4039b0ea75454c6d51c1a685f3c9d16ffb11 (tag: 0.23.1)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Mon Oct 26 20:15:21 2009 -0400
 
@@ -35083,7 +35382,7 @@ Date:   Tue Sep 29 14:54:30 2009 -0400
  python/vte.override | 10 +++++-----
  1 file changed, 5 insertions(+), 5 deletions(-)
 
-commit 1fc66f918330a053b85080756d8be165eb9f2708
+commit 1fc66f918330a053b85080756d8be165eb9f2708 (tag: 0.22.2)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Mon Sep 28 15:42:12 2009 -0400
 
@@ -35125,7 +35424,7 @@ Date:   Sun Sep 27 17:06:22 2009 -0400
  src/vteseq.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 3e1738a4b962dc339cddd66a4504b198ae80fe38
+commit 3e1738a4b962dc339cddd66a4504b198ae80fe38 (tag: 0.22.1)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Fri Sep 25 17:18:16 2009 -0400
 
@@ -35216,7 +35515,7 @@ Date:   Thu Sep 24 14:22:53 2009 -0400
  src/vtestream-base.h | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit ca89fbb9d6fb8470d5e9150d8b4f35424893d1ca
+commit ca89fbb9d6fb8470d5e9150d8b4f35424893d1ca (tag: 0.22.0)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Mon Sep 21 17:01:17 2009 -0400
 
@@ -35236,7 +35535,7 @@ Date:   Sat Sep 19 00:11:04 2009 +0530
  po/mai.po  | 93 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  2 files changed, 94 insertions(+)
 
-commit 8658f78fce0ffad86c81ea2502047cdbc2d32669
+commit 8658f78fce0ffad86c81ea2502047cdbc2d32669 (tag: 0.21.7)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Fri Sep 18 02:18:07 2009 -0400
 
@@ -35315,7 +35614,7 @@ Date:   Fri Sep 18 02:02:20 2009 -0400
  src/vteseq.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 09221372842d3954c10f69cd3c98680663c4d6d3
+commit 09221372842d3954c10f69cd3c98680663c4d6d3 (tag: 0.21.6)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Thu Sep 17 11:19:29 2009 -0400
 
@@ -35749,7 +36048,7 @@ Date:   Wed Sep 9 20:48:54 2009 -0400
  src/ring.c | 142 ++++++++-----------------------------------------------------
  1 file changed, 18 insertions(+), 124 deletions(-)
 
-commit a37a6377089b5f856043b3660a8380326f8c89a8
+commit a37a6377089b5f856043b3660a8380326f8c89a8 (tag: 0.21.5)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Tue Sep 8 11:34:36 2009 -0400
 
@@ -36466,7 +36765,7 @@ Date:   Tue Aug 25 19:30:29 2009 -0400
  src/ring.c | 39 ++++++++-------------------------------
  1 file changed, 8 insertions(+), 31 deletions(-)
 
-commit 1c231e40714b9224da37c4aa0352e72a9a35f9e6
+commit 1c231e40714b9224da37c4aa0352e72a9a35f9e6 (tag: 0.21.4)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Tue Aug 25 19:08:37 2009 -0400
 
@@ -36496,7 +36795,7 @@ Date:   Tue Aug 25 18:56:58 2009 -0400
  src/iso2022.c | 12 ++++++------
  1 file changed, 6 insertions(+), 6 deletions(-)
 
-commit 8ad1d698f5053aa748339e602e7f823169def211
+commit 8ad1d698f5053aa748339e602e7f823169def211 (tag: 0.21.3)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Tue Aug 25 18:52:09 2009 -0400
 
@@ -36580,7 +36879,7 @@ Date:   Tue Aug 25 18:11:05 2009 -0400
  src/Makefile.am | 1 -
  1 file changed, 1 deletion(-)
 
-commit 689990df0e51ee96b434c1f98e193de537d3a395
+commit 689990df0e51ee96b434c1f98e193de537d3a395 (tag: 0.21.2)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Tue Aug 25 13:39:57 2009 -0400
 
@@ -36599,7 +36898,7 @@ Date:   Tue Aug 25 13:37:08 2009 -0400
  src/ring.c | 5 ++---
  1 file changed, 2 insertions(+), 3 deletions(-)
 
-commit 6db87763b28687f468ca881b20a543dd7487c3dd
+commit 6db87763b28687f468ca881b20a543dd7487c3dd (tag: 0.21.1)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Mon Aug 24 19:11:27 2009 -0400
 
@@ -36963,7 +37262,7 @@ Date:   Tue Jul 7 14:23:37 2009 +0530
  po/hi.po | 93 +++++++++++++++++++++++++---------------------------------------
  1 file changed, 36 insertions(+), 57 deletions(-)
 
-commit 4fc17c3fb75cc211232c92ac8b0afa3a8f934cbc
+commit 4fc17c3fb75cc211232c92ac8b0afa3a8f934cbc (tag: 0.20.5)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Tue Jun 9 18:33:36 2009 -0400
 
@@ -37009,7 +37308,7 @@ Date:   Tue Jun 2 16:56:09 2009 -0400
  src/vte.h                      | 20 +++++++-----------
  3 files changed, 29 insertions(+), 40 deletions(-)
 
-commit 185383d2ff114b16296e3fd203d89e69571c4221
+commit 185383d2ff114b16296e3fd203d89e69571c4221 (tag: 0.20.4)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Mon Jun 1 17:29:53 2009 -0400
 
@@ -37042,7 +37341,7 @@ Date:   Sat May 30 14:04:42 2009 -0400
  src/vte.h                   |  3 ++-
  3 files changed, 36 insertions(+), 9 deletions(-)
 
-commit 416b37dac95c6aa73c9ead3d6841893bfb22c5b8
+commit 416b37dac95c6aa73c9ead3d6841893bfb22c5b8 (tag: 0.20.3)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Mon May 25 18:27:51 2009 -0400
 
@@ -37087,7 +37386,7 @@ Date:   Mon May 18 17:36:46 2009 +0200
  python/vte.override | 92 ++++++++++++++++++++++++++++++++++-------------------
  1 file changed, 59 insertions(+), 33 deletions(-)
 
-commit 7e45bcee12c2a0db998d302f89d126f5df10481b
+commit 7e45bcee12c2a0db998d302f89d126f5df10481b (tag: 0.20.2)
 Author: Behdad Esfahbod <behdad@behdad.org>
 Date:   Mon May 4 16:29:01 2009 -0400
 
@@ -37260,7 +37559,7 @@ Date:   Fri Apr 17 18:56:16 2009 +0200
  vte.doap | 48 ++++++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 48 insertions(+)
 
-commit 03bc44250a76de0470cc1303879ac1266eec8b27
+commit 03bc44250a76de0470cc1303879ac1266eec8b27 (tag: vte_0_20_1)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sun Apr 12 13:54:29 2009 +0000
 
@@ -37439,7 +37738,7 @@ Date:   Sun Mar 15 14:15:16 2009 +0000
  NEWS | 7 +++++--
  1 file changed, 5 insertions(+), 2 deletions(-)
 
-commit e42a7297bf8f14400141666961cfa7bcd0495779
+commit e42a7297bf8f14400141666961cfa7bcd0495779 (tag: vte_0_20_0)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sun Mar 15 12:56:45 2009 +0000
 
@@ -38050,7 +38349,7 @@ Date:   Wed Dec 17 08:26:19 2008 +0000
  src/vteunistr.c | 10 +++++++---
  2 files changed, 15 insertions(+), 3 deletions(-)
 
-commit c1be75bcf1dac887972c877fc0c900ce32bb9544
+commit c1be75bcf1dac887972c877fc0c900ce32bb9544 (tag: vte_0_19_4)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Dec 15 20:50:32 2008 +0000
 
@@ -38519,7 +38818,7 @@ Date:   Fri Dec 5 17:53:49 2008 +0000
  src/vte.c | 5 +++--
  2 files changed, 10 insertions(+), 2 deletions(-)
 
-commit ef2d5fed42be09def0d96603a840451c9f10aa0a
+commit ef2d5fed42be09def0d96603a840451c9f10aa0a (tag: vte_0_19_2)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Fri Dec 5 15:04:24 2008 +0000
 
@@ -39318,7 +39617,7 @@ Date:   Tue Dec 2 08:56:53 2008 +0000
  src/vte.c         | 277 +++++++++++++++++++++++++++---------------------------
  3 files changed, 153 insertions(+), 138 deletions(-)
 
-commit 39f87a7d78ea8b3cfda9c3a1c83f3e0306a8f590
+commit 39f87a7d78ea8b3cfda9c3a1c83f3e0306a8f590 (tag: vte_0_19_1)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Tue Dec 2 00:36:12 2008 +0000
 
@@ -42703,7 +43002,7 @@ Date:   Mon Oct 6 20:11:49 2008 +0000
  configure.in | 4 ++--
  2 files changed, 6 insertions(+), 2 deletions(-)
 
-commit 6d1a9b4973ff32a7f15dc5eb7d06a41d5fb9d193
+commit 6d1a9b4973ff32a7f15dc5eb7d06a41d5fb9d193 (tag: vte_0_17_4)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 22 22:41:46 2008 +0000
 
@@ -42854,7 +43153,7 @@ Date:   Tue Sep 9 17:18:14 2008 +0000
  po/hr.po     | 74 ++++++++++++++++++++++++++++++++----------------------------
  2 files changed, 43 insertions(+), 34 deletions(-)
 
-commit 34e10694b47a49961b67c96230fbf1823548f657
+commit 34e10694b47a49961b67c96230fbf1823548f657 (tag: vte_0_17_3)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Mon Sep 8 20:09:06 2008 +0000
 
@@ -43052,7 +43351,7 @@ Date:   Wed Aug 6 08:33:19 2008 +0000
  po/ChangeLog | 4 ++++
  1 file changed, 4 insertions(+)
 
-commit a6b2d703da2bbcfdc52dcdbf4494a9dc737cb47e
+commit a6b2d703da2bbcfdc52dcdbf4494a9dc737cb47e (tag: vte_0_17_1)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Tue Aug 5 10:30:38 2008 +0000
 
@@ -43423,7 +43722,7 @@ Date:   Wed Jun 4 18:57:24 2008 +0000
  src/vte.c | 2 +-
  2 files changed, 8 insertions(+), 1 deletion(-)
 
-commit 725da8b7117cc8539bfc8c946ebe4220a979c50c
+commit 725da8b7117cc8539bfc8c946ebe4220a979c50c (tag: vte_0_16_14)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Wed Jun 4 18:38:27 2008 +0000
 
@@ -43792,7 +44091,7 @@ Date:   Tue Mar 11 04:41:01 2008 +0000
  po/ml.po | 99 +++++++++++++++++++++++++++++++++++-----------------------------
  1 file changed, 54 insertions(+), 45 deletions(-)
 
-commit 061d6d6a3cee533f6439a85fb6e5e137784c2efa
+commit 061d6d6a3cee533f6439a85fb6e5e137784c2efa (tag: vte_0_16_13)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Mar 10 20:32:45 2008 +0000
 
@@ -44016,7 +44315,7 @@ Date:   Wed Jan 9 20:48:55 2008 +0000
  src/vteglyph.c |  8 +-------
  6 files changed, 22 insertions(+), 21 deletions(-)
 
-commit c971ab2e546475a681f5df9f7e3e13e5dc089c06
+commit c971ab2e546475a681f5df9f7e3e13e5dc089c06 (tag: vte_0_16_12)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Jan 7 21:51:00 2008 +0000
 
@@ -44104,7 +44403,7 @@ Date:   Tue Dec 18 07:27:11 2007 +0000
  src/vte.c | 2 +-
  2 files changed, 8 insertions(+), 1 deletion(-)
 
-commit 547529e9780b1341bd084f2491edd257f9b47293
+commit 547529e9780b1341bd084f2491edd257f9b47293 (tag: vte_0_16_11)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Dec 17 18:45:58 2007 +0000
 
@@ -44182,7 +44481,7 @@ Date:   Mon Dec 10 23:47:51 2007 +0000
  src/vteconv.c | 7 ++++++-
  2 files changed, 14 insertions(+), 1 deletion(-)
 
-commit 63f5b1e707d1fb450248c8cb335493aa5bb5b047
+commit 63f5b1e707d1fb450248c8cb335493aa5bb5b047 (tag: vte_0_16_10)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Dec 3 23:26:34 2007 +0000
 
@@ -45197,7 +45496,7 @@ Date:   Tue Sep 18 08:26:56 2007 +0000
  po/bn.po | 74 +++++++++++++++++++++++++++++++++++++---------------------------
  1 file changed, 43 insertions(+), 31 deletions(-)
 
-commit 173081d1e99c81455013af0a1a7f132e00ecfbcd
+commit 173081d1e99c81455013af0a1a7f132e00ecfbcd (tag: vte_0_16_9)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Sep 17 22:10:29 2007 +0000
 
@@ -45628,7 +45927,7 @@ Date:   Fri Aug 3 08:41:26 2007 +0000
  src/vte.c | 20 +++++++++++++++++---
  2 files changed, 25 insertions(+), 3 deletions(-)
 
-commit 7422b1d3bea8817ae1064041ede590eb256efff8
+commit 7422b1d3bea8817ae1064041ede590eb256efff8 (tag: vte_0_16_8)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Jul 30 17:38:33 2007 +0000
 
@@ -45654,7 +45953,7 @@ Date:   Mon Jul 30 17:38:33 2007 +0000
  configure.in |  4 ++--
  3 files changed, 19 insertions(+), 2 deletions(-)
 
-commit 14297d259904f59ac742e1038469145c934bc662
+commit 14297d259904f59ac742e1038469145c934bc662 (tag: vte_0_16_7)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Fri Jul 27 21:39:31 2007 +0000
 
@@ -45819,7 +46118,7 @@ Date:   Thu Jun 21 20:29:56 2007 +0000
  src/Makefile.am | 12 +-----------
  3 files changed, 24 insertions(+), 11 deletions(-)
 
-commit 4184ee2cf58a388add2c4b2b0647e6cd9a1818c5
+commit 4184ee2cf58a388add2c4b2b0647e6cd9a1818c5 (tag: vte_0_16_6)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Jun 18 22:13:39 2007 +0000
 
@@ -45925,7 +46224,7 @@ Date:   Mon Jun 4 18:19:39 2007 +0000
  ChangeLog | 2 ++
  1 file changed, 2 insertions(+)
 
-commit 079bec7407bd1896a70ff88692d1a6b11976e0cb
+commit 079bec7407bd1896a70ff88692d1a6b11976e0cb (tag: vte_0_16_5)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Jun 4 18:17:31 2007 +0000
 
@@ -45974,7 +46273,7 @@ Date:   Wed May 30 15:33:21 2007 +0000
  src/vte.c |  6 +++---
  2 files changed, 14 insertions(+), 3 deletions(-)
 
-commit f7ede118f9b7cd6561f24d1526717e5da746ef6a
+commit f7ede118f9b7cd6561f24d1526717e5da746ef6a (tag: vte_0_16_4)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon May 28 22:22:19 2007 +0000
 
@@ -46288,7 +46587,7 @@ Date:   Fri Apr 27 09:05:56 2007 +0000
  src/vte.c | 19 +++++++------------
  2 files changed, 13 insertions(+), 12 deletions(-)
 
-commit 615e67e1f9c3fc4dba72d6da1c0260ac4cccecb3
+commit 615e67e1f9c3fc4dba72d6da1c0260ac4cccecb3 (tag: vte_0_16_3)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Fri Apr 27 07:22:01 2007 +0000
 
@@ -46386,7 +46685,7 @@ Date:   Tue Apr 24 08:33:41 2007 +0000
  src/vte.c | 39 ---------------------------------------
  2 files changed, 7 insertions(+), 39 deletions(-)
 
-commit a569abe2fa825a56d8cdd0e4031e4a82d4403457
+commit a569abe2fa825a56d8cdd0e4031e4a82d4403457 (tag: vte_0_16_2)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Apr 23 22:34:37 2007 +0000
 
@@ -46498,7 +46797,7 @@ Date:   Tue Apr 17 06:40:12 2007 +0000
  src/iso2022.c | 7 +++++++
  2 files changed, 13 insertions(+)
 
-commit e5acf7b41bea4c6b3c86c01e2b86696ae92b33cb
+commit e5acf7b41bea4c6b3c86c01e2b86696ae92b33cb (tag: vte_1_16_1)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Apr 9 17:50:38 2007 +0000
 
@@ -47197,7 +47496,7 @@ Date:   Fri Mar 16 10:04:03 2007 +0000
  src/vte.c | 11 ++++++++++-
  2 files changed, 17 insertions(+), 1 deletion(-)
 
-commit 6e2f5d59cf01cb7afd7954b03dec2c16d76b358a
+commit 6e2f5d59cf01cb7afd7954b03dec2c16d76b358a (tag: vte_0_16_0)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Mar 12 23:31:27 2007 +0000
 
@@ -47854,7 +48153,7 @@ Date:   Thu Mar 1 19:13:38 2007 +0000
  po/be.po     | 48 ++++++++++++++++++++++++++----------------------
  2 files changed, 30 insertions(+), 22 deletions(-)
 
-commit d5ced7389f7235ada9794b97ea8678b58899b7db
+commit d5ced7389f7235ada9794b97ea8678b58899b7db (tag: vte_0_15_6)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Thu Mar 1 16:21:39 2007 +0000
 
@@ -48265,7 +48564,7 @@ Date:   Tue Feb 27 19:06:02 2007 +0000
  src/vteaccess.c | 70 ++++++++++++++++++++++++++++++++-------------------------
  2 files changed, 45 insertions(+), 30 deletions(-)
 
-commit 68ceaca8f594e7379df45940114a4f65d13a21ce
+commit 68ceaca8f594e7379df45940114a4f65d13a21ce (tag: vte_0_15_5)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Tue Feb 27 18:30:29 2007 +0000
 
@@ -48420,7 +48719,7 @@ Date:   Tue Feb 27 00:55:44 2007 +0000
  src/vtexft.c | 148 +++++++++++++++++++++++++++++++++--------------------------
  2 files changed, 90 insertions(+), 66 deletions(-)
 
-commit 106d4ffedb96b12ebd7fee050796c858773d0669
+commit 106d4ffedb96b12ebd7fee050796c858773d0669 (tag: vte_0_15_4)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Feb 26 21:54:32 2007 +0000
 
@@ -50197,7 +50496,7 @@ Date:   Tue Feb 13 08:51:37 2007 +0000
  src/vte.c | 15 ++++++++-------
  2 files changed, 16 insertions(+), 7 deletions(-)
 
-commit 05c6997a2d188fdfba05f074ae473913db8ec50c
+commit 05c6997a2d188fdfba05f074ae473913db8ec50c (tag: vte_0_15_3)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Tue Feb 13 05:02:16 2007 +0000
 
@@ -52229,7 +52528,7 @@ Date:   Tue Jan 30 17:45:04 2007 +0000
  src/vte.c         | 39 ++++++++++++++++++---------------------
  3 files changed, 25 insertions(+), 22 deletions(-)
 
-commit a180e29a504fa25240d3208a5470cfa875678f25
+commit a180e29a504fa25240d3208a5470cfa875678f25 (tag: vte_0_14_2)
 Author: Chris Wilson <chris@chris-wilson.co.uk>
 Date:   Mon Jan 29 17:46:12 2007 +0000
 
@@ -53966,7 +54265,7 @@ Date:   Tue Jan 23 01:34:13 2007 +0000
  NEWS | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 5819378701e0fb85ff2f5482216e10db91a655ca
+commit 5819378701e0fb85ff2f5482216e10db91a655ca (tag: vte_0_15_2)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Tue Jan 23 00:54:01 2007 +0000
 
@@ -56151,7 +56450,7 @@ Date:   Tue Jan 9 03:32:25 2007 +0000
  termcaps/.cvsignore         |  2 --
  9 files changed, 125 deletions(-)
 
-commit b944a903a3bff70ea9e155a5bcce2f80dffd0f43
+commit b944a903a3bff70ea9e155a5bcce2f80dffd0f43 (tag: vte_0_15_1)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Tue Jan 9 00:03:58 2007 +0000
 
@@ -56303,7 +56602,7 @@ Date:   Fri Dec 8 21:48:40 2006 +0000
  gnome-pty-helper/gnome-utmp.c | 10 ++++++++--
  2 files changed, 16 insertions(+), 2 deletions(-)
 
-commit 7a400dc0a3e7e8ac88fc359597a98ce43e1c18ea
+commit 7a400dc0a3e7e8ac88fc359597a98ce43e1c18ea (tag: vte_0_15_0)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Tue Dec 5 23:01:17 2006 +0000
 
@@ -56515,7 +56814,7 @@ Date:   Wed Oct 11 04:42:57 2006 +0000
  src/keymap.c | 2 +-
  2 files changed, 8 insertions(+), 1 deletion(-)
 
-commit eebc586eb9f97214634b412b1eea9bd0295dd28a
+commit eebc586eb9f97214634b412b1eea9bd0295dd28a (tag: vte_0_14_1)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Oct 2 21:02:33 2006 +0000
 
@@ -56653,7 +56952,7 @@ Date:   Fri Sep 8 17:02:55 2006 +0000
  src/Makefile.am | 2 +-
  2 files changed, 5 insertions(+), 1 deletion(-)
 
-commit eb80a6a1c8c4295c3083e225cd6953d567544b1e
+commit eb80a6a1c8c4295c3083e225cd6953d567544b1e (tag: vte_0_14_0)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Sep 4 22:08:35 2006 +0000
 
@@ -56741,7 +57040,7 @@ Date:   Sun Aug 27 01:01:01 2006 +0000
  src/vte.c | 5 +++--
  2 files changed, 8 insertions(+), 2 deletions(-)
 
-commit 8368d9f771e5e0e9151cd5007f2836e3d5bd0aba
+commit 8368d9f771e5e0e9151cd5007f2836e3d5bd0aba (tag: vte_0_13_7)
 Author: Behdad Esfahbod <behdad@src.gnome.org>
 Date:   Thu Aug 24 21:40:30 2006 +0000
 
@@ -56844,7 +57143,7 @@ Date:   Wed Aug 23 04:01:13 2006 +0000
  src/vte.c | 7 +++++++
  2 files changed, 15 insertions(+)
 
-commit ac95f5c08ca4d7f55622035a8ef8c4aa82c9c671
+commit ac95f5c08ca4d7f55622035a8ef8c4aa82c9c671 (tag: vte_0_13_6)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Aug 21 03:36:10 2006 +0000
 
@@ -56964,7 +57263,7 @@ Date:   Wed Aug 2 12:35:17 2006 +0000
  po/bn_IN.po  | 70 ++++++++++++++++++++++++++++++------------------------------
  2 files changed, 39 insertions(+), 35 deletions(-)
 
-commit 272827ca55d743ad173da5edd86e0ac41c31dc10
+commit 272827ca55d743ad173da5edd86e0ac41c31dc10 (tag: vte_0_13_5)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Jul 31 19:48:16 2006 +0000
 
@@ -57024,7 +57323,7 @@ Date:   Thu Jul 27 19:46:13 2006 +0000
  src/vte.c | 6 ------
  2 files changed, 8 insertions(+), 6 deletions(-)
 
-commit 3e84bce2afc53eebc4c680e6fd3546bc516a2f4a
+commit 3e84bce2afc53eebc4c680e6fd3546bc516a2f4a (tag: vte_0_13_4)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Jul 24 22:20:26 2006 +0000
 
@@ -57131,7 +57430,7 @@ Date:   Tue Jul 11 15:52:08 2006 +0000
  gnome-pty-helper/gnome-utmp.c       |  8 +++++++-
  4 files changed, 25 insertions(+), 5 deletions(-)
 
-commit 659837c1c875d99689e8d8fbe1b1898b3c4bd725
+commit 659837c1c875d99689e8d8fbe1b1898b3c4bd725 (tag: vte_0_13_3)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Tue Jul 11 01:00:25 2006 +0000
 
@@ -57411,7 +57710,7 @@ Date:   Wed Jun 21 08:35:41 2006 +0000
  src/Makefile.am | 3 +--
  2 files changed, 7 insertions(+), 2 deletions(-)
 
-commit 015d6e8dbbb8fb4729fbb168e6a15a4b3b9268a9
+commit 015d6e8dbbb8fb4729fbb168e6a15a4b3b9268a9 (tag: vte_0_13_2)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Jun 12 19:23:37 2006 +0000
 
@@ -57587,7 +57886,7 @@ Date:   Wed May 17 11:55:59 2006 +0000
  configure.in | 2 +-
  2 files changed, 6 insertions(+), 1 deletion(-)
 
-commit 3e45d5d8733c0e96694bcd65e59e5a26bec80328
+commit 3e45d5d8733c0e96694bcd65e59e5a26bec80328 (tag: vte_0_13_1)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Wed May 17 09:21:35 2006 +0000
 
@@ -57685,7 +57984,7 @@ Date:   Tue Apr 25 11:12:10 2006 +0000
  src/Makefile.am | 3 ++-
  2 files changed, 6 insertions(+), 1 deletion(-)
 
-commit eda77708ba72edf1641678e055a7cd923fff6e36
+commit eda77708ba72edf1641678e055a7cd923fff6e36 (tag: vte_0_13_0)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Sun Apr 23 21:21:02 2006 +0000
 
@@ -58340,7 +58639,7 @@ Date:   Fri Mar 31 03:51:07 2006 +0000
  src/vtexft.c    | 11 +++----
  22 files changed, 110 insertions(+), 117 deletions(-)
 
-commit 3a497bbf82003a216046c4f66f0fe467745ee788
+commit 3a497bbf82003a216046c4f66f0fe467745ee788 (tag: vte_0_12_branchpoint)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Fri Mar 31 00:32:13 2006 +0000
 
@@ -58488,7 +58787,7 @@ Date:   Mon Mar 13 05:43:32 2006 +0000
  src/vteapp.c | 8 +++++++-
  2 files changed, 14 insertions(+), 1 deletion(-)
 
-commit ce1b7692e1f22c24e13f308f01ee31ea0ba7eb2d
+commit ce1b7692e1f22c24e13f308f01ee31ea0ba7eb2d (tag: vte_1_12_0)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Mon Mar 13 05:33:26 2006 +0000
 
@@ -58617,7 +58916,7 @@ Date:   Wed Mar 8 22:21:24 2006 +0000
  configure.in | 2 +-
  2 files changed, 4 insertions(+), 1 deletion(-)
 
-commit 8be612163d22a80845e92f3a91bfdc90eaa02bae
+commit 8be612163d22a80845e92f3a91bfdc90eaa02bae (tag: vte_0_11_21)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Wed Mar 8 22:13:46 2006 +0000
 
@@ -58732,7 +59031,7 @@ Date:   Tue Feb 28 03:28:59 2006 +0000
  Makefile.am | 2 +-
  4 files changed, 12 insertions(+), 7 deletions(-)
 
-commit c72e9fd4e383a946374c3f9d8f561d46c357a377
+commit c72e9fd4e383a946374c3f9d8f561d46c357a377 (tag: vte_0_11_20)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Sun Feb 26 00:13:39 2006 +0000
 
@@ -58769,7 +59068,7 @@ Date:   Sat Feb 25 23:20:42 2006 +0000
  src/vtexft.c | 22 ++++++----------------
  2 files changed, 13 insertions(+), 16 deletions(-)
 
-commit 075456ee218b973c7b4aa102ef1d40cee46b7972
+commit 075456ee218b973c7b4aa102ef1d40cee46b7972 (tag: vte_0_11_19)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Sat Feb 25 09:17:01 2006 +0000
 
@@ -58914,7 +59213,7 @@ Date:   Mon Feb 13 20:50:14 2006 +0000
  src/vte.c | 12 +++++++++---
  2 files changed, 14 insertions(+), 3 deletions(-)
 
-commit b93f42ff246c70ed6743240a5a3892121262edbb
+commit b93f42ff246c70ed6743240a5a3892121262edbb (tag: vte_0_11_18)
 Author: Behdad Esfahbod <behdad@gnome.org>
 Date:   Sat Feb 11 20:04:30 2006 +0000
 
@@ -59391,7 +59690,7 @@ Date:   Tue Dec 13 14:21:54 2005 +0000
  po/zh_TW.po   | 22 +++++++++++-----------
  73 files changed, 841 insertions(+), 846 deletions(-)
 
-commit 34db0ffe7696fd255fa5a4fa03ed090fdf7a3be5
+commit 34db0ffe7696fd255fa5a4fa03ed090fdf7a3be5 (tag: vte_0_11_16)
 Author: Kjartan Maraas <kmaraas@src.gnome.org>
 Date:   Mon Dec 12 18:49:50 2005 +0000
 
@@ -59617,7 +59916,7 @@ Date:   Tue Aug 23 09:49:57 2005 +0000
  vte.spec | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit c9e038e096dab5750bcce8578169cc572e9f9140
+commit c9e038e096dab5750bcce8578169cc572e9f9140 (tag: vte_0_11_15)
 Author: Kjartan Maraas <kmaraas@src.gnome.org>
 Date:   Sat Aug 13 11:56:37 2005 +0000
 
@@ -60040,7 +60339,7 @@ Date:   Fri Apr 29 20:17:41 2005 +0000
  vte.spec    |   2 +-
  4 files changed, 91 insertions(+), 68 deletions(-)
 
-commit bda4553263bbdfa77da4a65d9cb77fa8801d8000
+commit bda4553263bbdfa77da4a65d9cb77fa8801d8000 (tag: vte_0_11_13)
 Author: Kjartan Maraas <kmaraas@src.gnome.org>
 Date:   Fri Apr 29 20:07:32 2005 +0000
 
@@ -60221,7 +60520,7 @@ Date:   Tue Mar 8 12:15:45 2005 +0000
  po/id.po     | 34 +++++++++++++++++-----------------
  2 files changed, 21 insertions(+), 17 deletions(-)
 
-commit 804be42932991f70998348e07bdbc47d93796287
+commit 804be42932991f70998348e07bdbc47d93796287 (tag: vte_0_11_12)
 Author: Kjartan Maraas <kmaraas@gnome.org>
 Date:   Thu Mar 3 06:40:44 2005 +0000
 
@@ -61085,7 +61384,7 @@ Date:   Tue May 25 11:39:11 2004 +0000
  po/bg.po     | 53 ++++++++++++++++++++++++++---------------------------
  2 files changed, 31 insertions(+), 27 deletions(-)
 
-commit b7e32d1da79ca11bd9a8106ca3114ce631251a33
+commit b7e32d1da79ca11bd9a8106ca3114ce631251a33 (tag: vte_0_11_11)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Sun May 2 06:43:01 2004 +0000
 
@@ -63184,7 +63483,7 @@ Date:   Mon Jun 16 22:01:26 2003 +0000
  vte.spec | 9 +++++++--
  1 file changed, 7 insertions(+), 2 deletions(-)
 
-commit 954bb555c57b45ec8d72aed7a6a3d991b5f69045
+commit 954bb555c57b45ec8d72aed7a6a3d991b5f69045 (tag: vte_0_11_10)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Jun 16 21:55:07 2003 +0000
 
@@ -63453,7 +63752,7 @@ Date:   Tue Jun 3 12:12:00 2003 +0000
  po/li.po     | 153 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  4 files changed, 160 insertions(+), 1 deletion(-)
 
-commit b2278a00188a3070ce8398be484929c4d2e7a078
+commit b2278a00188a3070ce8398be484929c4d2e7a078 (tag: vte_0_11_9)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jun 3 03:11:03 2003 +0000
 
@@ -63667,7 +63966,7 @@ Date:   Mon May 26 20:54:00 2003 +0000
  po/pt.po     | 38 +++++++++++++++++++-------------------
  2 files changed, 23 insertions(+), 19 deletions(-)
 
-commit f4bfc34e8411acd285ac70243183ec35dd9f47d3
+commit f4bfc34e8411acd285ac70243183ec35dd9f47d3 (tag: vte_0_11_8)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu May 22 19:24:51 2003 +0000
 
@@ -63848,7 +64147,7 @@ Date:   Tue May 20 08:51:56 2003 +0000
  po/ca.po     | 34 +++++++++++++++++-----------------
  2 files changed, 21 insertions(+), 17 deletions(-)
 
-commit 246c1cedb2261a4281359ae3b82be6e1325e28ac
+commit 246c1cedb2261a4281359ae3b82be6e1325e28ac (tag: vte_0_11_7)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue May 20 06:27:42 2003 +0000
 
@@ -64466,7 +64765,7 @@ Date:   Tue May 6 20:44:24 2003 +0000
  vte.spec      | 64 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++---
  4 files changed, 75 insertions(+), 8 deletions(-)
 
-commit 243bc92e9c36c96a9c0bef4bcd73672a1fd21925
+commit 243bc92e9c36c96a9c0bef4bcd73672a1fd21925 (tag: vte_0_11_6)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue May 6 14:12:00 2003 +0000
 
@@ -64741,7 +65040,7 @@ Date:   Thu May 1 07:08:12 2003 +0000
  doc/reference/Makefile.am | 6 +++---
  2 files changed, 7 insertions(+), 3 deletions(-)
 
-commit c9962b2560c49547667904dadaa0759444b23ae6
+commit c9962b2560c49547667904dadaa0759444b23ae6 (tag: vte_0_11_5)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Apr 30 19:49:59 2003 +0000
 
@@ -64974,7 +65273,7 @@ Date:   Thu Apr 24 21:21:22 2003 +0000
  src/iso2022.c                     | 6 ++++--
  3 files changed, 11 insertions(+), 2 deletions(-)
 
-commit 8aacd3df5a33deb3f39aeee8f7f54bba2cd94890
+commit 8aacd3df5a33deb3f39aeee8f7f54bba2cd94890 (tag: vte_0_11_4)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Apr 24 19:28:53 2003 +0000
 
@@ -65450,7 +65749,7 @@ Date:   Mon Apr 21 02:45:11 2003 +0000
  src/vtexft.c | 33 ++++++++++++++++++++++++++++++++-
  2 files changed, 36 insertions(+), 1 deletion(-)
 
-commit 9003aca9c2dda02997255aff5d25a79947dc8011
+commit 9003aca9c2dda02997255aff5d25a79947dc8011 (tag: vte_0_11_3)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Apr 18 00:31:22 2003 +0000
 
@@ -65508,7 +65807,7 @@ Date:   Fri Apr 18 00:14:55 2003 +0000
  src/vteglyph.c     |    1 +
  9 files changed, 1363 insertions(+), 1192 deletions(-)
 
-commit cfe30db72f22a3c70a981e46bcd2a800210e92c4
+commit cfe30db72f22a3c70a981e46bcd2a800210e92c4 (tag: vte_0_11_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Apr 17 16:02:17 2003 +0000
 
@@ -65615,7 +65914,7 @@ Date:   Tue Apr 15 02:41:41 2003 +0000
  src/vte.c | 5 +++--
  2 files changed, 7 insertions(+), 2 deletions(-)
 
-commit bca5067bac3a54cefc1332fb98366a66d58c3256
+commit bca5067bac3a54cefc1332fb98366a66d58c3256 (tag: vte_0_11_1)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Apr 15 01:45:50 2003 +0000
 
@@ -65839,7 +66138,7 @@ Date:   Thu Mar 27 00:39:53 2003 +0000
  src/Makefile.am | 4 ++--
  2 files changed, 6 insertions(+), 2 deletions(-)
 
-commit 71154e5b4c8ac4e2725a6d92e79bc248c8061dbb
+commit 71154e5b4c8ac4e2725a6d92e79bc248c8061dbb (tag: vte_0_11_0)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Mar 26 19:30:43 2003 +0000
 
@@ -66980,7 +67279,7 @@ Date:   Tue Jan 28 12:27:41 2003 +0000
  po/el.po     | 128 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  3 files changed, 133 insertions(+), 1 deletion(-)
 
-commit 3039b05b8ff4856c58eeeecc6554b064f26c5d12
+commit 3039b05b8ff4856c58eeeecc6554b064f26c5d12 (tag: vte_0_10_15)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jan 28 04:25:53 2003 +0000
 
@@ -67066,7 +67365,7 @@ Date:   Fri Jan 24 01:50:19 2003 +0000
  po/ko.po     | 117 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  4 files changed, 126 insertions(+), 1 deletion(-)
 
-commit d13920ab879e141735705de293645efd47075827
+commit d13920ab879e141735705de293645efd47075827 (tag: vte_0_10_14)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Jan 23 20:28:49 2003 +0000
 
@@ -67178,7 +67477,7 @@ Date:   Wed Jan 22 02:52:35 2003 +0000
  po/mn.po     | 120 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  4 files changed, 130 insertions(+), 1 deletion(-)
 
-commit af66ba4781d72e69993c97b9406251747277a7c2
+commit af66ba4781d72e69993c97b9406251747277a7c2 (tag: vte_0_10_13)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Jan 22 00:01:37 2003 +0000
 
@@ -67278,7 +67577,7 @@ Date:   Mon Jan 20 21:45:47 2003 +0000
  po/de.po     | 18 +++++++++---------
  2 files changed, 13 insertions(+), 9 deletions(-)
 
-commit 555e25cbdf12f82599e3ea084dd4dd1f7f6d9744
+commit 555e25cbdf12f82599e3ea084dd4dd1f7f6d9744 (tag: vte_0_10_12)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Jan 20 19:32:31 2003 +0000
 
@@ -67449,7 +67748,7 @@ Date:   Fri Jan 17 23:46:42 2003 +0000
  src/vte.c | 2 ++
  2 files changed, 6 insertions(+)
 
-commit 3c35fddb8baaa2b45935fe9de31ef090bf62e9eb
+commit 3c35fddb8baaa2b45935fe9de31ef090bf62e9eb (tag: vte_0_10_11)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Jan 17 21:05:01 2003 +0000
 
@@ -67551,7 +67850,7 @@ Date:   Tue Jan 14 20:39:11 2003 +0000
  src/keymap.c | 10 ++++++----
  2 files changed, 11 insertions(+), 4 deletions(-)
 
-commit 9277fb39dcac5740dfce4b819989e661910917f7
+commit 9277fb39dcac5740dfce4b819989e661910917f7 (tag: vte_0_10_10)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jan 14 06:33:14 2003 +0000
 
@@ -67586,7 +67885,7 @@ Date:   Tue Jan 14 04:52:56 2003 +0000
  src/ssfe.c | 1316 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 1316 insertions(+)
 
-commit a75a825c95122f5617b1fd5f571be9c922af7130
+commit a75a825c95122f5617b1fd5f571be9c922af7130 (tag: vte_0_10_9)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jan 14 03:04:30 2003 +0000
 
@@ -67792,7 +68091,7 @@ Date:   Mon Jan 6 22:22:20 2003 +0000
  src/vte.c | 14 +++++++++++---
  2 files changed, 16 insertions(+), 3 deletions(-)
 
-commit 708387339d57555c2bcba4815d5463d009a82ea4
+commit 708387339d57555c2bcba4815d5463d009a82ea4 (tag: vte_0_10_8)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Jan 6 18:03:27 2003 +0000
 
@@ -68149,7 +68448,7 @@ Date:   Thu Dec 12 20:19:01 2002 +0000
  po/da.po     | 13 ++++++++-----
  2 files changed, 12 insertions(+), 5 deletions(-)
 
-commit 926bbe1d96a595fb90264123aa79cfed1e7011eb
+commit 926bbe1d96a595fb90264123aa79cfed1e7011eb (tag: vte_0_10_7)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Dec 11 20:13:25 2002 +0000
 
@@ -68190,7 +68489,7 @@ Date:   Wed Dec 11 20:13:25 2002 +0000
  vte.spec      | 11 ++++++++--
  17 files changed, 379 insertions(+), 237 deletions(-)
 
-commit 18d3d0fbdb83a33107b92d77963a9e99e652e9df
+commit 18d3d0fbdb83a33107b92d77963a9e99e652e9df (tag: vte_0_10_6)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Dec 10 22:36:29 2002 +0000
 
@@ -68312,7 +68611,7 @@ Date:   Mon Dec 9 10:18:55 2002 +0000
  po/uk.po     | 115 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  2 files changed, 119 insertions(+)
 
-commit db15594168bcffb4376d478aaf108afae46de4c5
+commit db15594168bcffb4376d478aaf108afae46de4c5 (tag: vte_0_10_5)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Dec 3 07:14:10 2002 +0000
 
@@ -68632,7 +68931,7 @@ Date:   Sun Nov 17 05:12:58 2002 +0000
  po/ms.po     | 118 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  2 files changed, 122 insertions(+)
 
-commit f232c362aa287a14103b251011690dfcf9caeb3a
+commit f232c362aa287a14103b251011690dfcf9caeb3a (tag: vte_0_10_4)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Nov 11 21:52:08 2002 +0000
 
@@ -68685,7 +68984,7 @@ Date:   Mon Nov 11 05:48:43 2002 +0000
  src/vte.c | 229 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++--
  2 files changed, 230 insertions(+), 10 deletions(-)
 
-commit 48a2e29878b6930e02b2f374b356c3e7f3a0b1f6
+commit 48a2e29878b6930e02b2f374b356c3e7f3a0b1f6 (tag: vte_0_10_3)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Nov 7 22:52:56 2002 +0000
 
@@ -68714,7 +69013,7 @@ Date:   Thu Nov 7 22:52:56 2002 +0000
  vte.spec                       |  5 ++++-
  17 files changed, 211 insertions(+), 192 deletions(-)
 
-commit 562b54d18e0522e18808ef5b98bfc80f7564e62d
+commit 562b54d18e0522e18808ef5b98bfc80f7564e62d (tag: vte_0_10_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Nov 5 22:57:30 2002 +0000
 
@@ -68775,7 +69074,7 @@ Date:   Tue Nov 5 16:06:11 2002 +0000
  src/vte.c | 42 +++++++++++++++++++++++++++++++++---------
  2 files changed, 39 insertions(+), 9 deletions(-)
 
-commit 16dce79ee4f39e35562e33458b4f814a719892c9
+commit 16dce79ee4f39e35562e33458b4f814a719892c9 (tag: vte_0_10_1)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Nov 4 15:49:22 2002 +0000
 
@@ -68908,7 +69207,7 @@ Date:   Mon Oct 28 19:09:08 2002 +0000
  src/vte.c     | 62 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++---
  3 files changed, 83 insertions(+), 5 deletions(-)
 
-commit 241ae1fcc0d989f72cdc4eba073ad3a8e5211df4
+commit 241ae1fcc0d989f72cdc4eba073ad3a8e5211df4 (tag: vte_0_10)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Oct 25 22:09:29 2002 +0000
 
@@ -68978,7 +69277,7 @@ Date:   Fri Oct 25 22:07:11 2002 +0000
  vte.spec                           |    5 +-
  20 files changed, 1564 insertions(+), 1024 deletions(-)
 
-commit e600d5ea308a700166c9a59e9e88e80ac7f91263
+commit e600d5ea308a700166c9a59e9e88e80ac7f91263 (tag: vte_0_9_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Oct 21 19:01:26 2002 +0000
 
@@ -69831,7 +70130,7 @@ Date:   Wed Sep 11 19:12:18 2002 +0000
  python/Makefile.am | 3 ++-
  3 files changed, 7 insertions(+), 2 deletions(-)
 
-commit 8668fb77303cf91fa2f2b87a49db2dc412079934
+commit 8668fb77303cf91fa2f2b87a49db2dc412079934 (tag: vte_0_9_0)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Sep 11 06:34:27 2002 +0000
 
@@ -69970,7 +70269,7 @@ Date:   Wed Sep 11 00:48:05 2002 +0000
  configure.in | 2 +-
  2 files changed, 5 insertions(+), 1 deletion(-)
 
-commit fade1f34b072b8444b75dd4ca7418f50a28e25ac
+commit fade1f34b072b8444b75dd4ca7418f50a28e25ac (tag: vte_0_8_19)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Sep 5 20:44:58 2002 +0000
 
@@ -70042,7 +70341,7 @@ Date:   Thu Sep 5 19:37:53 2002 +0000
  vte.spec                           |   2 +-
  33 files changed, 1389 insertions(+), 1642 deletions(-)
 
-commit e9c9661c32bef562f18ba5b0118d3a95d1bd9390
+commit e9c9661c32bef562f18ba5b0118d3a95d1bd9390 (tag: vte_0_8_18)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Sep 5 05:59:15 2002 +0000
 
@@ -70190,7 +70489,7 @@ Date:   Wed Sep 4 08:33:08 2002 +0000
  src/vte.c    |  2 +-
  4 files changed, 30 insertions(+), 1 deletion(-)
 
-commit f0953feec5ff4b6cb5e0a93f4049cac1cb78098d
+commit f0953feec5ff4b6cb5e0a93f4049cac1cb78098d (tag: vte_0_8_17)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Sep 3 22:35:37 2002 +0000
 
@@ -70203,7 +70502,7 @@ Date:   Tue Sep 3 22:35:37 2002 +0000
  vte.spec  |  5 ++++-
  3 files changed, 29 insertions(+), 13 deletions(-)
 
-commit 27721b50e75f6d75fabf685270ad519a91bbabf7
+commit 27721b50e75f6d75fabf685270ad519a91bbabf7 (tag: vte_0_8_16)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Sep 3 22:05:13 2002 +0000
 
@@ -70234,7 +70533,7 @@ Date:   Tue Sep 3 19:10:31 2002 +0000
  src/vte.c        |  2 +-
  4 files changed, 13 insertions(+), 14 deletions(-)
 
-commit da6d49171075c60a7c81f94317651e9230eb58c3
+commit da6d49171075c60a7c81f94317651e9230eb58c3 (tag: vte_0_8_15, tag: vte_0_8_14)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Sep 2 23:25:28 2002 +0000
 
@@ -70309,7 +70608,7 @@ Date:   Fri Aug 30 21:04:16 2002 +0000
  src/vte.h           | 15 +++++++----
  5 files changed, 118 insertions(+), 13 deletions(-)
 
-commit 4d858f5dd22e8c6054026775712c4af3ff374716
+commit 4d858f5dd22e8c6054026775712c4af3ff374716 (tag: vte_0_8_13)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Aug 30 18:48:38 2002 +0000
 
@@ -70344,7 +70643,7 @@ Date:   Fri Aug 30 15:49:45 2002 +0000
  src/vte.c   |  4 ++++
  5 files changed, 76 insertions(+), 5 deletions(-)
 
-commit 9be0193cd59881d9ab81fd22be710026d24c12d9
+commit 9be0193cd59881d9ab81fd22be710026d24c12d9 (tag: vte_0_8_12)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Aug 30 14:49:37 2002 +0000
 
@@ -70368,7 +70667,7 @@ Date:   Fri Aug 30 14:49:37 2002 +0000
  vte.spec        |  5 ++++-
  10 files changed, 34 insertions(+), 22 deletions(-)
 
-commit 3993c17be8839f7adda132270e8d9238d9f49b95
+commit 3993c17be8839f7adda132270e8d9238d9f49b95 (tag: vte_0_8_11)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Aug 29 20:19:51 2002 +0000
 
@@ -70404,7 +70703,7 @@ Date:   Wed Aug 28 21:18:09 2002 +0000
  po/pt_BR.po  | 116 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  4 files changed, 126 insertions(+), 1 deletion(-)
 
-commit 00b80b8a6ed76d1242eef490707a6f4f16aebdff
+commit 00b80b8a6ed76d1242eef490707a6f4f16aebdff (tag: vte_0_8_10)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Aug 28 04:16:48 2002 +0000
 
@@ -70459,7 +70758,7 @@ Date:   Wed Aug 28 02:54:37 2002 +0000
  vte.spec       |    5 +-
  4 files changed, 1542 insertions(+), 1532 deletions(-)
 
-commit cd2aefd669762f35a2a0e1b19cc5cc6358d89237
+commit cd2aefd669762f35a2a0e1b19cc5cc6358d89237 (tag: vte_0_8_9)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Aug 27 21:10:25 2002 +0000
 
@@ -70476,7 +70775,7 @@ Date:   Tue Aug 27 21:10:25 2002 +0000
  vte.spec  |  5 ++++-
  3 files changed, 34 insertions(+), 27 deletions(-)
 
-commit f867bb1dc01cc507daf43081fa844f04871bce9b
+commit f867bb1dc01cc507daf43081fa844f04871bce9b (tag: vte_0_8_8)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Aug 27 07:11:58 2002 +0000
 
@@ -70510,7 +70809,7 @@ Date:   Mon Aug 26 19:49:21 2002 +0000
  src/vte.c | 7 ++++++-
  2 files changed, 10 insertions(+), 1 deletion(-)
 
-commit ce3af3d0451b7ed576c6fabaa9e553b284441b02
+commit ce3af3d0451b7ed576c6fabaa9e553b284441b02 (tag: vte_0_8_7)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Aug 26 16:41:15 2002 +0000
 
@@ -70523,7 +70822,7 @@ Date:   Mon Aug 26 16:41:15 2002 +0000
  vte.spec  |  5 ++++-
  3 files changed, 19 insertions(+), 7 deletions(-)
 
-commit 364df6aba1a1e982d9c9e7d8c6bc3bd93af668e4
+commit 364df6aba1a1e982d9c9e7d8c6bc3bd93af668e4 (tag: vte_0_8_6)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Aug 26 14:11:53 2002 +0000
 
@@ -70537,7 +70836,7 @@ Date:   Mon Aug 26 14:11:53 2002 +0000
  vte.spec  | 5 ++++-
  3 files changed, 9 insertions(+), 2 deletions(-)
 
-commit 8aacadebd47cc66a019a8ed2fee59041a6e9c0d0
+commit 8aacadebd47cc66a019a8ed2fee59041a6e9c0d0 (tag: vte_0_8_5)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Sun Aug 25 23:27:56 2002 +0000
 
@@ -70554,7 +70853,7 @@ Date:   Sun Aug 25 23:27:56 2002 +0000
  vte.spec  |   5 +-
  4 files changed, 151 insertions(+), 81 deletions(-)
 
-commit c3f69ddbfef582dd5b59573871c402d7b4ce6940
+commit c3f69ddbfef582dd5b59573871c402d7b4ce6940 (tag: vte_0_8_4)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Sun Aug 25 19:48:05 2002 +0000
 
@@ -70659,7 +70958,7 @@ Date:   Thu Aug 22 20:50:13 2002 +0000
  src/vteapp.c | 1 +
  2 files changed, 3 insertions(+)
 
-commit 8d4157d627e109caf00009f7a7468c3d8fe97729
+commit 8d4157d627e109caf00009f7a7468c3d8fe97729 (tag: vte_0_8_3)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Aug 22 20:19:59 2002 +0000
 
@@ -70697,7 +70996,7 @@ Date:   Thu Aug 22 02:31:31 2002 +0000
  python/unrealize.py | 51 +++++++++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 51 insertions(+)
 
-commit 80cbf7e0367fe293c0b62a6412d5e068022e09af
+commit 80cbf7e0367fe293c0b62a6412d5e068022e09af (tag: vte_0_8_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Aug 22 02:02:40 2002 +0000
 
@@ -70720,7 +71019,7 @@ Date:   Thu Aug 22 02:02:40 2002 +0000
  vte.spec        |   5 +-
  8 files changed, 311 insertions(+), 278 deletions(-)
 
-commit 55bccdf14d96799d421659b1910213d3c1a2733b
+commit 55bccdf14d96799d421659b1910213d3c1a2733b (tag: vte_0_8_1)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Aug 21 21:53:27 2002 +0000
 
@@ -70781,7 +71080,7 @@ Date:   Tue Aug 20 21:50:59 2002 +0000
  vte.spec  | 7 ++++++-
  3 files changed, 11 insertions(+), 1 deletion(-)
 
-commit 6fbc7fb151870b632b0d1221dbdea510b379fbc2
+commit 6fbc7fb151870b632b0d1221dbdea510b379fbc2 (tag: vte_0_8_0)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Aug 20 21:25:53 2002 +0000
 
@@ -70969,7 +71268,7 @@ Date:   Wed Aug 14 19:39:36 2002 +0000
  src/vteapp.c | 24 ++++++++++++++++--------
  3 files changed, 31 insertions(+), 14 deletions(-)
 
-commit d50f85c7bacde3d3e8091b74c56ba2281cd1e522
+commit d50f85c7bacde3d3e8091b74c56ba2281cd1e522 (tag: vte_0_7_4)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Aug 14 06:10:19 2002 +0000
 
@@ -71016,7 +71315,7 @@ Date:   Tue Aug 13 01:49:50 2002 +0000
  src/vte.c | 19 ++++++-------------
  2 files changed, 9 insertions(+), 13 deletions(-)
 
-commit 8dcb63c6368e86bebcb473b05ea9f34bf7e82718
+commit 8dcb63c6368e86bebcb473b05ea9f34bf7e82718 (tag: vte_0_7_3)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Aug 12 19:49:03 2002 +0000
 
@@ -71108,7 +71407,7 @@ Date:   Thu Aug 8 18:42:26 2002 +0000
  src/vte.c | 32 ++++++++++++++++++++------------
  2 files changed, 23 insertions(+), 12 deletions(-)
 
-commit d094196b7dc5fdc59328b546fd02f8be19cfe2a9
+commit d094196b7dc5fdc59328b546fd02f8be19cfe2a9 (tag: vte_0_7_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Aug 8 05:38:35 2002 +0000
 
@@ -71234,7 +71533,7 @@ Date:   Wed Aug 7 17:56:07 2002 +0000
  po/de.po     | 124 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  2 files changed, 128 insertions(+)
 
-commit 47c61f40fe4a943a0d6ed9f907046969179a2d28
+commit 47c61f40fe4a943a0d6ed9f907046969179a2d28 (tag: vte_0_7_1)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Aug 7 16:49:37 2002 +0000
 
@@ -71341,7 +71640,7 @@ Date:   Fri Aug 2 10:31:18 2002 +0000
  po/fr.po     | 128 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  4 files changed, 138 insertions(+), 1 deletion(-)
 
-commit fa5cb989de684be220fe2363f6be7ab45675d3ae
+commit fa5cb989de684be220fe2363f6be7ab45675d3ae (tag: vte_0_7_0)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Aug 1 22:05:01 2002 +0000
 
@@ -71401,7 +71700,7 @@ Date:   Wed Jul 31 16:22:57 2002 +0000
  src/vte.c | 7 +++++++
  2 files changed, 10 insertions(+)
 
-commit a6643f3a78377bb48391fea80ed287b6a75bc318
+commit a6643f3a78377bb48391fea80ed287b6a75bc318 (tag: vte_0_6_0)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jul 30 23:02:49 2002 +0000
 
@@ -71497,7 +71796,7 @@ Date:   Fri Jul 26 18:23:02 2002 +0000
  src/vte.c | 7 +++++++
  2 files changed, 10 insertions(+)
 
-commit 4c9c1d1db8bcc68a4afc4f90473a8c2bd86a3fcb
+commit 4c9c1d1db8bcc68a4afc4f90473a8c2bd86a3fcb (tag: vte_0_5_4)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Jul 25 21:57:16 2002 +0000
 
@@ -71558,7 +71857,7 @@ Date:   Thu Jul 25 20:00:29 2002 +0000
  termcaps/xterm |  2 +-
  6 files changed, 27 insertions(+), 17 deletions(-)
 
-commit 9ef0f51ac6364aed4176f3d5f3843ab76c3e113f
+commit 9ef0f51ac6364aed4176f3d5f3843ab76c3e113f (tag: vte_0_5_3)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Jul 24 15:27:00 2002 +0000
 
@@ -71578,7 +71877,7 @@ Date:   Wed Jul 24 15:27:00 2002 +0000
  vte.spec        |  5 ++++-
  8 files changed, 64 insertions(+), 33 deletions(-)
 
-commit b8d3e0c105c1b8031e4d1606f2d9cac34b97ec3d
+commit b8d3e0c105c1b8031e4d1606f2d9cac34b97ec3d (tag: vte_0_5_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jul 23 18:30:52 2002 +0000
 
@@ -71646,7 +71945,7 @@ Date:   Fri Jul 19 15:58:21 2002 +0000
  src/vte.c | 19 ++++++++++++-------
  2 files changed, 15 insertions(+), 7 deletions(-)
 
-commit 527d415541a35302cd74d458564915a4eb0b1542
+commit 527d415541a35302cd74d458564915a4eb0b1542 (tag: vte_0_5_1)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Jul 19 05:48:29 2002 +0000
 
@@ -71676,7 +71975,7 @@ Date:   Fri Jul 19 03:00:29 2002 +0000
  vte.spec  | 11 ++++++++++-
  3 files changed, 24 insertions(+), 4 deletions(-)
 
-commit c7b0c2bbdb11ea8364829a6a7e0e1c4b0749c4cc
+commit c7b0c2bbdb11ea8364829a6a7e0e1c4b0749c4cc (tag: vte_0_5_0)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Jul 18 23:47:35 2002 +0000
 
@@ -71777,7 +72076,7 @@ Date:   Tue Jul 16 23:37:18 2002 +0000
  po/sv.po     | 54 ++++++++++++++++++++++++++++--------------------------
  2 files changed, 32 insertions(+), 26 deletions(-)
 
-commit 38d95c7257845a9eb875692a1f2caaf5e628630b
+commit 38d95c7257845a9eb875692a1f2caaf5e628630b (tag: vte_0_4_9)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jul 16 19:31:16 2002 +0000
 
@@ -71860,7 +72159,7 @@ Date:   Sat Jul 13 04:40:58 2002 +0000
  src/vte.c | 18 +++++-------------
  2 files changed, 9 insertions(+), 13 deletions(-)
 
-commit f16781d565d6da399141797e0377e65abef04f51
+commit f16781d565d6da399141797e0377e65abef04f51 (tag: vte_0_4_8)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Sat Jul 13 04:14:57 2002 +0000
 
@@ -71975,7 +72274,7 @@ Date:   Tue Jul 2 20:09:26 2002 +0000
  vte.spec  |   9 ++-
  4 files changed, 179 insertions(+), 73 deletions(-)
 
-commit 361aa5b13aea9c0e8b742ce8bacc038c6765aec6
+commit 361aa5b13aea9c0e8b742ce8bacc038c6765aec6 (tag: vte_0_4_7)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Jul 1 23:19:53 2002 +0000
 
@@ -71987,7 +72286,7 @@ Date:   Mon Jul 1 23:19:53 2002 +0000
  vte.spec  | 3 ++-
  2 files changed, 8 insertions(+), 1 deletion(-)
 
-commit a27006e993e3fb530809bf37bb1eeebc1ba891f8
+commit a27006e993e3fb530809bf37bb1eeebc1ba891f8 (tag: vte_0_4_6)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Jul 1 22:53:27 2002 +0000
 
@@ -72039,7 +72338,7 @@ Date:   Mon Jul 1 22:06:00 2002 +0000
  vte.spec  |   5 +-
  3 files changed, 151 insertions(+), 38 deletions(-)
 
-commit 3282b6de97263d10e11a7b2d38bdbeabb6fd1446
+commit 3282b6de97263d10e11a7b2d38bdbeabb6fd1446 (tag: vte_0_4_5)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Jun 26 01:58:22 2002 +0000
 
@@ -72078,7 +72377,7 @@ Date:   Wed Jun 26 01:42:02 2002 +0000
  vte.spec        |  10 ++-
  8 files changed, 121 insertions(+), 132 deletions(-)
 
-commit 2e30f1a92aa303cb744452a3d75ca43b30722215
+commit 2e30f1a92aa303cb744452a3d75ca43b30722215 (tag: vte_0_4_4)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jun 25 19:39:28 2002 +0000
 
@@ -72110,7 +72409,7 @@ Date:   Wed Jun 19 15:24:49 2002 +0000
  src/vte.c       | 4 ++--
  4 files changed, 12 insertions(+), 5 deletions(-)
 
-commit 4c681083ba867cb430c5faa8f97c92117121c6de
+commit 4c681083ba867cb430c5faa8f97c92117121c6de (tag: vte_0_4_3)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Jun 19 06:42:43 2002 +0000
 
@@ -72147,7 +72446,7 @@ Date:   Wed Jun 19 05:07:26 2002 +0000
  vte.spec  |  5 +++-
  3 files changed, 62 insertions(+), 24 deletions(-)
 
-commit 9ba8b45bb91df01b8e1bc20c50e7290f3069014e
+commit 9ba8b45bb91df01b8e1bc20c50e7290f3069014e (tag: vte_0_4_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jun 18 16:44:24 2002 +0000
 
@@ -72181,7 +72480,7 @@ Date:   Tue Jun 18 16:17:49 2002 +0000
  autogen.sh | 8 ++++----
  2 files changed, 8 insertions(+), 5 deletions(-)
 
-commit 5aba0af966e7eea386f95f944cad25b76d07e11b
+commit 5aba0af966e7eea386f95f944cad25b76d07e11b (tag: vte_0_4_1)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Jun 18 04:20:38 2002 +0000
 
@@ -72199,7 +72498,7 @@ Date:   Tue Jun 18 04:20:38 2002 +0000
  vte.spec   |  5 ++++-
  5 files changed, 113 insertions(+), 20 deletions(-)
 
-commit 2fa3b394c54ac2cf3d72d54b74553c2fae16bc48
+commit 2fa3b394c54ac2cf3d72d54b74553c2fae16bc48 (tag: vte_0_4_0)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Jun 14 20:52:04 2002 +0000
 
@@ -72257,7 +72556,7 @@ Date:   Fri Jun 14 19:26:41 2002 +0000
  vte.spec            |  8 ++---
  11 files changed, 98 insertions(+), 65 deletions(-)
 
-commit 7c97366c65ce0378b601addbbe8bb9cb246f5300
+commit 7c97366c65ce0378b601addbbe8bb9cb246f5300 (tag: vte_0_3_30)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Jun 14 18:54:13 2002 +0000
 
@@ -72531,7 +72830,7 @@ Date:   Tue Jun 11 09:08:24 2002 +0000
  po/{vte.pot => sv.po} | 64 +++++++++++++++++++++++++++++----------------------
  3 files changed, 54 insertions(+), 28 deletions(-)
 
-commit 6690915804fd0b597beb63e7b28fa6120299c7d9
+commit 6690915804fd0b597beb63e7b28fa6120299c7d9 (tag: vte_0_3_29)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Jun 10 23:06:29 2002 +0000
 
@@ -72589,7 +72888,7 @@ Date:   Mon Jun 10 19:35:31 2002 +0000
  src/vteaccess.h |   4 +-
  19 files changed, 230 insertions(+), 47 deletions(-)
 
-commit cb97abc8c28ea66334532da0f713c803d2675bbb
+commit cb97abc8c28ea66334532da0f713c803d2675bbb (tag: vte_0_3_28)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Jun 10 18:42:05 2002 +0000
 
@@ -72615,7 +72914,7 @@ Date:   Mon Jun 10 18:38:49 2002 +0000
  vte.spec  |  3 ++-
  4 files changed, 14 insertions(+), 4 deletions(-)
 
-commit 0fa0b817b350b7cc1ab59eccbeacc1346209402c
+commit 0fa0b817b350b7cc1ab59eccbeacc1346209402c (tag: vte_0_3_27)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Jun 10 14:31:35 2002 +0000
 
@@ -72658,7 +72957,7 @@ Date:   Fri Jun 7 21:55:03 2002 +0000
  src/vte.c | 68 ++++++++++++++++++++++++++++++++++++++++++++++++++++-----------
  2 files changed, 58 insertions(+), 12 deletions(-)
 
-commit 869a5edc9ea17d09544cd89a8c096f44e4741a55
+commit 869a5edc9ea17d09544cd89a8c096f44e4741a55 (tag: vte_0_3_26)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Jun 7 16:58:50 2002 +0000
 
@@ -72698,7 +72997,7 @@ Date:   Fri Jun 7 16:58:50 2002 +0000
  vte.spec        |   8 +-
  13 files changed, 945 insertions(+), 573 deletions(-)
 
-commit b392abcb72e5f7a2a67d65b2dcb3beb6626c8c9c
+commit b392abcb72e5f7a2a67d65b2dcb3beb6626c8c9c (tag: vte_0_3_25)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed Jun 5 18:50:36 2002 +0000
 
@@ -72742,7 +73041,7 @@ Date:   Mon Jun 3 19:42:00 2002 +0000
  src/vteapp.c | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
-commit 7c00ac1ce443babebb1102d1793967bce9a7b5de
+commit 7c00ac1ce443babebb1102d1793967bce9a7b5de (tag: vte_0_3_24)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Jun 3 16:08:24 2002 +0000
 
@@ -72755,7 +73054,7 @@ Date:   Mon Jun 3 16:08:24 2002 +0000
  vte.spec  | 5 ++++-
  2 files changed, 6 insertions(+), 5 deletions(-)
 
-commit a66cbc23aaf3ef58dd156fd04286a6d965d70e9a
+commit a66cbc23aaf3ef58dd156fd04286a6d965d70e9a (tag: vte_0_3_23)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri May 31 23:41:02 2002 +0000
 
@@ -72773,7 +73072,7 @@ Date:   Fri May 31 23:41:02 2002 +0000
  vte.spec   |   6 ++-
  4 files changed, 106 insertions(+), 72 deletions(-)
 
-commit c3285ec2305e3c524bb06fa1a31267c20aafa16b
+commit c3285ec2305e3c524bb06fa1a31267c20aafa16b (tag: vte_0_3_22)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed May 29 00:27:24 2002 +0000
 
@@ -72800,7 +73099,7 @@ Date:   Tue May 28 23:11:38 2002 +0000
  configure.in | 3 ++-
  2 files changed, 3 insertions(+), 2 deletions(-)
 
-commit df2bf4b5e43d5e5dd6b46ea7a7cc8589338c95c2
+commit df2bf4b5e43d5e5dd6b46ea7a7cc8589338c95c2 (tag: vte_0_3_21)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue May 28 22:52:34 2002 +0000
 
@@ -72840,7 +73139,7 @@ Date:   Tue May 28 15:30:49 2002 +0000
  src/vte.c | 2 +-
  2 files changed, 4 insertions(+), 1 deletion(-)
 
-commit f688e2b43a0f994da117a486692772944d5e0d88
+commit f688e2b43a0f994da117a486692772944d5e0d88 (tag: vte_0_3_20)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri May 24 18:46:28 2002 +0000
 
@@ -72897,7 +73196,7 @@ Date:   Tue May 21 21:50:23 2002 +0000
  src/vte.c    | 11 +++++++++++
  3 files changed, 15 insertions(+)
 
-commit 1858046b2a9e3bf4ac6951171c55c85d09197a1d
+commit 1858046b2a9e3bf4ac6951171c55c85d09197a1d (tag: vte_0_3_19)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue May 21 16:54:40 2002 +0000
 
@@ -72941,7 +73240,7 @@ Date:   Mon May 20 14:06:30 2002 +0000
  src/vte.c | 5 ++++-
  2 files changed, 7 insertions(+), 1 deletion(-)
 
-commit a19cc1f83fb4ad89b68bcf46b6a738a9176148fe
+commit a19cc1f83fb4ad89b68bcf46b6a738a9176148fe (tag: vte_0_3_18)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri May 17 02:25:25 2002 +0000
 
@@ -72969,7 +73268,7 @@ Date:   Fri May 17 02:17:41 2002 +0000
  vte.spec     |   5 +-
  5 files changed, 259 insertions(+), 19 deletions(-)
 
-commit 775bdd468bd6d7d2dbf26e7e10c34667a1100e54
+commit 775bdd468bd6d7d2dbf26e7e10c34667a1100e54 (tag: vte_0_3_17)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu May 16 23:04:32 2002 +0000
 
@@ -72995,7 +73294,7 @@ Date:   Thu May 16 23:01:29 2002 +0000
  vte.spec  |  5 ++++-
  3 files changed, 36 insertions(+), 13 deletions(-)
 
-commit b72c6a398dab93bee5151859e7912ae575caa093
+commit b72c6a398dab93bee5151859e7912ae575caa093 (tag: vte_0_3_16)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed May 15 23:30:01 2002 +0000
 
@@ -73014,7 +73313,7 @@ Date:   Wed May 15 23:30:01 2002 +0000
  vte.spec  |  10 +-
  4 files changed, 457 insertions(+), 148 deletions(-)
 
-commit 9820fa1c0b0e3dfaed6a460f9c88610aad4e1b3e
+commit 9820fa1c0b0e3dfaed6a460f9c88610aad4e1b3e (tag: vte_0_3_15)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue May 14 22:02:40 2002 +0000
 
@@ -73039,7 +73338,7 @@ Date:   Tue May 14 22:02:40 2002 +0000
  vte.spec       |   5 +-
  7 files changed, 533 insertions(+), 239 deletions(-)
 
-commit b961d28996f665464d679c54373d1256169ac331
+commit b961d28996f665464d679c54373d1256169ac331 (tag: vte_0_3_14)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue May 14 14:38:35 2002 +0000
 
@@ -73052,7 +73351,7 @@ Date:   Tue May 14 14:38:35 2002 +0000
  vte.spec  | 7 +++++--
  3 files changed, 8 insertions(+), 3 deletions(-)
 
-commit eb142a6689c140d8f598453bceae4f0ac390272a
+commit eb142a6689c140d8f598453bceae4f0ac390272a (tag: vte_0_3_13)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue May 14 00:42:35 2002 +0000
 
@@ -73094,7 +73393,7 @@ Date:   Fri May 10 23:45:21 2002 +0000
  src/vte.c | 21 ++++++++++++---------
  2 files changed, 15 insertions(+), 9 deletions(-)
 
-commit bed9c035d7c4e226d9087f87b4c01d660fd7e4dc
+commit bed9c035d7c4e226d9087f87b4c01d660fd7e4dc (tag: vte_0_3_12)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri May 10 00:29:42 2002 +0000
 
@@ -73142,7 +73441,7 @@ Date:   Thu May 9 23:54:35 2002 +0000
  vte.spec             |    6 +-
  15 files changed, 1305 insertions(+), 603 deletions(-)
 
-commit 0f6befd404efad9584311f0bea326034170b83c8
+commit 0f6befd404efad9584311f0bea326034170b83c8 (tag: vte_0_3_11)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed May 8 22:20:57 2002 +0000
 
@@ -73178,7 +73477,7 @@ Date:   Wed May 8 22:12:10 2002 +0000
  vte.spec   |   5 +-
  5 files changed, 668 insertions(+), 130 deletions(-)
 
-commit 08b8caa553cf20f9fd7e40b1a1bd8c85294f438b
+commit 08b8caa553cf20f9fd7e40b1a1bd8c85294f438b (tag: vte_0_3_10)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon May 6 23:14:27 2002 +0000
 
@@ -73197,7 +73496,7 @@ Date:   Mon May 6 23:14:27 2002 +0000
  vte.spec     |   5 +-
  6 files changed, 194 insertions(+), 60 deletions(-)
 
-commit 14b0aa82214da4bfc5243be3ab8c097924d69528
+commit 14b0aa82214da4bfc5243be3ab8c097924d69528 (tag: vte_0_3_9)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon May 6 21:53:07 2002 +0000
 
@@ -73210,7 +73509,7 @@ Date:   Mon May 6 21:53:07 2002 +0000
  vte.spec  |   5 ++-
  3 files changed, 105 insertions(+), 7 deletions(-)
 
-commit 9d8fe49fb582d45b30c417e4139581053122d6bf
+commit 9d8fe49fb582d45b30c417e4139581053122d6bf (tag: vte_0_3_8)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon May 6 20:55:15 2002 +0000
 
@@ -73245,7 +73544,7 @@ Date:   Mon May 6 20:51:06 2002 +0000
  vte.spec   |   5 +-
  6 files changed, 694 insertions(+), 79 deletions(-)
 
-commit 4b3f54222ae0eaafc64e1a9326042c5a012a1c2f
+commit 4b3f54222ae0eaafc64e1a9326042c5a012a1c2f (tag: vte_0_3_7)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri May 3 21:21:25 2002 +0000
 
@@ -73273,7 +73572,7 @@ Date:   Fri May 3 21:21:25 2002 +0000
  vte.spec        |  6 +++-
  8 files changed, 174 insertions(+), 112 deletions(-)
 
-commit cf348c8da67cc21b8f0f1bc04cb112becfaf91c2
+commit cf348c8da67cc21b8f0f1bc04cb112becfaf91c2 (tag: vte_0_3_6)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu May 2 23:31:55 2002 +0000
 
@@ -73296,7 +73595,7 @@ Date:   Thu May 2 23:31:19 2002 +0000
  src/vteaccess.c | 98 +++++++++++++++++++++++++++++++++++++++++++++++++--------
  3 files changed, 136 insertions(+), 18 deletions(-)
 
-commit ab1b7b660db6f9ea5b1d142e97749e232e708be5
+commit ab1b7b660db6f9ea5b1d142e97749e232e708be5 (tag: vte_0_3_5)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu May 2 20:48:18 2002 +0000
 
@@ -73313,7 +73612,7 @@ Date:   Thu May 2 20:48:18 2002 +0000
  vte.spec      | 5 ++++-
  5 files changed, 21 insertions(+), 6 deletions(-)
 
-commit 7df826f2358df847542716ad585d9982ff141cef
+commit 7df826f2358df847542716ad585d9982ff141cef (tag: vte_0_3_4)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu May 2 19:55:29 2002 +0000
 
@@ -73336,7 +73635,7 @@ Date:   Thu May 2 19:55:29 2002 +0000
  vte.spec        |  6 +++++-
  6 files changed, 67 insertions(+), 54 deletions(-)
 
-commit 386e1b45a5e205f28a29f1c3da82c7fcd6342c91
+commit 386e1b45a5e205f28a29f1c3da82c7fcd6342c91 (tag: vte_0_3_3)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu May 2 08:33:23 2002 +0000
 
@@ -73364,7 +73663,7 @@ Date:   Thu May 2 08:33:23 2002 +0000
  vte.spec        |   2 +-
  10 files changed, 496 insertions(+), 160 deletions(-)
 
-commit 92d904d5dd39221b2ab942c2cc59056a50b357cc
+commit 92d904d5dd39221b2ab942c2cc59056a50b357cc (tag: vte_0_3_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Wed May 1 15:40:13 2002 +0000
 
@@ -73385,7 +73684,7 @@ Date:   Wed May 1 15:40:13 2002 +0000
  vte.spec             |  6 +++++-
  9 files changed, 85 insertions(+), 11 deletions(-)
 
-commit 4461f119849629f1ecca1003e78113d8cc3aa8fc
+commit 4461f119849629f1ecca1003e78113d8cc3aa8fc (tag: vte_0_3_1)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Apr 30 23:15:58 2002 +0000
 
@@ -73398,7 +73697,7 @@ Date:   Tue Apr 30 23:15:58 2002 +0000
  vte.spec  |  5 ++++-
  3 files changed, 18 insertions(+), 2 deletions(-)
 
-commit cdf1940aa5107ae317b8f3696e6bb0808f8c422f
+commit cdf1940aa5107ae317b8f3696e6bb0808f8c422f (tag: vte_0_3)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Tue Apr 30 22:06:35 2002 +0000
 
@@ -73457,7 +73756,7 @@ Date:   Mon Apr 29 18:23:06 2002 +0000
  src/vte.c | 8 +-------
  2 files changed, 6 insertions(+), 8 deletions(-)
 
-commit d1f7309ea90e51362ae3627788ab6e66f675df31
+commit d1f7309ea90e51362ae3627788ab6e66f675df31 (tag: vte_0_2_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Apr 29 15:02:15 2002 +0000
 
@@ -73477,7 +73776,7 @@ Date:   Mon Apr 29 15:02:15 2002 +0000
  vte.spec     |  5 ++++-
  6 files changed, 57 insertions(+), 34 deletions(-)
 
-commit 3031a899eaa0372f62ac8952f24b1217c846c520
+commit 3031a899eaa0372f62ac8952f24b1217c846c520 (tag: vte_0_2_1, tag: vte_0_2)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Fri Apr 26 23:15:43 2002 +0000
 
@@ -73582,7 +73881,7 @@ Date:   Fri Apr 26 04:49:30 2002 +0000
  vte.spec     |   6 +-
  8 files changed, 303 insertions(+), 38 deletions(-)
 
-commit 32db0e81389b0f4df635c08c37139ade996f5d66
+commit 32db0e81389b0f4df635c08c37139ade996f5d66 (tag: vte_0_1)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Thu Apr 25 18:15:01 2002 +0000
 
@@ -74689,7 +74988,7 @@ Date:   Mon Feb 25 17:35:22 2002 +0000
  doc/vttest-20011130/xterm.c       |  401 --
  52 files changed, 37216 deletions(-)
 
-commit c8bad5955bbe3d0a69165e5bf050678dd70d03ae
+commit c8bad5955bbe3d0a69165e5bf050678dd70d03ae (tag: start)
 Author: Nalin Dahyabhai <nalin@src.gnome.org>
 Date:   Mon Feb 25 17:30:22 2002 +0000
 

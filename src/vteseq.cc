@@ -23,7 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <limits.h>
-#ifdef HAVE_SYS_SYSLIMITS_H
+#if __has_include(<sys/syslimits.h>)
 #include <sys/syslimits.h>
 #endif
 
@@ -72,7 +72,7 @@ enum {
 void
 vte::parser::Sequence::print() const noexcept
 {
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
         auto c = m_seq != nullptr ? terminator() : 0;
         char c_buf[7];
         g_snprintf(c_buf, sizeof(c_buf), "%lc", c);
@@ -2377,8 +2377,7 @@ Terminal::DA1(vte::parser::Sequence const& seq)
         if (seq.collect1(0, 0) != 0)
                 return;
 
-        reply(seq, VTE_REPLY_DECDA1R, {65, 1,
-                                       9});
+        reply(seq, VTE_REPLY_DECDA1R, {65, 1, 9});
 }
 
 void
@@ -3513,7 +3512,7 @@ Terminal::DECRQCRA(vte::parser::Sequence const& seq)
         unsigned int idx = 0;
         int id = seq.collect1(idx);
 
-#ifndef VTE_DEBUG
+#if !VTE_DEBUG
         /* Send a dummy reply */
         return reply(seq, VTE_REPLY_DECCKSR, {id}, "0000");
 #else
@@ -7261,7 +7260,7 @@ Terminal::SGR(vte::parser::Sequence const& seq)
                         unsigned int v = 1;
                         /* If we have a subparameter, get it */
                         if (seq.param_nonfinal(i)) {
-                                v = seq.param(i + 1, 1, 0, 3);
+                                v = seq.param_range(i + 1, 1, 0, 3, 0 /* no underline */);
                         }
                         m_defaults.attr.set_underline(v);
                         break;

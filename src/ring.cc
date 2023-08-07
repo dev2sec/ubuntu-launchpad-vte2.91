@@ -40,7 +40,7 @@ using namespace vte::base;
  * VteRing: A buffer ring
  */
 
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
 void
 Ring::validate() const
 {
@@ -1387,7 +1387,7 @@ Ring::rewrap(column_t columns,
 	return;
 
 err:
-#ifdef VTE_DEBUG
+#if VTE_DEBUG
 	_vte_debug_print(VTE_DEBUG_RING,
 			"Error while rewrapping\n");
 	g_assert_not_reached();

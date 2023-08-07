@@ -70,6 +70,7 @@ libvte-2.91-gtk4.so.0 libvte-2.91-gtk4-0 #MINVER#
  vte_terminal_get_enable_sixel@Base 0.61.91
  vte_terminal_get_encoding@Base 0
  vte_terminal_get_font@Base 0
+ vte_terminal_get_font_options@Base 0.73.93
  vte_terminal_get_font_scale@Base 0
  vte_terminal_get_has_selection@Base 0
  vte_terminal_get_icon_title@Base 0
@@ -86,7 +87,9 @@ libvte-2.91-gtk4.so.0 libvte-2.91-gtk4-0 #MINVER#
  vte_terminal_get_text_blink_mode@Base 0.51.90
  vte_terminal_get_text_include_trailing_spaces@Base 0
  vte_terminal_get_text_range@Base 0
+ vte_terminal_get_text_range_format@Base 0.71.92
  vte_terminal_get_text_selected@Base 0.69.90
+ vte_terminal_get_text_selected_full@Base 0.71.92
  vte_terminal_get_type@Base 0
  vte_terminal_get_window_title@Base 0
  vte_terminal_get_word_char_exceptions@Base 0.40.2
@@ -136,6 +139,7 @@ libvte-2.91-gtk4.so.0 libvte-2.91-gtk4-0 #MINVER#
  vte_terminal_set_enable_sixel@Base 0.61.91
  vte_terminal_set_encoding@Base 0
  vte_terminal_set_font@Base 0
+ vte_terminal_set_font_options@Base 0.73.93
  vte_terminal_set_font_scale@Base 0
  vte_terminal_set_input_enabled@Base 0
  vte_terminal_set_mouse_autohide@Base 0
