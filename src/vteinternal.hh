@@ -63,15 +63,14 @@
 #include <variant>
 #include <vector>
 
-#ifdef WITH_A11Y
+#if WITH_A11Y
 #if VTE_GTK == 3
 #include "vteaccess.h"
 #else
-#undef WITH_A11Y
 #endif
 #endif
 
-#ifdef WITH_ICU
+#if WITH_ICU
 #include "icu-converter.hh"
 #endif
 
@@ -261,7 +260,7 @@ public:
 
         void unset_widget() noexcept;
 
-#ifdef WITH_A11Y
+#if WITH_A11Y && VTE_GTK == 3
         /* Accessible */
         vte::glib::RefPtr<VteTerminalAccessible> m_accessible{};
 #endif
@@ -293,11 +292,6 @@ public:
         pid_t m_pty_pid{-1};           /* pid of child process */
         int m_child_exit_status{-1};   /* pid's exit status, or -1 */
         bool m_eos_pending{false};
-        bool m_child_exited_after_eos_pending{false};
-        bool child_exited_eos_wait_callback();
-        vte::glib::Timer m_child_exited_eos_wait_timer{std::bind(&Terminal::child_exited_eos_wait_callback,
-                                                                 this),
-                                                       "child-exited-eos-wait-timer"};
         VteReaper *m_reaper;
 
 	/* Queue of chunks of data read from the PTY.
@@ -310,7 +304,7 @@ public:
         enum class DataSyntax {
                 /* The primary data syntax is always one of the following: */
                 ECMA48_UTF8,
-                #ifdef WITH_ICU
+                #if WITH_ICU
                 ECMA48_PCTERM,
                 #endif
                 /* ECMA48_ECMA35, not supported */
@@ -360,7 +354,7 @@ public:
 	/* Output data queue. */
         VteByteArray *m_outgoing; /* pending input characters */
 
-#ifdef WITH_ICU
+#if WITH_ICU
         /* Legacy charset support */
         std::unique_ptr<vte::base::ICUConverter> m_converter;
 #endif /* WITH_ICU */
@@ -369,7 +363,7 @@ public:
         {
                 switch (primary_data_syntax()) {
                 case DataSyntax::ECMA48_UTF8:   return "UTF-8";
-                #ifdef WITH_ICU
+                #if WITH_ICU
                 case DataSyntax::ECMA48_PCTERM: return m_converter->charset().c_str();
                 #endif
                 default: g_assert_not_reached(); return nullptr;
@@ -591,6 +585,7 @@ public:
 
 	/* Data used when rendering the text which does not require server
 	 * resources and which can be kept after unrealizing. */
+        vte::Freeable<cairo_font_options_t> m_font_options{};
         vte::Freeable<PangoFontDescription> m_api_font_desc{};
         vte::Freeable<PangoFontDescription> m_unscaled_font_desc{};
         vte::Freeable<PangoFontDescription> m_fontdesc{};
@@ -801,7 +796,7 @@ public:
         void process_incoming();
         void process_incoming_utf8(ProcessingContext& context,
                                    vte::base::Chunk& chunk);
-        #ifdef WITH_ICU
+        #if WITH_ICU
         void process_incoming_pcterm(ProcessingContext& context,
                                      vte::base::Chunk& chunk);
         #endif
@@ -978,7 +973,8 @@ public:
 
         void pty_channel_eof();
         bool pty_io_read(int const fd,
-                         GIOCondition const condition);
+                         GIOCondition const condition,
+                         int amount = -1);
         bool pty_io_write(int const fd,
                           GIOCondition const condition);
 
@@ -1131,7 +1127,7 @@ public:
         void queue_child_exited();
         void queue_eof();
 
-#ifdef WITH_A11Y
+#if WITH_A11Y && VTE_GTK == 3
 
         void set_accessible(VteTerminalAccessible* accessible) noexcept
         {
@@ -1174,7 +1170,7 @@ public:
         inline constexpr void emit_text_modified() const noexcept { }
         inline constexpr void emit_text_scrolled(long delta) const noexcept { }
 
-#endif /* WITH_A11Y */
+#endif /* WITH_A11Y && VTE_GTK == 3*/
 
         void emit_pending_signals();
         void emit_increase_font_size();
@@ -1372,6 +1368,8 @@ public:
                           GError** error);
         bool set_font_desc(vte::Freeable<PangoFontDescription> desc);
         bool update_font_desc();
+        bool set_font_options(vte::Freeable<cairo_font_options_t> font_options);
+        cairo_font_options_t const* get_font_options() const noexcept { return m_font_options.get(); }
         bool set_font_scale(double scale);
         bool set_input_enabled(bool enabled);
         bool set_mouse_autohide(bool autohide);

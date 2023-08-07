@@ -101,7 +101,7 @@ public:
 
 private:
 
-        #ifdef VTE_DEBUG
+        #if VTE_DEBUG
         void validate() const;
         #endif
 

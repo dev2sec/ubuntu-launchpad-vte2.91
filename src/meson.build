@@ -157,6 +157,7 @@ libvte_common_sources = config_sources + debug_sources + glib_glue_sources + gtk
   'attr.hh',
   'bidi.cc',
   'bidi.hh',
+  'box-drawing.hh',
   'buffer.h',
   'cairo-glue.hh',
   'caps.hh',
@@ -229,18 +230,6 @@ libvte_common_doc_sources = files(
   'vteregex.cc',
 )
 
-# FIXMEchpe this should use files('...') (allowed as per docs, afaict), but that crashes meson
-generate_box_drawing = find_program('box_drawing_generate.sh')
-
-libvte_common_sources += custom_target(
-  'box-drawing',
-  input: 'box_drawing.txt',
-  output: 'box_drawing.h',
-  capture: true,
-  command: [generate_box_drawing, '@INPUT@'],
-  install: false,
-)
-
 libvte_common_sources += gnome.compile_resources(
   'vteresources',
   'vte.gresource.xml',
@@ -256,6 +245,7 @@ libvte_common_sources += gnome.genmarshal(
 )
 
 libvte_common_public_deps = [
+  cairo_dep,
   gio_dep,
   glib_dep,
   gobject_dep,
@@ -263,6 +253,7 @@ libvte_common_public_deps = [
 ]
 
 libvte_common_deps = libvte_common_public_deps + [
+  cairo_gobject_dep,
   fribidi_dep,
   gnutls_dep,
   icu_dep,
