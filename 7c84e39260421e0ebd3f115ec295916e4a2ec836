@@ -1,0 +1,4 @@
+  * New upstream release
+  * debian/rules: update exclusion rule for udeb
+  * debian/libvte-2.91-0.symbols: Add new symbols
+  * Drop patch applied in new release
