@@ -1,3 +1,10 @@
+vte2.91 (0.73.99-1) unstable; urgency=high
+
+  * New upstream release
+    - Fix Shift+click regression (Closes: #1050729)
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Sat, 02 Sep 2023 19:15:19 -0400
+
 vte2.91 (0.73.93-1) unstable; urgency=medium
 
   * New upstream release
