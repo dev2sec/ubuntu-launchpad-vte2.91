@@ -1,3 +1,11 @@
+vte2.91 (0.74.0-1) unstable; urgency=medium
+
+  * New upstream release
+  * Add Samuel Thibault's a11y patch to add missing text changes
+    on scrolling with modifications
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Mon, 18 Sep 2023 06:55:40 -0400
+
 vte2.91 (0.73.99-1) unstable; urgency=high
 
   * New upstream release
