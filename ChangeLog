@@ -1,4 +1,45 @@
-commit 7fb5b2395c9e9c786c2277bc98d7e2661485fb10 (HEAD -> vte-0-74, tag: 0.74.0)
+commit eee37c871173d04387cd0004dde7f8676f390f62 (HEAD -> vte-0-74, tag: 0.74.1)
+Author: Efstathios Iosifidis <eiosifidis@gnome.org>
+Date:   Mon Oct 16 18:09:04 2023 +0000
+
+    Update Greek translation
+
+ po/el.po | 65 ++++++++++++++++++++++++++++++++++++++++++++--------------------
+ 1 file changed, 45 insertions(+), 20 deletions(-)
+
+commit 9acf5ef11fcfcd108a6cd2104511ba64c49a19a6
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Wed Sep 20 23:08:13 2023 +0200
+
+    ci: Only upload docs for tags
+    
+    (cherry picked from commit 9a89de7683fc2842610b07fcf0845714da88bf7e)
+
+ .gitlab-ci.yml | 3 +++
+ 1 file changed, 3 insertions(+)
+
+commit f1a547f1dfebd8860021b6b727fa5d5717e9f143
+Author: JCWasmx86 <JCWasmx86@t-online.de>
+Date:   Wed Sep 20 21:28:10 2023 +0200
+
+    widget: VteTerminalSpawnAsyncCallback's error is nullable
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/issues/2647
+    (cherry picked from commit 6552c7d9f866d13d3308dc5bc91d360f5a63ae3b)
+
+ src/vtegtk.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 5edcc8cb0087ed702393bde827a5d922fea41def
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sun Sep 17 19:04:34 2023 +0200
+
+    build: Post release version bump
+
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit 7fb5b2395c9e9c786c2277bc98d7e2661485fb10 (tag: 0.74.0)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Tue Sep 12 23:06:08 2023 +0200
 
