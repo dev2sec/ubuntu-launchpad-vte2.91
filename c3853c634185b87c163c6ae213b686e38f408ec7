@@ -1,0 +1,2 @@
+  * New upstream release
+  * Stop using debian/control.in and dh_gnome_clean
