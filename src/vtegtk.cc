@@ -192,6 +192,16 @@ get_widget(VteTerminal* terminal) /* throws */
 
 #define WIDGET(t) (get_widget(t))
 
+namespace vte::platform {
+
+Widget*
+Widget::from_terminal(VteTerminal* t)
+{
+        return WIDGET(t);
+}
+
+} // namespace vte::platform
+
 vte::terminal::Terminal*
 _vte_terminal_get_impl(VteTerminal* terminal) /* throws */
 {
@@ -688,6 +698,26 @@ catch (...)
         vte::log_exception();
 }
 
+static gboolean
+vte_terminal_popup_menu(GtkWidget* widget) noexcept
+try
+{
+        auto terminal = VTE_TERMINAL(widget);
+        if (WIDGET(terminal)->show_context_menu(vte::platform::EventContext{}))
+                return true;
+
+        auto const parent_class = GTK_WIDGET_CLASS(vte_terminal_parent_class);
+        if (parent_class->popup_menu)
+                return parent_class->popup_menu(widget);
+
+        return false;
+}
+catch (...)
+{
+        vte::log_exception();
+        return false;
+}
+
 #endif /* VTE_GTK == 3 */
 
 #if VTE_GTK == 4
@@ -960,6 +990,12 @@ try
                 case PROP_CJK_AMBIGUOUS_WIDTH:
                         g_value_set_int (value, vte_terminal_get_cjk_ambiguous_width (terminal));
                         break;
+                case PROP_CONTEXT_MENU_MODEL:
+                        g_value_set_object(value, vte_terminal_get_context_menu_model(terminal));
+                        break;
+                case PROP_CONTEXT_MENU:
+                        g_value_set_object(value, vte_terminal_get_context_menu(terminal));
+                        break;
                 case PROP_CURSOR_BLINK_MODE:
                         g_value_set_enum (value, vte_terminal_get_cursor_blink_mode (terminal));
                         break;
@@ -1020,6 +1056,9 @@ try
                 case PROP_SCROLLBACK_LINES:
                         g_value_set_uint (value, vte_terminal_get_scrollback_lines(terminal));
                         break;
+                case PROP_SCROLL_ON_INSERT:
+                        g_value_set_boolean(value, vte_terminal_get_scroll_on_insert(terminal));
+                        break;
                 case PROP_SCROLL_ON_KEYSTROKE:
                         g_value_set_boolean (value, vte_terminal_get_scroll_on_keystroke(terminal));
                         break;
@@ -1037,6 +1076,22 @@ try
                         break;
                 case PROP_WORD_CHAR_EXCEPTIONS:
                         g_value_set_string (value, vte_terminal_get_word_char_exceptions (terminal));
+                        break;
+
+                case PROP_XALIGN:
+                        g_value_set_enum(value, vte_terminal_get_xalign(terminal));
+                        break;
+
+                case PROP_YALIGN:
+                        g_value_set_enum(value, vte_terminal_get_yalign(terminal));
+                        break;
+
+                case PROP_XFILL:
+                        g_value_set_boolean(value, vte_terminal_get_xfill(terminal));
+                        break;
+
+                case PROP_YFILL:
+                        g_value_set_boolean(value, vte_terminal_get_yfill(terminal));
                         break;
 
                 default:
@@ -1096,6 +1151,12 @@ try
                 case PROP_CJK_AMBIGUOUS_WIDTH:
                         vte_terminal_set_cjk_ambiguous_width (terminal, g_value_get_int (value));
                         break;
+                case PROP_CONTEXT_MENU_MODEL:
+                        vte_terminal_set_context_menu_model(terminal, reinterpret_cast<GMenuModel*>(g_value_get_object(value)));
+                        break;
+                case PROP_CONTEXT_MENU:
+                        vte_terminal_set_context_menu(terminal, reinterpret_cast<GtkWidget*>(g_value_get_object(value)));
+                        break;
                 case PROP_CURSOR_BLINK_MODE:
                         vte_terminal_set_cursor_blink_mode (terminal, (VteCursorBlinkMode)g_value_get_enum (value));
                         break;
@@ -1145,6 +1206,9 @@ try
                 case PROP_SCROLLBACK_LINES:
                         vte_terminal_set_scrollback_lines (terminal, g_value_get_uint (value));
                         break;
+                case PROP_SCROLL_ON_INSERT:
+                        vte_terminal_set_scroll_on_insert(terminal, g_value_get_boolean(value));
+                        break;
                 case PROP_SCROLL_ON_KEYSTROKE:
                         vte_terminal_set_scroll_on_keystroke(terminal, g_value_get_boolean (value));
                         break;
@@ -1159,6 +1223,22 @@ try
                         break;
                 case PROP_WORD_CHAR_EXCEPTIONS:
                         vte_terminal_set_word_char_exceptions (terminal, g_value_get_string (value));
+                        break;
+
+                case PROP_XALIGN:
+                        vte_terminal_set_xalign(terminal, VteAlign(g_value_get_enum(value)));
+                        break;
+
+                case PROP_YALIGN:
+                        vte_terminal_set_yalign(terminal, VteAlign(g_value_get_enum(value)));
+                        break;
+
+                case PROP_XFILL:
+                        vte_terminal_set_xfill(terminal, g_value_get_boolean(value));
+                        break;
+
+                case PROP_YFILL:
+                        vte_terminal_set_yfill(terminal, g_value_get_boolean(value));
                         break;
 
                         /* Not writable */
@@ -1250,6 +1330,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
 	widget_class->get_preferred_width = vte_terminal_get_preferred_width;
 	widget_class->get_preferred_height = vte_terminal_get_preferred_height;
         widget_class->screen_changed = vte_terminal_screen_changed;
+        widget_class->popup_menu = vte_terminal_popup_menu;
 #endif
 
 #if VTE_GTK == 4
@@ -1941,6 +2022,38 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                    g_cclosure_marshal_VOID__VOIDv);
 
         /**
+         * VteTerminal::setup-context-menu:
+         * @terminal: the object which received the signal
+         * @context: (nullable): the context
+         *
+         * Emitted with non-%NULL context before @terminal shows a context menu.
+         * The handler may set either a menu model using
+         * vte_terminal_set_context_menu_model(), or a menu using
+         * vte_terminal_set_context_menu(), which will then be used as context
+         * menu.
+         * If neither a menu model nor a menu are set, a context menu
+         * will not be shown.
+         *
+         * Note that @context is only valid during the signal emission; you may
+         * not retain it to call methods on it afterwards.
+         *
+         * Also emitted with %NULL context after the context menu has been dismissed.
+         */
+        signals[SIGNAL_SETUP_CONTEXT_MENU] =
+                g_signal_new(I_("setup-context-menu"),
+                             G_OBJECT_CLASS_TYPE(klass),
+                             G_SIGNAL_RUN_LAST,
+                             G_STRUCT_OFFSET(VteTerminalClass, setup_context_menu),
+                             nullptr, nullptr,
+                             g_cclosure_marshal_VOID__POINTER,
+                             G_TYPE_NONE,
+                             1,
+                             VTE_TYPE_EVENT_CONTEXT);
+        g_signal_set_va_marshaller(signals[SIGNAL_SETUP_CONTEXT_MENU],
+                                   G_OBJECT_CLASS_TYPE(klass),
+                                   g_cclosure_marshal_VOID__POINTERv);
+
+        /**
          * VteTerminal:allow-bold:
          *
          * Controls whether or not the terminal will attempt to draw bold text,
@@ -2047,6 +2160,38 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                   (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
         /**
+         * VteTerminal:context-menu-model: (attributes org.gtk.Property.get=vte_terminal_get_context_menu_model org.gtk.Property.set=vte_terminal_set_context_menu_model)
+         *
+         * The menu model used for context menus. If non-%NULL, the context menu is
+         * generated from this model, and overrides a context menu set with the
+         * #VteTerminal::context-menu property or vte_terminal_set_context_menu().
+         *
+         * Since: 0.76
+         */
+        pspecs[PROP_CONTEXT_MENU_MODEL] =
+                g_param_spec_object("context-menu-model", nullptr, nullptr,
+                                    G_TYPE_MENU_MODEL,
+                                    GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
+         * VteTerminal:context-menu: (attributes org.gtk.Property.get=vte_terminal_get_context_menu org.gtk.Property.set=vte_terminal_set_context_menu)
+         *
+         * The menu used for context menus. Note that context menu model set with the
+         * #VteTerminal::context-menu-model property or vte_terminal_set_context_menu_model()
+         * takes precedence over this.
+         *
+         * Since: 0.76
+         */
+        pspecs[PROP_CONTEXT_MENU] =
+                g_param_spec_object("context-menu", nullptr, nullptr,
+#if VTE_GTK == 3
+                                    GTK_TYPE_MENU,
+#elif VTE_GTK == 4
+                                    GTK_TYPE_POPOVER,
+#endif // VTE_GTK
+                                    GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
          * VteTerminal:cursor-blink-mode:
          *
          * Sets whether or not the cursor will blink. Using %VTE_CURSOR_BLINK_SYSTEM
@@ -2114,7 +2259,11 @@ vte_terminal_class_init(VteTerminalClass *klass)
          */
         pspecs[PROP_ENABLE_SIXEL] =
                 g_param_spec_boolean ("enable-sixel", nullptr, nullptr,
+#if WITH_SIXEL
+                                      VTE_SIXEL_ENABLED_DEFAULT,
+#else
                                       false,
+#endif
                                       (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
 
@@ -2252,6 +2401,22 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                    VTE_SCROLLBACK_INIT,
                                    (GParamFlags) (G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
+
+        /**
+         * VteTerminal:scroll-on-insert:
+         *
+         * Controls whether or not the terminal will forcibly scroll to the bottom of
+         * the viewable history when the text is inserted (e.g. by a paste).
+         *
+         * Since: 0.76
+         */
+        pspecs[PROP_SCROLL_ON_INSERT] =
+                g_param_spec_boolean("scroll-on-insert", nullptr, nullptr,
+                                     true,
+                                     GParamFlags(G_PARAM_READWRITE |
+                                                 G_PARAM_STATIC_STRINGS |
+                                                 G_PARAM_EXPLICIT_NOTIFY));
+
         /**
          * VteTerminal:scroll-on-keystroke:
          *
@@ -2374,6 +2539,59 @@ vte_terminal_class_init(VteTerminalClass *klass)
                                      NULL,
                                      (GParamFlags) (G_PARAM_READABLE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
 
+        /**
+         * VteTerminal:xalign:
+         *
+         * The horizontal alignment of @terminal within its allocation.
+         *
+         * Since: 0.76
+         */
+        pspecs[PROP_XALIGN] =
+                g_param_spec_enum("xalign", nullptr, nullptr,
+                                  VTE_TYPE_ALIGN,
+                                  VTE_ALIGN_START,
+                                  GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
+         * VteTerminal:yalign:
+         *
+         * The vertical alignment of @terminal within its allocation
+         *
+         * Since: 0.76
+         */
+        pspecs[PROP_YALIGN] =
+                g_param_spec_enum("yalign", nullptr, nullptr,
+                                  VTE_TYPE_ALIGN,
+                                  VTE_ALIGN_START,
+                                  GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
+         * VteTerminal:xfill:
+         *
+         * The horizontal fillment of @terminal within its allocation.
+         *
+         * Since: 0.76
+         */
+        pspecs[PROP_XFILL] =
+                g_param_spec_boolean("xfill", nullptr, nullptr,
+                                     TRUE,
+                                     GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
+        /**
+         * VteTerminal:yfill:
+         *
+         * The vertical fillment of @terminal within its allocation.
+         * Note that #VteTerminal:yfill=%TRUE is only supported with
+         * #VteTerminal:yalign=%VTE_ALIGN_START, and is ignored for
+         * all other yalign values.
+         *
+         * Since: 0.76
+         */
+        pspecs[PROP_YFILL] =
+                g_param_spec_boolean("yfill", nullptr, nullptr,
+                                     TRUE,
+                                     GParamFlags(G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY));
+
         g_object_class_install_properties(gobject_class, LAST_PROP, pspecs);
 
 #if VTE_GTK == 3
@@ -2457,6 +2675,12 @@ vte_get_features (void) noexcept
 #else
                 "-ICU"
 #endif
+                " "
+#if WITH_SIXEL
+                "+SIXEL"
+#else
+                "-SIXEL"
+#endif
 #ifdef __linux__
                 " "
 #if WITH_SYSTEMD
@@ -2486,6 +2710,9 @@ vte_get_feature_flags(void) noexcept
 #endif
 #if WITH_ICU
                                VTE_FEATURE_FLAG_ICU |
+#endif
+#if WITH_SIXEL
+                               VTE_FEATURE_FLAG_SIXEL |
 #endif
 #ifdef __linux__
 #if WITH_SYSTEMD
@@ -4207,6 +4434,8 @@ catch (...)
  * a cell has to be selected or not.
  *
  * Returns: %TRUE if cell has to be selected; %FALSE if otherwise.
+ *
+ * Deprecated: 0.76
  */
 
 static void
@@ -4248,6 +4477,49 @@ warn_if_attributes(void* array,
 }
 
 /**
+ * vte_terminal_get_text_format:
+ * @terminal: a #VteTerminal
+ * @format: the #VteFormat to use
+ *
+ * Returns text from the visible part of the terminal in the specified format.
+ *
+ * This method is unaware of BiDi. The columns returned in @attributes are
+ * logical columns.
+ *
+ * Returns: (transfer full) (nullable): a newly allocated text string, or %NULL.
+ *
+ * Since: 0.76
+ */
+char*
+vte_terminal_get_text_format(VteTerminal* terminal,
+                             VteFormat format) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+        g_return_val_if_fail(check_enum_value(format), nullptr);
+
+        VteCharAttrList attributes;
+        vte_char_attr_list_init(&attributes);
+
+        auto const impl = IMPL(terminal);
+        auto text = vte::take_freeable(g_string_new(nullptr));
+
+        impl->get_text_displayed(text.get(), format == VTE_FORMAT_HTML ? &attributes : nullptr);
+
+        if (format == VTE_FORMAT_HTML)
+                text = vte::take_freeable(impl->attributes_to_html(text.get(), &attributes));
+
+        vte_char_attr_list_clear(&attributes);
+
+        return vte::glib::release_to_string(std::move(text));
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
  * vte_terminal_get_text:
  * @terminal: a #VteTerminal
  * @is_selected: (scope call) (nullable) (closure user_data): a #VteSelectionFunc callback. Deprecated: 0.44: Always pass %NULL here.
@@ -4259,32 +4531,23 @@ warn_if_attributes(void* array,
  * This method is unaware of BiDi. The columns returned in @attributes are
  * logical columns.
  *
- * Note: since 0.68, passing a non-%NULL @array parameter is deprecated. Starting with
- * 0.72, passing a non-%NULL @array parameter will make this function itself return %NULL.
+ * Note: since 0.68, passing a non-%NULL @attributes parameter is deprecated. Starting with
+ * 0.72, passing a non-%NULL @attributes parameter will make this function itself return %NULL.
  * Since 0.72, passing a non-%NULL @is_selected parameter will make this function itself return %NULL.
  *
  * Returns: (transfer full) (nullable): a newly allocated text string, or %NULL.
+
+ * Deprecated: 0.76: Use vte_terminal_get_text_format() instead
  */
 char *
 vte_terminal_get_text(VteTerminal *terminal,
 		      VteSelectionFunc is_selected,
 		      gpointer user_data,
 		      GArray *attributes) noexcept
-try
 {
-	g_return_val_if_fail(VTE_IS_TERMINAL(terminal), NULL);
+        g_return_val_if_fail(attributes == nullptr, nullptr);
         warn_if_callback(is_selected);
-        warn_if_attributes(attributes);
-        auto text = IMPL(terminal)->get_text_displayed(true /* wrap */,
-                                                       attributes);
-        if (text == nullptr)
-                return nullptr;
-        return (char*)g_string_free(text, FALSE);
-}
-catch (...)
-{
-        vte::log_exception();
-        return nullptr;
+        return vte_terminal_get_text_format(terminal, VTE_FORMAT_TEXT);
 }
 
 /**
@@ -4305,7 +4568,7 @@ catch (...)
  *
  * Returns: (transfer full): a newly allocated text string, or %NULL.
  *
- * Deprecated: 0.56: Use vte_terminal_get_text() instead.
+ * Deprecated: 0.56: Use vte_terminal_get_text_format() instead.
  */
 char *
 vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
@@ -4341,7 +4604,9 @@ vte_terminal_get_text_include_trailing_spaces(VteTerminal *terminal,
  *   itself return %NULL.
  *
  * Returns: (transfer full) (nullable): a newly allocated text string, or %NULL.
- */
+ *
+ * Deprecated: 0.76: Use vte_terminal_get_text_range_format() instead
+*/
 char *
 vte_terminal_get_text_range(VteTerminal *terminal,
 			    long start_row,
@@ -4365,6 +4630,65 @@ try
                                                   end_row,
                                                   end_col,
                                                   nullptr);
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/*
+ * _vte_terminal_get_text_range_format_full:
+ * @terminal: a #VteTerminal
+ * @format: the #VteFormat to use
+ * @start_row: the first row of the range
+ * @start_col: the first column of the range
+ * @end_row: the last row of the range
+ * @end_col: the last column of the range
+ * @block_mode:
+ * @length: (optional) (out): a pointer to a #gsize to store the string length
+ *
+ * Returns the specified range of text in the specified format.
+ *
+ * Returns: (transfer full) (nullable): a newly allocated string, or %NULL.
+ */
+static char*
+_vte_terminal_get_text_range_format_full(VteTerminal *terminal,
+                                         VteFormat format,
+                                         long start_row,
+                                         long start_col,
+                                         long end_row,
+                                         long end_col,
+                                         bool block_mode,
+                                         gsize* length) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+        g_return_val_if_fail(check_enum_value(format), nullptr);
+
+        if (length)
+                *length = 0;
+
+        VteCharAttrList attributes;
+        vte_char_attr_list_init(&attributes);
+
+        auto const impl = IMPL(terminal);
+        auto text = vte::take_freeable(g_string_new(nullptr));
+        impl->get_text(start_row,
+                       start_col,
+                       end_row,
+                       end_col,
+                       block_mode,
+                       false /* preserve_empty */,
+                       text.get(),
+                       format == VTE_FORMAT_HTML ? &attributes : nullptr);
+
+        if (format == VTE_FORMAT_HTML)
+                text = vte::take_freeable(impl->attributes_to_html(text.get(), &attributes));
+
+        vte_char_attr_list_clear(&attributes);
+
+        return vte::glib::release_to_string(std::move(text), length);
 }
 catch (...)
 {
@@ -4396,41 +4720,15 @@ vte_terminal_get_text_range_format(VteTerminal *terminal,
                                    long end_row,
                                    long end_col,
                                    gsize* length) noexcept
-try
 {
-        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
-        g_return_val_if_fail(check_enum_value(format), nullptr);
-
-        if (length)
-                *length = 0;
-
-        auto attributes = vte::Freeable<GArray>{};
-        if (format == VTE_FORMAT_HTML)
-                attributes = vte::take_freeable(g_array_new(false,
-                                                            true,
-                                                            sizeof(struct _VteCharAttributes)));
-
-        auto const impl = IMPL(terminal);
-        auto text = vte::take_freeable(impl->get_text(start_row,
-                                                      start_col,
-                                                      end_row,
-                                                      end_col,
-                                                      false,
-                                                      true,
-                                                      attributes.get()));
-        if (!text)
-                return nullptr;
-
-        if (format == VTE_FORMAT_HTML)
-                text = vte::take_freeable(impl->attributes_to_html(text.get(),
-                                                                   attributes.get()));
-
-        return vte::glib::release_to_string(std::move(text), length);
-}
-catch (...)
-{
-        vte::log_exception();
-        return nullptr;
+        return _vte_terminal_get_text_range_format_full(terminal,
+                                                        format,
+                                                        start_row,
+                                                        start_col,
+                                                        end_row,
+                                                        end_col,
+                                                        false, // block
+                                                        length);
 }
 
 /**
@@ -5823,7 +6121,7 @@ catch (...)
  * @format: the #VteFormat to use
  *
  * Gets the currently selected text in the format specified by @format.
- * Since 0.72, this function also supports %VTE_FORMAT_HTML format.xg
+ * Since 0.72, this function also supports %VTE_FORMAT_HTML format.
  *
  * Returns: (transfer full) (nullable): a newly allocated string containing the selected text, or %NULL if there is no selection or the format is not supported
  *
@@ -5867,14 +6165,16 @@ try
 
         g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
 
-        auto const selection = IMPL(terminal)->m_selection_resolved;
-        return vte_terminal_get_text_range_format(terminal,
-                                                  format,
-                                                  selection.start_row(),
-                                                  selection.start_column(),
-                                                  selection.end_row(),
-                                                  selection.end_column(),
-                                                  length);
+        auto const impl = IMPL(terminal);
+        auto const selection = impl->m_selection_resolved;
+        return _vte_terminal_get_text_range_format_full(terminal,
+                                                        format,
+                                                        selection.start_row(),
+                                                        selection.start_column(),
+                                                        selection.end_row(),
+                                                        selection.end_column(),
+                                                        impl->m_selection_block_mode,
+                                                        length);
 }
 catch (...)
 {
@@ -6160,6 +6460,54 @@ catch (...)
 }
 
 /**
+ * vte_terminal_set_scroll_on_insert:
+ * @terminal: a #VteTerminal
+ * @scroll: whether the terminal should scroll on insert
+ *
+ * Controls whether or not the terminal will forcibly scroll to the bottom of
+ * the viewable history when text is inserted, e.g. by a paste.
+ *
+ * Since: 0.76
+ */
+void
+vte_terminal_set_scroll_on_insert(VteTerminal *terminal,
+                                  gboolean scroll) noexcept
+try
+{
+	g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (IMPL(terminal)->set_scroll_on_insert(scroll != false))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_SCROLL_ON_INSERT]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_scroll_on_insert:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: whether or not the terminal will forcibly scroll to the bottom of
+ * the viewable history when the new data is received from the child.
+ *
+ * Since: 0.76
+ */
+gboolean
+vte_terminal_get_scroll_on_insert(VteTerminal *terminal) noexcept
+try
+{
+    g_return_val_if_fail(VTE_IS_TERMINAL(terminal), false);
+    return IMPL(terminal)->m_scroll_on_insert;
+}
+catch (...)
+{
+        vte::log_exception();
+        return false;
+}
+
+
+/**
  * vte_terminal_set_scroll_on_keystroke:
  * @terminal: a #VteTerminal
  * @scroll: whether the terminal should scroll on keystrokes
@@ -6167,6 +6515,8 @@ catch (...)
  * Controls whether or not the terminal will forcibly scroll to the bottom of
  * the viewable history when the user presses a key.  Modifier keys do not
  * trigger this behavior.
+ *
+ * Since: 0.52
  */
 void
 vte_terminal_set_scroll_on_keystroke(VteTerminal *terminal,
@@ -6213,6 +6563,8 @@ catch (...)
  *
  * Controls whether or not the terminal will forcibly scroll to the bottom of
  * the viewable history when the new data is received from the child.
+ *
+ * Since: 0.52
  */
 void
 vte_terminal_set_scroll_on_output(VteTerminal *terminal,
@@ -6549,7 +6901,12 @@ vte_terminal_set_enable_sixel(VteTerminal *terminal,
                               gboolean enabled) noexcept
 try
 {
+#if WITH_SIXEL
         g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (WIDGET(terminal)->set_sixel_enabled(enabled != FALSE))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_ENABLE_SIXEL]);
+#endif
 }
 catch (...)
 {
@@ -6560,7 +6917,7 @@ catch (...)
  * vte_terminal_get_enable_sixel:
  * @terminal: a #VteTerminal
  *
- * Returns: %FALSE
+ * Returns: %TRUE if SIXEL image support is enabled, %FALSE otherwise
  *
  * Since: 0.62
  */
@@ -6568,7 +6925,13 @@ gboolean
 vte_terminal_get_enable_sixel(VteTerminal *terminal) noexcept
 try
 {
+#if WITH_SIXEL
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), FALSE);
+
+        return WIDGET(terminal)->sixel_enabled();
+#else
         return false;
+#endif
 }
 catch (...)
 {
@@ -6588,3 +6951,374 @@ constexpr bool check_enum_value<VteAlign>(VteAlign value) noexcept
                 return false;
         }
 }
+
+/**
+ * vte_terminal_set_xalign:
+ * @terminal: a #VteTerminal
+ * @align: alignment value from #VteAlign
+ *
+ * Sets the horizontal alignment of @terminal within its allocation.
+ *
+ * Note: %VTE_ALIGN_START_FILL is not supported, and will be treated
+ *   like %VTE_ALIGN_START.
+ *
+ * Since: 0.76
+ */
+void
+vte_terminal_set_xalign(VteTerminal* terminal,
+                        VteAlign align) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+        g_return_if_fail(check_enum_value(align));
+
+        if (WIDGET(terminal)->set_xalign(align))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_XALIGN]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_xalign:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: the horizontal alignment of @terminal within its allocation
+ *
+ * Since: 0.76
+ */
+VteAlign
+vte_terminal_get_xalign(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), VTE_ALIGN_START);
+
+        return WIDGET(terminal)->xalign();
+}
+catch (...)
+{
+        vte::log_exception();
+        return VTE_ALIGN_START;
+}
+
+/**
+ * vte_terminal_set_yalign:
+ * @terminal: a #VteTerminal
+ * @align: alignment value from #VteAlign
+ *
+ * Sets the vertical alignment of @terminal within its allocation.
+ *
+ * Since: 0.76
+ */
+void
+vte_terminal_set_yalign(VteTerminal* terminal,
+                        VteAlign align) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+        g_return_if_fail(check_enum_value(align));
+
+        if (WIDGET(terminal)->set_yalign(align))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_YALIGN]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_yalign:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: the vertical alignment of @terminal within its allocation
+ *
+ * Since: 0.76
+ */
+VteAlign
+vte_terminal_get_yalign(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), VTE_ALIGN_START);
+
+        return WIDGET(terminal)->yalign();
+}
+catch (...)
+{
+        vte::log_exception();
+        return VTE_ALIGN_START;
+}
+
+/**
+ * vte_terminal_set_xfill:
+ * @terminal: a #VteTerminal
+ * @fill: fillment value from #VteFill
+ *
+ * Sets the horizontal fillment of @terminal within its allocation.
+ *
+ * Note: %VTE_FILL_START_FILL is not supported, and will be treated
+ *   like %VTE_FILL_START.
+ *
+ * Since: 0.76
+ */
+void
+vte_terminal_set_xfill(VteTerminal* terminal,
+                        gboolean fill) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (WIDGET(terminal)->set_xfill(fill != false))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_XFILL]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_xfill:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: the horizontal fillment of @terminal within its allocation
+ *
+ * Since: 0.76
+ */
+gboolean
+vte_terminal_get_xfill(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), true);
+
+        return WIDGET(terminal)->xfill();
+}
+catch (...)
+{
+        vte::log_exception();
+        return true;
+}
+
+/**
+ * vte_terminal_set_yfill:
+ * @terminal: a #VteTerminal
+ * @fill: fillment value from #VteFill
+ *
+ * Sets the vertical fillment of @terminal within its allocation.
+ * Note that yfill is only supported with yalign set to
+ * %VTE_ALIGN_START, and is ignored for all other yalign values.
+ *
+ * Since: 0.76
+ */
+void
+vte_terminal_set_yfill(VteTerminal* terminal,
+                        gboolean fill) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+
+        if (WIDGET(terminal)->set_yfill(fill != false))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_YFILL]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_yfill:
+ * @terminal: a #VteTerminal
+ *
+ * Returns: the vertical fillment of @terminal within its allocation
+ *
+ * Since: 0.76
+ */
+gboolean
+vte_terminal_get_yfill(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), true);
+
+        return WIDGET(terminal)->yfill();
+}
+catch (...)
+{
+        vte::log_exception();
+        return true;
+}
+
+/**
+ * vte_terminal_set_context_menu_model: (attributes org.gtk.Method.set_property=context-menu-model)
+ * @terminal: a #VteTerminal
+ * @model: (nullable): a #GMenuModel
+ *
+ * Sets @model as the context menu model in @terminal.
+ * Use %NULL to unset the current menu model.
+ *
+ * Since: 0.76
+ */
+void
+vte_terminal_set_context_menu_model(VteTerminal* terminal,
+                                    GMenuModel* model) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+        g_return_if_fail(model == nullptr || G_IS_MENU_MODEL(model));
+
+        if (WIDGET(terminal)->set_context_menu_model(vte::glib::make_ref(model)))
+            g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_CONTEXT_MENU_MODEL]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_context_menu_model: (attributes org.gtk.Method.get_property=context-menu-model)
+ * @terminal: a #VteTerminal
+ *
+ * Returns: (nullable) (transfer none): the context menu model, or %NULL
+ *
+ * Since: 0.76
+ */
+GMenuModel*
+vte_terminal_get_context_menu_model(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+
+        return WIDGET(terminal)->get_context_menu_model();
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
+ * vte_terminal_set_context_menu: (attributes org.gtk.Method.set_property=context-menu)
+ * @terminal: a #VteTerminal
+ * @menu: (nullable): a menu
+ *
+ * Sets @menu as the context menu in @terminal.
+ * Use %NULL to unset the current menu.
+ *
+ * Note that a menu model set with vte_terminal_set_context_menu_model()
+ * takes precedence over a menu set using this function.
+ *
+ * Since: 0.76
+ */
+void
+vte_terminal_set_context_menu(VteTerminal* terminal,
+                              GtkWidget* menu) noexcept
+try
+{
+        g_return_if_fail(VTE_IS_TERMINAL(terminal));
+#if VTE_GTK == 3
+        g_return_if_fail(menu == nullptr || GTK_IS_MENU(menu));
+#elif VTE_GTK == 4
+        g_return_if_fail(menu == nullptr || GTK_IS_POPOVER(menu));
+#endif // VTE_GTK
+
+        if (WIDGET(terminal)->set_context_menu(vte::glib::make_ref_sink(menu)))
+                g_object_notify_by_pspec(G_OBJECT(terminal), pspecs[PROP_CONTEXT_MENU]);
+}
+catch (...)
+{
+        vte::log_exception();
+}
+
+/**
+ * vte_terminal_get_context_menu: (attributes org.gtk.Method.get_property=context-menu)
+ * @terminal: a #VteTerminal
+ *
+ * Returns: (nullable) (transfer none): the context menu, or %NULL
+ *
+ * Since: 0.76
+ */
+GtkWidget*
+vte_terminal_get_context_menu(VteTerminal* terminal) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+
+        return WIDGET(terminal)->get_context_menu();
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
+ * VteEventContext:
+ *
+ * Provides context information for a context menu event.
+ *
+ * Since: 0.76
+ */
+
+G_DEFINE_POINTER_TYPE(VteEventContext, vte_event_context);
+
+static auto get_event_context(VteEventContext const* context)
+{
+        return reinterpret_cast<vte::platform::EventContext const*>(context);
+}
+
+#define EVENT_CONTEXT_IMPL(context) (get_event_context(context))
+
+#if VTE_GTK == 3
+
+/**
+ * vte_event_context_get_event:
+ * @context: the #VteEventContext
+ *
+ * Returns: (transfer none): the #GdkEvent that triggered the event, or %NULL if it was not
+ *   triggered by an event
+ *
+ * Since: 0.76
+ */
+GdkEvent*
+vte_event_context_get_event(VteEventContext const* context) noexcept
+try
+{
+        g_return_val_if_fail(context, nullptr);
+
+        return EVENT_CONTEXT_IMPL(context)->platform_event();
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+#elif VTE_GTK == 4
+
+/**
+ * vte_event_context_get_coordinates:
+ * @context: the #VteEventContext
+ * @x: (nullable): location to store the X coordinate
+ * @y: (nullable): location to store the Y coordinate
+ *
+ * Returns: %TRUE if the event has coordinates attached
+ *   that are within the terminal, with @x and @y filled in;
+ *   %FALSE otherwise
+ *
+ * Since: 0.76
+ */
+gboolean
+vte_event_context_get_coordinates(VteEventContext const* context,
+                                  double* x,
+                                  double* y) noexcept
+try
+{
+        g_return_val_if_fail(context, false);
+
+        return EVENT_CONTEXT_IMPL(context)->get_coords(x, y);
+}
+catch (...)
+{
+        vte::log_exception();
+        return false;
+}
+
+#endif /* VTE_GTK */
