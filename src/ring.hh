@@ -27,6 +27,13 @@
 #include "vterowdata.hh"
 #include "vtestream.h"
 
+#if WITH_SIXEL
+#include "cairo-glue.hh"
+#include "image.hh"
+#include <map>
+#include <memory>
+#endif
+
 #include <type_traits>
 
 typedef struct _VteVisualPosition {
@@ -74,7 +81,6 @@ public:
         //FIXMEchpe rename this to at()
         //FIXMEchpe use references not pointers
         VteRowData const* index(row_t position); /* const? */
-        VteRowData* index_writable(row_t position);
         bool is_soft_wrapped(row_t position);
 
         void hyperlink_maybe_gc(row_t increment);
@@ -98,6 +104,11 @@ public:
                             VteWriteFlags flags,
                             GCancellable* cancellable,
                             GError** error);
+
+        inline VteRowData* index_writable(row_t position) {
+                ensure_writable(position);
+                return get_writable_index(position);
+        }
 
 private:
 
@@ -166,8 +177,15 @@ private:
                        GCancellable* cancellable,
                        GError** error);
 
-        void ensure_writable(row_t position);
         void ensure_writable_room();
+
+        inline void ensure_writable(row_t position) {
+                if G_UNLIKELY (position < m_writable) {
+                        //FIXMEchpe surely this can be optimised
+                        while (position < m_writable)
+                                thaw_one_row();
+                }
+        }
 
         void freeze_one_row();
         void maybe_freeze_one_row();
@@ -227,40 +245,47 @@ private:
         hyperlink_idx_t m_hyperlink_hover_idx{0};  /* The hyperlink idx of the hovered cell.
                                                  An idx is allocated on hover even if the cell is scrolled out to the streams. */
         row_t m_hyperlink_maybe_gc_counter{0};  /* Do a GC when it reaches 65536. */
+
+#if WITH_SIXEL
+
+private:
+        size_t m_next_image_priority{0};
+        size_t m_image_fast_memory_used{0};
+
+        /* m_image_priority_map stores the Image. key is the priority of the image. */
+        using image_map_type = std::map<size_t, std::unique_ptr<vte::image::Image>>;
+        image_map_type m_image_map{};
+
+        /* m_image_by_top_map stores only an iterator to the Image in m_image_priority_map;
+         * key is the top row of the image.
+         */
+        using image_by_top_map_type = std::multimap<row_t, vte::image::Image*>;
+        image_by_top_map_type m_image_by_top_map{};
+
+        void image_gc() noexcept;
+        void image_gc_region() noexcept;
+        void unlink_image_from_top_map(vte::image::Image const* image) noexcept;
+        void rebuild_image_top_map() /* throws */;
+        bool rewrap_images_in_range(image_by_top_map_type::iterator& it,
+                                    size_t text_start_ofs,
+                                    size_t text_end_ofs,
+                                    row_t new_row_index) noexcept;
+
+public:
+        auto const& image_map() const noexcept { return m_image_map; }
+
+        void append_image(vte::Freeable<cairo_surface_t> surface,
+                          int pixelwidth,
+                          int pixelheight,
+                          long left,
+                          long top,
+                          long cell_width,
+                          long cell_height) /* throws */;
+
+
+#endif /* WITH_SIXEL */
 };
 
 }; /* namespace base */
 
 }; /* namespace vte */
-
-G_BEGIN_DECLS
-
-/* temp compat API */
-
-typedef vte::base::Ring VteRing;
-
-static inline bool _vte_ring_contains(VteRing *ring, gulong position) { return ring->contains(position); }
-static inline glong _vte_ring_delta(VteRing *ring) { return ring->delta(); }
-static inline glong _vte_ring_length(VteRing *ring) { return ring->length(); }
-static inline glong _vte_ring_next(VteRing *ring) { return ring->next(); }
-static inline const VteRowData *_vte_ring_index (VteRing *ring, gulong position) { return ring->index(position); }
-static inline VteRowData *_vte_ring_index_writable (VteRing *ring, gulong position) { return ring->index_writable(position); }
-static inline void _vte_ring_hyperlink_maybe_gc (VteRing *ring, gulong increment) { ring->hyperlink_maybe_gc(increment); }
-static inline auto _vte_ring_get_hyperlink_idx (VteRing *ring, const char *hyperlink) { return ring->get_hyperlink_idx(hyperlink); }
-static inline auto _vte_ring_get_hyperlink_at_position (VteRing *ring, gulong position, int col, bool update_hover_idx, const char **hyperlink) { return ring->get_hyperlink_at_position(position, col, update_hover_idx, hyperlink); }
-static inline long _vte_ring_reset (VteRing *ring) { return ring->reset(); }
-static inline void _vte_ring_resize (VteRing *ring, gulong max_rows) { ring->resize(max_rows); }
-static inline void _vte_ring_shrink (VteRing *ring, gulong max_len) { ring->shrink(max_len); }
-static inline VteRowData *_vte_ring_insert (VteRing *ring, gulong position, guint8 bidi_flags) { return ring->insert(position, bidi_flags); }
-static inline VteRowData *_vte_ring_append (VteRing *ring, guint8 bidi_flags) { return ring->append(bidi_flags); }
-static inline void _vte_ring_remove (VteRing *ring, gulong position) { ring->remove(position); }
-static inline void _vte_ring_drop_scrollback (VteRing *ring, gulong position) { ring->drop_scrollback(position); }
-static inline void _vte_ring_set_visible_rows (VteRing *ring, gulong rows) { ring->set_visible_rows(rows); }
-static inline void _vte_ring_rewrap (VteRing *ring, glong columns, VteVisualPosition **markers) { ring->rewrap(columns, markers); }
-static inline gboolean _vte_ring_write_contents (VteRing *ring,
-                                                 GOutputStream *stream,
-                                                 VteWriteFlags flags,
-                                                 GCancellable *cancellable,
-                                                 GError **error) { return ring->write_contents(stream, flags, cancellable, error); }
-
-G_END_DECLS

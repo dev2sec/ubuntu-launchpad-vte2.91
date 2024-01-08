@@ -1,5 +1,5 @@
 From: Samuel Thibault <samuel.thibault@ens-lyon.org>
-Date: Thu, 21 Sep 2023 02:09:00 +0200
+Date: Thu, 4 Jan 2024 11:49:56 +0100
 Subject: widget: a11y: Add missing text changes on scrolling with
  modifications
 
@@ -12,15 +12,16 @@ content is the same. This allows to emit only the modification, which is
 usually relatively small.
 
 Fixes: https://gitlab.gnome.org/GNOME/vte/issues/88
+Forwarded: https://gitlab.gnome.org/GNOME/vte/issues/88
 ---
  src/vteaccess.cc | 250 +++++++++++++++++++++++++++++++++++++++++++------------
  1 file changed, 197 insertions(+), 53 deletions(-)
 
 diff --git a/src/vteaccess.cc b/src/vteaccess.cc
-index 00bb1cd..175c73f 100644
+index a43510d..7ab0c4e 100644
 --- a/src/vteaccess.cc
 +++ b/src/vteaccess.cc
-@@ -493,6 +493,44 @@ _vte_terminal_accessible_text_modified(VteTerminalAccessible* accessible)
+@@ -487,6 +487,44 @@ _vte_terminal_accessible_text_modified(VteTerminalAccessible* accessible)
          g_array_free(old_characters, TRUE);
  }
  
@@ -65,7 +66,7 @@ index 00bb1cd..175c73f 100644
  void
  _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
                                         long howmuch)
-@@ -500,7 +538,7 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
+@@ -494,7 +532,7 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
  	VteTerminalAccessiblePrivate *priv = (VteTerminalAccessiblePrivate *)_vte_terminal_accessible_get_instance_private(accessible);
  	struct _VteCharAttributes attr;
  	long delta, row_count;
@@ -74,36 +75,33 @@ index 00bb1cd..175c73f 100644
  
          /* TODOegmont: Fix this for smooth scrolling */
          /* g_assert(howmuch != 0); */
-@@ -537,6 +575,7 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
+@@ -531,6 +569,7 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
                  vte_terminal_accessible_maybe_emit_text_caret_moved(accessible);
  		return;
  	}
 +
  	/* Find the start point. */
  	delta = 0;
- 	if (priv->snapshot_attributes != NULL) {
-@@ -550,91 +589,196 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
+         if (vte_char_attr_list_get_size(&priv->snapshot_attributes) > 0) {
+@@ -540,85 +579,190 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
  	/* We scrolled up, so text was added at the top and removed
  	 * from the bottom. */
  	if ((howmuch < 0) && (howmuch > -row_count)) {
 -		gboolean inserted = FALSE;
  		howmuch = -howmuch;
- 		if (priv->snapshot_attributes != NULL &&
- 				priv->snapshot_text != NULL) {
-+			old_len = priv->snapshot_attributes->len;
+ 		if (priv->snapshot_text != NULL) {
++			old_len = vte_char_attr_list_get_size(&priv->snapshot_attributes);
 +
  			/* Find the first byte that scrolled off. */
--			for (i = 0; i < priv->snapshot_attributes->len; i++) {
+-			for (i = 0; i < vte_char_attr_list_get_size(&priv->snapshot_attributes); i++) {
+-                                attr = *vte_char_attr_list_get(&priv->snapshot_attributes, i);
 +			for (old_common = 0; old_common < old_len; old_common++) {
- 				attr = g_array_index(priv->snapshot_attributes,
- 						struct _VteCharAttributes,
--						i);
-+						old_common);
++				attr = *vte_char_attr_list_get(&priv->snapshot_attributes, old_common);
  				if (attr.row >= delta + row_count - howmuch) {
  					break;
  				}
  			}
--			if (i < priv->snapshot_attributes->len) {
+-			if (i < vte_char_attr_list_get_size(&priv->snapshot_attributes)) {
 -				/* The rest of the string was deleted -- make a note. */
 +			if (old_common < old_len) {
 +				drop = old_len - old_common;
@@ -142,7 +140,7 @@ index 00bb1cd..175c73f 100644
  				emit_text_changed_delete(G_OBJECT(accessible),
 -						priv->snapshot_text->str,
 -						i,
--						priv->snapshot_attributes->len - i);
+-						vte_char_attr_list_get_size(&priv->snapshot_attributes) - i);
 -			}
 -			inserted = TRUE;
 -		}
@@ -208,19 +206,16 @@ index 00bb1cd..175c73f 100644
  	 * from the top. */
  	if ((howmuch > 0) && (howmuch < row_count)) {
 -		gboolean inserted = FALSE;
- 		if (priv->snapshot_attributes != NULL &&
- 				priv->snapshot_text != NULL) {
+ 		if (priv->snapshot_text != NULL) {
 +			/* Leave trailing '\n' untouched, so that the exposed text always contains a trailing '\n',
 +			   insertion happens in front of it: bug 657960 */
-+			old_len = priv->snapshot_attributes->len - 1;
++			old_len = vte_char_attr_list_get_size(&priv->snapshot_attributes) - 1;
 +
  			/* Find the first byte that wasn't scrolled off the top. */
--			for (i = 0; i < priv->snapshot_attributes->len; i++) {
+-			for (i = 0; i < vte_char_attr_list_get_size(&priv->snapshot_attributes); i++) {
+-                                attr = *vte_char_attr_list_get(&priv->snapshot_attributes, i);
 +			for (drop = 0; drop < old_len; drop++) {
- 				attr = g_array_index(priv->snapshot_attributes,
- 						struct _VteCharAttributes,
--						i);
-+						drop);
++				attr = *vte_char_attr_list_get(&priv->snapshot_attributes, drop);
  				if (attr.row >= delta + howmuch) {
  					break;
  				}

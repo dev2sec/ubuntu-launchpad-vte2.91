@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.74.2',
+  version: '0.75.0',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -41,9 +41,9 @@ gtk3_req_version          = '3.24.0'
 gtk3_min_req_version      = '3.24'
 gtk3_max_allowed_version  = '3.24'
 
-gtk4_req_version          = '4.0.1'
-gtk4_min_req_version      = '4.0'
-gtk4_max_allowed_version  = '4.0'
+gtk4_req_version          = '4.12'
+gtk4_min_req_version      = '4.12'
+gtk4_max_allowed_version  = '4.12'
 
 cairo_req_version         = '1.0'
 cairo_gobject_req_version = '1.0'
@@ -57,6 +57,8 @@ icu_uc_req_version        = '4.8'
 pango_req_version         = '1.22.0'
 pcre2_req_version         = '10.21'
 systemd_req_version       = '220'
+
+liblz4_req_version        = '1.9'
 
 # API
 
@@ -187,6 +189,7 @@ config_h.set10('WITH_A11Y', get_option('a11y'))
 config_h.set10('WITH_FRIBIDI', get_option('fribidi'))
 config_h.set10('WITH_GNUTLS', get_option('gnutls'))
 config_h.set10('WITH_ICU', get_option('icu'))
+config_h.set10('WITH_SIXEL', get_option('sixel'))
 
 ver = glib_min_req_version.split('.')
 config_h.set('GLIB_VERSION_MIN_REQUIRED', '(G_ENCODE_VERSION(' + ver[0] + ',' + ver[1] + '))')
@@ -459,6 +462,7 @@ compiler_flags_common = [
   '-Wmissing-format-attribute',
   '-Wmissing-include-dirs',
   '-Wmissing-noreturn',
+  '-Wno-deprecated-declarations',
   '-Wno-address-of-packed-member',
   '-Wno-c99-designator',
   '-Wno-missing-field-initializers',
@@ -565,8 +569,12 @@ foreach flags : compiler_flags_common_multi
   endif
 endforeach
 
-# ... and now make these flags the default
+release_args = []
+if not enable_debug
+  release_args += ['-DG_DISABLE_ASSERT', '-DG_DISABLE_CAST_CHECKS']
+endif
 
+# ... and now make these flags the default
 add_project_arguments(global_cflags, language: 'c')
 add_project_arguments(global_cxxflags, language: 'cpp')
 
@@ -605,7 +613,7 @@ gobject_dep       = dependency('gobject-2.0')
 pango_dep         = dependency('pango',      version: '>=' + pango_req_version)
 pcre2_dep         = dependency('libpcre2-8', version: '>=' + pcre2_req_version)
 pthreads_dep      = dependency('threads')
-zlib_dep          = dependency('zlib')
+liblz4_dep        = dependency('liblz4', version: '>=' + liblz4_req_version)
 
 if get_option('fribidi')
   fribidi_dep = dependency('fribidi', version: '>=' + fribidi_req_version)
@@ -713,6 +721,7 @@ output += '  GTK+ 4.0:     ' + get_option('gtk4').to_string() + '\n'
 output += '  ICU:          ' + get_option('icu').to_string() + '\n'
 output += '  GIR:          ' + get_option('gir').to_string() + '\n'
 output += '  systemd:      ' + systemd_dep.found().to_string() + '\n'
+output += '  SIXEL:        ' + get_option('sixel').to_string() + '\n'
 output += '  Glade:        ' + get_option('glade').to_string() + '\n'
 output += '  Vala:         ' + get_option('vapi').to_string() + '\n'
 output += '\n'
