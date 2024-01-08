@@ -1,0 +1,7 @@
+  [ Jeremy Bícha ]
+  * New upstream release
+  * debian/control: Add liblz4-dev to Build-Depends
+  * debian/control: Bump minimum GTK4 to 4.12
+  * debian/*.symbols: Add new symbols
+  [ Samuel Thibault ]
+  * Rebase a11y patch
