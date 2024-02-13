@@ -32,8 +32,7 @@ option(
 option(
   'debugg', # for some reason, 'debug' is "reserved"
   type: 'boolean',
-  value: false,
-  description: 'Enable extra debugging functionality',
+  deprecated: true,
 )
 
 option(
@@ -90,13 +89,6 @@ option(
   type: 'boolean',
   value: true,
   description: 'Enable legacy charset support using ICU',
-)
-
-option(
-  'sixel',
-  type: 'boolean',
-  value: false,
-  description: 'Enable SIXEL support',
 )
 
 option(

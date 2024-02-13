@@ -1,0 +1,25 @@
+From: Christian Persch <chpe@src.gnome.org>
+Date: Mon, 12 Feb 2024 22:20:41 +0100
+Subject: widget: Try to fix a build failure on 32-bit archs
+
+https://gitlab.gnome.org/GNOME/vte/-/issues/2722
+(cherry picked from commit e7e8a8c7ade54ca89ed38a18729aab891fb96f92)
+
+Origin: upstream master
+---
+ src/vte.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/src/vte.cc b/src/vte.cc
+index 29ce930..970e155 100644
+--- a/src/vte.cc
++++ b/src/vte.cc
+@@ -9510,7 +9510,7 @@ Terminal::cursor_rect()
+                 auto const attr = cell && cell->c ? cell->attr.attr : 0;
+                 int l, r;
+                 m_draw.get_char_edges(cell->c, cell->attr.columns(), attr, l /* unused */, r);
+-                cursor_width = std::max(cursor_width, long(r));
++                cursor_width = cursor_width >= r ? cursor_width : r;
+         }
+ 
+         return {int(x), int(y), int(cursor_width), int(height)};

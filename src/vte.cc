@@ -250,12 +250,15 @@ Terminal::unset_widget() noexcept
 
 /* Reset defaults for character insertion. */
 void
-Terminal::reset_default_attributes(bool reset_hyperlink)
+Terminal::reset_default_attributes(bool reset_osc)
 {
         auto const hyperlink_idx_save = m_defaults.attr.hyperlink_idx;
+        auto const shell_integration_save = m_defaults.attr.shellintegration();
         m_defaults = m_color_defaults = basic_cell;
-        if (!reset_hyperlink)
+        if (!reset_osc) {
                 m_defaults.attr.hyperlink_idx = hyperlink_idx_save;
+                m_defaults.attr.set_shellintegration(shell_integration_save);
+        }
 }
 
 //FIXMEchpe this function is bad
@@ -2019,17 +2022,49 @@ Terminal::scroll_lines(long lines)
 
 /* Scroll so that the scroll delta is the minimum value. */
 void
-Terminal::maybe_scroll_to_top()
+Terminal::scroll_to_top()
 {
 	queue_adjustment_value_changed(m_screen->row_data->delta());
 }
 
 void
-Terminal::maybe_scroll_to_bottom()
+Terminal::scroll_to_bottom()
 {
 	queue_adjustment_value_changed(m_screen->insert_delta);
 	_vte_debug_print(VTE_DEBUG_ADJ,
 			"Snapping to bottom of screen\n");
+}
+
+void
+Terminal::scroll_to_previous_prompt()
+{
+        long row = ceil(m_screen->scroll_delta) - 1;
+        row = MAX(row, (long) m_screen->row_data->delta());
+
+        while (row > (long) m_screen->row_data->delta()) {
+                if (m_screen->row_data->contains_prompt_beginning(row)) {
+                        break;
+                }
+                row--;
+        }
+
+        queue_adjustment_value_changed_clamped(row);
+}
+
+void
+Terminal::scroll_to_next_prompt()
+{
+        long row = floor(m_screen->scroll_delta) + 1;
+        row = MIN(row, m_screen->insert_delta);
+
+        while (row < m_screen->insert_delta) {
+                if (m_screen->row_data->contains_prompt_beginning(row)) {
+                        break;
+                }
+                row++;
+        }
+
+        queue_adjustment_value_changed_clamped(row);
 }
 
 /*
@@ -3492,43 +3527,6 @@ Terminal::insert_ascii_chars(uint8_t const *start, uint8_t const *end)
         }
 }
 
-#if WITH_SIXEL
-
-void
-Terminal::insert_image(ProcessingContext& context,
-                       vte::Freeable<cairo_surface_t> image_surface) /* throws */
-{
-        if (!image_surface)
-                return;
-
-        auto const image_width_px = cairo_image_surface_get_width(image_surface.get());
-        auto const image_height_px = cairo_image_surface_get_height(image_surface.get());
-
-        /* Calculate geometry */
-
-        auto const left = m_screen->cursor.col;
-        auto const top = m_screen->cursor.row;
-        auto const width = (image_width_px + m_cell_width_unscaled - 1) / m_cell_width_unscaled;
-        auto const height = (image_height_px + m_cell_height_unscaled - 1) / m_cell_height_unscaled;
-
-        m_screen->row_data->append_image(std::move(image_surface),
-                                         image_width_px,
-                                         image_height_px,
-                                         left,
-                                         top,
-                                         m_cell_width_unscaled,
-                                         m_cell_height_unscaled);
-
-        /* Erase characters under the image. Since this inserts content, we need
-         * to update the processing context's bbox.
-         */
-        context.pre_GRAPHIC(*this);
-        erase_image_rect(height, width);
-        context.post_GRAPHIC(*this);
-}
-
-#endif /* WITH_SIXEL */
-
 guint8
 Terminal::get_bidi_flags() const noexcept
 {
@@ -3895,12 +3893,6 @@ Terminal::process_incoming()
                         break;
 #endif
 
-#if WITH_SIXEL
-                case DataSyntax::DECSIXEL:
-                        process_incoming_decsixel(context, *chunk);
-                        break;
-#endif
-
                 default:
                         g_assert_not_reached();
                         break;
@@ -3932,7 +3924,7 @@ Terminal::process_incoming()
                  * we're currently at the bottom of the buffer. */
                 update_insert_delta();
                 if (m_scroll_on_output || context.m_bottom) {
-                        maybe_scroll_to_bottom();
+                        scroll_to_bottom();
                 }
                 /* Deselect the current selection if its contents are changed
                  * by this insertion. */
@@ -4122,7 +4114,10 @@ Terminal::process_incoming_utf8(ProcessingContext& context,
                 }
         }
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-label"
 switched_data_syntax:
+#pragma GCC diagnostic pop
 
         // Update start for data consumed
         chunk.set_begin_reading(ip);
@@ -4247,7 +4242,10 @@ Terminal::process_incoming_pcterm(ProcessingContext& context,
                 return;
         }
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-label"
  switched_data_syntax:
+#pragma GCC diagnostic pop
 
         // Update start for data consumed
         chunk.set_begin_reading(ip);
@@ -4260,44 +4258,6 @@ Terminal::process_incoming_pcterm(ProcessingContext& context,
 }
 
 #endif /* WITH_ICU */
-
-#if WITH_SIXEL
-
-void
-Terminal::process_incoming_decsixel(ProcessingContext& context,
-                                    vte::base::Chunk& chunk)
-{
-        auto const [status, ip] = m_sixel_context->parse(chunk.begin_reading(),
-                                                         chunk.end_reading(),
-                                                         chunk.eos());
-
-        // Update start for data consumed
-        chunk.set_begin_reading(ip);
-
-        switch (status) {
-        case vte::sixel::Parser::ParseStatus::CONTINUE:
-                break;
-
-        case vte::sixel::Parser::ParseStatus::COMPLETE:
-                /* Like the main parser, the sequence only takes effect
-                 * if introducer and terminator match (both C0 or both C1).
-                 */
-                if (m_sixel_context->is_matching_controls()) {
-                        try {
-                                insert_image(context, m_sixel_context->image_cairo());
-                        } catch (...) {
-                        }
-                }
-
-                [[fallthrough]];
-        case vte::sixel::Parser::ParseStatus::ABORT:
-                m_sixel_context->reset();
-                pop_data_syntax();
-                break;
-        }
-}
-
-#endif /* WITH_SIXEL */
 
 bool
 Terminal::pty_io_read(int const fd,
@@ -4816,7 +4776,7 @@ Terminal::im_commit(std::string_view const& str)
 	/* Committed text was committed because the user pressed a key, so
 	 * we need to obey the scroll-on-keystroke setting. */
         if (m_scroll_on_keystroke && m_input_enabled) {
-		maybe_scroll_to_bottom();
+                scroll_to_bottom();
 	}
 }
 
@@ -4856,7 +4816,7 @@ Terminal::im_preedit_changed(std::string_view const& str,
         im_update_cursor();
 
         if (m_scroll_on_keystroke && m_input_enabled) {
-                maybe_scroll_to_bottom();
+                scroll_to_bottom();
         }
 }
 
@@ -5232,6 +5192,28 @@ Terminal::widget_key_press(vte::platform::KeyEvent const& event)
 				suppress_alt_esc = TRUE;
 			}
 			break;
+                case GDK_KEY_KP_Left:
+                case GDK_KEY_Left:
+                        if (m_screen == &m_normal_screen &&
+                            m_modifiers & GDK_CONTROL_MASK &&
+                            m_modifiers & GDK_SHIFT_MASK) {
+                                scroll_to_previous_prompt();
+                                scrolled = TRUE;
+                                handled = TRUE;
+                                suppress_alt_esc = TRUE;
+                        }
+                        break;
+                case GDK_KEY_KP_Right:
+                case GDK_KEY_Right:
+                        if (m_screen == &m_normal_screen &&
+                            m_modifiers & GDK_CONTROL_MASK &&
+                            m_modifiers & GDK_SHIFT_MASK) {
+                                scroll_to_next_prompt();
+                                scrolled = TRUE;
+                                handled = TRUE;
+                                suppress_alt_esc = TRUE;
+                        }
+                        break;
 		case GDK_KEY_KP_Page_Up:
 		case GDK_KEY_Page_Up:
 			if (m_screen == &m_normal_screen &&
@@ -5256,7 +5238,7 @@ Terminal::widget_key_press(vte::platform::KeyEvent const& event)
 		case GDK_KEY_Home:
 			if (m_screen == &m_normal_screen &&
 			    m_modifiers & GDK_SHIFT_MASK) {
-				maybe_scroll_to_top();
+                                scroll_to_top();
 				scrolled = TRUE;
 				handled = TRUE;
 			}
@@ -5265,7 +5247,7 @@ Terminal::widget_key_press(vte::platform::KeyEvent const& event)
 		case GDK_KEY_End:
 			if (m_screen == &m_normal_screen &&
 			    m_modifiers & GDK_SHIFT_MASK) {
-				maybe_scroll_to_bottom();
+                                scroll_to_bottom();
 				scrolled = TRUE;
 				handled = TRUE;
 			}
@@ -5417,7 +5399,7 @@ Terminal::widget_key_press(vte::platform::KeyEvent const& event)
 		/* Keep the cursor on-screen. */
 		if (!scrolled && !modifier &&
                     m_scroll_on_keystroke && m_input_enabled) {
-			maybe_scroll_to_bottom();
+                        scroll_to_bottom();
 		}
 		handled = true;
 	}
@@ -5928,7 +5910,7 @@ Terminal::widget_paste(std::string_view const& data)
                                                  false /* C1 */));
 
         if (m_scroll_on_insert) {
-		maybe_scroll_to_bottom();
+                scroll_to_bottom();
 	}
 }
 
@@ -6759,7 +6741,7 @@ Terminal::cellattr_to_html(VteCellAttr const* attr,
 	}
         /* <u> should be inside <font> so that it inherits its color by default */
         if (attr->underline() != 0) {
-                static const char styles[][7] = {"", "single", "double", "wavy"};
+                static const char styles[][7] = {"", "solid", "double", "wavy", "dotted", "dashed"};
                 char *tag, *colorattr;
 
                 if (deco != VTE_DEFAULT_FG) {
@@ -7337,9 +7319,9 @@ Terminal::widget_mouse_press(vte::platform::MouseEvent const& event)
         // If we haven't handled the event yet, and it's a right button,
         // with no modifiers, try showing the context menu.
         if (!handled &&
-            ((event.button() == vte::platform::MouseEvent::Button::eRIGHT) ||
-             !(event.modifiers() & (GDK_BUTTON1_MASK | GDK_BUTTON2_MASK))) &&
-            ((m_modifiers & (GDK_SHIFT_MASK |
+            ((event.button() == vte::platform::MouseEvent::Button::eRIGHT) &&
+             ((m_modifiers & (GDK_BUTTON1_MASK | GDK_BUTTON2_MASK)) == 0) &&
+             (m_modifiers & (GDK_SHIFT_MASK |
                              GDK_CONTROL_MASK |
 #if VTE_GTK == 3
                              GDK_MOD1_MASK |
@@ -8185,12 +8167,6 @@ Terminal::Terminal(vte::platform::Widget* w,
 	for (auto i = 0; i < VTE_PALETTE_SIZE; i++)
 		m_palette[i].sources[VTE_COLOR_SOURCE_ESCAPE].is_set = FALSE;
 
-        /* Dispatch unripe DCS (for now, just DECSIXEL) sequences,
-         * so we can switch data syntax and parse the contents with
-         * the SIXEL subparser.
-         */
-        m_parser.set_dispatch_unripe(true);
-
 	/* Set up I/O encodings. */
 	m_outgoing = _vte_byte_array_new();
 
@@ -8717,11 +8693,7 @@ Terminal::draw_cells(vte::view::DrawingContext::TextRequest* items,
         else
                 rgb_from_index<4, 5, 4>(deco, dc);
 
-#if !WITH_SIXEL
         if (clear && (draw_default_bg || back != VTE_DEFAULT_BG)) {
-#else
-        {
-#endif
                 /* Paint the background. */
                 i = 0;
                 while (i < n) {
@@ -8740,25 +8712,10 @@ Terminal::draw_cells(vte::view::DrawingContext::TextRequest* items,
                                 }
                         }
 
-#if WITH_SIXEL
-#if VTE_GTK == 3
-                        if (back == VTE_DEFAULT_BG) {
-                                /* Clear cells in order to properly overdraw images */
-                                m_draw.clear(xl,
-                                             y,
-                                             xr - xl, row_height,
-                                             get_color(VTE_DEFAULT_BG), m_background_alpha);
-                        }
-                        else
-#endif
-#endif
-                        if (clear && (draw_default_bg || back != VTE_DEFAULT_BG)) {
-                                m_draw.fill_rectangle(
-                                                      xl,
-                                                      y,
-                                                      xr - xl, row_height,
-                                                      &bg);
-                        }
+                        m_draw.fill_rectangle(xl,
+                                              y,
+                                              xr - xl, row_height,
+                                              &bg);
                 }
         }
 
@@ -8806,7 +8763,7 @@ Terminal::draw_cells(vte::view::DrawingContext::TextRequest* items,
                                 }
 			}
                         switch (vte_attr_get_value(attr, VTE_ATTR_UNDERLINE_VALUE_MASK, VTE_ATTR_UNDERLINE_SHIFT)) {
-                        case 1:
+                        case 1:  /* single underline */
                                 m_draw.draw_line(
                                                     xl,
                                                     y + m_underline_position,
@@ -8815,7 +8772,7 @@ Terminal::draw_cells(vte::view::DrawingContext::TextRequest* items,
                                                     VTE_LINE_WIDTH,
                                                     &dc);
                                 break;
-                        case 2:
+                        case 2:  /* double underline */
                                 m_draw.draw_line(
                                                     xl,
                                                     y + m_double_underline_position,
@@ -8831,7 +8788,7 @@ Terminal::draw_cells(vte::view::DrawingContext::TextRequest* items,
                                                     VTE_LINE_WIDTH,
                                                     &dc);
                                 break;
-                        case 3:
+                        case 3:  /* curly underline */
                                 m_draw.draw_undercurl(
                                                          xl,
                                                          y + m_undercurl_position,
@@ -8839,6 +8796,39 @@ Terminal::draw_cells(vte::view::DrawingContext::TextRequest* items,
                                                          columns,
                                                          widget()->scale_factor(),
                                                          &dc);
+                                break;
+                        case 4:  /* dotted underline */
+                                for (int j = 0; j < columns; j++) {
+                                        for (int k = 0; k < column_width - m_underline_thickness; k += 2 * m_underline_thickness) {
+                                                m_draw.draw_line(
+                                                                    xl + j * column_width + k,
+                                                                    y + m_underline_position,
+                                                                    xl + j * column_width + k + m_underline_thickness - 1,
+                                                                    y + m_underline_position + m_underline_thickness - 1,
+                                                                    VTE_LINE_WIDTH,
+                                                                    &dc);
+                                        }
+                                }
+                                break;
+                        case 5:  /* dashed underline */
+                                for (int j = 0; j < columns; j++) {
+                                        /* left quarter */
+                                        m_draw.draw_line(
+                                                            xl + j * column_width,
+                                                            y + m_underline_position,
+                                                            xl + j * column_width + MAX(column_width / 4, 1) - 1,
+                                                            y + m_underline_position + m_underline_thickness - 1,
+                                                            VTE_LINE_WIDTH,
+                                                            &dc);
+                                        /* right quarter */
+                                        m_draw.draw_line(
+                                                            xl + j * column_width + MAX(column_width * 3 / 4, 1) - 1,
+                                                            y + m_underline_position,
+                                                            xl + (j + 1) * column_width - 1,
+                                                            y + m_underline_position + m_underline_thickness - 1,
+                                                            VTE_LINE_WIDTH,
+                                                            &dc);
+                                }
                                 break;
 			}
 			if (attr & VTE_ATTR_STRIKETHROUGH) {
@@ -9377,14 +9367,12 @@ Terminal::draw_rows(VteScreen *screen_,
                         nhilite = (nhyperlink && cell->attr.hyperlink_idx == m_hyperlink_hover_idx) ||
                                   (!nhyperlink && regex_match_has_current() && m_match_span.contains(row, lcol));
                         if (cell->c == 0 ||
-#if !WITH_SIXEL
                             ((cell->c == ' ' || cell->c == '\t') &&  // FIXME '\t' is newly added now, double check
                              cell->attr.has_none(VTE_ATTR_UNDERLINE_MASK |
                                                  VTE_ATTR_STRIKETHROUGH_MASK |
                                                  VTE_ATTR_OVERLINE_MASK) &&
                              !nhyperlink &&
                              !nhilite) ||
-#endif
                             cell->attr.fragment() ||
                             cell->attr.invisible()) {
                                 /* Skip empty or fragment cell, but erase on ' ' and '\t', since
@@ -9852,9 +9840,6 @@ Terminal::draw(cairo_region_t const* region) noexcept
         int allocated_width, allocated_height;
         int extra_area_for_cursor;
         bool text_blink_enabled_now;
-#if WITH_SIXEL
-        auto const ring = m_screen->row_data;
-#endif
         auto now_ms = int64_t{0};
 
         allocated_width = get_allocated_width();
@@ -9890,42 +9875,6 @@ Terminal::draw(cairo_region_t const* region) noexcept
 #endif
                                                     allocated_height - m_border.top - m_border.bottom};
         m_draw.clip_border(&vert_clip);
-
-#if WITH_SIXEL
-	/* Draw images */
-	if (m_images_enabled) {
-		vte::grid::row_t top_row = first_displayed_row();
-		vte::grid::row_t bottom_row = last_displayed_row();
-                auto const& image_map = ring->image_map();
-                auto const image_map_end = image_map.end();
-                for (auto it = image_map.begin(); it != image_map_end; ++it) {
-                        auto const& image = it->second;
-
-                        if (image->get_bottom() < top_row ||
-                            image->get_top() > bottom_row)
-				continue;
-
-#if VTE_GTK == 3
-			auto const x = image->get_left () * m_cell_width;
-			auto const y = (image->get_top () - m_screen->scroll_delta) * m_cell_height;
-
-                        /* Clear cell extent; image may be slightly smaller */
-                        m_draw.clear(x, y, image->get_width() * m_cell_width,
-                                     image->get_height() * m_cell_height,
-                                     get_color(VTE_DEFAULT_BG), m_background_alpha);
-
-                        // FIXMEgtk4
-			// image->paint(cr, x, y, m_cell_width, m_cell_height);
-#elif VTE_GTK == 4
-                        /* Nothing has been drawn yet in this snapshot, so no need
-                         * to clear over any existing data like you do in GTK 3.
-                         */
-
-                        // FIXMEgtk4 draw image
-#endif
-		}
-	}
-#endif /* WITH_SIXEL */
 
         /* Whether blinking text should be visible now */
         m_text_blink_state = true;
@@ -10499,26 +10448,11 @@ Terminal::reset_data_syntax()
                 return;
 
         switch (current_data_syntax()) {
-#if WITH_SIXEL
-        case DataSyntax::DECSIXEL:
-                m_sixel_context->reset();
-                break;
-#endif
-
         default:
                 break;
         }
 
         pop_data_syntax();
-}
-
-void
-Terminal::reset_graphics_color_registers()
-{
-#if WITH_SIXEL
-        if (m_sixel_context)
-                m_sixel_context->reset_colors();
-#endif
 }
 
 /*
@@ -10627,11 +10561,6 @@ Terminal::reset(bool clear_tabstops,
 	/* Clear modifiers. */
 	m_modifiers = 0;
 
-#if WITH_SIXEL
-        if (m_sixel_context)
-                m_sixel_context->reset_colors();
-#endif
-
         /* Reset the saved cursor. */
         save_cursor(&m_normal_screen);
         save_cursor(&m_alternate_screen);
@@ -10644,12 +10573,6 @@ Terminal::reset(bool clear_tabstops,
 
         /* Reset XTerm window controls */
         m_xterm_wm_iconified = false;
-
-        /* When not using private colour registers, we should
-         * clear (assign to black) all SIXEL colour registers.
-         * (DEC PPLV2 § 5.8)
-         */
-        reset_graphics_color_registers();
 }
 
 void
