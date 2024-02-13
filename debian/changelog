@@ -1,3 +1,10 @@
+vte2.91 (0.75.91-1) experimental; urgency=medium
+
+  * New upstream release
+  * Cherry-pick a patch to fix 32-bit build
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Tue, 13 Feb 2024 07:52:29 -0500
+
 vte2.91 (0.75.0-1) experimental; urgency=medium
 
   [ Jeremy Bícha ]
