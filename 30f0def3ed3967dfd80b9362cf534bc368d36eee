@@ -1,0 +1,3 @@
+  * New upstream release
+    - Fix bell not sounding in some cases (Closes: #1064943)
+  * Drop 2 patches applied in new release
