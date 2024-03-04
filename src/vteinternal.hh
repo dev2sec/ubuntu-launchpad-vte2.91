@@ -258,8 +258,7 @@ private:
         enum class Alignment : uint8_t {
                 START  = 0u,
                 CENTRE = 1u,
-                /* BASELINE = 2u, */
-                END    = 3u,
+                END    = 2u,
         };
 
 protected:
@@ -469,7 +468,7 @@ public:
 
 	/* Scrolling options. */
         bool m_fallback_scrolling{true};
-        bool m_scroll_on_insert{true};
+        bool m_scroll_on_insert{false};
         bool m_scroll_on_output{false};
         bool m_scroll_on_keystroke{true};
         vte::grid::row_t m_scrollback_lines{0};
@@ -783,7 +782,7 @@ public:
         bool m_enable_shaping{true};
 
         /* FrameClock driven updates */
-        guint m_tick_callback;
+        gpointer m_scheduler;
 
         /* BiDi parameters outside of ECMA and DEC private modes */
         guint m_bidi_rtl : 1;
@@ -896,8 +895,8 @@ public:
 
         void insert_char(gunichar c,
                          bool invalidate_now);
-        void insert_ascii_chars(uint8_t const *start,
-                                uint8_t const *end);
+        void insert_single_width_chars(gunichar const *p,
+                                       int len);
 
         void invalidate_row(vte::grid::row_t row);
         void invalidate_rows(vte::grid::row_t row_start,
@@ -1202,10 +1201,26 @@ public:
         void resolve_selection();
         void selection_maybe_swap_endpoints(vte::view::coords const& pos);
         void modify_selection(vte::view::coords const& pos);
-        bool cell_is_selected_log(vte::grid::column_t lcol,
-                                  vte::grid::row_t) const;
+        bool _cell_is_selected_log(vte::grid::column_t lcol,
+                                   vte::grid::row_t) const;
         bool cell_is_selected_vis(vte::grid::column_t vcol,
                                   vte::grid::row_t) const;
+
+        inline bool cell_is_selected_log(vte::grid::column_t lcol,
+                                         vte::grid::row_t row) const {
+                // Callers need to update the ringview. However, don't assert, just
+                // return out-of-view coords. FIXME: may want to throw instead
+                if (!m_ringview.is_updated())
+                        [[unlikely]] return false;
+
+                // In normal modes, resolve_selection() made sure to generate
+                // such boundaries for m_selection_resolved.
+                if (!m_selection_block_mode)
+                        [[likely]] return m_selection_resolved.contains ({row, lcol});
+
+                return _cell_is_selected_log(lcol, row);
+        }
+
 
         void reset_default_attributes(bool reset_osc);
 

@@ -2024,7 +2024,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
         /**
          * VteTerminal::setup-context-menu:
          * @terminal: the object which received the signal
-         * @context: (nullable): the context
+         * @context: (nullable) (type Vte.EventContext): the context
          *
          * Emitted with non-%NULL context before @terminal shows a context menu.
          * The handler may set either a menu model using
@@ -2408,7 +2408,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
          */
         pspecs[PROP_SCROLL_ON_INSERT] =
                 g_param_spec_boolean("scroll-on-insert", nullptr, nullptr,
-                                     true,
+                                     false,
                                      GParamFlags(G_PARAM_READWRITE |
                                                  G_PARAM_STATIC_STRINGS |
                                                  G_PARAM_EXPLICIT_NOTIFY));
@@ -6402,6 +6402,9 @@ catch (...)
  * scrollback.
  *
  * A negative value means "infinite scrollback".
+ *
+ * Using a large scrollback buffer (roughly 1M+ lines) may lead to performance
+ * degradation or exhaustion of system resources, and is therefore not recommended.
  *
  * Note that this setting only affects the normal screen buffer.
  * No scrollback is allowed on the alternate screen buffer.
