@@ -615,15 +615,21 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
 				guint head_len, tail_len;
 				gboolean diff;
 
+				/* Check for more difference than just the addition at top and removal at bottom */
 				diff = check_diff(old_text->str, old_common,
 						  new_text->str + new_len - new_common, new_common,
 						  &head_len, &tail_len);
+
+				/* Note: to keep offsets correct, we need to
+				 * notify deletions from bottom to top and
+				 * additions from top to bottom
+				 */
 
 				/* Temporarily switch to old text to emit deletion events */
 				priv->snapshot_text = old_text;
 				priv->snapshot_characters = old_characters;
 
-				/* Delete bottom and will insert top */
+				/* Delete bottom first */
 				emit_text_changed_delete(G_OBJECT(accessible),
 						old_text->str,
 						old_common,
@@ -631,6 +637,7 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
 
 				if (diff)
 					/* Not only did we scroll, but we also modified some bits */
+					/* Delete middle */
 					emit_text_changed_delete(G_OBJECT(accessible),
 								 old_text->str,
 								 head_len,
@@ -646,12 +653,14 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
 				/* If we now have more text than before, the initial portion
 				 * was added. */
 				if (new_len > new_common)
+					/* Add top */
 					emit_text_changed_insert(G_OBJECT(accessible),
 								 new_text->str,
 								 0,
 								 new_len - new_common);
 
 				if (diff)
+					/* Add middle */
 					emit_text_changed_insert(G_OBJECT(accessible),
 								 new_text->str,
 								 new_len - new_common + head_len,
@@ -700,6 +709,7 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
 			new_len = new_text->len - 1;
 
 			if (old_common > new_len)
+				/* Not only did we scroll, but we even removed some text */
 				new_common = new_len;
 			else
 				new_common = old_common;
@@ -708,9 +718,15 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
 			guint extra_add = 0;
 			gboolean diff;
 
+			/* Check for more difference than just the removal at top and addition at bottom */
 			diff = check_diff(old_text->str + drop, old_common,
 				       new_text->str, new_common,
 				       &head_len, &tail_len);
+
+			/* Note: to keep offsets correct, we need to
+			 * notify deletions from bottom to top and
+			 * additions from top to bottom
+			 */
 
 			/* Temporarily switch to old text to emit deletion events */
 			priv->snapshot_text = old_text;
@@ -718,12 +734,13 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
 
 			if (diff)
 				/* Not only did we scroll, but we also modified some bits */
+				/* Delete middle first */
 				emit_text_changed_delete(G_OBJECT(accessible),
 							 old_text->str,
 							 drop + head_len,
 							 old_common - tail_len - head_len);
 
-			/* Delete top and will insert bottom */
+			/* Delete top */
 			emit_text_changed_delete(G_OBJECT(accessible),
 					old_text->str,
 					0,
@@ -738,18 +755,18 @@ _vte_terminal_accessible_text_scrolled(VteTerminalAccessible* accessible,
 
 			if (diff)
 			{
+				/* Add middle */
 				if (tail_len)
 					emit_text_changed_insert(G_OBJECT(accessible),
 								 new_text->str,
 								 head_len,
 								 new_common - head_len - tail_len);
 				else
-					/* Modified at bottom, merge with addition below */
+					/* Diff was at bottom, merge with addition below */
 					extra_add = new_common - head_len - tail_len;
 			}
 
-			/* Any newly-added string data is new, so note that it was
-			 * inserted. */
+			/* Add bottom */
 			if (new_len > new_common - extra_add)
 				emit_text_changed_insert(G_OBJECT(accessible),
 							 priv->snapshot_text->str,

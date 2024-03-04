@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.75.91',
+  version: '0.75.92',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -48,10 +48,10 @@ gtk4_max_allowed_version  = '4.12'
 cairo_req_version         = '1.0'
 cairo_gobject_req_version = '1.0'
 fribidi_req_version       = '1.0.0'
-gio_req_version           = '2.52.0'
-glib_req_version          = '2.52.0'
-glib_min_req_version      = '2.52'
-glib_max_allowed_version  = '2.60'
+gio_req_version           = '2.72.0'
+glib_req_version          = '2.72.0'
+glib_min_req_version      = '2.72'
+glib_max_allowed_version  = '2.72'
 gnutls_req_version        = '3.2.7'
 icu_uc_req_version        = '4.8'
 pango_req_version         = '1.22.0'
@@ -109,7 +109,7 @@ vte_systemduserunitdir = vte_prefix / 'lib' / 'systemd' / 'user'
 
 # Debug
 
-enable_debug = get_option('buildtype').contains('debug')
+enable_debug = get_option('dbg') or get_option('debug') or get_option('buildtype').contains('debug')
 
 # Meson modules
 
