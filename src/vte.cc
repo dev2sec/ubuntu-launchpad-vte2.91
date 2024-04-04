@@ -4071,7 +4071,7 @@ Terminal::process_incoming_utf8(ProcessingContext& context,
                                         single_width_chars[single_width_chars_count++] = *ip;
                                         ip++;
                                 }
-                                if (ip < iend || *ip >= 0x80) {
+                                if (ip < iend && *ip >= 0x80) {
                                         /* Continue with UTF-8 (possibly including further ASCII) non-control chars. */
                                         /* This is just a little bit slower than the ASCII loop above. */
                                         vte::base::UTF8Decoder decoder;
@@ -7430,6 +7430,8 @@ Terminal::widget_mouse_release(vte::platform::MouseEvent const& event)
         case vte::platform::EventBase::Type::eMOUSE_RELEASE:
                 switch (event.button()) {
                 case vte::platform::MouseEvent::Button::eLEFT:
+                        if (!m_selecting)
+                                m_real_widget->im_activate_osk();
                         if ((m_mouse_handled_buttons & 1) != 0)
                                 handled = maybe_end_selection();
 			break;

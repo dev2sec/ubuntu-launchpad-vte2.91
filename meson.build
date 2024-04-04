@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.75.92',
+  version: '0.76.0',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -41,9 +41,9 @@ gtk3_req_version          = '3.24.0'
 gtk3_min_req_version      = '3.24'
 gtk3_max_allowed_version  = '3.24'
 
-gtk4_req_version          = '4.12'
-gtk4_min_req_version      = '4.12'
-gtk4_max_allowed_version  = '4.12'
+gtk4_req_version          = '4.14.0'
+gtk4_min_req_version      = '4.14'
+gtk4_max_allowed_version  = '4.14'
 
 cairo_req_version         = '1.0'
 cairo_gobject_req_version = '1.0'
