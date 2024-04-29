@@ -1,3 +1,10 @@
+vte2.91 (0.76.1-1) experimental; urgency=medium
+
+  * New upstream release
+  * Drop patch applied in new release
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Mon, 29 Apr 2024 10:37:29 -0400
+
 vte2.91 (0.76.0-1) experimental; urgency=medium
 
   * New upstream release

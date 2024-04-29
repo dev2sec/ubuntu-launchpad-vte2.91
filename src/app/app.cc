@@ -724,7 +724,7 @@ private:
 
                         auto v = 0;
                         if (parse_enum(enum_type, str.get(), v, nullptr))
-                                *ptr = (typeof *ptr)v;
+                                *ptr = (decltype(*ptr))v;
                 };
 
                 load_enum_option("BackgroundExtend", CAIRO_GOBJECT_TYPE_EXTEND, &background_extend);
@@ -1092,22 +1092,22 @@ public:
                                            char const* desc,
                                            char const* negated_desc) constexpr noexcept -> void
                 {
-                        entries.emplace_back(option,
-                                             short_option,
-                                             // hide this option if it's the default anyway
-                                             flags | (*arg_data ? G_OPTION_FLAG_HIDDEN : 0),
-                                             G_OPTION_ARG_NONE,
-                                             arg_data,
-                                             desc,
-                                             nullptr);
-                        entries.emplace_back(negated_option,
-                                             negated_short_option,
-                                             // hide this option if it's the default anyway
-                                             flags | (*arg_data ? 0 : G_OPTION_FLAG_HIDDEN) | G_OPTION_FLAG_REVERSE,
-                                             G_OPTION_ARG_NONE,
-                                             arg_data,
-                                             negated_desc,
-                                             nullptr);
+                        entries.push_back({option,
+                                           short_option,
+                                           // hide this option if it's the default anyway
+                                           flags | (*arg_data ? G_OPTION_FLAG_HIDDEN : 0),
+                                           G_OPTION_ARG_NONE,
+                                           arg_data,
+                                           desc,
+                                           nullptr});
+                        entries.push_back({negated_option,
+                                           negated_short_option,
+                                           // hide this option if it's the default anyway
+                                           flags | (*arg_data ? 0 : G_OPTION_FLAG_HIDDEN) | G_OPTION_FLAG_REVERSE,
+                                           G_OPTION_ARG_NONE,
+                                           arg_data,
+                                           negated_desc,
+                                           nullptr});
                 };
 
                 add_bool_option("allow-window-ops", 0, "no-allow-window-ops", 0,
@@ -1223,7 +1223,7 @@ public:
                                 "Make the whole window transparent",
                                 "Don't make the whole window transparent");
                 add_bool_option("scrolled-window", 0, "no-scrolled-window", 0,
-                                G_OPTION_FLAG_HIDDEN, &use_scrolled_window,
+                                0, &use_scrolled_window,
                                 "Use a GtkScrolledWindow",
                                 "Don't use a GtkScrolledWindow");
                 add_bool_option("use-theme-colors", 0, "no-use-theme-colors", 0,
@@ -3640,6 +3640,59 @@ app_clipboard_changed_cb(GdkClipboard* clipboard,
 
 #endif /* VTE_GTK */
 
+static gboolean
+app_load_css_from_resource(GApplication *application,
+                           GtkCssProvider *provider,
+                           bool theme)
+{
+        auto const base_path = g_application_get_resource_base_path(application);
+
+        char* uri = nullptr;
+        if (theme) {
+                char *str = nullptr;
+                g_object_get(gtk_settings_get_default(), "gtk-theme-name", &str, nullptr);
+                auto theme_name = g_ascii_strdown (str, -1);
+                uri = g_strdup_printf("resource://%s/css/%s/app.css", base_path, theme_name);
+                g_free(theme_name);
+                g_free(str);
+        } else {
+                uri = g_strdup_printf("resource://%s/css/app.css", base_path);
+        }
+
+        auto file = vte::glib::take_ref(g_file_new_for_uri(uri));
+        g_free(uri);
+
+        if (!g_file_query_exists(file.get(), nullptr /* cancellable */))
+                return false;
+
+#if VTE_GTK == 3
+        gtk_css_provider_load_from_file(provider, file.get(), nullptr);
+#elif VTE_GTK == 4
+        gtk_css_provider_load_from_file(provider, file.get());
+#endif
+
+        return true;
+}
+
+static void
+app_load_css(GApplication *application,
+             bool theme)
+{
+        auto provider = vte::glib::take_ref(gtk_css_provider_new());
+        if (!app_load_css_from_resource(application, provider.get(), theme))
+                return;
+
+#if VTE_GTK == 3
+        gtk_style_context_add_provider_for_screen(gdk_screen_get_default(),
+                                                  GTK_STYLE_PROVIDER(provider.get()),
+                                                  GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+#elif VTE_GTK == 4
+        gtk_style_context_add_provider_for_display(gdk_display_get_default(),
+                                                   GTK_STYLE_PROVIDER(provider.get()),
+                                                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+#endif
+}
+
 G_DEFINE_TYPE(VteappApplication, vteapp_application, GTK_TYPE_APPLICATION)
 
 static void
@@ -3707,6 +3760,10 @@ vteapp_application_dispose(GObject* object)
 static void
 vteapp_application_startup(GApplication* application)
 {
+        // Load built-in CSS
+        app_load_css(application, true);
+        app_load_css(application, false);
+
         /* Create actions */
         GActionEntry const entries[] = {
                 { "new",   app_action_new_cb,   nullptr, nullptr, nullptr },
