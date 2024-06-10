@@ -1,3 +1,9 @@
+vte2.91 (0.76.3-1) experimental; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Mon, 10 Jun 2024 10:17:58 -0400
+
 vte2.91 (0.76.2-1) experimental; urgency=medium
 
   * New upstream release
