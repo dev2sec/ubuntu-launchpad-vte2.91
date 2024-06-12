@@ -1,3 +1,5 @@
 01_scroll_notebook.patch
 0001-Add-the-style-context-provider-with-FALLBACK-priorit.patch
 91_keep_fds.patch
+CVE-2024-37535-1.patch
+CVE-2024-37535-2.patch
