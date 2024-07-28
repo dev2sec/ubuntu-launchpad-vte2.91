@@ -1,3 +1,14 @@
+vte2.91 (0.76.3-4) experimental; urgency=medium
+
+  * d/libvte-2.91-0-udeb.install: Only include the GTK 3 version in
+    the udeb.
+    This was intended to be the udeb counterpart of libvte-2.91-0. We're
+    still a long way off from moving debian-installer from GTK 2 to 3,
+    so it isn't useful to have a separate libvte-2.91-gtk4-0-udeb for
+    the GTK 4 build yet.
+
+ -- Simon McVittie <smcv@debian.org>  Sun, 28 Jul 2024 16:33:02 -0400
+
 vte2.91 (0.76.3-2) experimental; urgency=medium
 
   * Add patches needed by ptyxis 46
