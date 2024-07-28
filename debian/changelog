@@ -1,3 +1,10 @@
+vte2.91 (0.76.3-2) experimental; urgency=medium
+
+  * Add patches needed by ptyxis 46
+  * Add new symbols for those patches
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Sun, 28 Jul 2024 15:02:45 -0400
+
 vte2.91 (0.76.3-1) experimental; urgency=medium
 
   * New upstream release
