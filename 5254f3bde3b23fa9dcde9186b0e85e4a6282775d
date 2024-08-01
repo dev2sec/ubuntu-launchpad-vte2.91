@@ -1,0 +1,5 @@
+  [ Nathan Pratta Teodosio ]
+  * Update autopkgtest to also test the GTK4 library (Closes: #1074788)
+  [ Jeremy Bícha ]
+  * Bump Standards-Version to 4.7.0
+  * Release to unstable (Closes: #1070714)
