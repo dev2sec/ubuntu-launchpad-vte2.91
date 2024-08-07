@@ -60,10 +60,22 @@ verbose_fprintf(FILE* fp,
 
 #define CONFIG_GROUP "VteApp Configuration"
 
+static consteval auto
+gtk_if(auto v3,
+       auto v4) noexcept -> auto {
+        if constexpr (VTE_GTK == 3)
+                return v3;
+        else if constexpr (VTE_GTK == 4)
+                return v4;
+        else
+                __builtin_unreachable();
+}
+
 class Options {
 public:
         gboolean allow_window_ops{false};
         gboolean audible_bell{false};
+        gboolean a11y{gtk_if(true, false)};
         gboolean backdrop{false};
         gboolean bidi{true};
         gboolean bold_is_bright{false};
@@ -80,6 +92,7 @@ public:
         gboolean icon_title{false};
         gboolean keep{false};
         gboolean kinetic_scrolling{true};
+        gboolean legacy_osc777{false};
         gboolean object_notifications{false};
         gboolean overlay_scrollbar{false};
         gboolean pty{true};
@@ -93,7 +106,6 @@ public:
         gboolean scrollbar{true};
         gboolean shaping{true};
         gboolean shell{true};
-        gboolean sixel{true};
         gboolean systemd_scope{true};
         gboolean test_mode{false};
         gboolean track_clipboard_targets{false};
@@ -649,6 +661,7 @@ private:
 
                 load_bool_option("AllowWindowOps", &allow_window_ops);
                 load_bool_option("AudibleBell", &audible_bell);
+                load_bool_option("Accessibility", &a11y);
                 load_bool_option("Backdrop", &backdrop);
                 load_bool_option("BboldIsBright", &bold_is_bright);
                 load_bool_option("BiDi", &bidi);
@@ -673,7 +686,6 @@ private:
                 load_bool_option("ScrolledWindow", &use_scrolled_window);
                 load_bool_option("Shaping", &shaping);
                 load_bool_option("Shell", &shell);
-                load_bool_option("Sixel", &sixel);
                 load_bool_option("SystemdScope", &systemd_scope);
                 load_bool_option("TestMode", &test_mode);
                 load_bool_option("TrackClipboardTargets", &track_clipboard_targets);
@@ -850,6 +862,7 @@ private:
 
                 save_bool_option("AllowWindowOps" , allow_window_ops, defopt.allow_window_ops);
                 save_bool_option("AudibleBell" , audible_bell, defopt.audible_bell);
+                save_bool_option("Accessibility", a11y, defopt.a11y);
                 save_bool_option("Backdrop" , backdrop, defopt.backdrop);
                 save_bool_option("BboldIsBright" , bold_is_bright, defopt.bold_is_bright);
                 save_bool_option("BiDi" , bidi, defopt.bidi);
@@ -874,7 +887,6 @@ private:
                 save_bool_option("ScrolledWindow" , use_scrolled_window, defopt.use_scrolled_window);
                 save_bool_option("Shaping" , shaping, defopt.shaping);
                 save_bool_option("Shell" , shell, defopt.shell);
-                save_bool_option("Sixel" , sixel, defopt.sixel);
                 save_bool_option("SystemdScope" , systemd_scope, defopt.systemd_scope);
                 save_bool_option("TestMode" , test_mode, defopt.test_mode);
                 save_bool_option("TrackClipboardTargets" , track_clipboard_targets, defopt.track_clipboard_targets);
@@ -1123,6 +1135,10 @@ public:
                                 0, &audible_bell,
                                 "Enable audible terminal bell",
                                 "Disable audible terminal bell");
+                add_bool_option("a11y", 0, "no-a11y", 0,
+                                0, &a11y,
+                                "Enable acessibility",
+                                "Disable accessibility");
                 add_bool_option("backdrop", 0, "no-backdrop", 0,
                                 0, &backdrop,
                                 "Enable dimming when toplevel unfocused",
@@ -1175,6 +1191,10 @@ public:
                                 0, &kinetic_scrolling,
                                 "Enable kinetic scrolling",
                                 "Disable kinetic scrolling");
+                add_bool_option("legacy-osc777", 0, "no-legacy-osc777", 0,
+                                0, &legacy_osc777,
+                                "Enable legacy OSC 777 sequences",
+                                "Disable legacy OSC 777 sequences");
                 add_bool_option("pty", 0, "no-pty", 0,
                                 0, &pty,
                                 "Enable PTY creation with --no-shell",
@@ -1195,10 +1215,6 @@ public:
                                 0, &shell,
                                 "Enable spawning a shell inside the terminal",
                                 "Disable spawning a shell inside the terminal");
-                add_bool_option("sixel", 0, "no-sixel", 0,
-                                0, &sixel,
-                                "Enable SIXEL images",
-                                "Disable SIXEL images");
                 add_bool_option("systemd-scope", 0, "no-systemd-scope", 0,
                                 0, &systemd_scope,
                                 "Enable using systemd user scope",
@@ -2080,6 +2096,56 @@ vteapp_terminal_class_init(VteappTerminalClass *klass)
         widget_class->state_flags_changed = vteapp_terminal_state_flags_changed;
         widget_class->system_setting_changed = vteapp_terminal_system_setting_changed;
 #endif
+
+        // Test termprops
+        if (options.test_mode) {
+                vte_install_termprop("vte.ext.vteapp.test.valueless",
+                                     VTE_PROPERTY_VALUELESS,
+                                     VTE_PROPERTY_FLAG_NONE);
+                vte_install_termprop("vte.ext.vteapp.test.bool",
+                                     VTE_PROPERTY_BOOL,
+                                     VTE_PROPERTY_FLAG_NONE);
+                vte_install_termprop("vte.ext.vteapp.test.int",
+                                     VTE_PROPERTY_INT,
+                                     VTE_PROPERTY_FLAG_NONE);
+                vte_install_termprop("vte.ext.vteapp.test.uint",
+                                     VTE_PROPERTY_UINT,
+                                     VTE_PROPERTY_FLAG_NONE);
+                vte_install_termprop("vte.ext.vteapp.test.double",
+                                     VTE_PROPERTY_DOUBLE,
+                                     VTE_PROPERTY_FLAG_NONE);
+                vte_install_termprop("vte.ext.vteapp.test.rgb",
+                                     VTE_PROPERTY_RGB,
+                                     VTE_PROPERTY_FLAG_NONE);
+                vte_install_termprop("vte.ext.vteapp.test.rgba",
+                                     VTE_PROPERTY_RGBA,
+                                     VTE_PROPERTY_FLAG_NONE);
+                vte_install_termprop("vte.ext.vteapp.test.string",
+                                     VTE_PROPERTY_STRING,
+                                     VTE_PROPERTY_FLAG_NONE);
+                vte_install_termprop("vte.ext.vteapp.test.data",
+                                     VTE_PROPERTY_DATA,
+                                     VTE_PROPERTY_FLAG_NONE);
+                vte_install_termprop("vte.ext.vteapp.test.uuid",
+                                     VTE_PROPERTY_UUID,
+                                     VTE_PROPERTY_FLAG_NONE);
+
+                vte_install_termprop_alias("vte.ext.vteapp.test.alias",
+                                           "vte.ext.vteapp.test.bool");
+        }
+
+        { // BEGIN distro patches adding termprops
+
+        } // END distro patches adding termprops
+
+        if (options.verbosity > 1) {
+                auto n_termprops = gsize{0};
+                auto termprops = vte::glib::take_free_ptr(vte_get_termprops(&n_termprops));
+                verbose_print("Installed termprops are:\n");
+                for (auto i = gsize{0}; i < n_termprops; ++i) {
+                        verbose_print("  %s\n", termprops.get()[i]);
+                }
+        }
 }
 
 static void
@@ -2088,6 +2154,8 @@ vteapp_terminal_init(VteappTerminal *terminal)
         terminal->background_pattern = nullptr;
         terminal->has_backdrop = false;
         terminal->use_backdrop = options.backdrop;
+
+        vte_terminal_set_suppress_legacy_signals(VTE_TERMINAL(terminal));
 
 #if VTE_GTK == 3
         if (options.background_pixbuf != nullptr)
@@ -2942,9 +3010,12 @@ window_iconify_window_cb(VteTerminal* terminal,
 
 static void
 window_window_title_changed_cb(VteTerminal* terminal,
+                               char const* prop,
                                VteappWindow* window)
 {
-        auto const title = vte_terminal_get_window_title(window->terminal);
+        auto const title = vte_terminal_get_termprop_string_by_id(window->terminal,
+                                                                  VTE_PROPERTY_ID_XTERM_TITLE,
+                                                                  nullptr);
         gtk_window_set_title(GTK_WINDOW(window), title && title[0] ? title : "Terminal");
 }
 
@@ -3075,6 +3146,22 @@ window_selection_changed_cb(VteTerminal* terminal,
                             VteappWindow* window)
 {
         window_update_copy_sensitivity(window);
+}
+
+static void
+window_termprop_changed_cb(VteTerminal* terminal,
+                           char const* prop,
+                           VteappWindow* window)
+{
+        if (auto const value = vte::take_freeable
+            (vte_terminal_ref_termprop_variant(terminal, prop))) {
+                auto str = vte::glib::take_string(g_variant_print(value.get(), true));
+                verbose_print("Termprop '%s' changed to '%s'\n",
+                              prop, str.get());
+        } else {
+                verbose_print("Termprop '%s' changed to no-value\n",
+                              prop);
+        }
 }
 
 static void
@@ -3235,7 +3322,8 @@ vteapp_window_constructed(GObject *object)
         g_signal_connect(window->terminal, "resize-window", G_CALLBACK(window_resize_window_cb), window);
         g_signal_connect(window->terminal, "restore-window", G_CALLBACK(window_restore_window_cb), window);
         g_signal_connect(window->terminal, "selection-changed", G_CALLBACK(window_selection_changed_cb), window);
-        g_signal_connect(window->terminal, "window-title-changed", G_CALLBACK(window_window_title_changed_cb), window);
+        g_signal_connect(window->terminal, "termprop-changed", G_CALLBACK(window_termprop_changed_cb), window);
+        g_signal_connect(window->terminal, "termprop-changed::" VTE_TERMPROP_XTERM_TITLE, G_CALLBACK(window_window_title_changed_cb), window);
         if (options.object_notifications)
                 g_signal_connect(window->terminal, "notify", G_CALLBACK(window_notify_cb), window);
 
@@ -3266,10 +3354,11 @@ vteapp_window_constructed(GObject *object)
         vte_terminal_set_cjk_ambiguous_width(window->terminal, options.cjk_ambiguous_width);
         vte_terminal_set_cursor_blink_mode(window->terminal, options.cursor_blink_mode);
         vte_terminal_set_cursor_shape(window->terminal, options.cursor_shape);
+        vte_terminal_set_enable_a11y(window->terminal, options.a11y);
         vte_terminal_set_enable_bidi(window->terminal, options.bidi);
         vte_terminal_set_enable_shaping(window->terminal, options.shaping);
-        vte_terminal_set_enable_sixel(window->terminal, options.sixel);
         vte_terminal_set_enable_fallback_scrolling(window->terminal, options.fallback_scrolling);
+        vte_terminal_set_enable_legacy_osc777(window->terminal, options.legacy_osc777);
         vte_terminal_set_mouse_autohide(window->terminal, true);
         vte_terminal_set_rewrap_on_resize(window->terminal, options.rewrap);
         vte_terminal_set_scroll_on_insert(window->terminal, options.scroll_on_insert);
@@ -3852,6 +3941,8 @@ main(int argc,
                vte_set_test_flags(VTE_TEST_FLAGS_ALL);
                options.allow_window_ops = true;
        }
+#else
+       options.test_mode = false;
 #endif
 
        auto reset_termios = bool{false};

@@ -3,3 +3,4 @@ usr/lib/systemd/
 usr/libexec/
 usr/share/locale
 usr/share/glade/pixmaps
+usr/share/vte-2.91/terminfo
