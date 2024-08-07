@@ -1,0 +1,4 @@
+  * New upstream release
+  * libvte-2.91-common: Install private terminfo definition
+  * debian/*.symbols: Update
+  * Remove ptyxis patches: no longer needed
