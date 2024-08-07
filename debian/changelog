@@ -1,3 +1,12 @@
+vte2.91 (0.77.91-1) unstable; urgency=medium
+
+  * New upstream release
+  * libvte-2.91-common: Install private terminfo definition
+  * debian/*.symbols: Update
+  * Remove ptyxis patches: no longer needed
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Wed, 07 Aug 2024 14:18:07 -0400
+
 vte2.91 (0.76.3-6) unstable; urgency=medium
 
   [ Nathan Pratta Teodosio ]

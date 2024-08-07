@@ -14,6 +14,7 @@
 # You should have received a copy of the GNU Lesser General Public License
 # along with this library.  If not, see <https://www.gnu.org/licenses/>.
 
+subdir('terminfo')
 subdir('vte')
 
 src_inc = include_directories('.')
@@ -26,6 +27,13 @@ a11y_gtk3_sources = files(
 a11y_gtk4_sources = files(
   'vteaccess-gtk4.cc',
   'vteaccess-gtk4.h',
+)
+
+color_sources = files(
+  'color.hh',
+  'color-names.hh',
+  'color-parser.cc',
+  'color-parser.hh',
 )
 
 debug_sources = files(
@@ -57,6 +65,21 @@ icu_sources = files(
 
 libc_glue_sources = files(
   'libc-glue.hh',
+)
+
+minifont_coverage_sources = custom_target(
+  'minifont-coverage.inc',
+  input: files(
+    'minifont.cc',
+  ),
+  capture: false,
+  command: [
+    files('minifont-coverage.py'),
+    '--output', '@OUTPUT@',
+    '@INPUT@',
+  ],
+  install: false,
+  output: 'minifont-coverage.inc',
 )
 
 modes_sources = files(
@@ -149,6 +172,10 @@ systemd_sources = files(
   'systemd.hh',
 )
 
+termprop_sources = files(
+  'termprops.hh',
+)
+
 unicode_width_sources = files(
   'unicode-width.hh',
 )
@@ -158,11 +185,21 @@ utf8_sources = files(
   'utf8.hh',
 )
 
+uuid_sources = files(
+  'uuid.cc',
+  'uuid.hh',
+)
+
+vte_uuid_sources = files(
+  'vteuuid.cc',
+  'vteuuidinternal.hh',
+)
+
 vte_glue_sources = files(
   'vte-glue.hh',
 )
 
-libvte_common_sources = config_sources + debug_sources + glib_glue_sources + gtk_glue_sources + libc_glue_sources + modes_sources + pango_glue_sources + parser_sources + pastify_sources + pcre2_glue_sources + pty_sources + refptr_sources + regex_sources + std_glue_sources + utf8_sources + vte_glue_sources + files(
+libvte_common_sources = color_sources + config_sources + debug_sources + glib_glue_sources + gtk_glue_sources + libc_glue_sources + minifont_coverage_sources + modes_sources + pango_glue_sources + parser_sources + pastify_sources + pcre2_glue_sources + pty_sources + refptr_sources + regex_sources + std_glue_sources + termprop_sources + utf8_sources + uuid_sources + vte_uuid_sources + vte_glue_sources + files(
   'attr.hh',
   'bidi.cc',
   'bidi.hh',
@@ -175,6 +212,7 @@ libvte_common_sources = config_sources + debug_sources + glib_glue_sources + gtk
   'chunk.hh',
   'clipboard-gtk.cc',
   'clipboard-gtk.hh',
+  'color-palette.hh',
   'color-triple.hh',
   'cxx-utils.hh',
   'drawing-context.cc',
@@ -188,14 +226,18 @@ libvte_common_sources = config_sources + debug_sources + glib_glue_sources + gtk
   'minifont.hh',
   'missing.cc',
   'missing.hh',
+  'osc-colors.hh',
+  'osc-colors.cc',
   'reaper.cc',
   'reaper.hh',
+  'rect.hh',
   'ring.cc',
   'ring.hh',
   'ringview.cc',
   'ringview.hh',
   'scheduler.cc',
   'scheduler.h',
+  'sgr.hh',
   'spawn.cc',
   'spawn.hh',
   'unicode-width.hh',
@@ -294,6 +336,7 @@ incs = [
 libvte_common_cppflags = [
   '-DG_LOG_DOMAIN="VTE"',
   '-DLOCALEDIR="@0@"'.format(vte_prefix / vte_localedir),
+  '-DTERMINFODIR="@0@"'.format(vte_prefix / vte_terminfodir),
   '-DVTE_COMPILATION',
   '-UPARSER_INCLUDE_NOP',
 ]
@@ -531,6 +574,47 @@ xticker = executable(
 
 # Unit tests
 
+test_colors_sources = config_sources + debug_sources + glib_glue_sources + color_sources + files(
+  'color-test.cc',
+)
+
+test_colors = executable(
+  'test-colors',
+  cpp_args: ['-DVTE_GTK=0'],
+  dependencies: [glib_dep],
+  include_directories: top_inc,
+  install: false,
+  sources: test_colors_sources,
+)
+
+test_minifont_sources = config_sources + minifont_coverage_sources + files(
+  'minifont-test.cc'
+)
+
+test_minifont_sources += custom_target(
+  'minifont-coverage-tests.inc',
+  input: files(
+    'minifont.cc',
+  ),
+  capture: false,
+  command: [
+    files('minifont-coverage.py'),
+    '--output', '@OUTPUT@',
+    '--tests',
+    '@INPUT@',
+  ],
+  install: false,
+  output: 'minifont-coverage-tests.inc',
+)
+
+test_minifont = executable(
+  'test-minifont',
+  sources: test_minifont_sources,
+  dependencies: [glib_dep],
+  include_directories: top_inc,
+  install: false,
+)
+
 test_modes_sources = config_sources + modes_sources + files(
   'modes-test.cc',
 )
@@ -626,6 +710,18 @@ test_tabstops = executable(
   install: false,
 )
 
+test_termprops_sources = color_sources + config_sources + debug_sources + glib_glue_sources + termprop_sources + uuid_sources + files(
+  'termprops-test.cc',
+)
+
+test_termprops = executable(
+  'test-termprops',
+  dependencies: [glib_dep],
+  include_directories: top_inc,
+  install: false,
+  sources: test_termprops_sources,
+)
+
 test_unicode_width_sources = config_sources + unicode_width_sources + files(
   'unicode-width-test.cc',
 )
@@ -645,6 +741,18 @@ test_utf8_sources = config_sources + utf8_sources + files(
 test_utf8 = executable(
   'test-utf8',
   sources: test_utf8_sources,
+  dependencies: [glib_dep],
+  include_directories: top_inc,
+  install: false,
+)
+
+test_uuid_sources = config_sources + debug_sources + glib_glue_sources + uuid_sources + files(
+  'uuid-test.cc',
+)
+
+test_uuid = executable(
+  'test-uuid',
+  sources: test_uuid_sources,
   dependencies: [glib_dep],
   include_directories: top_inc,
   install: false,
@@ -672,6 +780,8 @@ test_env = [
 
 # apparently there is no way to get a name back from an executable(), so it this ugly way
 test_units = [
+  ['colors', test_colors],
+  ['minifont', test_minifont],
   ['modes', test_modes],
   ['parser', test_parser],
   ['pastify', test_pastify],
@@ -679,8 +789,10 @@ test_units = [
   ['refptr', test_refptr],
   ['stream', test_stream],
   ['tabstops', test_tabstops],
+  ['termprops', test_termprops],
   ['unicode-width', test_unicode_width],
   ['utf8', test_utf8],
+  ['uuid', test_uuid],
 ]
 
 if get_option('gtk3')
