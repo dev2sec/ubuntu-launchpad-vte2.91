@@ -1,3 +1,11 @@
+vte2.91 (0.77.91-2) unstable; urgency=medium
+
+  * On i386, build with -fexcess-precision=fast -ffloat-store
+    to avoid a build test failure
+  * Remove references to kfreebsd
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Thu, 08 Aug 2024 08:11:59 -0400
+
 vte2.91 (0.77.91-1) unstable; urgency=medium
 
   * New upstream release
