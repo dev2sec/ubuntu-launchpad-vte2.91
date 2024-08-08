@@ -9,6 +9,11 @@ export DEB_LDFLAGS_MAINT_APPEND = -Wl,-O1 -Wl,-z,defs
 export DPKG_GENSYMBOLS_CHECK_LEVEL = 4
 include /usr/share/dpkg/default.mk
 
+ifeq (${DEB_HOST_ARCH},i386)
+export DEB_CFLAGS_MAINT_APPEND=-fexcess-precision=fast -ffloat-store
+export DEB_CXXFLAGS_MAINT_APPEND=-fexcess-precision=fast -ffloat-store
+endif
+
 %:
 	dh $@
 
@@ -61,10 +66,8 @@ ifneq ($(filter %-udeb,$(binaries)),)
 	dh_auto_clean --builddirectory=build-udeb
 endif
 
-override_dh_clean:
-	rm -f debian/libvte-2.91-common.install.kfreebsd
+execute_before_dh_clean:
 	rm -f debian/libvte-2.91-common.install.hurd
-	dh_clean
 
 override_dh_auto_test:
 	dh_auto_test --builddirectory=build-deb
@@ -74,7 +77,6 @@ override_dh_makeshlibs:
 	dh_makeshlibs --remaining-packages
 
 override_dh_install:
-	grep -E -v 'lib/systemd' debian/libvte-2.91-common.install > debian/libvte-2.91-common.install.kfreebsd
 	grep -E -v 'lib/systemd' debian/libvte-2.91-common.install > debian/libvte-2.91-common.install.hurd
 ifneq ($(filter %-udeb,$(binaries)),)
 	dh_install -p$(UDEB_PKG) --sourcedir=debian/tmp/udeb
