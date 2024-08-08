@@ -1,0 +1,3 @@
+  * On i386, build with -fexcess-precision=fast -ffloat-store
+    to avoid a build test failure
+  * Remove references to kfreebsd
