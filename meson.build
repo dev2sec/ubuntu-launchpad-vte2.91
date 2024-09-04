@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.77.91',
+  version: '0.77.92',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -102,11 +102,6 @@ vte_libexecdir = get_option('libexecdir')
 vte_localedir = get_option('localedir')
 vte_prefix = get_option('prefix')
 vte_sysconfdir = get_option('sysconfdir')
-
-vte_pkgdatadir = vte_datadir / vte_api_name
-
-# tinfo.pc doesn't have a define for this, so just hardcode it
-vte_terminfodir = vte_pkgdatadir / 'terminfo'
 
 # It is correct for this to be in ${prefix}/lib, even on systems where that
 # does not match ${libdir}. This is what systemd uses on such platforms.

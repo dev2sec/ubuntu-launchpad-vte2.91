@@ -1,3 +1,11 @@
+vte2.91 (0.77.92-1) unstable; urgency=medium
+
+  * New upstream release
+  * Revert "libvte-2.91-common: Install private terminfo definition":
+    This feature has been postponed to 0.79/0.80 (or later) (Closes: #1079886)
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Wed, 04 Sep 2024 07:52:33 -0400
+
 vte2.91 (0.77.91-2) unstable; urgency=medium
 
   * On i386, build with -fexcess-precision=fast -ffloat-store
