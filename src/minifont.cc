@@ -321,7 +321,7 @@ name(void) \
                 cairo_surface_destroy(surface); \
 \
                 cairo_pattern_set_extend (pattern, CAIRO_EXTEND_REPEAT); \
-                cairo_pattern_set_filter (pattern, CAIRO_FILTER_NEAREST); \
+                cairo_pattern_set_filter (pattern, CAIRO_FILTER_FAST); \
        } \
 \
        return pattern; \
@@ -920,10 +920,8 @@ pattern(cairo_t* cr,
         double width,
         double height)
 {
-        cairo_push_group(cr);
         cairo_rectangle(cr, x, y, width, height);
-        cairo_fill(cr);
-        cairo_pop_group_to_source(cr);
+        cairo_clip(cr);
         cairo_mask(cr, pattern);
 }
 
