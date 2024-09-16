@@ -1,4 +1,33 @@
-commit c5879367b50dfa7ee4fcee679c38627c24485b4b (HEAD -> vte-0-78, tag: 0.77.92)
+commit 00c99e846bf83536f978b4fe5dc2c8a6983b8a94 (HEAD -> vte-0-78, tag: 0.78.0)
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Sep 14 21:27:03 2024 +0200
+
+    build: Version 0.78.0
+
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit e4812f555f3a7f274ea9e7a97f79fda4e9736cc7
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Aug 31 23:29:28 2024 +0200
+
+    build: Only default to -Bsymbolic-functions on gnu linker
+    
+    (cherry picked from commit 28feb411df1358250d70eeae918ecf4fc4b06bf7)
+
+ meson.build | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+commit 8d8cb3ebad2e86a9fd6362c122e091c6f75a9903
+Author: Christian Persch <chpe@src.gnome.org>
+Date:   Sat Aug 31 23:22:05 2024 +0200
+
+    build: Post release version bump
+
+ meson.build | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+commit c5879367b50dfa7ee4fcee679c38627c24485b4b (tag: 0.77.92)
 Author: Christian Persch <chpe@src.gnome.org>
 Date:   Sat Aug 31 23:14:20 2024 +0200
 
