@@ -86,6 +86,29 @@ public:
                        uint32_t attr,
                        vte::color::rgb const* color) override;
 
+        inline void fill_cell_background(size_t column,
+                                         size_t row,
+                                         size_t n_colums,
+                                         vte::color::rgb const* color) override {
+                fill_rectangle(column * cell_width(),
+                               row * cell_height(),
+                               cell_width() * n_colums,
+                               cell_height(),
+                               color);
+        }
+        inline void begin_background(Rectangle const& rect,
+                                     size_t columns,
+                                     size_t rows) override
+        {
+                cairo_save(m_cr);
+                cairo_translate(m_cr, rect.cairo()->x, rect.cairo()->y);
+        }
+
+        inline void flush_background(Rectangle const& rect) override
+        {
+                cairo_restore(m_cr);
+        }
+
 private:
         cairo_t *m_cr{nullptr}; // unowned
 
