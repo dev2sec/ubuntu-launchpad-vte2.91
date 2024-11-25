@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.78.1',
+  version: '0.78.2',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -338,7 +338,7 @@ check_functions = [
   ],
   [
     'pread',
-    'ssize_t (*func)(int, void*, size_t off_t)',
+    'ssize_t (*func)(int, void*, size_t, off_t)',
      ['unistd.h'],
      [],
      false,
