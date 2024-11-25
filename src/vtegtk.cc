@@ -1677,7 +1677,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
          * Emitted when the #VteTerminal:window-title property is modified.
          *
          * Deprecated: 0.78: Use the #VteTerminal:termprop-changed signal
-         *   for the %VTE_TERMPROP_TITLE termprop.
+         *   for the %VTE_TERMPROP_XTERM_TITLE termprop.
          */
         signals[SIGNAL_WINDOW_TITLE_CHANGED] =
                 g_signal_new(I_("window-title-changed"),
@@ -2828,7 +2828,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
          *
          * The terminal's title.
          *
-         * Deprecated: 0.78: Use the %VTE_TERMPROP_TITLE termprop.
+         * Deprecated: 0.78: Use the %VTE_TERMPROP_XTERM_TITLE termprop.
          */
         pspecs[PROP_WINDOW_TITLE] =
                 g_param_spec_string ("window-title", NULL, NULL,
@@ -5036,7 +5036,7 @@ spawn_async_cb(GObject *source,
         SpawnAsyncCallbackData *data = reinterpret_cast<SpawnAsyncCallbackData*>(user_data);
         VtePty *pty = VTE_PTY(source);
 
-        auto pid = pid_t{-1};
+        auto pid = GPid{-1};
         auto error = vte::glib::Error{};
         if (source) {
                 vte_pty_spawn_finish(pty, result, &pid, error);
@@ -7710,7 +7710,7 @@ catch (...)
  *
  * Returns: (nullable) (transfer none): the window title, or %NULL
  *
- * Deprecated: 0.78: Use the %VTE_TERMPROP_TITLE termprop.
+ * Deprecated: 0.78: Use the %VTE_TERMPROP_XTERM_TITLE termprop.
  */
 const char *
 vte_terminal_get_window_title(VteTerminal *terminal) noexcept

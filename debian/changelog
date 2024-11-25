@@ -1,3 +1,9 @@
+vte2.91 (0.78.2-1) unstable; urgency=medium
+
+  * New upstream release
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Mon, 25 Nov 2024 09:01:59 -0500
+
 vte2.91 (0.78.1-1) unstable; urgency=medium
 
   * Team upload
