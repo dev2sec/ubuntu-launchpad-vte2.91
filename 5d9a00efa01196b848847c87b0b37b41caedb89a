@@ -1,0 +1,2 @@
+  * Fix i386 build
+  * Try to apply the i386 precision tweak to hurd-i386 too
