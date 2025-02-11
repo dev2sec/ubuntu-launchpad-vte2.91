@@ -1,3 +1,13 @@
+vte2.91 (0.79.90-1) experimental; urgency=medium
+
+  * New upstream release
+  * Add Build-Depends: libfast-float-dev
+  * debian/*.symbols: Add new symbols
+  * Cherry-pick commit to remove custom terminfo
+  * Don't install the .desktop & xdg-terminal-exec files for the test apps
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Tue, 11 Feb 2025 18:29:24 -0500
+
 vte2.91 (0.78.3-3) unstable; urgency=medium
 
   * Fix i386 build

@@ -17,14 +17,14 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.78.3',
+  version: '0.79.90',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
     'warning_level=0',
     'b_ndebug=false',
   ],
-  meson_version: '>= 0.60.0',
+  meson_version: '>= 1.3.2',
 )
 
 # Compiler requirements
@@ -102,6 +102,11 @@ vte_libexecdir = get_option('libexecdir')
 vte_localedir = get_option('localedir')
 vte_prefix = get_option('prefix')
 vte_sysconfdir = get_option('sysconfdir')
+
+vte_pkgdatadir = vte_datadir / vte_api_name
+
+# tinfo.pc doesn't have a define for this, so just hardcode it
+vte_terminfodir = vte_pkgdatadir / 'terminfo'
 
 # It is correct for this to be in ${prefix}/lib, even on systems where that
 # does not match ${libdir}. This is what systemd uses on such platforms.
@@ -225,7 +230,7 @@ endif
 libc_feature_defines = [
   ['_GNU_SOURCE', '1'],
   ['_POSIX_C_SOURCE', '200809L'],
-  ['_XOPEN_SOURCE', '700'],
+  ['_XOPEN_SOURCE', '800'],
   ['_XOPEN_SOURCE_EXTENDED', '1'],
 ]
 
@@ -262,11 +267,18 @@ endforeach
 # Check for symbols
 
 check_symbols_required = [
-  ['TIOCGWINSZ', 'sys/ioctl.h'],
+  ['TIOCGWINSZ', ['sys/ioctl.h', 'sys/termios.h',]],
 ]
 
 foreach symbol: check_symbols_required
-  assert(cxx.has_header_symbol(symbol[1], symbol[0]), symbol[0] + ' not found')
+  found=false
+  foreach header : symbol[1]
+    if cxx.has_header_symbol(header, symbol[0])
+      found=true
+      break
+    endif
+  endforeach
+  assert(found, symbol[0] + ' not found')
 endforeach
 
 # Check for functions
@@ -656,6 +668,37 @@ else
 endif
 
 config_h.set10('WITH_SYSTEMD', systemd_dep.found())
+
+# Try fast_float.h from system headers, else fall back to subproject
+# Since fast_float doesn't seem to have any defines to check its version,
+# try compiling a test programme to see if the version is new enough.
+
+if cxx.compiles('''
+    #include <cstdint>
+    #include <cstring>
+    #include <fast_float/fast_float.h>
+
+    int main(void) {
+      auto str = "1234";
+      auto start = str;
+      auto end = str + strlen(str);
+      auto value = uint64_t{};
+      auto rv = fast_float::from_chars(start, end, value, 16);
+      if (rv.ec != std::errc{} || rv.ptr != end)
+        return 2;
+
+      return 0;
+    }
+    ''',
+    args: [
+      cxx_std_opt,
+    ],
+    name: 'system fast_float usability check',
+  )
+  fast_float_dep = dependency('', required: false)
+else
+  fast_float_dep = dependency('fast_float', required: true)
+endif
 
 # Write config.h
 

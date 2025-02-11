@@ -14,6 +14,7 @@
 # You should have received a copy of the GNU Lesser General Public License
 # along with this library.  If not, see <https://www.gnu.org/licenses/>.
 
+subdir('terminfo')
 subdir('vte')
 
 src_inc = include_directories('.')
@@ -26,6 +27,10 @@ a11y_gtk3_sources = files(
 a11y_gtk4_sources = files(
   'vteaccess-gtk4.cc',
   'vteaccess-gtk4.h',
+)
+
+cairo_glue_sources = files(
+  'cairo-glue.hh',
 )
 
 color_sources = files(
@@ -66,20 +71,8 @@ libc_glue_sources = files(
   'libc-glue.hh',
 )
 
-minifont_coverage_sources = custom_target(
-  'minifont-coverage.inc',
-  input: files(
-    'minifont.cc',
-  ),
-  capture: false,
-  command: [
-    python,
-    files('minifont-coverage.py'),
-    '--output', '@OUTPUT@',
-    '@INPUT@',
-  ],
-  install: false,
-  output: 'minifont-coverage.inc',
+minifont_coverage_sources = files(
+  'minifont.cc',
 )
 
 modes_sources = files(
@@ -199,13 +192,12 @@ vte_glue_sources = files(
   'vte-glue.hh',
 )
 
-libvte_common_sources = color_sources + config_sources + debug_sources + glib_glue_sources + gtk_glue_sources + libc_glue_sources + minifont_coverage_sources + modes_sources + pango_glue_sources + parser_sources + pastify_sources + pcre2_glue_sources + pty_sources + refptr_sources + regex_sources + std_glue_sources + termprop_sources + utf8_sources + uuid_sources + vte_uuid_sources + vte_glue_sources + files(
+libvte_common_sources = cairo_glue_sources + color_sources + config_sources + debug_sources + glib_glue_sources + gtk_glue_sources + libc_glue_sources + modes_sources + pango_glue_sources + parser_sources + pastify_sources + pcre2_glue_sources + pty_sources + refptr_sources + regex_sources + std_glue_sources + termprop_sources + utf8_sources + uuid_sources + vte_uuid_sources + vte_glue_sources + files(
   'attr.hh',
   'bidi.cc',
   'bidi.hh',
   'box-drawing.hh',
   'buffer.h',
-  'cairo-glue.hh',
   'caps.hh',
   'cell.hh',
   'chunk.cc',
@@ -318,6 +310,7 @@ libvte_common_public_deps = [
 
 libvte_common_deps = libvte_common_public_deps + [
   cairo_gobject_dep,
+  fast_float_dep,
   fribidi_dep,
   gnutls_dep,
   icu_dep,
@@ -336,12 +329,40 @@ incs = [
 libvte_common_cppflags = [
   '-DG_LOG_DOMAIN="VTE"',
   '-DLOCALEDIR="@0@"'.format(vte_prefix / vte_localedir),
+  '-DTERMINFODIR="@0@"'.format(vte_prefix / vte_terminfodir),
   '-DVTE_COMPILATION',
   '-UPARSER_INCLUDE_NOP',
 ]
 
 if get_option('gtk3')
-  libvte_gtk3_sources = libvte_common_sources + libvte_gtk3_public_headers + libvte_gtk3_enum_sources + libvte_gtk3_drawing_sources
+
+   minifont_coverage_gtk3_preprocessed_sources = cxx.preprocess(
+    minifont_coverage_sources,
+    compile_args: [
+      '-fdirectives-only',
+      '-DMINIFONT_COVERAGE',
+      '-DVTE_GTK=3',
+    ],
+    include_directories: [
+      top_inc,
+    ],
+  )
+
+  minifont_coverage_gtk3_sources = custom_target(
+    'minifont-coverage-gtk3.inc',
+    input: minifont_coverage_gtk3_preprocessed_sources,
+    capture: false,
+    command: [
+      python,
+      files('minifont-coverage.py'),
+      '--output', '@OUTPUT@',
+      '@INPUT@',
+    ],
+    install: false,
+    output: 'minifont-coverage-gtk3.inc',
+  )
+
+  libvte_gtk3_sources = libvte_common_sources + libvte_gtk3_public_headers + libvte_gtk3_enum_sources + libvte_gtk3_drawing_sources + minifont_coverage_gtk3_sources
   libvte_gtk3_cppflags = libvte_common_cppflags + gtk3_version_cppflags + ['-DVTE_GTK=3',] + release_args
   libvte_gtk3_deps = libvte_common_deps + [gtk3_dep,]
   libvte_gtk3_public_deps = libvte_common_public_deps + [gtk3_dep,]
@@ -391,7 +412,33 @@ if get_option('gtk4')
     dependencies: libvte_gtk4_resources_data,
   )
 
-  libvte_gtk4_sources = libvte_common_sources + libvte_gtk4_public_headers + libvte_gtk4_enum_sources + libvte_gtk4_resources_sources + graphene_glue_sources + libvte_gtk4_drawing_sources
+  minifont_coverage_gtk4_preprocessed_sources = cxx.preprocess(
+    minifont_coverage_sources,
+    compile_args: [
+      '-fdirectives-only',
+      '-DMINIFONT_COVERAGE',
+      '-DVTE_GTK=4',
+    ],
+    include_directories: [
+      top_inc,
+    ],
+  )
+
+  minifont_coverage_gtk4_sources = custom_target(
+    'minifont-coverage-gtk4.inc',
+    input: minifont_coverage_gtk4_preprocessed_sources,
+    capture: false,
+    command: [
+      python,
+      files('minifont-coverage.py'),
+      '--output', '@OUTPUT@',
+      '@INPUT@',
+    ],
+    install: false,
+    output: 'minifont-coverage-gtk4.inc',
+  )
+
+  libvte_gtk4_sources = libvte_common_sources + libvte_gtk4_public_headers + libvte_gtk4_enum_sources + libvte_gtk4_resources_sources + graphene_glue_sources + libvte_gtk4_drawing_sources + minifont_coverage_gtk4_sources
   libvte_gtk4_cppflags = libvte_common_cppflags + gtk4_version_cppflags + ['-DVTE_GTK=4',] + release_args
   libvte_gtk4_deps = libvte_common_deps + [gtk4_dep,]
   libvte_gtk4_public_deps = libvte_common_public_deps + [gtk4_dep,]
@@ -580,40 +627,78 @@ test_colors_sources = config_sources + debug_sources + glib_glue_sources + color
 test_colors = executable(
   'test-colors',
   cpp_args: ['-DVTE_GTK=0'],
-  dependencies: [glib_dep],
+  dependencies: [
+    glib_dep,
+    fast_float_dep,
+  ],
   include_directories: top_inc,
   install: false,
   sources: test_colors_sources,
 )
 
-test_minifont_sources = config_sources + minifont_coverage_sources + files(
+test_minifont_common_sources = config_sources + files(
   'minifont-test.cc'
 )
 
-test_minifont_sources += custom_target(
-  'minifont-coverage-tests.inc',
-  input: files(
-    'minifont.cc',
-  ),
-  capture: false,
-  command: [
-    python,
-    files('minifont-coverage.py'),
-    '--output', '@OUTPUT@',
-    '--tests',
-    '@INPUT@',
-  ],
-  install: false,
-  output: 'minifont-coverage-tests.inc',
-)
+if get_option('gtk3')
+  test_minifont_gtk3_sources = test_minifont_common_sources + minifont_coverage_gtk3_sources
 
-test_minifont = executable(
-  'test-minifont',
-  sources: test_minifont_sources,
-  dependencies: [glib_dep],
-  include_directories: top_inc,
-  install: false,
-)
+  test_minifont_gtk3_sources += custom_target(
+    'minifont-coverage-tests-gtk3.inc',
+    capture: false,
+    command: [
+      python,
+      files('minifont-coverage.py'),
+      '--output', '@OUTPUT@',
+      '--tests',
+      '@INPUT@',
+    ],
+    input: minifont_coverage_gtk3_preprocessed_sources,
+    install: false,
+    output: 'minifont-coverage-tests-gtk3.inc',
+  )
+
+  test_minifont_gtk3 = executable(
+    'test-minifont-gtk3',
+    cpp_args: [
+      '-DVTE_GTK=3',
+    ],
+    dependencies: [glib_dep],
+    include_directories: top_inc,
+    install: false,
+    sources: test_minifont_gtk3_sources,
+  )
+endif # gtk3
+
+if get_option('gtk4')
+  test_minifont_gtk4_sources = test_minifont_common_sources + minifont_coverage_gtk4_sources
+
+  test_minifont_gtk4_sources += custom_target(
+    'minifont-coverage-tests-gtk4.inc',
+    capture: false,
+    command: [
+      python,
+      files('minifont-coverage.py'),
+      '--output', '@OUTPUT@',
+      '--tests',
+      '@INPUT@',
+    ],
+    input: minifont_coverage_gtk4_preprocessed_sources,
+    install: false,
+    output: 'minifont-coverage-tests-gtk4.inc',
+  )
+
+  test_minifont_gtk4 = executable(
+    'test-minifont-gtk4',
+    cpp_args: [
+      '-DVTE_GTK=4',
+    ],
+    dependencies: [glib_dep],
+    include_directories: top_inc,
+    install: false,
+    sources: test_minifont_gtk4_sources,
+  )
+endif # gtk4
 
 test_modes_sources = config_sources + modes_sources + files(
   'modes-test.cc',
@@ -710,13 +795,18 @@ test_tabstops = executable(
   install: false,
 )
 
-test_termprops_sources = color_sources + config_sources + debug_sources + glib_glue_sources + termprop_sources + uuid_sources + files(
+test_termprops_sources = cairo_glue_sources + color_sources + config_sources + debug_sources + glib_glue_sources + termprop_sources + uuid_sources + files(
   'termprops-test.cc',
 )
 
 test_termprops = executable(
   'test-termprops',
-  dependencies: [glib_dep],
+  dependencies: [
+    glib_dep,
+    cairo_dep,
+    cairo_gobject_dep,
+    fast_float_dep,
+  ],
   include_directories: top_inc,
   install: false,
   sources: test_termprops_sources,
@@ -781,7 +871,6 @@ test_env = [
 # apparently there is no way to get a name back from an executable(), so it this ugly way
 test_units = [
   ['colors', test_colors],
-  ['minifont', test_minifont],
   ['modes', test_modes],
   ['parser', test_parser],
   ['pastify', test_pastify],
@@ -797,7 +886,14 @@ test_units = [
 
 if get_option('gtk3')
   test_units += [
+    ['minifont-gtk3', test_minifont_gtk3],
     ['vtetypes', test_vtetypes],
+  ]
+endif
+
+if get_option('gtk4')
+  test_units += [
+    ['minifont-gtk4', test_minifont_gtk4],
   ]
 endif
 

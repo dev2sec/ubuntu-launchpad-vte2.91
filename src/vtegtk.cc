@@ -1379,6 +1379,7 @@ constexpr bool check_enum_value<VtePropertyType>(VtePropertyType value) noexcept
 
                 // These are not installable via the public API
         case VTE_PROPERTY_URI:
+        case VTE_PROPERTY_IMAGE:
                 return false;
 
         default:
@@ -3045,6 +3046,22 @@ vte_terminal_class_init(VteTerminalClass *klass)
                           vte::terminal::TermpropType::UINT,
                           vte::terminal::TermpropFlags::EPHEMERAL,
                           VTE_PROPERTY_ID_SHELL_POSTEXEC },
+                        { VTE_TERMPROP_PROGRESS_HINT,
+                          vte::terminal::TermpropType::INT,
+                          vte::terminal::TermpropFlags::NO_OSC,
+                          VTE_PROPERTY_ID_PROGRESS_HINT },
+                        { VTE_TERMPROP_PROGRESS_VALUE,
+                          vte::terminal::TermpropType::UINT,
+                          vte::terminal::TermpropFlags::NO_OSC,
+                          VTE_PROPERTY_ID_PROGRESS_VALUE },
+                        { VTE_TERMPROP_ICON_COLOR,
+                          vte::terminal::TermpropType::RGB,
+                          vte::terminal::TermpropFlags::NONE,
+                          VTE_PROPERTY_ID_ICON_COLOR },
+                        { VTE_TERMPROP_ICON_IMAGE,
+                          vte::terminal::TermpropType::IMAGE,
+                          vte::terminal::TermpropFlags::NONE,
+                          VTE_PROPERTY_ID_ICON_IMAGE },
                 };
 
                 for (auto i = 0u; i < G_N_ELEMENTS(builtin_termprops); ++i) {
@@ -3106,13 +3123,13 @@ vte_terminal_class_init(VteTerminalClass *klass)
  * OSC              = INTRODUCER, CONTROL_STRING, ST;
  * INTRODUCER       = ( U+001B, U+005D ) | U+009D;
  * ST               = ( U+001B, U+005C ) | U+009C;
- * CONTROL_STRING   = SELECTOR, ";", COMMAND, { ";", STATEMENT };
+ * CONTROL_STRING   = SELECTOR, { ";", STATEMENT };
  * SELECTOR         = "666";
  * STATEMENT        = SET_STATEMENT | RESET_STATEMENT | SIGNAL_STATEMENT | QUERY_STATEMENT;
  * SET_STATEMENT    = KEY, "=", VALUE;
  * QUERY_STATEMENT  = KEY, "?";
  * SIGNAL_STATEMENT = KEY, "!";
- * RESET_STATEMENT  = KEY;
+ * RESET_STATEMENT  = KEY | KEY, ".";
  * ```
  *
  * Note that there is a limit on the total length of the `CONTROL_STRING` of 4096
@@ -3124,9 +3141,12 @@ vte_terminal_class_init(VteTerminalClass *klass)
  * the set-statement behaves identical to a reset-statement.  If the name does not
  * refer to a registered termprop, the set-statement is ignored.
  *
- * A `RESET_STATEMENT` consists of just the name of the termprop; it will reset the
- * termprop to having no value set.  If the name does not refer to a registered termprop,
- * the reset-statement is ignored.
+ * A `RESET_STATEMENT` consists of just the name of the termprop, or a prefix
+ * of termprop names ending with a '.'. When given the name of a registered termprop,
+ * it will reset the termprop to having no value set.  If the name does not refer to
+ * a registered termprop, the reset-statement is ignored. Since 0.80, it may also be
+ * given a prefix of termprop names ending with a '.', which resets all registered
+ * termprops whose name starts with the given prefix.
  *
  * A `SIGNAL_STATEMENT` consists of the name of a valueless termprop, followed by
  * an exclamation mark ('!').  If the name does not refer to a registered termprop,
@@ -3225,6 +3245,12 @@ vte_terminal_class_init(VteTerminalClass *klass)
  *   type are available and can only be set via their own special
  *   OSC numbers.
  *
+ * * A termprop of type %VTE_PROPERTY_IMAGE is an image.
+ *   Note that currently termprops of this type cannot be created
+ *   via the API, and not set, but can be reset, via OSC 666, only
+ *   built-in termprops of this type are available, and they can
+ *   only be set via their own special sequence. Since: 0.80
+ *
  * Note that any values any termprop has must be treated as *untrusted*.
  *
  * Note that %VTE_PROPERTY_STRING, %VTE_PROPERTY_DATA, and
@@ -3234,7 +3260,7 @@ vte_terminal_class_init(VteTerminalClass *klass)
  * or for textual user notifications.  Also you must never feed the data
  * received, or any derivation thereof, back to the terminal, in full or
  * in part. Also note that %VTE_TERMPROP_STRING and %VTE_TERMPROP_DATA
- * termprops must not to be used when the data fits one of th other
+ * termprops must not to be used when the data fits one of the other
  * termprop types (e.g. a string termprop may not be used for a number).
  *
  * If you do perform any further parsing on the contents of a termprop value,
@@ -7305,7 +7331,7 @@ catch (...)
  *
  * Returns the #VtePty of @terminal.
  *
- * Returns: (transfer none): a #VtePty, or %NULL
+ * Returns: (transfer none) (nullable): a #VtePty, or %NULL
  */
 VtePty *
 vte_terminal_get_pty(VteTerminal *terminal) noexcept
@@ -8916,7 +8942,7 @@ vte_terminal_dup_termprop_string(VteTerminal* terminal,
  * Like vte_terminal_get_termprop_data() except that it takes the termprop
  * by ID. See that function for more information.
  *
- * Returns: (transfer none) (element-type guint8) (array length=size): the property's value, or %NULL
+ * Returns: (transfer none) (element-type guint8) (array length=size) (nullable): the property's value, or %NULL
  *
  * Since: 0.78
  */
@@ -8965,7 +8991,7 @@ catch (...)
  * Returns the value of a %VTE_PROPERTY_DATA termprop, or %NULL if
  *   @prop is unset, or @prop is not a registered property.
  *
- * Returns: (transfer none) (element-type guint8) (array length=size): the property's value, or %NULL
+ * Returns: (transfer none) (element-type guint8) (array length=size) (nullable): the property's value, or %NULL
  *
  * Since: 0.78
  */
@@ -8989,7 +9015,7 @@ vte_terminal_get_termprop_data(VteTerminal* terminal,
  * Like vte_terminal_ref_termprop_data_bytes() except that it takes the termprop
  * by ID. See that function for more information.
  *
- * Returns: (transfer full): the property's value as a #GBytes, or %NULL
+ * Returns: (transfer full) (nullable): the property's value as a #GBytes, or %NULL
  *
  * Since: 0.78
  */
@@ -9031,7 +9057,7 @@ catch (...)
  * Returns the value of a %VTE_PROPERTY_DATA termprop as a #GBytes, or %NULL if
  *   @prop is unset, or @prop is not a registered property.
  *
- * Returns: (transfer full): the property's value as a #GBytes, or %NULL
+ * Returns: (transfer full) (nullable): the property's value as a #GBytes, or %NULL
  *
  * Since: 0.78
  */
@@ -9053,7 +9079,7 @@ vte_terminal_ref_termprop_data_bytes(VteTerminal* terminal,
  * Like vte_terminal_dup_termprop_uuid() except that it takes the termprop
  * by ID. See that function for more information.
  *
- * Returns: (transfer full): the property's value as a #VteUuid, or %NULL
+ * Returns: (transfer full) (nullable): the property's value as a #VteUuid, or %NULL
  *
  * Since: 0.78
  */
@@ -9094,7 +9120,7 @@ catch (...)
  * Returns the value of a %VTE_PROPERTY_UUID termprop as a #VteUuid, or %NULL if
  *   @prop is unset, or @prop is not a registered property.
  *
- * Returns: (transfer full): the property's value as a #VteUuid, or %NULL
+ * Returns: (transfer full) (nullable): the property's value as a #VteUuid, or %NULL
  *
  * Since: 0.78
  */
@@ -9116,7 +9142,7 @@ vte_terminal_dup_termprop_uuid(VteTerminal* terminal,
  * Like vte_terminal_ref_termprop_uri() except that it takes the termprop
  * by ID. See that function for more information.
  *
- * Returns: (transfer full): the property's value as a #GUri, or %NULL
+ * Returns: (transfer full) (nullable): the property's value as a #GUri, or %NULL
  *
  * Since: 0.78
  */
@@ -9157,7 +9183,7 @@ catch (...)
  * Returns the value of a %VTE_PROPERTY_URI termprop as a #GUri, or %NULL if
  *   @prop is unset, or @prop is not a registered property.
  *
- * Returns: (transfer full): the property's value as a #GUri, or %NULL
+ * Returns: (transfer full) (nullable): the property's value as a #GUri, or %NULL
  *
  * Since: 0.78
  */
@@ -9170,6 +9196,254 @@ vte_terminal_ref_termprop_uri(VteTerminal* terminal,
         return vte_terminal_ref_termprop_uri_by_id(terminal,
                                                    vte::terminal::get_termprop_id(prop));
 }
+
+/**
+ * vte_terminal_ref_termprop_image_surface_by_id:
+ * @terminal: a #VteTerminal
+ * @prop: a termprop ID
+ *
+ * Like vte_terminal_ref_termprop_image_surface() except that it takes the
+ * termprop by ID. See that function for more information.
+ *
+ * Returns: (transfer full) (nullable): the property's value as a #cairo_surface_t, or %NULL
+ *
+ * Since: 0.80
+ */
+cairo_surface_t*
+vte_terminal_ref_termprop_image_surface_by_id(VteTerminal* terminal,
+                                              int prop) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+        g_return_val_if_fail(prop >= 0, nullptr);
+
+        auto const widget = WIDGET(terminal);
+        auto const info = widget->get_termprop_info_checked(prop);
+        if (!info)
+                return nullptr;
+
+        g_return_val_if_fail(info->type() == vte::terminal::TermpropType::IMAGE, nullptr);
+
+        auto const value = widget->get_termprop(*info);
+        if (value &&
+            std::holds_alternative<vte::Freeable<cairo_surface_t>>(*value)) {
+                return cairo_surface_reference(std::get<vte::Freeable<cairo_surface_t>>(*value).get());
+        }
+
+        return nullptr;
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
+ * vte_terminal_ref_termprop_image_surface:
+ * @terminal: a #VteTerminal
+ * @prop: a termprop name
+ *
+ * Returns the value of a %VTE_PROPERTY_IMAGE termprop as a #cairo_surface_t,
+ *   or %NULL if @prop is unset, or @prop is not a registered property.
+ *
+ * The surface will be a %CAIRO_SURFACE_TYPE_IMAGE with format
+ * %CAIRO_FORMAT_ARGB32 or %CAIRO_FORMAT_RGB24.
+ *
+ * Note that the returned surface is owned by @terminal and its contents
+ * must not be modified.
+ *
+ * Returns: (transfer full) (nullable): the property's value as a #cairo_surface_t, or %NULL
+ *
+ * Since: 0.80
+ */
+cairo_surface_t*
+vte_terminal_ref_termprop_image_surface(VteTerminal* terminal,
+                                        char const* prop) noexcept
+{
+        g_return_val_if_fail(prop != nullptr, nullptr);
+
+        return vte_terminal_ref_termprop_image_surface_by_id(terminal,
+                                                             vte::terminal::get_termprop_id(prop));
+}
+
+#if VTE_GTK == 3
+
+/**
+ * vte_terminal_ref_termprop_image_pixbuf_by_id:
+ * @terminal: a #VteTerminal
+ * @prop: a termprop ID
+ *
+ * Like vte_terminal_ref_termprop_image_pixbuf() except that it takes the
+ * termprop by ID. See that function for more information.
+ *
+ * Returns: (transfer full) (nullable): the property's value as a #GdkPixbuf, or %NULL
+ *
+ * Since: 0.80
+ */
+GdkPixbuf*
+vte_terminal_ref_termprop_image_pixbuf_by_id(VteTerminal* terminal,
+                                             int prop) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+        g_return_val_if_fail(prop >= 0, nullptr);
+
+        auto const widget = WIDGET(terminal);
+        auto const info = widget->get_termprop_info_checked(prop);
+        if (!info)
+                return nullptr;
+
+        g_return_val_if_fail(info->type() == vte::terminal::TermpropType::IMAGE, nullptr);
+
+        auto const value = widget->get_termprop(*info);
+        if (value &&
+            std::holds_alternative<vte::Freeable<cairo_surface_t>>(*value)) {
+                auto const surface = std::get<vte::Freeable<cairo_surface_t>>(*value).get();
+                if (cairo_surface_get_type(surface) == CAIRO_SURFACE_TYPE_IMAGE) {
+                        return gdk_pixbuf_get_from_surface(surface,
+                                                           0, 0,
+                                                           cairo_image_surface_get_width(surface),
+                                                           cairo_image_surface_get_height(surface));
+                }
+        }
+
+        return nullptr;
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
+ * vte_terminal_ref_termprop_image_pixbuf:
+ * @terminal: a #VteTerminal
+ * @prop: a termprop name
+ *
+ * Returns the value of a %VTE_PROPERTY_IMAGE termprop as a #GdkPixbuf, or %NULL if
+ *   @prop is unset, or @prop is not a registered property.
+ *
+ * Returns: (transfer full) (nullable): the property's value as a #GdkPixbuf, or %NULL
+ *
+ * Since: 0.80
+ */
+GdkPixbuf*
+vte_terminal_ref_termprop_image_pixbuf(VteTerminal* terminal,
+                                       char const* prop) noexcept
+{
+        g_return_val_if_fail(prop != nullptr, nullptr);
+
+        return vte_terminal_ref_termprop_image_pixbuf_by_id(terminal,
+                                                            vte::terminal::get_termprop_id(prop));
+}
+
+#elif VTE_GTK == 4
+
+static vte::glib::RefPtr<GdkTexture>
+texture_from_surface(cairo_surface_t* surface)
+{
+        if (cairo_surface_get_type(surface) != CAIRO_SURFACE_TYPE_IMAGE)
+                return nullptr;
+
+        auto const format = cairo_image_surface_get_format(surface);
+        if (format != CAIRO_FORMAT_ARGB32 &&
+            format != CAIRO_FORMAT_RGB24)
+                return nullptr;
+
+        auto const bytes = vte::take_freeable
+                (g_bytes_new_with_free_func(cairo_image_surface_get_data(surface),
+                                            size_t(cairo_image_surface_get_height(surface)) *
+                                            size_t(cairo_image_surface_get_stride(surface)),
+                                            GDestroyNotify(cairo_surface_destroy),
+                                            cairo_surface_reference(surface)));
+
+        auto memory_format = [](auto fmt) constexpr noexcept -> auto
+        {
+                if constexpr (std::endian::native == std::endian::little) {
+                        return fmt == CAIRO_FORMAT_ARGB32
+                                ? GDK_MEMORY_B8G8R8A8_PREMULTIPLIED
+                                : GDK_MEMORY_B8G8R8;
+                } else if constexpr (std::endian::native == std::endian::big) {
+                        return fmt == CAIRO_FORMAT_ARGB32
+                                ? GDK_MEMORY_A8R8G8B8_PREMULTIPLIED
+                                : GDK_MEMORY_R8G8B8;
+                } else {
+                        __builtin_unreachable();
+                }
+        };
+
+        return vte::glib::take_ref(gdk_memory_texture_new(cairo_image_surface_get_width(surface),
+                                                          cairo_image_surface_get_height(surface),
+                                                          memory_format(format),
+                                                          bytes.get(),
+                                                          cairo_image_surface_get_stride(surface)));
+}
+
+/**
+ * vte_terminal_ref_termprop_image_texture_by_id:
+ * @terminal: a #VteTerminal
+ * @prop: a termprop ID
+ *
+ * Like vte_terminal_ref_termprop_image_texture() except that it takes the
+ * termprop by ID. See that function for more information.
+ *
+ * Returns: (transfer full) (nullable): the property's value as a #GdkTexture, or %NULL
+ *
+ * Since: 0.80
+ */
+GdkTexture*
+vte_terminal_ref_termprop_image_texture_by_id(VteTerminal* terminal,
+                                              int prop) noexcept
+try
+{
+        g_return_val_if_fail(VTE_IS_TERMINAL(terminal), nullptr);
+        g_return_val_if_fail(prop >= 0, nullptr);
+
+        auto const widget = WIDGET(terminal);
+        auto const info = widget->get_termprop_info_checked(prop);
+        if (!info)
+                return nullptr;
+
+        g_return_val_if_fail(info->type() == vte::terminal::TermpropType::IMAGE, nullptr);
+
+        auto const value = widget->get_termprop(*info);
+        if (value &&
+            std::holds_alternative<vte::Freeable<cairo_surface_t>>(*value)) {
+
+                return texture_from_surface(std::get<vte::Freeable<cairo_surface_t>>(*value).get()).release();
+        }
+
+        return nullptr;
+}
+catch (...)
+{
+        vte::log_exception();
+        return nullptr;
+}
+
+/**
+ * vte_terminal_ref_termprop_image_texture:
+ * @terminal: a #VteTerminal
+ * @prop: a termprop name
+ *
+ * Returns the value of a %VTE_PROPERTY_IMAGE termprop as a #GdkTexture, or %NULL if
+ *   @prop is unset, or @prop is not a registered property.
+ *
+ * Returns: (transfer full) (nullable): the property's value as a #GdkTexture, or %NULL
+ *
+ * Since: 0.80
+ */
+GdkTexture*
+vte_terminal_ref_termprop_image_texture(VteTerminal* terminal,
+                                        char const* prop) noexcept
+{
+        g_return_val_if_fail(prop != nullptr, nullptr);
+
+        return vte_terminal_ref_termprop_image_texture_by_id(terminal,
+                                                             vte::terminal::get_termprop_id(prop));
+}
+
+#endif /* VTE_GTK == 4 */
 
 /**
  * vte_terminal_get_termprop_value_by_id:
@@ -9311,6 +9585,20 @@ try
                 }
                 break;
 
+        case vte::terminal::TermpropType::IMAGE:
+                if (std::holds_alternative<vte::Freeable<cairo_surface_t>>(*value)) {
+                        rv = true;
+                        if (gvalue) [[likely]] {
+#if VTE_GTK == 3
+                                g_value_init(gvalue, CAIRO_GOBJECT_TYPE_SURFACE);
+                                g_value_set_boxed(gvalue, std::get<vte::Freeable<cairo_surface_t>>(*value).get());
+#elif VTE_GTK == 4
+                                g_value_init(gvalue, GDK_TYPE_TEXTURE);
+                                g_value_take_boxed(gvalue, texture_from_surface(std::get<vte::Freeable<cairo_surface_t>>(*value).get()).release());
+#endif
+                        }
+                }
+                break;
         default:
                 __builtin_unreachable(); break;
         }
@@ -9348,6 +9636,8 @@ catch (...)
  * * A %VTE_PROPERTY_DATA termprop stores a boxed #GBytes value.
  * * A %VTE_PROPERTY_UUID termprop stores a boxed #VteUuid value.
  * * A %VTE_PROPERTY_URI termprop stores a boxed #GUri value.
+ * * A %VTE_PROPERTY_IMAGE termprop stores a boxed #cairo_surface_t value on gtk3,
+ *     and a boxed #GdkTexture on gtk4
  *
  * Returns: %TRUE iff the property has a value, with @gvalue containig
  *   the property's value.
@@ -9374,7 +9664,7 @@ vte_terminal_get_termprop_value(VteTerminal* terminal,
  * Like vte_terminal_ref_termprop_variant() except that it takes the termprop
  * by ID. See that function for more information.
  *
- * Returns: (transfer full): a floating #GVariant, or %NULL
+ * Returns: (transfer full) (nullable): a floating #GVariant, or %NULL
  *
  * Since: 0.78
  */
@@ -9462,6 +9752,10 @@ try
                 }
                 break;
 
+        case vte::terminal::TermpropType::IMAGE:
+                // no variant representation
+                break;
+
         default:
                 __builtin_unreachable(); break;
         }
@@ -9497,8 +9791,10 @@ catch (...)
  *   containing a string representation of the UUID in simple form.
  * * A %VTE_PROPERTY_URI termprop returns a %G_VARIANT_TYPE_STRING variant
  *   containing a string representation of the URI
+ * * A %VTE_PROPERTY_IMAGE termprop returns %NULL since an image has no
+ *   variant representation.
  *
- * Returns: (transfer full): a floating #GVariant, or %NULL
+ * Returns: (transfer full) (nullable): a floating #GVariant, or %NULL
  *
  * Since: 0.78
  */

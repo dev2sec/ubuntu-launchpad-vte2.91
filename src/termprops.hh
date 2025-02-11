@@ -22,6 +22,7 @@
 #include "color.hh"
 #include "color-parser.hh"
 #include "glib-glue.hh"
+#include "cairo-glue.hh"
 
 #include <cmath> // for std::isfinite
 
@@ -33,6 +34,8 @@
 #include <utility>
 #include <variant>
 #include <version>
+
+#include <fast_float/fast_float.h>
 
 namespace vte::terminal {
 
@@ -53,6 +56,7 @@ enum class TermpropType {
         DATA,
         UUID,
         URI,
+        IMAGE,
         INVALID = -1,
 };
 
@@ -270,21 +274,40 @@ using TermpropValue = std::variant<std::monostate,
                                    termprop_rgba,
                                    vte::uuid,
 				   std::string,
-                                   TermpropURIValue>;
+                                   TermpropURIValue,
+                                   vte::Freeable<cairo_surface_t>>;
 
 namespace impl {
 
 inline std::optional<TermpropValue>
 parse_termprop_base64(std::string_view const& str) noexcept
 {
-        auto const size = str.size();
+        auto const max_size = (str.size() / 4) * 3 + 3;
         auto buf = std::string{};
-        buf.resize((size / 4) * 3 + 3);
+#if defined(__cpp_lib_string_resize_and_overwrite) && __cpp_lib_string_resize_and_overwrite >= 202110l
+        auto state = 0;
+        buf.resize_and_overwrite
+                (max_size,
+                 [&](char* data,
+                     size_t buf_size) constexpr noexcept -> size_t {
+                         auto save = 0u;
+                         return g_base64_decode_step(str.data(),
+                                                     str.size(),
+                                                     reinterpret_cast<unsigned char*>(data),
+                                                     &state,
+                                                     &save);
+                 });
+
+        if (state != 0 || buf.size() > TermpropInfo::k_max_data_len)
+                return std::nullopt;
+
+#else
+        buf.resize(max_size);
 
         auto state = 0;
         auto save = 0u;
         auto len = g_base64_decode_step(str.data(),
-                                        size,
+                                        str.size(),
                                         reinterpret_cast<unsigned char*>(buf.data()),
                                         &state,
                                         &save);
@@ -293,6 +316,8 @@ parse_termprop_base64(std::string_view const& str) noexcept
                 return std::nullopt;
 
         buf.resize(len);
+#endif // C++23
+
         return buf;
 }
 
@@ -355,9 +380,9 @@ inline std::optional<TermpropValue>
 parse_termprop_integral(std::string_view const& str) noexcept
 {
         auto v = T{};
-        if (auto [ptr, err] = std::from_chars(std::begin(str),
-                                              std::end(str),
-                                              v);
+        if (auto [ptr, err] = fast_float::from_chars(std::begin(str),
+                                                     std::end(str),
+                                                     v);
             err == std::errc() && ptr == std::end(str)) {
                 if constexpr (std::is_unsigned_v<T>) {
                         return uint64_t(v);
@@ -389,10 +414,9 @@ inline std::optional<TermpropValue>
 parse_termprop_floating(std::string_view const& str) noexcept
 {
         auto v = T{};
-        if (auto [ptr, err] = std::from_chars(std::begin(str),
-                                              std::end(str),
-                                              v,
-                                              std::chars_format::general);
+        if (auto [ptr, err] = fast_float::from_chars(std::begin(str),
+                                                     std::end(str),
+                                                     v);
             err == std::errc() &&
             ptr == std::end(str) &&
             std::isfinite(v)) {
@@ -584,6 +608,9 @@ parse_termprop_value(TermpropType type,
         case TermpropType::URI:
                 return impl::parse_termprop_uri(value);
 
+        case TermpropType::IMAGE: // not settable this way
+                return std::nullopt;
+
         default:
                 __builtin_unreachable();
                 return std::nullopt;
@@ -653,6 +680,9 @@ unparse_termprop_value(TermpropType type,
                 if (std::holds_alternative<TermpropURIValue>(value)) {
                         return impl::unparse_termprop_uri(std::get<TermpropURIValue>(value));
                 }
+                break;
+
+        case IMAGE: // not serialisable
                 break;
 
         default:
