@@ -19,6 +19,7 @@ libvte-2.91-gtk4.so.0 libvte-2.91-gtk4-0 #MINVER#
  vte_get_user_shell@Base 0
  vte_install_termprop@Base 0.77.91
  vte_install_termprop_alias@Base 0.77.91
+ vte_progress_hint_get_type@Base 0.79.90
  vte_property_flags_get_type@Base 0.77.91
  vte_property_id_get_type@Base 0.77.91
  vte_property_type_get_type@Base 0.77.91
@@ -149,6 +150,10 @@ libvte-2.91-gtk4.so.0 libvte-2.91-gtk4-0 #MINVER#
  vte_terminal_pty_new_sync@Base 0
  vte_terminal_ref_termprop_data_bytes@Base 0.77.91
  vte_terminal_ref_termprop_data_bytes_by_id@Base 0.77.91
+ vte_terminal_ref_termprop_image_surface@Base 0.79.90
+ vte_terminal_ref_termprop_image_surface_by_id@Base 0.79.90
+ vte_terminal_ref_termprop_image_texture@Base 0.79.90
+ vte_terminal_ref_termprop_image_texture_by_id@Base 0.79.90
  vte_terminal_ref_termprop_uri@Base 0.77.91
  vte_terminal_ref_termprop_uri_by_id@Base 0.77.91
  vte_terminal_ref_termprop_variant@Base 0.77.91

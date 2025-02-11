@@ -1,11 +1,8 @@
-commit 6f293fa50a52c79a47642875a534dacaf3913a55
+commit 6c080e9a48fec0d3935fbe953cdd990e7e6d711a
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Jan 25 14:01:38 2025 +0100
+Date:   Sat Feb 1 22:59:36 2025 +0100
 
-    ci: Add CI
-    
-    Use CI to build each commit, and make releases using the gnome
-    release service.
+    build: Version 0.79.90
 
  .dir-locals.el                                     |    19 +
  .gitattributes                                     |     1 +
@@ -17,8 +14,8 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  COPYING.GPL3                                       |   675 ++
  COPYING.LGPL3                                      |   165 +
  COPYING.XTERM                                      |    30 +
- Makefile.meson                                     |    66 +
- README.md                                          |    86 +
+ Makefile.meson                                     |    67 +
+ README.md                                          |    93 +
  bindings/gir/meson.build                           |    69 +
  .../hicolor_actions_16x16_widget-vte-terminal.png  |   Bin 0 -> 644 bytes
  .../hicolor_actions_22x22_widget-vte-terminal.png  |   Bin 0 -> 901 bytes
@@ -37,7 +34,7 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  doc/reference/vte-gtk4.toml.in                     |    59 +
  doc/rewrap.txt                                     |   448 +
  doc/scrolling-region.txt                           |   183 +
- meson.build                                        |   748 ++
+ meson.build                                        |   791 ++
  meson_changelog.sh                                 |    33 +
  meson_options.txt                                  |   107 +
  perf/1fb.sh                                        |    13 +
@@ -168,14 +165,16 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  src/app/app-gtk3.gresource.xml                     |    25 +
  src/app/app-gtk4.css                               |     8 +
  src/app/app-gtk4.gresource.xml                     |    25 +
- src/app/app.cc                                     |  3987 +++++++
+ src/app/app.cc                                     |  4881 ++++++++
  src/app/appmenu-gtk3.ui                            |    33 +
  src/app/appmenu-gtk4.ui                            |    33 +
- src/app/meson.build                                |    87 +
+ src/app/meson.build                                |   151 +
+ src/app/meson_desktopfile.py                       |    45 +
  src/app/search-popover-gtk3.ui                     |   264 +
  src/app/search-popover-gtk4.ui                     |   159 +
- src/app/window-gtk3.ui                             |   227 +
- src/app/window-gtk4.ui                             |   176 +
+ src/app/vte.desktop.in                             |    14 +
+ src/app/window-gtk3.ui                             |   198 +
+ src/app/window-gtk4.ui                             |   159 +
  src/attr.hh                                        |   162 +
  src/bidi.cc                                        |   771 ++
  src/bidi.hh                                        |   248 +
@@ -193,7 +192,7 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  src/color-names-tests.hh                           |   853 ++
  src/color-names.hh                                 |  1443 +++
  src/color-palette.hh                               |    75 +
- src/color-parser.cc                                |   524 +
+ src/color-parser.cc                                |   526 +
  src/color-parser.hh                                |    89 +
  src/color-test.cc                                  |   200 +
  src/color-triple.hh                                |   106 +
@@ -229,12 +228,12 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  src/keymap.h                                       |    57 +
  src/libc-glue.hh                                   |   239 +
  src/marshal.list                                   |     4 +
- src/meson.build                                    |   870 ++
+ src/meson.build                                    |   966 ++
  src/mev.c                                          |   396 +
  src/minifont-coverage.py                           |   186 +
- src/minifont-test.cc                               |    47 +
- src/minifont.cc                                    |  3004 +++++
- src/minifont.hh                                    |   132 +
+ src/minifont-test.cc                               |    56 +
+ src/minifont.cc                                    |  3048 +++++
+ src/minifont.hh                                    |   136 +
  src/missing.cc                                     |   274 +
  src/missing.hh                                     |   154 +
  src/modes-test.cc                                  |    90 +
@@ -250,7 +249,7 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  src/parser-charset.hh                              |   319 +
  src/parser-decsgr.hh                               |    35 +
  src/parser-glue.hh                                 |   675 ++
- src/parser-osc.hh                                  |   107 +
+ src/parser-osc.hh                                  |   108 +
  src/parser-reply.hh                                |    73 +
  src/parser-seq.py                                  |  1269 ++
  src/parser-sgr.hh                                  |    76 +
@@ -270,7 +269,7 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  src/reflect.c                                      |   332 +
  src/refptr-test.cc                                 |   135 +
  src/refptr.hh                                      |   106 +
- src/regex.cc                                       |   246 +
+ src/regex.cc                                       |   299 +
  src/regex.hh                                       |    90 +
  src/ring.cc                                        |  1536 +++
  src/ring.hh                                        |   247 +
@@ -280,15 +279,20 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  src/scheduler.h                                    |    31 +
  src/sgr.hh                                         |   332 +
  src/slowcat.c                                      |   117 +
- src/spawn.cc                                       |   799 ++
+ src/spawn.cc                                       |   808 ++
  src/spawn.hh                                       |   255 +
  src/std-glue.hh                                    |    82 +
  src/systemd.cc                                     |   113 +
  src/systemd.hh                                     |    33 +
  src/tabstops-test.cc                               |   242 +
  src/tabstops.hh                                    |   222 +
+ src/terminfo/Makefile                              |    25 +
+ src/terminfo/meson.build                           |    30 +
+ src/terminfo/run_tic.py                            |    48 +
+ src/terminfo/terminfo.src                          |  2928 +++++
+ src/terminfo/xterm-256color                        |   Bin 0 -> 4245 bytes
  src/termprops-test.cc                              |   393 +
- src/termprops.hh                                   |   666 ++
+ src/termprops.hh                                   |   696 ++
  src/test-vte-urlencode-cwd.sh                      |    79 +
  src/unicode-width-generate.py                      |   133 +
  src/unicode-width-test.cc                          |    94 +
@@ -310,12 +314,12 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  src/vte/meson.build                                |   136 +
  src/vte/vte.h                                      |    41 +
  src/vte/vtedeprecated.h                            |   229 +
- src/vte/vteenums.h                                 |   311 +
- src/vte/vteglobals.h                               |   183 +
+ src/vte/vteenums.h                                 |   342 +
+ src/vte/vteglobals.h                               |   247 +
  src/vte/vtemacros.h                                |    61 +
  src/vte/vtepty.h                                   |   134 +
  src/vte/vteregex.h                                 |    95 +
- src/vte/vteterminal.h                              |   804 ++
+ src/vte/vteterminal.h                              |   835 ++
  src/vte/vtetypebuiltins.h                          |    28 +
  src/vte/vteuuid.h                                  |    77 +
  src/vte/vteversion.h.in                            |    85 +
@@ -324,16 +328,16 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  src/vteaccess.cc                                   |  1882 +++
  src/vteaccess.h                                    |    60 +
  src/vtedefines.hh                                  |   144 +
- src/vtegtk.cc                                      |  9513 +++++++++++++++
+ src/vtegtk.cc                                      |  9809 ++++++++++++++++
  src/vtegtk.hh                                      |   116 +
- src/vteinternal.hh                                 |  1860 +++
+ src/vteinternal.hh                                 |  1863 +++
  src/vtepty.cc                                      |   915 ++
  src/vteptyinternal.hh                              |    45 +
  src/vteregex.cc                                    |   345 +
  src/vteregexinternal.hh                            |    40 +
  src/vterowdata.cc                                  |   229 +
  src/vterowdata.hh                                  |    94 +
- src/vteseq.cc                                      | 10012 ++++++++++++++++
+ src/vteseq.cc                                      | 10143 ++++++++++++++++
  src/vtespawn.cc                                    |   251 +
  src/vtespawn.hh                                    |    31 +
  src/vtestream-base.h                               |   104 +
@@ -354,5 +358,7 @@ Date:   Sat Jan 25 14:01:38 2025 +0100
  src/widget.hh                                      |   886 ++
  src/window                                         |    33 +
  src/xticker.c                                      |   152 +
+ subprojects/fast_float.wrap                        |    23 +
+ subprojects/packagefiles/fast_float/meson.build    |    29 +
  vte.doap                                           |    35 +
- 348 files changed, 119543 insertions(+)
+ 357 files changed, 124452 insertions(+)

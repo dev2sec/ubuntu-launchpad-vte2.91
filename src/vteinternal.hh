@@ -1233,7 +1233,7 @@ public:
         void reset_decoder();
 
         void feed(std::string_view const& data,
-                  bool start_processsing_ = true);
+                  bool start_processing_ = true);
         void feed_child(char const* data,
                         size_t length) { assert(data); feed_child({data, length}); }
         void feed_child(std::string_view const& str);
@@ -1801,6 +1801,9 @@ public:
         void urxvt_extension(vte::parser::Sequence const& seq,
                              vte::parser::StringTokeniser::const_iterator& token,
                              vte::parser::StringTokeniser::const_iterator const& endtoken) noexcept;
+        void conemu_extension(vte::parser::Sequence const& seq,
+                              vte::parser::StringTokeniser::const_iterator& token,
+                              vte::parser::StringTokeniser::const_iterator const& endtoken) noexcept;
 
         // helpers
 

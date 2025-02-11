@@ -18,6 +18,8 @@
 
 #include "config.h"
 
+#ifndef MINIFONT_COVERAGE
+
 #include <algorithm>
 #include <cmath>
 
@@ -30,6 +32,8 @@
 
 #include "drawing-context.hh"
 #include "minifont.hh"
+
+#endif // !MINIFONT_COVERAGE
 
 #define MINIFONT_CACHE_MAX_SIZE 128
 
@@ -191,6 +195,13 @@ create_surface(int width,
         return surface;
 }
 
+#if VTE_GTK == 4 || (VTE_DEBUG && (VERSION_MINOR % 2))
+#define ENABLE_FILL_CHARACTERS
+#define ENABLE_SEPARATED_MOSAICS
+#endif
+
+#ifdef ENABLE_FILL_CHARACTERS
+
 /* pixman data must have stride 0 mod 4 */
 
 // Note that the LR and RL patterns are not mirrors of each other,
@@ -200,12 +211,16 @@ create_surface(int width,
 // (fixed) width and height that are then put next to each other
 // horizontally or vertically.
 // See issue#2672.
+
+// U+1FB98 UPPER LEFT TO LOWER RIGHT FILL
 static unsigned char const hatching_pattern_lr_data[16] = {
         0xff, 0x00, 0x00, 0x00,
         0x00, 0xff, 0x00, 0x00,
         0x00, 0x00, 0xff, 0x00,
         0x00, 0x00, 0x00, 0xff,
 };
+
+// U+1FB99 UPPER RIGHT TO LOWER LEFT FILL
 static unsigned char const hatching_pattern_rl_data[16] = {
         0x00, 0x00, 0xff, 0x00,
         0x00, 0xff, 0x00, 0x00,
@@ -213,12 +228,15 @@ static unsigned char const hatching_pattern_rl_data[16] = {
         0x00, 0x00, 0x00, 0xff,
 };
 
+// U+1FB95 CHECKER BOARD FILL
 static unsigned char const checkerboard_pattern_data[16] = {
         0xff, 0xff, 0x00, 0x00,
         0xff, 0xff, 0x00, 0x00,
         0x00, 0x00, 0xff, 0xff,
         0x00, 0x00, 0xff, 0xff,
 };
+
+// U+1FB96 INVERSE CHECKER BOARD FILL
 static unsigned char const checkerboard_reverse_pattern_data[16] = {
         0x00, 0x00, 0xff, 0xff,
         0x00, 0x00, 0xff, 0xff,
@@ -343,6 +361,8 @@ DEFINE_STATIC_PATTERN_FUNC(create_speckle_frame1_fill_pattern, speckle_frame1_fi
 DEFINE_STATIC_PATTERN_FUNC(create_speckle_frame2_fill_pattern, speckle_frame2_fill_pattern_data, 8, 8, 8)
 
 #undef DEFINE_STATIC_PATTERN_FUNC
+
+#endif // ENABLE_FILL_CHARACTERS
 
 static inline void
 diagonal_slope_1_1(cairo_t* cr,
@@ -913,6 +933,8 @@ polygon(cairo_t* cr,
         cairo_fill (cr);
 }
 
+#ifdef ENABLE_FILL_CHARACTERS
+
 static void
 pattern(cairo_t* cr,
         cairo_pattern_t* pattern,
@@ -925,6 +947,10 @@ pattern(cairo_t* cr,
         cairo_clip(cr);
         cairo_mask(cr, pattern);
 }
+
+#endif // ENABLE_FILL_CHARACTERS
+
+#ifdef ENABLE_SEPARATED_MOSAICS
 
 /* Create separated mosaic patterns.
  * Transparent pixels will not be drawn; opaque pixels will draw that part of the
@@ -1080,11 +1106,17 @@ create_sextant_separation_pattern(int width,
         return pattern;
 }
 
+#endif // ENABLE_SEPARATED_MOSAICS
+
+#ifndef MINIFONT_COVERAGE
 #include "box-drawing.hh"
+#endif
 
 namespace vte::view {
 
 // Minifont
+
+#ifndef MINIFONT_COVERAGE
 
 void
 Minifont::get_char_padding(vteunistr c,
@@ -1116,6 +1148,8 @@ Minifont::get_char_padding(vteunistr c,
                 break;
         }
 }
+
+#endif // !MINIFONT_COVERAGE
 
 /* Draw the graphic representation of a line-drawing or special graphics
  * character. */
@@ -1940,6 +1974,7 @@ Minifont::draw_graphic(cairo_t* cr,
                 rectangle(cr, x, y, width, height, 2, 1,  0, 0,  1, 1);
                 break;
 
+#ifdef ENABLE_FILL_CHARACTERS
         case 0x1fb95:
                 pattern(cr, create_checkerboard_pattern(), x, y, width, height);
                 break;
@@ -1959,6 +1994,7 @@ Minifont::draw_graphic(cairo_t* cr,
         case 0x1fb99:
                 pattern(cr, create_hatching_pattern_rl(), x, y, width, height);
                 break;
+#endif // ENABLE_FILL_CHARACTERS
 
         case 0x1fb9a:
         {
@@ -2077,6 +2113,7 @@ Minifont::draw_graphic(cairo_t* cr,
                 break;
         }
 
+#ifdef ENABLE_SEPARATED_MOSAICS
         case 0x1cc21 ... 0x1cc2f: { /* separated block quadrant-* */
                 cairo_push_group(cr);
                 quadrant(cr, c - 0x1cc10, x, y, width, height);
@@ -2092,6 +2129,7 @@ Minifont::draw_graphic(cairo_t* cr,
                 cairo_mask(cr, create_sextant_separation_pattern(width, height, light_line_width).get());
                 break;
         }
+#endif // ENABLE_SEPARATED_MOSAICS
 
         case 0x1cd00 ... 0x1cde5: { /* block octant-* */
                 static constinit uint8_t const octant_value [] = {
@@ -2557,6 +2595,7 @@ Minifont::draw_graphic(cairo_t* cr,
                 break;
         }
 
+#ifdef ENABLE_FILL_CHARACTERS
         case 0x1cc40: // U+1CC40 SPARSE HORIZONTAL FILL
                 pattern(cr, create_sparse_horizontal_fill_pattern(), x, y, width, height);
                 break;
@@ -2581,6 +2620,7 @@ Minifont::draw_graphic(cairo_t* cr,
         case 0x1cc47: // U+1CC47 SPECKLE FILL FRAME-2
                 pattern(cr, create_speckle_frame2_fill_pattern(), x, y, width, height);
                 break;
+#endif // ENABLE_FILL_CHARACTERS
 
                 // U+1CE09 BOX DRAWINGS DOUBLE DIAGONAL LOWER LEFT TO MIDDLE CENTRE TO LOWER RIGHT
                 // U+1CE0A BOX DRAWINGS DOUBLE DIAGONAL UPPER LEFT TO MIDDLE CENTRE TO UPPER RIGHT
@@ -2600,6 +2640,8 @@ Minifont::draw_graphic(cairo_t* cr,
 }
 
 // MinifontCache
+
+#ifndef MINIFONT_COVERAGE
 
 vte::Freeable<cairo_t>
 MinifontCache::begin_cairo(int x,
@@ -2712,6 +2754,8 @@ MinifontCache::draw_graphic(DrawingContext const& context,
         // ... and draw from cache
         cached_minifont_draw(mf, context, x, y, width, height, fg);
 }
+
+#endif // !MINIFONT_COVERAGE
 
 // MinifontGsk
 

@@ -83,4 +83,8 @@ ifneq ($(filter %-udeb,$(binaries)),)
 endif
 	dh_install --remaining-packages --sourcedir=debian/tmp/deb
 
+# Don't install the test apps currently. These could go in a separate binary package
+override_dh_missing:
+	dh_missing -X usr/share/applications -X usr/share/xdg-terminals
+
 override_dh_gnome_clean:
