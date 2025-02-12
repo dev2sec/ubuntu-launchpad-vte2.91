@@ -1,0 +1,5 @@
+  * New upstream release
+  * Add Build-Depends: libfast-float-dev
+  * debian/*.symbols: Add new symbols
+  * Cherry-pick commit to remove custom terminfo
+  * Don't install the .desktop & xdg-terminal-exec files for the test apps
