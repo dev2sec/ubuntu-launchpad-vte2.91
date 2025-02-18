@@ -1,3 +1,9 @@
+vte2.91 (0.79.90-2) unstable; urgency=medium
+
+  * Release to unstable (Closes: #1095038)
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Tue, 18 Feb 2025 18:28:33 -0500
+
 vte2.91 (0.79.90-1) experimental; urgency=medium
 
   * New upstream release
