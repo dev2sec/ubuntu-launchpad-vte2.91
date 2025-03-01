@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.79.90',
+  version: '0.79.91',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -102,11 +102,6 @@ vte_libexecdir = get_option('libexecdir')
 vte_localedir = get_option('localedir')
 vte_prefix = get_option('prefix')
 vte_sysconfdir = get_option('sysconfdir')
-
-vte_pkgdatadir = vte_datadir / vte_api_name
-
-# tinfo.pc doesn't have a define for this, so just hardcode it
-vte_terminfodir = vte_pkgdatadir / 'terminfo'
 
 # It is correct for this to be in ${prefix}/lib, even on systems where that
 # does not match ${libdir}. This is what systemd uses on such platforms.
@@ -588,6 +583,29 @@ endforeach
 release_args = []
 if not enable_debug
   release_args += ['-DG_DISABLE_ASSERT', '-DG_DISABLE_CAST_CHECKS']
+endif
+
+# Check for excess float precision
+# https://gitlab.gnome.org/GNOME/vte/-/issues/2854
+
+if cxx.compiles('''
+    #include <cfloat>
+    static_assert(FLT_EVAL_METHOD == 2, "no excess");
+    int main(void) { return 0; }
+    ''',
+    args: [
+      cxx_std_opt,
+    ],
+    name: 'excess precision check',
+  )
+
+  fexcess_precision_flags = [
+    '-fexcess-precision=fast',
+    '-ffloat-store',
+  ]
+
+  global_cflags += cc.get_supported_arguments(fexess_precision_flags)
+  global_cxxflags += cxx.get_supported_arguments(fexess_precision_flags)
 endif
 
 # ... and now make these flags the default
