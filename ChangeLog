@@ -1,8 +1,10 @@
-commit 6c080e9a48fec0d3935fbe953cdd990e7e6d711a
+commit fb488c9b7988afccb7c3a6278c058815640da673
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Feb 1 22:59:36 2025 +0100
+Date:   Sun Feb 23 10:07:32 2025 +0100
 
-    build: Version 0.79.90
+    build: Use C compiler to check for C flags
+    
+    (cherry picked from commit 8dfd3fd8b41aade81ee33c7f4bd331d8c1ec0eae)
 
  .dir-locals.el                                     |    19 +
  .gitattributes                                     |     1 +
@@ -34,7 +36,7 @@ Date:   Sat Feb 1 22:59:36 2025 +0100
  doc/reference/vte-gtk4.toml.in                     |    59 +
  doc/rewrap.txt                                     |   448 +
  doc/scrolling-region.txt                           |   183 +
- meson.build                                        |   791 ++
+ meson.build                                        |   809 ++
  meson_changelog.sh                                 |    33 +
  meson_options.txt                                  |   107 +
  perf/1fb.sh                                        |    13 +
@@ -165,14 +167,14 @@ Date:   Sat Feb 1 22:59:36 2025 +0100
  src/app/app-gtk3.gresource.xml                     |    25 +
  src/app/app-gtk4.css                               |     8 +
  src/app/app-gtk4.gresource.xml                     |    25 +
- src/app/app.cc                                     |  4881 ++++++++
+ src/app/app.cc                                     |  4876 ++++++++
  src/app/appmenu-gtk3.ui                            |    33 +
  src/app/appmenu-gtk4.ui                            |    33 +
- src/app/meson.build                                |   151 +
+ src/app/meson.build                                |   157 +
  src/app/meson_desktopfile.py                       |    45 +
  src/app/search-popover-gtk3.ui                     |   264 +
  src/app/search-popover-gtk4.ui                     |   159 +
- src/app/vte.desktop.in                             |    14 +
+ src/app/vte.desktop.in                             |    18 +
  src/app/window-gtk3.ui                             |   198 +
  src/app/window-gtk4.ui                             |   159 +
  src/attr.hh                                        |   162 +
@@ -228,7 +230,7 @@ Date:   Sat Feb 1 22:59:36 2025 +0100
  src/keymap.h                                       |    57 +
  src/libc-glue.hh                                   |   239 +
  src/marshal.list                                   |     4 +
- src/meson.build                                    |   966 ++
+ src/meson.build                                    |   964 ++
  src/mev.c                                          |   396 +
  src/minifont-coverage.py                           |   186 +
  src/minifont-test.cc                               |    56 +
@@ -279,18 +281,13 @@ Date:   Sat Feb 1 22:59:36 2025 +0100
  src/scheduler.h                                    |    31 +
  src/sgr.hh                                         |   332 +
  src/slowcat.c                                      |   117 +
- src/spawn.cc                                       |   808 ++
+ src/spawn.cc                                       |   799 ++
  src/spawn.hh                                       |   255 +
  src/std-glue.hh                                    |    82 +
  src/systemd.cc                                     |   113 +
  src/systemd.hh                                     |    33 +
  src/tabstops-test.cc                               |   242 +
  src/tabstops.hh                                    |   222 +
- src/terminfo/Makefile                              |    25 +
- src/terminfo/meson.build                           |    30 +
- src/terminfo/run_tic.py                            |    48 +
- src/terminfo/terminfo.src                          |  2928 +++++
- src/terminfo/xterm-256color                        |   Bin 0 -> 4245 bytes
  src/termprops-test.cc                              |   393 +
  src/termprops.hh                                   |   696 ++
  src/test-vte-urlencode-cwd.sh                      |    79 +
@@ -361,4 +358,4 @@ Date:   Sat Feb 1 22:59:36 2025 +0100
  subprojects/fast_float.wrap                        |    23 +
  subprojects/packagefiles/fast_float/meson.build    |    29 +
  vte.doap                                           |    35 +
- 357 files changed, 124452 insertions(+)
+ 352 files changed, 121433 insertions(+)

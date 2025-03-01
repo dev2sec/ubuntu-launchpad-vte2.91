@@ -1,2 +1,2 @@
 Allow-background-color-and-color-on-VteTerminal-widgets-t.patch
-lib-Remove-custom-terminfo.patch
+build-Typo-fix.patch
