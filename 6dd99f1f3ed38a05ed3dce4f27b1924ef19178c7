@@ -1,0 +1,4 @@
+  * Cherry-pick patch to fix i386 build
+  * New upstream release
+  * Remove i386 workaround that is no longer needed with the new release
+  * Remove terminfo removal patch applied in new release
