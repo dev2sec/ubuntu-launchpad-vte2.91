@@ -1,10 +1,8 @@
-commit fb488c9b7988afccb7c3a6278c058815640da673
+commit 457257d1fdfa129076dd4685e851add970d47ae8
 Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sun Feb 23 10:07:32 2025 +0100
+Date:   Sat Mar 15 22:23:48 2025 +0100
 
-    build: Use C compiler to check for C flags
-    
-    (cherry picked from commit 8dfd3fd8b41aade81ee33c7f4bd331d8c1ec0eae)
+    build: Version 0.80.0
 
  .dir-locals.el                                     |    19 +
  .gitattributes                                     |     1 +
@@ -334,7 +332,7 @@ Date:   Sun Feb 23 10:07:32 2025 +0100
  src/vteregexinternal.hh                            |    40 +
  src/vterowdata.cc                                  |   229 +
  src/vterowdata.hh                                  |    94 +
- src/vteseq.cc                                      | 10143 ++++++++++++++++
+ src/vteseq.cc                                      | 10146 ++++++++++++++++
  src/vtespawn.cc                                    |   251 +
  src/vtespawn.hh                                    |    31 +
  src/vtestream-base.h                               |   104 +
@@ -358,4 +356,4 @@ Date:   Sun Feb 23 10:07:32 2025 +0100
  subprojects/fast_float.wrap                        |    23 +
  subprojects/packagefiles/fast_float/meson.build    |    29 +
  vte.doap                                           |    35 +
- 352 files changed, 121433 insertions(+)
+ 352 files changed, 121436 insertions(+)

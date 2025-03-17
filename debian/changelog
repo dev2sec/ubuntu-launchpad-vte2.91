@@ -1,3 +1,10 @@
+vte2.91 (0.80.0-1) unstable; urgency=medium
+
+  * New upstream release
+  * Remove i386 patch applied in new release
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Mon, 17 Mar 2025 11:25:46 -0400
+
 vte2.91 (0.79.91-2) unstable; urgency=medium
 
   * Cherry-pick patch to fix i386 build

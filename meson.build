@@ -17,7 +17,7 @@
 project(
   'vte',
   ['c', 'cpp'],
-  version: '0.79.91',
+  version: '0.80.0',
   license: ['LGPL-3.0-or-later', 'GPL-3.0-or-later'],
   default_options: [
     'buildtype=release',
@@ -604,8 +604,8 @@ if cxx.compiles('''
     '-ffloat-store',
   ]
 
-  global_cflags += cc.get_supported_arguments(fexess_precision_flags)
-  global_cxxflags += cxx.get_supported_arguments(fexess_precision_flags)
+  global_cflags += cc.get_supported_arguments(fexcess_precision_flags)
+  global_cxxflags += cxx.get_supported_arguments(fexcess_precision_flags)
 endif
 
 # ... and now make these flags the default
