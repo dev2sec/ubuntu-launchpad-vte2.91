@@ -1,12 +1,19 @@
-commit 457257d1fdfa129076dd4685e851add970d47ae8
-Author: Christian Persch <chpe@src.gnome.org>
-Date:   Sat Mar 15 22:23:48 2025 +0100
+commit ef90c33d75d77894eb4b08c016ff92b6c4b1c629
+Author: Lukáš Tyrychtr <ltyrycht@redhat.com>
+Date:   Sat Apr 12 23:29:55 2025 +0200
 
-    build: Version 0.80.0
+    a11y: gtk4: Fix text offsets
+    
+    Don't return nonsense offsets when returning nullptr from
+    vte_accessible_text_get_contents_at. Previously, we were
+    returning whatever garbage the caller had on the stack.
+    
+    Fixes: https://gitlab.gnome.org/GNOME/vte/-/merge_requests/3
+    (cherry picked from commit d4c540a6f201c2532be8695b74356c0b1c6215ca)
 
  .dir-locals.el                                     |    19 +
  .gitattributes                                     |     1 +
- .gitlab-ci.yml                                     |    66 +
+ .gitlab-ci.yml                                     |    68 +
  .gitlab-ci/docs.html                               |    79 +
  .gitlab-ci/make-release.sh                         |    41 +
  AUTHORS                                            |     1 +
@@ -302,7 +309,7 @@ Date:   Sat Mar 15 22:23:48 2025 +0100
  src/vte-glue.hh                                    |    29 +
  src/vte-gtk4.gresource.xml                         |    21 +
  src/vte-spawn-.scope.conf                          |     6 +
- src/vte.cc                                         | 11506 ++++++++++++++++++
+ src/vte.cc                                         | 11509 ++++++++++++++++++
  src/vte.csh.in                                     |    24 +
  src/vte.gresource.xml                              |    19 +
  src/vte.sh.in                                      |   150 +
@@ -318,14 +325,14 @@ Date:   Sat Mar 15 22:23:48 2025 +0100
  src/vte/vtetypebuiltins.h                          |    28 +
  src/vte/vteuuid.h                                  |    77 +
  src/vte/vteversion.h.in                            |    85 +
- src/vteaccess-gtk4.cc                              |  1002 ++
+ src/vteaccess-gtk4.cc                              |  1015 ++
  src/vteaccess-gtk4.h                               |    25 +
  src/vteaccess.cc                                   |  1882 +++
  src/vteaccess.h                                    |    60 +
  src/vtedefines.hh                                  |   144 +
- src/vtegtk.cc                                      |  9809 ++++++++++++++++
+ src/vtegtk.cc                                      |  9805 ++++++++++++++++
  src/vtegtk.hh                                      |   116 +
- src/vteinternal.hh                                 |  1863 +++
+ src/vteinternal.hh                                 |  1859 +++
  src/vtepty.cc                                      |   915 ++
  src/vteptyinternal.hh                              |    45 +
  src/vteregex.cc                                    |   345 +
@@ -356,4 +363,4 @@ Date:   Sat Mar 15 22:23:48 2025 +0100
  subprojects/fast_float.wrap                        |    23 +
  subprojects/packagefiles/fast_float/meson.build    |    29 +
  vte.doap                                           |    35 +
- 352 files changed, 121436 insertions(+)
+ 352 files changed, 121446 insertions(+)
