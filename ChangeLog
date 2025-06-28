@@ -1,15 +1,8 @@
-commit ef90c33d75d77894eb4b08c016ff92b6c4b1c629
-Author: Lukáš Tyrychtr <ltyrycht@redhat.com>
-Date:   Sat Apr 12 23:29:55 2025 +0200
+commit 02eaf1997d904dbfb792e2ae9ae0ba8b82f117f1
+Author: Baxrom Raxmatov <magdiyevbahrom@gmail.com>
+Date:   Thu Jun 5 06:21:19 2025 +0000
 
-    a11y: gtk4: Fix text offsets
-    
-    Don't return nonsense offsets when returning nullptr from
-    vte_accessible_text_get_contents_at. Previously, we were
-    returning whatever garbage the caller had on the stack.
-    
-    Fixes: https://gitlab.gnome.org/GNOME/vte/-/merge_requests/3
-    (cherry picked from commit d4c540a6f201c2532be8695b74356c0b1c6215ca)
+    Add Uzbek (Latin) translation
 
  .dir-locals.el                                     |    19 +
  .gitattributes                                     |     1 +
@@ -65,7 +58,7 @@ Date:   Sat Apr 12 23:29:55 2025 +0200
  perf/sgr-test.sh                                   |   137 +
  perf/utf8.sh                                       |    11 +
  perf/vim.sh                                        |    12 +
- po/LINGUAS                                         |   101 +
+ po/LINGUAS                                         |   102 +
  po/POTFILES.in                                     |     4 +
  po/POTFILES.skip                                   |    10 +
  po/ab.po                                           |    58 +
@@ -161,6 +154,7 @@ Date:   Sat Apr 12 23:29:55 2025 +0200
  po/tr.po                                           |    67 +
  po/ug.po                                           |   104 +
  po/uk.po                                           |    63 +
+ po/uz.po                                           |    65 +
  po/uz@cyrillic.po                                  |    83 +
  po/vi.po                                           |   151 +
  po/wa.po                                           |   117 +
@@ -257,7 +251,7 @@ Date:   Sat Apr 12 23:29:55 2025 +0200
  src/parser-decsgr.hh                               |    35 +
  src/parser-glue.hh                                 |   675 ++
  src/parser-osc.hh                                  |   108 +
- src/parser-reply.hh                                |    73 +
+ src/parser-reply.hh                                |    74 +
  src/parser-seq.py                                  |  1269 ++
  src/parser-sgr.hh                                  |    76 +
  src/parser-string.hh                               |   139 +
@@ -339,7 +333,7 @@ Date:   Sat Apr 12 23:29:55 2025 +0200
  src/vteregexinternal.hh                            |    40 +
  src/vterowdata.cc                                  |   229 +
  src/vterowdata.hh                                  |    94 +
- src/vteseq.cc                                      | 10146 ++++++++++++++++
+ src/vteseq.cc                                      | 10197 ++++++++++++++++
  src/vtespawn.cc                                    |   251 +
  src/vtespawn.hh                                    |    31 +
  src/vtestream-base.h                               |   104 +
@@ -363,4 +357,4 @@ Date:   Sat Apr 12 23:29:55 2025 +0200
  subprojects/fast_float.wrap                        |    23 +
  subprojects/packagefiles/fast_float/meson.build    |    29 +
  vte.doap                                           |    35 +
- 352 files changed, 121446 insertions(+)
+ 353 files changed, 121564 insertions(+)

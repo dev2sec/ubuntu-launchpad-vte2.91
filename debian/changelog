@@ -1,3 +1,12 @@
+vte2.91 (0.80.3-1) experimental; urgency=medium
+
+  * New upstream release
+    - Add Uzbek (Latin) translation
+    - emulation: Implement XTERM_RQTCAP
+  * Remove "Fix OSC 111" patch applied in new release
+
+ -- Jeremy Bícha <jbicha@ubuntu.com>  Sat, 28 Jun 2025 15:50:29 -0400
+
 vte2.91 (0.80.1-1) unstable; urgency=medium
 
   * New upstream release
