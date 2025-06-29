@@ -1,0 +1,4 @@
+  * New upstream release
+    - Add Uzbek (Latin) translation
+    - emulation: Implement XTERM_RQTCAP
+  * Remove "Fix OSC 111" patch applied in new release
