@@ -1,8 +1,18 @@
+vte2.91 (0.80.3-2) unstable; urgency=medium
+
+  * Team upload
+  * Expand description of upstream changes in previous changelog entry
+  * Upload to unstable
+
+ -- Simon McVittie <smcv@debian.org>  Mon, 14 Jul 2025 10:57:34 +0100
+
 vte2.91 (0.80.3-1) experimental; urgency=medium
 
   * New upstream release
+    - emulation: Implement XTERM_RQTCAP, used by recent systemd to discover
+      the correct value for $TERM automatically
+      (vte#2884 upstream)
     - Add Uzbek (Latin) translation
-    - emulation: Implement XTERM_RQTCAP
   * Remove "Fix OSC 111" patch applied in new release
 
  -- Jeremy Bícha <jbicha@ubuntu.com>  Sat, 28 Jun 2025 15:50:29 -0400
